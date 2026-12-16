@@ -1,5 +1,5 @@
 name: customer
-description: Customer ordering PWA (web first): order in 3 taps, live tracking, loyalty.
+description: "Customer ordering PWA (web first): order in 3 taps, live tracking, loyalty."
 publish_to: none
 version: 0.1.0+1
 resolution: workspace

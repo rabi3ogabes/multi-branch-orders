@@ -1,5 +1,5 @@
 name: restaurant
-description: Branch tablet app: live order board, kitchen alarm, printing and stock control.
+description: "Branch tablet app: live order board, kitchen alarm, printing and stock control."
 publish_to: none
 version: 0.1.0+1
 resolution: workspace

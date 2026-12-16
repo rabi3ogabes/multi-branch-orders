@@ -81,11 +81,14 @@ class UserResource extends Resource
                     ->afterStateHydrated(fn (Select $component, ?User $record) => $component->state($record?->getRoleNames()->first()))
                     ->dehydrated(false),
                 Select::make('managedBrands')->label('Manages brands')
-                    ->relationship('managedBrands', 'name_en')
+                    // Explicit columns: Postgres cannot DISTINCT over the json columns.
+                    ->relationship('managedBrands', 'name_en', fn (Builder $query) => $query->select(['brands.id', 'brands.name_en']))
                     ->multiple()->preload()
                     ->visible(fn (Get $get) => $get('role') === Role::BrandManager->value),
                 Select::make('branches')->label('Works at branches')
-                    ->relationship('branches', 'name_en', fn (Builder $query) => $query->with('brand'))
+                    ->relationship('branches', 'name_en', fn (Builder $query) => $query
+                        ->select(['branches.id', 'branches.brand_id', 'branches.name_en'])
+                        ->with('brand:id,name_en'))
                     ->getOptionLabelFromRecordUsing(fn (Branch $record) => $record->brand->name_en.' › '.$record->name_en)
                     ->multiple()->preload()
                     ->pivotData(fn (Get $get) => ['role' => $get('role') === Role::BranchManager->value ? Role::BranchManager->value : Role::BranchStaff->value])

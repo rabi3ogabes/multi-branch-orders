@@ -1,5 +1,5 @@
 name: driver
-description: Driver app: offers, one-button trip flow, live location and earnings.
+description: "Driver app: offers, one-button trip flow, live location and earnings."
 publish_to: none
 version: 0.1.0+1
 resolution: workspace
