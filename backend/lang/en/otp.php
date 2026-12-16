@@ -1,0 +1,8 @@
+<?php
+
+return [
+    'invalid' => 'That code is not right. Check the message and try again.',
+    'expired' => 'That code has expired. Request a new one.',
+    'too_many_attempts' => 'Too many wrong tries. Request a new code.',
+    'not_allowed' => 'This number is not registered for this app. Ask your manager to add you.',
+];

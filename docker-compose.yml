@@ -1,0 +1,44 @@
+name: multibrand
+
+# Local development services. Start with:  docker compose up -d
+services:
+  postgres:
+    image: postgis/postgis:17-3.5
+    container_name: multibrand-postgres
+    environment:
+      POSTGRES_DB: multibrand
+      POSTGRES_USER: multibrand
+      POSTGRES_PASSWORD: secret
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U multibrand -d multibrand"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: multibrand-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: multibrand-mailpit
+    ports:
+      - "1025:1025"   # SMTP
+      - "8025:8025"   # Web UI -> http://localhost:8025
+
+volumes:
+  pgdata:
+  redisdata:

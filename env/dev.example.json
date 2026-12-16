@@ -1,0 +1,9 @@
+{
+  "FLAVOR": "dev",
+  "API_BASE_URL": "",
+  "REVERB_HOST": "",
+  "REVERB_PORT": "8080",
+  "REVERB_SCHEME": "http",
+  "REVERB_APP_KEY": "paste REVERB_APP_KEY from backend/.env",
+  "SENTRY_DSN": ""
+}

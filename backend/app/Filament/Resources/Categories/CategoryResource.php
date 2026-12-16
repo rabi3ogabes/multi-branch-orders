@@ -1,0 +1,74 @@
+<?php
+
+namespace App\Filament\Resources\Categories;
+
+use App\Domain\Branches\Models\Brand;
+use App\Domain\Menu\Models\Category;
+use App\Filament\Resources\Categories\Pages\CreateCategory;
+use App\Filament\Resources\Categories\Pages\EditCategory;
+use App\Filament\Resources\Categories\Pages\ListCategories;
+use BackedEnum;
+use Filament\Actions\EditAction;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\IconColumn;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
+use UnitEnum;
+
+class CategoryResource extends Resource
+{
+    protected static ?string $model = Category::class;
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedSquares2x2;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Menu';
+
+    protected static ?int $navigationSort = 1;
+
+    protected static ?string $recordTitleAttribute = 'name_en';
+
+    public static function form(Schema $schema): Schema
+    {
+        return $schema->components([
+            Section::make()->columns(2)->schema([
+                Select::make('brand_id')->label('Brand')->relationship('brand', 'name_en')->required()->preload()->disabledOn('edit'),
+                Toggle::make('is_active')->label('Shown on the menu')->default(true)->inline(false),
+                TextInput::make('name_en')->label('Name (English)')->required()->maxLength(60),
+                TextInput::make('name_ar')->label('Name (Arabic)')->required()->maxLength(60)->extraInputAttributes(['dir' => 'rtl']),
+            ]),
+        ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->defaultSort('sort')
+            ->reorderable('sort')
+            ->defaultGroup('brand.name_en')
+            ->columns([
+                TextColumn::make('name_en')->label('Category')->description(fn (Category $record) => $record->name_ar)->searchable(['name_en', 'name_ar'])->weight('semibold'),
+                TextColumn::make('products_count')->counts('products')->label('Products')->badge(),
+                IconColumn::make('is_active')->label('Shown')->boolean(),
+            ])
+            ->filters([
+                SelectFilter::make('brand_id')->label('Brand')->options(fn () => Brand::query()->pluck('name_en', 'id')),
+            ])
+            ->recordActions([EditAction::make()]);
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => ListCategories::route('/'),
+            'create' => CreateCategory::route('/create'),
+            'edit' => EditCategory::route('/{record}/edit'),
+        ];
+    }
+}

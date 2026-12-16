@@ -1,0 +1,67 @@
+<?php
+
+namespace App\Providers;
+
+use App\Domain\Branches\Models\Branch;
+use App\Domain\Branches\Models\Brand;
+use App\Domain\Identity\Otp\LogOtpSender;
+use App\Domain\Identity\Otp\OtpSender;
+use App\Domain\Menu\Models\Category;
+use App\Domain\Menu\Models\Product;
+use App\Domain\Shared\Settings\SettingsService;
+use App\Domain\Tenancy\TenantContext;
+use App\Policies\BranchPolicy;
+use App\Policies\BrandPolicy;
+use App\Policies\MenuPolicy;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\ServiceProvider;
+
+class AppServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->app->singleton(SettingsService::class);
+        // Per request (and per Octane request): who may see which brands/branches.
+        $this->app->scoped(TenantContext::class);
+
+        $this->app->bind(OtpSender::class, fn () => match (config('platform.otp.driver')) {
+            'log' => new LogOtpSender,
+            default => throw new \InvalidArgumentException('Unknown OTP driver ['.config('platform.otp.driver').'].'),
+        });
+    }
+
+    public function boot(): void
+    {
+        // Catch lazy loading, silently discarded attributes and missing
+        // attributes while developing. Production stays lenient.
+        Model::shouldBeStrict(! $this->app->isProduction());
+
+        // Per user when signed in, per IP otherwise. Busy branch tablets poll
+        // and act a lot, so the limit is generous.
+        RateLimiter::for('api', function (Request $request) {
+            return Limit::perMinute(180)->by($request->user()?->id ?: $request->ip());
+        });
+
+        // OTP: a code request per phone per minute, a few per hour, and a cap
+        // per IP so one device can't spray many numbers.
+        RateLimiter::for('otp', function (Request $request) {
+            $phone = (string) $request->input('phone', '');
+
+            return [
+                Limit::perMinute(1)->by('otp:phone:'.$phone),
+                Limit::perHour(5)->by('otp:phone-hour:'.$phone),
+                Limit::perHour(20)->by('otp:ip:'.$request->ip()),
+            ];
+        });
+
+        // Domain models live outside App\Models, so register their policies.
+        Gate::policy(Brand::class, BrandPolicy::class);
+        Gate::policy(Branch::class, BranchPolicy::class);
+        Gate::policy(Category::class, MenuPolicy::class);
+        Gate::policy(Product::class, MenuPolicy::class);
+    }
+}

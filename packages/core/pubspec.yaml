@@ -1,0 +1,30 @@
+name: core
+description: Shared foundations for every app — env config, API client, auth tokens, realtime (Reverb), push, i18n and bootstrap.
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.9.0
+  flutter: ">=3.35.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  dio: ^5.8.0
+  easy_localization: ^3.0.8
+  firebase_core: ^4.0.0
+  firebase_messaging: ^16.0.0
+  flutter_riverpod: ^3.0.0
+  flutter_secure_storage: ^9.2.4
+  sentry_flutter: ^9.0.0
+  web_socket_channel: ^3.0.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  assets:
+    - assets/translations/

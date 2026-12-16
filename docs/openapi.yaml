@@ -1,0 +1,445 @@
+openapi: 3.1.0
+info:
+  title: Multi-Brand Orders API
+  version: 1.0.0-phase1
+  description: |
+    API for the customer, restaurant and driver apps. Every route lives under `/api/v1`.
+
+    **Conventions**
+    - Responses wrap their payload in `data` (lists may also have `meta`).
+    - Money is integer minor units (halalas): `2900` = SAR 29.00.
+    - Times are ISO 8601 UTC (`2026-12-14T15:00:00Z`). Apps display them in local time.
+    - Send `Accept-Language: ar` or `en`. Names, descriptions and error messages come back in that
+      language, and the `Content-Language` header confirms which one.
+    - Validation errors are `422` with `{ message, errors: { field: [..] } }`.
+    - Rate limits: 180 requests/min per user or IP. OTP requests: 1/min and 5/hour per phone,
+      20/hour per IP. OTP verify: 10/min. Limits answer `429` with `Retry-After`.
+servers:
+  - url: http://localhost:8000/api/v1
+    description: Local
+tags:
+  - name: Auth
+    description: Phone sign-in with a one-time code, sessions and push devices.
+  - name: Catalogue
+    description: Brands, branches, menus and delivery zones. No account needed.
+  - name: System
+
+paths:
+  /health:
+    get:
+      tags: [System]
+      summary: Liveness and dependency check
+      security: []
+      responses:
+        '200': { description: Healthy }
+        '503': { description: A dependency (database or cache) is failing }
+
+  /auth/otp/request:
+    post:
+      tags: [Auth]
+      summary: Send a sign-in code to a phone
+      description: |
+        Accepts local (`0501234567`), international (`+966501234567`, `00966…`) or Arabic-Indic
+        digits. The response is the same whether or not the number may sign in to the given app,
+        so the endpoint can't be used to check who is registered. Staff and driver numbers only
+        receive a code if HQ has invited them.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone, app]
+              properties:
+                phone: { type: string, example: '0501234567' }
+                app: { $ref: '#/components/schemas/ClientApp' }
+                channel: { type: string, enum: [sms, whatsapp], default: sms }
+      responses:
+        '202':
+          description: Code sent (or silently not sent; see above)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      phone: { type: string, example: '+966501234567' }
+                      channel: { type: string, example: sms }
+                      expires_in: { type: integer, example: 300, description: Seconds the code stays valid }
+                      resend_in: { type: integer, example: 60, description: Seconds before another code may be requested }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { description: Too many code requests }
+
+  /auth/otp/verify:
+    post:
+      tags: [Auth]
+      summary: Exchange a code for a device token
+      description: |
+        A code works once, for 5 minutes, and dies after 5 wrong tries. Customers are created on
+        their first sign-in (`is_new: true`). The token is scoped to the app
+        (ability `app:customer`, `app:driver` or `app:restaurant`). Pass `fcm_token` to register
+        for push in the same call.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone, code, app, device_name]
+              properties:
+                phone: { type: string }
+                code: { type: string, pattern: '^[0-9]{6}$' }
+                app: { $ref: '#/components/schemas/ClientApp' }
+                device_name: { type: string, maxLength: 100, example: Pixel 9 }
+                name: { type: string, description: New customers only }
+                fcm_token: { type: string }
+                platform: { type: string, enum: [android, ios, web], description: Required with fcm_token }
+                app_version: { type: string }
+      responses:
+        '200':
+          description: Signed in
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      token: { type: string, description: 'Send as `Authorization: Bearer <token>`' }
+                      token_type: { type: string, example: Bearer }
+                      is_new: { type: boolean }
+                      user: { $ref: '#/components/schemas/User' }
+        '422':
+          description: |
+            `errors.code` for a wrong, expired or locked code; `errors.phone` when the number may
+            not use this app (for example a customer opening the driver app).
+
+  /me:
+    get:
+      tags: [Auth]
+      summary: The signed-in user, with roles and branches
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/User' }
+          description: OK
+        '401': { description: Missing or revoked token }
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Sign this device out
+      description: Revokes the token and removes this device's push registration.
+      responses:
+        '204': { description: Signed out }
+
+  /devices:
+    post:
+      tags: [Auth]
+      summary: Register or refresh this device for push
+      description: |
+        Call it after sign-in and whenever Firebase rotates the token. A token already registered
+        to another account moves to this one, so a shared phone never gets someone else's pushes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fcm_token, platform]
+              properties:
+                fcm_token: { type: string }
+                platform: { type: string, enum: [android, ios, web] }
+                app: { $ref: '#/components/schemas/ClientApp' }
+                app_version: { type: string }
+      responses:
+        '201': { description: Registered }
+        '200': { description: Already registered; refreshed }
+    delete:
+      tags: [Auth]
+      summary: Stop push on this device
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fcm_token]
+              properties:
+                fcm_token: { type: string }
+      responses:
+        '204': { description: Removed }
+
+  /brands:
+    get:
+      tags: [Catalogue]
+      summary: Live brands
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Brand' }
+
+  /brands/{slug}:
+    get:
+      tags: [Catalogue]
+      summary: A brand with its live branches
+      security: []
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string }, example: burger-house }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Brand' }
+        '404': { description: Unknown or inactive brand }
+
+  /branches/{id}:
+    get:
+      tags: [Catalogue]
+      summary: Branch details, open state and delivery zone
+      security: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Branch' }
+        '404': { description: Unknown or inactive branch }
+
+  /branches/{id}/menu:
+    get:
+      tags: [Catalogue]
+      summary: The branch menu (brand menu with this branch's overrides)
+      description: |
+        - Items the branch doesn't sell are left out.
+        - Items or options sold out "until" a time show `is_available: false` and
+          `available_again_at`, and return by themselves at that time.
+        - Cached on the server and invalidated by any menu change. Send the `ETag` back as
+          `If-None-Match` to get `304 Not Modified` when nothing changed.
+      security: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: If-None-Match, in: header, required: false, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Menu' }
+        '304': { description: Unchanged since the given ETag }
+        '404': { description: Unknown or inactive branch }
+
+  /zones/lookup:
+    get:
+      tags: [Catalogue]
+      summary: Which branches deliver to a point, nearest first
+      description: |
+        PostgreSQL uses an indexed PostGIS query; other databases use a bounding-box prefilter and
+        an exact point-in-polygon test. The first result is the branch an order would go to.
+      security: []
+      parameters:
+        - { name: lat, in: query, required: true, schema: { type: number, minimum: -90, maximum: 90 }, example: 24.6952 }
+        - { name: lng, in: query, required: true, schema: { type: number, minimum: -180, maximum: 180 }, example: 46.6852 }
+        - { name: brand_id, in: query, required: false, schema: { type: integer } }
+      responses:
+        '200':
+          description: OK (empty list when nobody delivers there)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: '#/components/schemas/Branch'
+                        - type: object
+                          properties:
+                            distance_km: { type: number, example: 1.84 }
+                  meta:
+                    type: object
+                    properties:
+                      covered: { type: boolean }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  responses:
+    ValidationError:
+      description: Invalid input
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message: { type: string }
+              errors:
+                type: object
+                additionalProperties: { type: array, items: { type: string } }
+  schemas:
+    ClientApp:
+      type: string
+      enum: [customer, driver, restaurant]
+    User:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        phone: { type: string, example: '+966501234567' }
+        email: { type: [string, 'null'] }
+        type: { type: string, enum: [staff, driver, customer] }
+        locale: { type: string, enum: [ar, en] }
+        roles:
+          type: array
+          items: { type: string, enum: [hq_admin, brand_manager, branch_manager, branch_staff, driver, customer] }
+        branches:
+          type: array
+          description: Branches the user works at (restaurant staff)
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              brand_id: { type: integer }
+              name: { type: string }
+              role: { type: string, enum: [branch_manager, branch_staff] }
+    Brand:
+      type: object
+      properties:
+        id: { type: integer }
+        slug: { type: string }
+        name: { type: string }
+        tagline: { type: [string, 'null'] }
+        logo_url: { type: [string, 'null'] }
+        colors:
+          type: object
+          properties:
+            primary: { type: string, example: '#C8102E' }
+            secondary: { type: string }
+        branches:
+          type: array
+          items: { $ref: '#/components/schemas/Branch' }
+    Branch:
+      type: object
+      properties:
+        id: { type: integer }
+        slug: { type: string }
+        brand_id: { type: integer }
+        name: { type: string }
+        address: { type: [string, 'null'] }
+        phone: { type: [string, 'null'] }
+        location:
+          type: object
+          properties:
+            lat: { type: number }
+            lng: { type: number }
+        timezone: { type: string, example: Asia/Riyadh }
+        status:
+          type: string
+          enum: [open, busy, paused, closed]
+          description: A pause whose end time has passed reports `open`.
+        is_open_now: { type: boolean, description: Inside opening hours (holidays included) }
+        accepts_orders: { type: boolean, description: 'Active, open or busy, and inside opening hours' }
+        closes_at: { type: [string, 'null'], format: date-time }
+        next_opening_at: { type: [string, 'null'], format: date-time }
+        busy_extra_minutes: { type: integer, description: Added to ETAs while busy; 0 otherwise }
+        opening_hours:
+          type: object
+          description: 'Weekly hours, e.g. { "mon": [["12:00","15:00"],["18:00","01:00"]] }. A close at or before the open means past midnight.'
+          additionalProperties:
+            type: array
+            items: { type: array, items: { type: string }, minItems: 2, maxItems: 2 }
+        google_review_url: { type: [string, 'null'] }
+        delivery_zone:
+          type: object
+          description: GeoJSON Polygon ([lng, lat] pairs). Only on GET /branches/{id}.
+    Menu:
+      type: object
+      properties:
+        branch_id: { type: integer }
+        brand_id: { type: integer }
+        locale: { type: string }
+        currency: { type: string, example: SAR }
+        version: { type: integer, description: Bumped on every menu change of the brand }
+        generated_at: { type: string, format: date-time }
+        categories:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              name: { type: string }
+              products:
+                type: array
+                items: { $ref: '#/components/schemas/Product' }
+    Product:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        description: { type: [string, 'null'] }
+        image_url: { type: [string, 'null'] }
+        price: { type: integer, description: Price at this branch, minor units }
+        base_price: { type: integer, description: Brand price, minor units }
+        prep_minutes: { type: integer }
+        calories: { type: [integer, 'null'] }
+        is_featured: { type: boolean }
+        is_available: { type: boolean }
+        available_again_at: { type: [string, 'null'], format: date-time }
+        option_groups:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              name: { type: string }
+              min: { type: integer }
+              max: { type: integer }
+              required: { type: boolean }
+              options:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: { type: integer }
+                    name: { type: string }
+                    price_delta: { type: integer, description: Minor units; may be negative }
+                    is_default: { type: boolean }
+                    is_available: { type: boolean }
+
+security:
+  - bearer: []

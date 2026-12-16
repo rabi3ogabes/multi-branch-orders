@@ -1,0 +1,41 @@
+{
+  "app": {
+    "restaurant": "Restaurant",
+    "driver": "Driver",
+    "customer": "Order"
+  },
+  "actions": {
+    "retry": "Try again",
+    "accept": "Accept",
+    "reject": "Reject",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "continue": "Continue"
+  },
+  "connection": {
+    "offline": "Offline: changes will sync automatically",
+    "connecting": "Reconnecting…",
+    "server_ok": "Connected to server",
+    "server_down": "Can't reach the server",
+    "checking": "Checking connection…"
+  },
+  "errors": {
+    "network": "No internet connection. Check your network and try again.",
+    "timeout": "The server is taking too long. Please try again.",
+    "cancelled": "Request cancelled.",
+    "unauthorized": "Your session has ended. Please sign in again.",
+    "forbidden": "You don't have access to this.",
+    "not_found": "We couldn't find what you were looking for.",
+    "conflict": "This was already updated. Refreshing…",
+    "validation": "Please check the highlighted fields.",
+    "rate_limited": "Too many attempts. Please wait a moment.",
+    "server": "Something went wrong on our side. We're on it.",
+    "unknown": "Something unexpected happened. Please try again."
+  },
+  "shell": {
+    "tagline_restaurant": "Every order, on time.",
+    "tagline_driver": "One tap to the next drop.",
+    "tagline_customer": "Your favourites, delivered.",
+    "version": "Version {}"
+  }
+}

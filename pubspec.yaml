@@ -1,0 +1,42 @@
+name: multibrand_workspace
+description: Monorepo root for the multi-brand food ordering platform (Flutter apps + shared packages).
+publish_to: none
+
+environment:
+  sdk: ^3.9.0
+
+workspace:
+  - packages/core
+  - packages/ui_kit
+  - packages/ui_kit/example
+  - apps/restaurant
+  - apps/driver
+  - apps/customer
+
+dev_dependencies:
+  melos: ^7.1.0
+
+melos:
+  repository: https://github.com/OWNER/multi-branch-orders
+  scripts:
+    analyze:
+      description: Static analysis for every package (infos are fatal).
+      exec: flutter analyze --fatal-infos
+    format:
+      description: Fail if any Dart file is not formatted.
+      run: dart format --set-exit-if-changed apps packages
+    test:
+      description: Run tests in every package that has a test folder.
+      exec: flutter test
+      packageFilters:
+        dirExists: test
+    gen:
+      description: Run code generation (freezed, json_serializable, riverpod_generator).
+      exec: dart run build_runner build --delete-conflicting-outputs
+      packageFilters:
+        dependsOn: build_runner
+    platforms:
+      description: Generate missing platform folders (android/ios/web) for every app. Never overwrites existing files.
+      exec: flutter create --org com.multibrand --platforms=android,ios,web .
+      packageFilters:
+        scope: ["restaurant", "driver", "customer", "ui_kit_gallery"]

@@ -1,0 +1,249 @@
+<?php
+
+namespace App\Filament\Pages;
+
+use App\Domain\Branches\Models\Branch;
+use App\Domain\Branches\Models\Brand;
+use App\Domain\Identity\Enums\Role;
+use App\Domain\Shared\Settings\SettingDefinitions;
+use App\Domain\Shared\Settings\SettingLevel;
+use App\Domain\Shared\Settings\SettingScope;
+use App\Domain\Shared\Settings\SettingsService;
+use App\Models\User;
+use BackedEnum;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\TimePicker;
+use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
+use Filament\Pages\Page;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Str;
+use UnitEnum;
+
+/**
+ * Tunes the automation engines per company, brand or branch. A value set
+ * here overrides the level above; saving a value equal to the inherited
+ * one removes the override, so levels keep inheriting future changes.
+ *
+ * @property-read Schema $form
+ * @property-read Schema $scopeSchema
+ */
+class AutomationSettings extends Page
+{
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedAdjustmentsHorizontal;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Settings';
+
+    protected static ?string $title = 'Automation';
+
+    protected string $view = 'filament.pages.automation-settings';
+
+    /** "company:1", "brand:3" or "branch:12". */
+    public ?string $scope = null;
+
+    /** @var array<string, mixed> */
+    public array $data = [];
+
+    public static function canAccess(): bool
+    {
+        $user = auth()->user();
+
+        $panel = filament()->getPanel('admin');
+
+        return $user instanceof User && $panel !== null && $user->canAccessPanel($panel);
+    }
+
+    public function mount(): void
+    {
+        $this->scope = array_key_first($this->scopeOptions());
+        $this->loadValues();
+    }
+
+    public function form(Schema $schema): Schema
+    {
+        $sections = [];
+        foreach (collect(SettingDefinitions::all())->groupBy('group', preserveKeys: true) as $group => $definitions) {
+            $sections[] = Section::make($group)->columns(2)->schema(
+                $definitions->map(fn (array $def, string $key) => $this->field($key, $def))->values()->all()
+            );
+        }
+
+        return $schema->statePath('data')->components($sections);
+    }
+
+    public function scopeSchema(Schema $schema): Schema
+    {
+        return $schema->components([
+            Select::make('scope')->label('Apply to')
+                ->options($this->scopeOptions())
+                ->required()->searchable()->selectablePlaceholder(false)
+                ->live()
+                ->afterStateUpdated(fn () => $this->loadValues()),
+        ]);
+    }
+
+    public function save(): void
+    {
+        $values = $this->form->getState();
+        [$level, $id] = $this->parseScope();
+        $service = app(SettingsService::class);
+        $parent = $this->parentScope();
+
+        foreach (SettingDefinitions::all() as $key => $def) {
+            $value = $this->cast($values[$this->stateKey($key)] ?? null, $def['type']);
+            if ($value === $this->cast($service->get($key, $parent), $def['type'])) {
+                $service->forget($key, $level, $id);
+            } else {
+                $service->set($key, $value, $level, $id);
+            }
+        }
+
+        $this->loadValues();
+        Notification::make()->title('Saved')->body('Changes apply to new orders straight away.')->success()->send();
+    }
+
+    public function resetToInherited(): void
+    {
+        [$level, $id] = $this->parseScope();
+        $service = app(SettingsService::class);
+        foreach (array_keys(SettingDefinitions::all()) as $key) {
+            $service->forget($key, $level, $id);
+        }
+
+        $this->loadValues();
+        Notification::make()->title('Back to inherited values')->success()->send();
+    }
+
+    /**
+     * Where a key's current value comes from, for the field hint.
+     */
+    public function sourceLabel(string $key): string
+    {
+        $source = app(SettingsService::class)->sourceOf($key, $this->currentScope());
+        [$level] = $this->parseScope();
+
+        return match (true) {
+            $source === $level => 'Set here',
+            $source === null => 'Platform default',
+            default => 'From '.$source->value,
+        };
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function scopeOptions(): array
+    {
+        /** @var User $user */
+        $user = auth()->user();
+        $options = [];
+
+        if ($user->hasRole(Role::HqAdmin->value) && $user->company_id !== null) {
+            $options['company:'.$user->company_id] = 'Whole company';
+        }
+        // Tenant scoping limits these lists to what the user may see.
+        if ($user->hasAnyRole([Role::HqAdmin->value, Role::BrandManager->value])) {
+            foreach (Brand::orderBy('sort')->get() as $brand) {
+                if ($user->can('update', $brand)) {
+                    $options['brand:'.$brand->id] = 'Brand · '.$brand->name_en;
+                }
+            }
+        }
+        foreach (Branch::with('brand')->orderBy('brand_id')->get() as $branch) {
+            if ($user->can('update', $branch)) {
+                $options['branch:'.$branch->id] = 'Branch · '.$branch->brand->name_en.' › '.$branch->name_en;
+            }
+        }
+
+        return $options;
+    }
+
+    private function loadValues(): void
+    {
+        if ($this->scope === null) {
+            return;
+        }
+        abort_unless(array_key_exists($this->scope, $this->scopeOptions()), 403);
+
+        $service = app(SettingsService::class);
+        $scope = $this->currentScope();
+        $state = [];
+        foreach (SettingDefinitions::all() as $key => $def) {
+            $state[$this->stateKey($key)] = $service->get($key, $scope);
+        }
+
+        $this->form->fill($state);
+    }
+
+    /**
+     * @param  array{group: string, label: string, help: string, type: string, min?: int, max?: int, suffix?: string}  $def
+     */
+    private function field(string $key, array $def): Toggle|TextInput|TimePicker
+    {
+        $name = $this->stateKey($key);
+        $field = match ($def['type']) {
+            'bool' => Toggle::make($name)->inline(false),
+            'time' => TimePicker::make($name)->seconds(false)->format('H:i')->required(),
+            default => TextInput::make($name)->integer()->required()
+                ->minValue($def['min'] ?? 0)->maxValue($def['max'] ?? PHP_INT_MAX)
+                ->suffix($def['suffix'] ?? null),
+        };
+
+        return $field->label($def['label'])->helperText($def['help'])->hint(fn () => $this->sourceLabel($key));
+    }
+
+    private function stateKey(string $key): string
+    {
+        return Str::replace('.', '__', $key);
+    }
+
+    private function cast(mixed $value, string $type): mixed
+    {
+        return match ($type) {
+            'bool' => (bool) $value,
+            'int' => (int) $value,
+            default => substr((string) $value, 0, 5),
+        };
+    }
+
+    /**
+     * @return array{0: SettingLevel, 1: int}
+     */
+    private function parseScope(): array
+    {
+        [$level, $id] = explode(':', (string) $this->scope) + [null, null];
+        abort_unless(array_key_exists((string) $this->scope, $this->scopeOptions()), 403);
+
+        return [SettingLevel::from((string) $level), (int) $id];
+    }
+
+    private function currentScope(): SettingScope
+    {
+        [$level, $id] = $this->parseScope();
+
+        return match ($level) {
+            SettingLevel::Company => new SettingScope(companyId: $id),
+            SettingLevel::Brand => new SettingScope(companyId: Brand::findOrFail($id)->company_id, brandId: $id),
+            SettingLevel::Branch => (function () use ($id): SettingScope {
+                $branch = Branch::findOrFail($id);
+
+                return new SettingScope($branch->company_id, $branch->brand_id, $branch->id);
+            })(),
+            SettingLevel::Global => SettingScope::global(),
+        };
+    }
+
+    private function parentScope(): SettingScope
+    {
+        $scope = $this->currentScope();
+
+        return match (true) {
+            $scope->branchId !== null => new SettingScope($scope->companyId, $scope->brandId),
+            $scope->brandId !== null => new SettingScope($scope->companyId),
+            default => SettingScope::global(),
+        };
+    }
+}
