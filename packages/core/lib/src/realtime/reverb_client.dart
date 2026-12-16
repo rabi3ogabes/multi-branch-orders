@@ -127,6 +127,8 @@ class ReverbClient {
   /// Events on [channel]. Private channels start with `private-`, presence
   /// channels with `presence-`. Subscribing twice returns the same stream.
   Stream<RealtimeEvent> subscribe(String channel) {
+    // Closed in unsubscribe() / dispose().
+    // ignore: close_sinks
     final existing = _channels[channel];
     if (existing != null) return existing.stream;
 

@@ -37,6 +37,7 @@ melos:
         dependsOn: build_runner
     platforms:
       description: Generate missing platform folders (android/ios/web) for every app. Never overwrites existing files.
-      exec: flutter create --org com.multibrand --platforms=android,ios,web .
+      # flutter create also writes a counter-app test/widget_test.dart; keep it only where the repo tracks one.
+      exec: flutter create --org com.multibrand --platforms=android,ios,web . && (git ls-files --error-unmatch test/widget_test.dart >/dev/null 2>&1 || rm -f test/widget_test.dart)
       packageFilters:
         scope: ["restaurant", "driver", "customer", "ui_kit_gallery"]

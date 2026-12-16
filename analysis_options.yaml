@@ -12,6 +12,9 @@ analyzer:
     missing_required_param: error
     missing_return: error
     todo: ignore
+    # Flutter 3.47 moved Material into package:material_ui and deprecated
+    # package:flutter/material.dart. Silenced until that migration lands.
+    deprecated_member_use: ignore
   exclude:
     - "**/*.g.dart"
     - "**/*.freezed.dart"

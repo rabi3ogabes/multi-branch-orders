@@ -164,12 +164,7 @@ abstract final class AppTheme {
         color: scheme.primary,
         linearTrackColor: tokens.surfaceSunken,
       ),
-      pageTransitionsTheme: const PageTransitionsTheme(
-        builders: {
-          TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
-          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-        },
-      ),
+      // Platform default transitions: fade-forwards on Android, Cupertino slide on iOS.
     );
   }
 }

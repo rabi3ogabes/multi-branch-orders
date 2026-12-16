@@ -29,6 +29,8 @@ final sessionExpiredProvider = Provider<StreamController<void>>((ref) {
 });
 
 final apiClientProvider = Provider<ApiClient>((ref) {
+  // Owned and closed by sessionExpiredProvider.
+  // ignore: close_sinks
   final expired = ref.watch(sessionExpiredProvider);
   return ApiClient.create(
     env: ref.watch(envProvider),
