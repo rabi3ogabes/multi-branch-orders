@@ -34,7 +34,7 @@ final class OrderStateMachine
     ) {}
 
     /**
-     * @param  array<string, mixed>  $meta  e.g. ['reason' => 'out_of_stock']
+     * @param  array<string, mixed>  $meta  e.g. ['reason' => 'out_of_stock'], ['prep_minutes' => 25] on accept
      *
      * @throws TransitionDenied
      */
@@ -162,8 +162,11 @@ final class OrderStateMachine
                 break;
 
             case OrderStatus::Accepted:
-                // Re-predict with the kitchen as it is now, not as it was at checkout.
-                $prep = $this->prep->predict(Branch::withoutGlobalScopes()->findOrFail($order->branch_id), $this->prepLines($order));
+                // The kitchen's own estimate wins; otherwise re-predict with the
+                // kitchen as it is now, not as it was at checkout.
+                $prep = isset($meta['prep_minutes']) && (int) $meta['prep_minutes'] > 0
+                    ? (int) $meta['prep_minutes']
+                    : $this->prep->predict(Branch::withoutGlobalScopes()->findOrFail($order->branch_id), $this->prepLines($order));
                 $travel = (int) max(0, $order->quoted_eta_min - $order->predicted_prep_min);
                 $order->predicted_prep_min = $prep;
                 $order->accepted_at = $now;

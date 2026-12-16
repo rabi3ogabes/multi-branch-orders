@@ -65,6 +65,24 @@ With the demo data seeded, sign in as the demo customer (see the seeder README) 
    running, an order nobody accepts re-alarms at 60 s, alerts the manager at 120 s and moves
    to a sister branch at 180 s (all configurable per brand in **Automation settings**).
 
+### Restaurant app endpoints (Phase 3)
+
+The tablet app uses `GET /staff/branches` (branch picker), `GET /branches/{id}/orders` (live
+board) and `/orders/history`, `POST /orders/{code}/status` (with optional `prep_minutes` on
+accept), `POST /branches/{id}/controls` (busy / pause / close for today / open; close is
+managers only), `GET|POST /branches/{id}/stock` (sold out until tomorrow or until switched
+back), `GET /branches/{id}/kpis` and `/cash-summary`. Shapes: `docs/phase3-restaurant-contract.md`
+and `docs/openapi.yaml`. All need a restaurant-app token (`403` otherwise) and answer `404` for
+another branch.
+
+New orders, escalations and cancellations reach the tablets as high-priority FCM data pushes
+(queued, so run a queue worker). Choose the sender with `PUSH_DRIVER`:
+
+| `PUSH_DRIVER` | What it does |
+|---|---|
+| `log` (default) | Writes each push to the log. Dev and tests. |
+| `fcm` | Firebase HTTP v1. Set `FCM_PROJECT_ID` and `FCM_CREDENTIALS` (path to the service-account JSON, kept outside the repo). |
+
 Card payments use a sandbox gateway that approves every card (`PAYMENT_CARD_DRIVER=sandbox`,
 refused in production). Set it empty to offer cash only until a local gateway is wired in.
 

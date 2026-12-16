@@ -5,11 +5,13 @@ namespace Tests\Support;
 use App\Domain\Branches\Models\Branch;
 use App\Domain\Branches\Models\Brand;
 use App\Domain\Branches\Models\Company;
+use App\Domain\Customers\Models\Customer;
 use App\Domain\Identity\Enums\Role;
 use App\Domain\Menu\Models\Category;
 use App\Domain\Menu\Models\Option;
 use App\Domain\Menu\Models\OptionGroup;
 use App\Domain\Menu\Models\Product;
+use App\Domain\Orders\Models\Order;
 use App\Domain\Shared\Settings\SettingLevel;
 use App\Domain\Shared\Settings\SettingsService;
 use App\Models\User;
@@ -146,6 +148,37 @@ final class OrderKit
             'payment_method' => 'cash',
             ...$overrides,
         ];
+    }
+
+    /**
+     * An order written straight to the database (no checkout), for board,
+     * history and report tests. Override any column, including created_at.
+     *
+     * @param  array<string, mixed>  $overrides
+     */
+    public function order(Branch $branch, array $overrides = []): Order
+    {
+        return Order::query()->create([
+            'code' => Order::newCode(), 'company_id' => $this->company->id, 'brand_id' => $this->brand->id,
+            'branch_id' => $branch->id, 'original_branch_id' => $branch->id,
+            'customer_id' => Customer::for($this->customer)->id, 'type' => 'delivery', 'status' => 'delivered',
+            'subtotal' => 5000, 'delivery_fee' => 0, 'total' => 5000, 'currency' => 'SAR',
+            'payment_method' => 'cash', 'payment_status' => 'pending',
+            'predicted_prep_min' => 12, 'quoted_eta_min' => 30,
+            'idempotency_key' => uniqid('kit', true), 'request_hash' => 'x',
+            ...$overrides,
+        ])->refresh();
+    }
+
+    /**
+     * A branch manager of $branch.
+     */
+    public function manager(Branch $branch): User
+    {
+        $user = User::factory()->staff(Role::BranchManager, $this->company->id)->create()->refresh();
+        $user->branches()->attach($branch, ['role' => Role::BranchManager->value]);
+
+        return $user;
     }
 
     public function setting(string $key, mixed $value): void

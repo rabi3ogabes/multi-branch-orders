@@ -69,3 +69,25 @@ it('validates hour maps', function () {
         ->and(OpeningHours::validate(['mon' => [['9am', '5pm']]]))->not->toBe([])
         ->and(OpeningHours::validate(['2026-12-25' => []], exceptions: true))->toBe([]);
 });
+
+it('finds the next business day’s opening for “closed today” and “until tomorrow”', function () {
+    $hours = new OpeningHours([
+        'mon' => [['09:00', '15:00'], ['18:00', '02:00']],
+        'tue' => [['09:00', '15:00']],
+        'wed' => [],
+        'thu' => [['12:00', '23:00']],
+    ], ['2026-12-15' => []], 'Asia/Riyadh');
+
+    // Monday lunch: Tuesday is a holiday and Wednesday has no hours, so Thursday noon.
+    expect($hours->nextDayOpening(riyadh('2026-12-14 12:00'))->format('Y-m-d H:i'))->toBe('2026-12-17 12:00')
+        // 01:00 Tuesday is still Monday's late shift: same answer.
+        ->and($hours->nextDayOpening(riyadh('2026-12-15 01:00'))->format('Y-m-d H:i'))->toBe('2026-12-17 12:00')
+        // Before Thursday's opening, "today" is Thursday: skip to next Monday.
+        ->and($hours->nextDayOpening(riyadh('2026-12-17 08:00'))->format('Y-m-d H:i'))->toBe('2026-12-21 09:00');
+});
+
+it('falls back to the next local midnight without hours', function () {
+    $hours = new OpeningHours([], [], 'Asia/Riyadh');
+
+    expect($hours->nextDayOpening(riyadh('2026-12-14 12:00'))->format('Y-m-d H:i'))->toBe('2026-12-15 00:00');
+});

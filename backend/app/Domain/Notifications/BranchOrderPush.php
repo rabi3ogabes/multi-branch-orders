@@ -1,0 +1,74 @@
+<?php
+
+namespace App\Domain\Notifications;
+
+use App\Domain\Identity\Enums\ClientApp;
+use App\Domain\Identity\Models\Device;
+use App\Domain\Notifications\Push\PushMessage;
+use App\Domain\Notifications\Push\PushSender;
+use App\Domain\Orders\Models\Order;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * The restaurant tablet's alarm when the app is in the background or the
+ * screen is off: a high-priority data push to every restaurant-app device of
+ * the branch's staff. Tokens FCM reports as gone are removed.
+ */
+final class BranchOrderPush
+{
+    public const NEW = 'order.new';
+
+    public const ESCALATED = 'order.escalated';
+
+    public const CANCELLED = 'order.cancelled';
+
+    public function __construct(private readonly PushSender $sender) {}
+
+    public function send(Order $order, int $branchId, string $type, int $level = 0): void
+    {
+        $staffIds = DB::table('branch_user')->where('branch_id', $branchId)->pluck('user_id');
+        if ($staffIds->isEmpty()) {
+            return;
+        }
+
+        $devices = Device::query()
+            ->whereIn('user_id', $staffIds)
+            ->where('app', ClientApp::Restaurant->value)
+            ->get(['id', 'fcm_token', 'locale']);
+        if ($devices->isEmpty()) {
+            return;
+        }
+
+        $itemCount = $order->items()->count();
+
+        // One message per language, so each tablet reads its own.
+        foreach ($devices->groupBy(fn (Device $d) => in_array($d->locale, ['ar', 'en'], true) ? $d->locale : 'ar') as $locale => $group) {
+            $message = $this->message($order, $branchId, $type, $level, $itemCount, (string) $locale);
+            $tokens = array_values($group->pluck('fcm_token')->map(fn (mixed $t): string => (string) $t)->all());
+
+            $gone = $this->sender->send($message, $tokens);
+            if ($gone !== []) {
+                Device::query()->whereIn('fcm_token', $gone)->delete();
+            }
+        }
+    }
+
+    public function message(Order $order, int $branchId, string $type, int $level, int $itemCount, string $locale): PushMessage
+    {
+        $titleKey = match ($type) {
+            self::ESCALATED => 'restaurant.push.escalated_title',
+            self::CANCELLED => 'restaurant.push.cancelled_title',
+            default => 'restaurant.push.new_title',
+        };
+        $total = $order->currency.' '.number_format($order->total / 100, 2, '.', '');
+
+        return new PushMessage([
+            'type' => $type,
+            'order_code' => $order->code,
+            'branch_id' => (string) $branchId,
+            'level' => (string) $level,
+            'title' => __($titleKey, ['code' => $order->code], $locale),
+            'body' => trans_choice('restaurant.push.body', $itemCount, ['count' => $itemCount, 'total' => $total], $locale),
+        ]);
+    }
+}

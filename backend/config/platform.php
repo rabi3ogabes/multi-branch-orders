@@ -40,6 +40,16 @@ return [
         'card_driver' => env('PAYMENT_CARD_DRIVER', 'sandbox'),
     ],
 
+    'push' => [
+        // log (dev/test: writes each message to the log) | fcm (Firebase HTTP v1).
+        'driver' => env('PUSH_DRIVER', 'log'),
+        'fcm' => [
+            'project_id' => env('FCM_PROJECT_ID'),
+            // Path to the Firebase service-account JSON (never commit it).
+            'credentials' => env('FCM_CREDENTIALS'),
+        ],
+    ],
+
     'defaults' => [
 
         'order' => [

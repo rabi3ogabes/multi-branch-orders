@@ -5,6 +5,7 @@ namespace App\Policies;
 use App\Domain\Branches\Models\Branch;
 use App\Models\User;
 use App\Policies\Concerns\AuthorizesTenant;
+use Illuminate\Auth\Access\Response;
 
 class BranchPolicy
 {
@@ -42,5 +43,13 @@ class BranchPolicy
     public function operate(User $user, Branch $branch): bool
     {
         return $this->worksAtBranch($user, $branch->id, $branch->brand_id);
+    }
+
+    /** Close for the rest of the day: branch managers and above only. */
+    public function closeToday(User $user, Branch $branch): Response
+    {
+        return $this->managesBranch($user, $branch->id, $branch->brand_id)
+            ? Response::allow()
+            : Response::deny(__('restaurant.errors.close_today_managers'));
     }
 }

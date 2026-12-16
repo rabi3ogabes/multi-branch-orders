@@ -6,6 +6,7 @@ use App\Domain\Branches\Enums\BranchStatus;
 use App\Domain\Branches\Support\GeoJsonPolygon;
 use App\Domain\Branches\Support\OpeningHours;
 use App\Domain\Menu\Models\BranchProduct;
+use App\Domain\Orders\Models\Order;
 use App\Domain\Shared\Concerns\HasLocalizedFields;
 use App\Domain\Shared\Settings\SettingScope;
 use App\Domain\Tenancy\BelongsToTenant;
@@ -142,6 +143,12 @@ class Branch extends Model implements TenantOwned
         return $this->hasMany(BranchProduct::class);
     }
 
+    /** @return HasMany<Order, $this> */
+    public function orders(): HasMany
+    {
+        return $this->hasMany(Order::class);
+    }
+
     /** @return BelongsToMany<User, $this> */
     public function staff(): BelongsToMany
     {
@@ -163,14 +170,16 @@ class Branch extends Model implements TenantOwned
     }
 
     /**
-     * Status as it is right now: a pause whose end time has passed counts as
-     * open again, so "pause 30 min" needs no job to undo it.
+     * Status as it is right now: a pause (or a close-for-today) whose end time
+     * has passed counts as open again, so "pause 30 min" needs no job to undo
+     * it. Closed without an end stays closed until someone reopens it.
      */
     public function effectiveStatus(?CarbonInterface $moment = null): BranchStatus
     {
         $moment ??= CarbonImmutable::now();
 
-        if ($this->status === BranchStatus::Paused
+        // A pause, or a "closed for today", whose end has passed is open again.
+        if (in_array($this->status, [BranchStatus::Paused, BranchStatus::Closed], true)
             && $this->paused_until !== null
             && $this->paused_until->lessThanOrEqualTo($moment)) {
             return BranchStatus::Open;

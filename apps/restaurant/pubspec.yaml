@@ -8,15 +8,35 @@ environment:
   sdk: ^3.9.0
   flutter: ">=3.35.0"
 
+# Every dependency the Phase 3 app needs is declared here once, so feature
+# work never has to touch this file.
 dependencies:
   flutter:
     sdk: flutter
+  audioplayers: ^6.8.0
+  connectivity_plus: ^7.0.0
   core:
     path: ../../packages/core
+  dio: ^5.8.0
   easy_localization: ^3.0.8
+  # Same majors as core: background push registration in main.dart.
+  firebase_core: ^4.0.0
+  firebase_messaging: ^16.0.0
+  flutter_local_notifications: ^23.0.0
   flutter_riverpod: ^3.0.0
+  go_router: ^18.0.0
+  intl: ^0.20.2
+  # Bluetooth "nearby devices" permission for printers.
+  permission_handler: ^13.0.0
+  # ESC/POS bytes are built in pure Dart (printing/); LAN printers use dart:io Socket on 9100.
+  print_bluetooth_thermal: ^1.2.5
+  # Offline queue and settings persist as JSON here (Drift needs codegen, which CI doesn't run).
+  shared_preferences: ^2.5.3
   ui_kit:
     path: ../../packages/ui_kit
+  # Kept below 1.6: newer releases need win32 6, while core's
+  # flutter_secure_storage 9 still pins win32 5.
+  wakelock_plus: ">=1.3.0 <1.6.0"
 
 dev_dependencies:
   flutter_test:
@@ -25,3 +45,5 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/sounds/

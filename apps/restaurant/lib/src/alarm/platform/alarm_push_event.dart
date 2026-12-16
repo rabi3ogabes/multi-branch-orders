@@ -1,0 +1,76 @@
+import 'package:flutter/foundation.dart';
+
+/// What a restaurant push asks the device to do (contract §3).
+enum AlarmPushType {
+  /// `order.new`: an order waits for acceptance. Ring.
+  newOrder('order.new'),
+
+  /// `order.escalated`: still not accepted (level 1/2). Ring again.
+  escalated('order.escalated'),
+
+  /// `order.cancelled`: stop ringing for this order.
+  cancelled('order.cancelled');
+
+  const AlarmPushType(this.wire);
+
+  final String wire;
+
+  bool get rings => this != AlarmPushType.cancelled;
+
+  static AlarmPushType? parse(Object? value) {
+    for (final t in AlarmPushType.values) {
+      if (t.wire == value) return t;
+    }
+    return null;
+  }
+}
+
+/// A parsed FCM data message. Pure Dart, so it is unit tested.
+@immutable
+class AlarmPushEvent {
+  const AlarmPushEvent({
+    required this.type,
+    required this.orderCode,
+    this.branchId,
+    this.level = 0,
+    this.title = '',
+    this.body = '',
+  });
+
+  final AlarmPushType type;
+  final String orderCode;
+  final int? branchId;
+
+  /// Escalation level: 0 on arrival, then 1 and 2.
+  final int level;
+  final String title;
+  final String body;
+
+  /// Parses `RemoteMessage.data`. FCM data values are strings; anything else
+  /// is stringified. Returns null for pushes that are not order alarms.
+  static AlarmPushEvent? tryParse(Map<String, Object?> data) {
+    final type = AlarmPushType.parse(data['type']);
+    final code = data['order_code']?.toString().trim() ?? '';
+    if (type == null || code.isEmpty) return null;
+    return AlarmPushEvent(
+      type: type,
+      orderCode: code,
+      branchId: int.tryParse(data['branch_id']?.toString() ?? ''),
+      level: int.tryParse(data['level']?.toString() ?? '') ?? 0,
+      title: data['title']?.toString() ?? '',
+      body: data['body']?.toString() ?? '',
+    );
+  }
+}
+
+/// A stable notification id for an order code (same in every isolate and
+/// every app run, unlike `String.hashCode`). FNV-1a, 31 bits.
+int alarmNotificationId(String orderCode) {
+  var hash = 0x811C9DC5;
+  for (final unit in orderCode.codeUnits) {
+    hash ^= unit;
+    hash = (hash * 0x01000193) & 0xFFFFFFFF;
+  }
+  // Keep clear of the ids reserved for the keep-alive service (< 1000).
+  return 1000 + (hash & 0x3FFFFFFF);
+}
