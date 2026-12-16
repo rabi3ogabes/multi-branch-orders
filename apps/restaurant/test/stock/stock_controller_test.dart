@@ -46,7 +46,9 @@ void main() {
 
   tearDown(() async {
     for (final reply in gateway.replies) {
-      if (!reply.isCompleted) reply.complete(const ActionFailed<StockToggleResult>(CancelledFailure()));
+      if (!reply.isCompleted) {
+        reply.complete(const ActionFailed<StockToggleResult>(CancelledFailure()));
+      }
     }
     await events.close();
   });
