@@ -1,0 +1,53 @@
+<?php
+
+namespace App\Http\Requests\Api\V1;
+
+use App\Domain\Orders\Enums\PaymentMethod;
+use Illuminate\Validation\Rule;
+
+/**
+ * Place an order. Send an `Idempotency-Key` header (a UUID per checkout
+ * attempt): retrying a timed-out request with the same key returns the
+ * same order instead of placing it twice.
+ */
+class CheckoutRequest extends QuoteRequest
+{
+    public function authorize(): bool
+    {
+        return (bool) $this->user()?->tokenCan('app:customer');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function rules(): array
+    {
+        return [
+            ...parent::rules(),
+            'payment_method' => ['required', Rule::enum(PaymentMethod::class)],
+            'notes' => ['sometimes', 'nullable', 'string', 'max:500'],
+            // A pin without a saved address: what the driver needs to find the door.
+            'address' => ['sometimes', 'array', 'exclude_with:address_id'],
+            'address.label' => ['sometimes', 'string', 'max:40'],
+            'address.street' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'address.building' => ['sometimes', 'nullable', 'string', 'max:60'],
+            'address.floor' => ['sometimes', 'nullable', 'string', 'max:20'],
+            'address.apartment' => ['sometimes', 'nullable', 'string', 'max:20'],
+            'address.directions' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'idempotency_key' => ['required', 'string', 'min:8', 'max:80'],
+        ];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $this->merge(['idempotency_key' => $this->header('Idempotency-Key')]);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return ['idempotency_key.required' => 'Send an Idempotency-Key header (a new UUID for each checkout).'];
+    }
+}

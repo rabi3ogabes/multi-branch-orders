@@ -33,7 +33,10 @@ cp .env.example .env && php artisan key:generate
 php artisan migrate --seed
 php artisan serve                     # http://localhost:8000
 php artisan reverb:start              # websockets on :8080 (second terminal)
+php artisan schedule:work             # automations, e.g. unaccepted-order escalation (third terminal)
 ```
+
+In production, one cron line runs the scheduler: `* * * * * php artisan schedule:run`.
 
 Check it: `curl http://localhost:8000/api/v1/health` should return `{"status":"ok",...}`.
 
@@ -47,6 +50,23 @@ For local sign-in without reading logs, set `OTP_FIXED_CODE=123456` in `backend/
   menu builder, users and roles, automation settings). Each role only sees its own brands
   and branches.
 - **API reference**: [`docs/openapi.yaml`](docs/openapi.yaml). Open it in any OpenAPI viewer.
+
+### Try an order end to end
+
+With the demo data seeded, sign in as the demo customer (see the seeder README) and:
+
+1. `POST /api/v1/orders/quote` with a brand, a pin inside a zone and a cart. The answer names
+   the branch, the price and the ETA, or a clear reason (`outside_zone`, `closed`, `items`...).
+2. `POST /api/v1/orders` with the same body plus `payment_method` and an `Idempotency-Key`
+   header. The order is `pending_acceptance` (or `accepted` at an auto-accept branch).
+3. Sign in as that branch's staff: `GET /api/v1/branches/{id}/orders`, then
+   `POST /api/v1/orders/{code}/status` with `accepted`, `preparing`, `ready`.
+4. `GET /api/v1/orders/{code}` as the customer shows the timeline. With `schedule:work`
+   running, an order nobody accepts re-alarms at 60 s, alerts the manager at 120 s and moves
+   to a sister branch at 180 s (all configurable per brand in **Automation settings**).
+
+Card payments use a sandbox gateway that approves every card (`PAYMENT_CARD_DRIVER=sandbox`,
+refused in production). Set it empty to offer cash only until a local gateway is wired in.
 
 > **PostGIS:** the first migration runs `CREATE EXTENSION postgis`, which needs a
 > superuser (true for the Docker image). On a managed server, have the DBA enable the
@@ -104,6 +124,11 @@ backend/app/Domain/Tenancy      TenantContext + TenantScope: who sees which bran
 backend/app/Domain/Identity     roles, phone OTP (OtpService, OtpSender drivers), push devices
 backend/app/Domain/Branches     companies, brands, branches, OpeningHours, ZoneService (PostGIS / PHP)
 backend/app/Domain/Menu         categories, products, options, branch overrides, MenuBuilder (cached)
+backend/app/Domain/Orders       Checkout (quote + place), RoutingService, CartPricer, DeliveryFee,
+                                OrderStateMachine, AcceptanceMonitor, OverloadGuard, PrepTimePredictor,
+                                Payments (cash, sandbox card), broadcast events
+backend/app/Domain/Customers    customer profiles and saved addresses
+backend/app/Domain/Marketing    coupons (campaign codes, personal apology vouchers)
 backend/app/Filament            admin panel resources and the Automation settings page
 backend/config/platform.php     platform defaults for every cascading setting
 docs/openapi.yaml               API v1 reference
@@ -116,7 +141,9 @@ packages/ui_kit                 tokens, brand theming, AppButton, SwipeToConfirm
 
 ## 5. Conventions
 
-- Every order status change goes through one state machine that records `order_events` (Phase 2).
+- Every order status change goes through `OrderStateMachine`, which checks the lifecycle, records
+  `order_events` and fires `OrderStatusChanged`. Listeners (load re-check now; push, WhatsApp,
+  dispatch and analytics in later phases) react to events, never to controllers.
 - Money is stored as **integer minor units**. Times are stored in **UTC** and shown in the branch's timezone.
 - Every query is tenant-scoped (company → brand → branch).
 - Arabic is first-class: full RTL, with shared translations in `packages/core/assets/translations`.

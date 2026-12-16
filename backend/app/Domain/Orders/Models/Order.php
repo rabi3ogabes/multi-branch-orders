@@ -1,0 +1,189 @@
+<?php
+
+namespace App\Domain\Orders\Models;
+
+use App\Domain\Branches\Models\Branch;
+use App\Domain\Branches\Models\Brand;
+use App\Domain\Customers\Models\Address;
+use App\Domain\Customers\Models\Customer;
+use App\Domain\Marketing\Models\Coupon;
+use App\Domain\Orders\Enums\OrderChannel;
+use App\Domain\Orders\Enums\OrderStatus;
+use App\Domain\Orders\Enums\OrderType;
+use App\Domain\Orders\Enums\PaymentMethod;
+use App\Domain\Orders\Enums\PaymentStatus;
+use App\Domain\Tenancy\BelongsToTenant;
+use App\Domain\Tenancy\TenantOwned;
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
+
+/**
+ * Status, timestamps and escalation fields are written only by
+ * OrderStateMachine and the acceptance monitor; never set them directly.
+ *
+ * @property int $id
+ * @property string $code
+ * @property int $company_id
+ * @property int $brand_id
+ * @property int $branch_id
+ * @property int $original_branch_id
+ * @property int $customer_id
+ * @property int|null $driver_id
+ * @property int|null $address_id
+ * @property OrderChannel $channel
+ * @property OrderType $type
+ * @property OrderStatus $status
+ * @property int $subtotal
+ * @property int $delivery_fee
+ * @property int $discount
+ * @property int $total
+ * @property string $currency
+ * @property int|null $coupon_id
+ * @property PaymentMethod $payment_method
+ * @property PaymentStatus $payment_status
+ * @property string|null $payment_reference
+ * @property float|null $delivery_lat
+ * @property float|null $delivery_lng
+ * @property array<string, string|null>|null $delivery_address
+ * @property float|null $distance_km
+ * @property string|null $delivery_otp
+ * @property int $predicted_prep_min
+ * @property int|null $actual_prep_min
+ * @property int $quoted_eta_min
+ * @property CarbonImmutable|null $pending_since
+ * @property CarbonImmutable|null $accepted_at
+ * @property CarbonImmutable|null $ready_at predicted
+ * @property CarbonImmutable|null $ready_actual_at
+ * @property CarbonImmutable|null $promised_at
+ * @property CarbonImmutable|null $delivered_at
+ * @property CarbonImmutable|null $cancelled_at
+ * @property int $escalation_level
+ * @property int $reroute_count
+ * @property string|null $notes
+ * @property string|null $cancel_reason
+ * @property string $idempotency_key
+ * @property string $request_hash
+ * @property CarbonImmutable $created_at
+ * @property CarbonImmutable $updated_at
+ * @property-read Branch $branch
+ * @property-read Brand $brand
+ * @property-read Customer $customer
+ * @property-read User|null $driver
+ * @property-read Collection<int, OrderItem> $items
+ * @property-read Collection<int, OrderEvent> $events
+ */
+class Order extends Model implements TenantOwned
+{
+    use BelongsToTenant;
+
+    protected $guarded = ['id'];
+
+    public static function tenantKey(): array
+    {
+        return ['branch_id', 'branch'];
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'channel' => OrderChannel::class,
+            'type' => OrderType::class,
+            'status' => OrderStatus::class,
+            'payment_method' => PaymentMethod::class,
+            'payment_status' => PaymentStatus::class,
+            'subtotal' => 'integer',
+            'delivery_fee' => 'integer',
+            'discount' => 'integer',
+            'total' => 'integer',
+            'delivery_lat' => 'float',
+            'delivery_lng' => 'float',
+            'delivery_address' => 'array',
+            'distance_km' => 'float',
+            'predicted_prep_min' => 'integer',
+            'actual_prep_min' => 'integer',
+            'quoted_eta_min' => 'integer',
+            'pending_since' => 'immutable_datetime',
+            'accepted_at' => 'immutable_datetime',
+            'ready_at' => 'immutable_datetime',
+            'ready_actual_at' => 'immutable_datetime',
+            'promised_at' => 'immutable_datetime',
+            'delivered_at' => 'immutable_datetime',
+            'cancelled_at' => 'immutable_datetime',
+            'created_at' => 'immutable_datetime',
+            'updated_at' => 'immutable_datetime',
+            'escalation_level' => 'integer',
+            'reroute_count' => 'integer',
+        ];
+    }
+
+    /**
+     * Short, unambiguous code for the receipt, the kitchen ticket and
+     * WhatsApp ("Order K7Q4MZ"). No 0/O/1/I.
+     */
+    public static function newCode(): string
+    {
+        do {
+            $code = Str::of(Str::random(32))->upper()->replaceMatches('/[^A-HJ-NP-Z2-9]/', '')->substr(0, 6)->value();
+        } while (strlen($code) < 6 || self::withoutGlobalScopes()->where('code', $code)->exists());
+
+        return $code;
+    }
+
+    public function isDelivery(): bool
+    {
+        return $this->type === OrderType::Delivery;
+    }
+
+    /** @return BelongsTo<Branch, $this> */
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class);
+    }
+
+    /** @return BelongsTo<Brand, $this> */
+    public function brand(): BelongsTo
+    {
+        return $this->belongsTo(Brand::class);
+    }
+
+    /** @return BelongsTo<Customer, $this> */
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function driver(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'driver_id');
+    }
+
+    /** @return BelongsTo<Address, $this> */
+    public function address(): BelongsTo
+    {
+        return $this->belongsTo(Address::class)->withTrashed();
+    }
+
+    /** @return BelongsTo<Coupon, $this> */
+    public function coupon(): BelongsTo
+    {
+        return $this->belongsTo(Coupon::class);
+    }
+
+    /** @return HasMany<OrderItem, $this> */
+    public function items(): HasMany
+    {
+        return $this->hasMany(OrderItem::class);
+    }
+
+    /** @return HasMany<OrderEvent, $this> */
+    public function events(): HasMany
+    {
+        return $this->hasMany(OrderEvent::class)->orderBy('id');
+    }
+}

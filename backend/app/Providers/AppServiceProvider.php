@@ -8,14 +8,19 @@ use App\Domain\Identity\Otp\LogOtpSender;
 use App\Domain\Identity\Otp\OtpSender;
 use App\Domain\Menu\Models\Category;
 use App\Domain\Menu\Models\Product;
+use App\Domain\Orders\Events\OrderStatusChanged;
+use App\Domain\Orders\Listeners\ReevaluateBranchLoad;
+use App\Domain\Orders\Models\Order;
 use App\Domain\Shared\Settings\SettingsService;
 use App\Domain\Tenancy\TenantContext;
 use App\Policies\BranchPolicy;
 use App\Policies\BrandPolicy;
 use App\Policies\MenuPolicy;
+use App\Policies\OrderPolicy;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -48,6 +53,9 @@ class AppServiceProvider extends ServiceProvider
 
         // OTP: a code request per phone per minute, a few per hour, and a cap
         // per IP so one device can't spray many numbers.
+        // Quotes are recalculated on every cart change: generous, per user or IP.
+        RateLimiter::for('quote', fn (Request $request) => Limit::perMinute(60)->by($request->user('sanctum')?->getAuthIdentifier() ?: $request->ip()));
+
         RateLimiter::for('otp', function (Request $request) {
             $phone = (string) $request->input('phone', '');
 
@@ -63,5 +71,9 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Branch::class, BranchPolicy::class);
         Gate::policy(Category::class, MenuPolicy::class);
         Gate::policy(Product::class, MenuPolicy::class);
+        Gate::policy(Order::class, OrderPolicy::class);
+
+        // Order events drive the automations (see Domain\Orders\Events).
+        Event::listen(OrderStatusChanged::class, ReevaluateBranchLoad::class);
     }
 }

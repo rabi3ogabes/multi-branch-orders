@@ -7,6 +7,7 @@ use App\Domain\Branches\Support\GeoJsonPolygon;
 use App\Domain\Branches\Support\OpeningHours;
 use App\Domain\Menu\Models\BranchProduct;
 use App\Domain\Shared\Concerns\HasLocalizedFields;
+use App\Domain\Shared\Settings\SettingScope;
 use App\Domain\Tenancy\BelongsToTenant;
 use App\Domain\Tenancy\TenantContext;
 use App\Domain\Tenancy\TenantOwned;
@@ -47,6 +48,7 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
  * @property int $busy_extra_minutes
  * @property bool $auto_accept
  * @property int $max_parallel_orders
+ * @property bool $auto_throttled set when the system (not a manager) made it busy or paused
  * @property string|null $google_review_url
  * @property bool $is_active
  * @property-read Brand $brand
@@ -65,7 +67,7 @@ class Branch extends Model implements TenantOwned
     protected $fillable = [
         'company_id', 'brand_id', 'slug', 'name_en', 'name_ar', 'phone', 'address_en', 'address_ar',
         'lat', 'lng', 'delivery_zone', 'timezone', 'opening_hours', 'status', 'paused_until',
-        'busy_extra_minutes', 'auto_accept', 'max_parallel_orders', 'google_review_url', 'is_active',
+        'busy_extra_minutes', 'auto_accept', 'max_parallel_orders', 'auto_throttled', 'google_review_url', 'is_active',
     ];
 
     public static function tenantKey(): array
@@ -89,6 +91,7 @@ class Branch extends Model implements TenantOwned
             'busy_extra_minutes' => 'integer',
             'auto_accept' => 'boolean',
             'max_parallel_orders' => 'integer',
+            'auto_throttled' => 'boolean',
             'is_active' => 'boolean',
         ];
     }
@@ -187,6 +190,12 @@ class Branch extends Model implements TenantOwned
         return $this->is_active
             && $this->effectiveStatus($moment)->acceptsOrders()
             && $this->hours()->isOpenAt($moment);
+    }
+
+    /** Where this branch's cascading settings are read from. */
+    public function settingScope(): SettingScope
+    {
+        return new SettingScope($this->company_id, $this->brand_id, $this->id);
     }
 
     public function coversPoint(float $lat, float $lng): bool

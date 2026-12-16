@@ -1,14 +1,36 @@
 <?php
 
+use App\Domain\Branches\Models\Branch;
+use App\Domain\Identity\Enums\UserType;
+use App\Domain\Orders\Models\Order;
 use App\Models\User;
 use Illuminate\Support\Facades\Broadcast;
 
 /*
 | Private channel authorisation. Apps authenticate at /api/broadcasting/auth
 | with their Sanctum token (see bootstrap/app.php).
-| Phase 2 adds branch.{id}, order.{id} and driver.{id}.
+|
+| branch.{id}  the branch's live order board (staff of that branch, managers, HQ)
+| order.{id}   one order's live status (its customer, branch staff, its driver)
+| driver.{id}  a driver's offers and trips (that driver only)
 */
 
 Broadcast::channel('App.Models.User.{id}', function (User $user, int $id): bool {
     return $user->id === $id;
+});
+
+Broadcast::channel('branch.{branchId}', function (User $user, int $branchId): bool {
+    $branch = Branch::withoutGlobalScopes()->find($branchId);
+
+    return $branch !== null && $user->can('operate', $branch);
+});
+
+Broadcast::channel('order.{orderId}', function (User $user, int $orderId): bool {
+    $order = Order::withoutGlobalScopes()->find($orderId);
+
+    return $order !== null && $user->can('view', $order);
+});
+
+Broadcast::channel('driver.{driverId}', function (User $user, int $driverId): bool {
+    return $user->id === $driverId && $user->type === UserType::Driver;
 });

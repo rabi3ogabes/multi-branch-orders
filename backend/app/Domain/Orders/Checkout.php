@@ -1,0 +1,281 @@
+<?php
+
+namespace App\Domain\Orders;
+
+use App\Domain\Branches\Models\Branch;
+use App\Domain\Customers\Models\Address;
+use App\Domain\Customers\Models\Customer;
+use App\Domain\Marketing\Coupons;
+use App\Domain\Marketing\Models\Coupon;
+use App\Domain\Orders\Enums\ActorType;
+use App\Domain\Orders\Enums\OrderChannel;
+use App\Domain\Orders\Enums\OrderStatus;
+use App\Domain\Orders\Enums\OrderType;
+use App\Domain\Orders\Enums\PaymentMethod;
+use App\Domain\Orders\Enums\PaymentStatus;
+use App\Domain\Orders\Models\Order;
+use App\Domain\Orders\Models\OrderEvent;
+use App\Domain\Orders\Payments\Payments;
+use App\Domain\Orders\Pricing\CartPricer;
+use App\Domain\Orders\Pricing\PricedLine;
+use App\Domain\Orders\Routing\Quote;
+use App\Domain\Orders\Routing\RouteUnavailable;
+use App\Domain\Orders\Routing\RoutingService;
+use App\Domain\Orders\Support\Actor;
+use App\Domain\Orders\Support\OverloadGuard;
+use App\Domain\Shared\Settings\SettingsService;
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+
+/**
+ * Quote and place orders.
+ *
+ * quote(): routing + prices + ETA, no side effects (the cart screen calls it
+ * on every change).
+ * place(): the same quote, then in one transaction the order, its items and
+ * option snapshots, the coupon use and the card hold. The order then goes
+ * straight to the kitchen (auto-accept) or starts ringing the branch.
+ *
+ * Retrying with the same Idempotency-Key returns the first order instead of
+ * creating a second one.
+ */
+final class Checkout
+{
+    public function __construct(
+        private readonly CartPricer $pricer,
+        private readonly RoutingService $routing,
+        private readonly Coupons $coupons,
+        private readonly Payments $payments,
+        private readonly OrderStateMachine $machine,
+        private readonly OverloadGuard $overload,
+        private readonly SettingsService $settings,
+    ) {}
+
+    /**
+     * @param  array<string, mixed>  $input  validated QuoteRequest / CheckoutRequest data
+     * @return array{quote: Quote, discount: int, coupon: Coupon|null, lat: float|null, lng: float|null, address: Address|null}
+     *
+     * @throws RouteUnavailable|ValidationException
+     */
+    public function quote(array $input, ?User $user): array
+    {
+        $customer = $user === null ? null : Customer::for($user);
+        $type = OrderType::from((string) $input['type']);
+        $brandId = (int) $input['brand_id'];
+        $lines = $this->pricer->resolve($brandId, $input['items']);
+
+        $address = null;
+        $lat = $lng = null;
+
+        if ($type === OrderType::Delivery) {
+            if (isset($input['address_id'])) {
+                if ($customer === null) {
+                    throw ValidationException::withMessages(['address_id' => __('validation.exists', ['attribute' => 'address'])]);
+                }
+                $address = Address::query()->where('customer_id', $customer->id)->find((int) $input['address_id']);
+                if ($address === null) {
+                    throw ValidationException::withMessages(['address_id' => __('validation.exists', ['attribute' => 'address'])]);
+                }
+                [$lat, $lng] = [$address->lat, $address->lng];
+            } else {
+                [$lat, $lng] = [(float) $input['lat'], (float) $input['lng']];
+            }
+
+            $quote = $this->routing->forDelivery($brandId, $lat, $lng, $lines, $customer);
+        } else {
+            $branch = Branch::withoutGlobalScopes()->where('brand_id', $brandId)->find((int) $input['branch_id']);
+            if ($branch === null) {
+                throw ValidationException::withMessages(['branch_id' => __('validation.exists', ['attribute' => 'branch'])]);
+            }
+            $quote = $this->routing->forPickup($branch, $lines);
+        }
+
+        $coupon = null;
+        $discount = 0;
+        if (! empty($input['coupon_code'])) {
+            $coupon = $this->coupons->check((string) $input['coupon_code'], $quote->branch->company_id, $brandId, $customer, $quote->subtotal());
+            $discount = $coupon->discountFor($quote->subtotal());
+        }
+
+        return ['quote' => $quote, 'discount' => $discount, 'coupon' => $coupon, 'lat' => $lat, 'lng' => $lng, 'address' => $address];
+    }
+
+    /**
+     * @param  array<string, mixed>  $input  validated CheckoutRequest data
+     * @return array{order: Order, replayed: bool}
+     *
+     * @throws RouteUnavailable|ValidationException|ConflictHttpException
+     */
+    public function place(array $input, User $user, string $idempotencyKey, OrderChannel $channel = OrderChannel::App): array
+    {
+        $customer = Customer::for($user);
+        $hash = hash('sha256', (string) json_encode(self::canonical($input)));
+
+        if ($existing = $this->replay($customer, $idempotencyKey, $hash)) {
+            return ['order' => $existing, 'replayed' => true];
+        }
+
+        $method = PaymentMethod::from((string) $input['payment_method']);
+        if (! $this->payments->supports($method)) {
+            throw ValidationException::withMessages(['payment_method' => __('orders.payment.card_unavailable')]);
+        }
+
+        ['quote' => $quote, 'discount' => $discount, 'coupon' => $coupon, 'lat' => $lat, 'lng' => $lng, 'address' => $address] = $this->quote($input, $user);
+        $branch = $quote->branch;
+        $now = CarbonImmutable::now();
+
+        try {
+            $order = DB::transaction(function () use ($input, $customer, $idempotencyKey, $hash, $channel, $method, $quote, $discount, $coupon, $lat, $lng, $address, $branch, $now) {
+                $order = Order::query()->create([
+                    'code' => Order::newCode(),
+                    'company_id' => $branch->company_id,
+                    'brand_id' => $branch->brand_id,
+                    'branch_id' => $branch->id,
+                    'original_branch_id' => $branch->id,
+                    'customer_id' => $customer->id,
+                    'address_id' => $address?->id,
+                    'channel' => $channel,
+                    'type' => $quote->type,
+                    'status' => OrderStatus::Placed,
+                    'subtotal' => $quote->subtotal(),
+                    'delivery_fee' => $quote->deliveryFee,
+                    'discount' => $discount,
+                    'total' => $quote->subtotal() + $quote->deliveryFee - $discount,
+                    'currency' => (string) config('platform.currency'),
+                    'coupon_id' => $coupon?->id,
+                    'payment_method' => $method,
+                    'payment_status' => PaymentStatus::Pending,
+                    'delivery_lat' => $lat,
+                    'delivery_lng' => $lng,
+                    'delivery_address' => $address?->snapshot() ?? (isset($input['address']) ? (array) $input['address'] : null),
+                    'distance_km' => $quote->distanceKm,
+                    'delivery_otp' => $quote->type === OrderType::Delivery ? str_pad((string) random_int(0, 9999), 4, '0', STR_PAD_LEFT) : null,
+                    'predicted_prep_min' => $quote->prepMinutes,
+                    'quoted_eta_min' => $quote->etaMinutes,
+                    'promised_at' => $now->addMinutes($quote->etaMinutes),
+                    'notes' => $input['notes'] ?? null,
+                    'idempotency_key' => $idempotencyKey,
+                    'request_hash' => $hash,
+                ]);
+
+                $this->storeItems($order, $quote);
+
+                OrderEvent::query()->create([
+                    'order_id' => $order->id,
+                    'type' => 'status',
+                    'from_status' => null,
+                    'to_status' => OrderStatus::Placed->value,
+                    'actor_type' => ActorType::Customer,
+                    'actor_id' => $customer->user_id,
+                    'meta' => ['branch_id' => $branch->id, 'score' => $quote->score, 'eta_min' => $quote->etaMinutes],
+                    'created_at' => $now,
+                ]);
+
+                if ($coupon !== null) {
+                    $this->coupons->redeem($coupon, $order);
+                }
+
+                $this->payments->authorize($order);
+                $order->save();
+
+                $customer->forceFill([
+                    'orders_count' => $customer->orders_count + 1,
+                    'last_order_at' => $now,
+                ])->save();
+
+                $this->hand($order, $branch);
+
+                return $order;
+            });
+        } catch (UniqueConstraintViolationException $e) {
+            // Two identical requests raced; the other one won.
+            if ($existing = $this->replay($customer, $idempotencyKey, $hash)) {
+                return ['order' => $existing, 'replayed' => true];
+            }
+            throw $e;
+        }
+
+        $this->overload->evaluate($branch->refresh());
+
+        return ['order' => $order->refresh(), 'replayed' => false];
+    }
+
+    /**
+     * Auto-accept straight into the kitchen, or ring the branch.
+     */
+    private function hand(Order $order, Branch $branch): void
+    {
+        $autoAccept = $branch->auto_accept
+            || (bool) $this->settings->get('order.auto_accept', $branch->settingScope(), false);
+
+        $this->machine->transition(
+            $order,
+            $autoAccept ? OrderStatus::Accepted : OrderStatus::PendingAcceptance,
+            Actor::system(),
+            $autoAccept ? ['auto' => true] : [],
+        );
+    }
+
+    private function storeItems(Order $order, Quote $quote): void
+    {
+        foreach ($quote->cart->lines as $priced) {
+            /** @var PricedLine $priced */
+            $product = $priced->line->product;
+            $item = $order->items()->create([
+                'product_id' => $product->id,
+                'name_en' => $product->name_en,
+                'name_ar' => $product->name_ar,
+                'unit_price' => $priced->unitPrice,
+                'options_total' => $priced->optionsTotal,
+                'quantity' => $priced->line->quantity,
+                'line_total' => $priced->lineTotal(),
+                'prep_minutes' => $product->prep_minutes,
+                'notes' => $priced->line->notes,
+            ]);
+
+            foreach ($priced->line->options as $option) {
+                $item->options()->create([
+                    'option_id' => $option->id,
+                    'group_name_en' => $option->group->name_en,
+                    'group_name_ar' => $option->group->name_ar,
+                    'name_en' => $option->name_en,
+                    'name_ar' => $option->name_ar,
+                    'price_delta' => $option->price_delta,
+                ]);
+            }
+        }
+    }
+
+    private function replay(Customer $customer, string $key, string $hash): ?Order
+    {
+        $existing = Order::withoutGlobalScopes()
+            ->where('customer_id', $customer->id)
+            ->where('idempotency_key', $key)
+            ->first();
+
+        if ($existing !== null && ! hash_equals($existing->request_hash, $hash)) {
+            throw new ConflictHttpException(__('orders.errors.idempotency_mismatch'));
+        }
+
+        return $existing;
+    }
+
+    /**
+     * Same order, same hash, whatever the key order in the JSON.
+     *
+     * @param  array<mixed>  $value
+     * @return array<mixed>
+     */
+    private static function canonical(array $value): array
+    {
+        if (! array_is_list($value)) {
+            ksort($value);
+        }
+
+        return array_map(fn ($v) => is_array($v) ? self::canonical($v) : $v, $value);
+    }
+}

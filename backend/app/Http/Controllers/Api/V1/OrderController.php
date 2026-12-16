@@ -1,0 +1,89 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Domain\Customers\Models\Customer;
+use App\Domain\Orders\Checkout;
+use App\Domain\Orders\Enums\OrderStatus;
+use App\Domain\Orders\Models\Order;
+use App\Domain\Orders\OrderStateMachine;
+use App\Domain\Orders\Support\Actor;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\CheckoutRequest;
+use App\Http\Resources\V1\OrderResource;
+use App\Models\User;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+
+/**
+ * The customer's orders: place, follow, cancel.
+ */
+class OrderController extends Controller
+{
+    /** Newest first; `?active=1` for the "on its way" strip. */
+    public function index(Request $request): AnonymousResourceCollection
+    {
+        $customer = Customer::for($this->user($request));
+
+        $orders = Order::query()
+            ->where('customer_id', $customer->id)
+            ->when($request->boolean('active'), fn ($q) => $q->whereIn('status', OrderStatus::active()))
+            ->with(['branch', 'items.options'])
+            ->latest('id')
+            ->paginate(20);
+
+        return OrderResource::collection($orders->through(fn (Order $o) => (new OrderResource($o))->forCustomer()));
+    }
+
+    public function store(CheckoutRequest $request, Checkout $checkout): JsonResponse
+    {
+        $input = $request->validated();
+        $key = (string) $input['idempotency_key'];
+        unset($input['idempotency_key']);
+
+        ['order' => $order, 'replayed' => $replayed] = $checkout->place($input, $this->user($request), $key);
+
+        $order->load(['branch', 'items.options', 'events']);
+
+        return (new OrderResource($order))->forCustomer()
+            ->response()
+            ->setStatusCode($replayed ? 200 : 201)
+            ->header('Idempotent-Replayed', $replayed ? 'true' : 'false');
+    }
+
+    public function show(Request $request, Order $order): OrderResource
+    {
+        $this->authorize('view', $order);
+
+        $order->load(['branch', 'items.options', 'events']);
+        $resource = new OrderResource($order);
+
+        return $order->customer()->where('user_id', $this->user($request)->id)->exists()
+            ? $resource->forCustomer()
+            : $resource;
+    }
+
+    /** Until the branch accepts, the customer can cancel on their own. */
+    public function cancel(Request $request, Order $order, OrderStateMachine $machine): OrderResource
+    {
+        $this->authorize('cancel', $order);
+
+        if (! $machine->canTransition($order, OrderStatus::CancelledByCustomer)) {
+            throw new ConflictHttpException(__('orders.errors.cannot_cancel'));
+        }
+
+        $machine->transition($order, OrderStatus::CancelledByCustomer, Actor::customer($this->user($request)), [
+            'reason' => (string) $request->input('reason', 'changed_mind'),
+        ]);
+
+        return (new OrderResource($order->refresh()->load(['branch', 'items.options', 'events'])))->forCustomer();
+    }
+
+    private function user(Request $request): User
+    {
+        /** @var User */
+        return $request->user();
+    }
+}

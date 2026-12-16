@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Multi-Brand Orders API
-  version: 1.0.0-phase1
+  version: 1.0.0-phase2
   description: |
     API for the customer, restaurant and driver apps. Every route lives under `/api/v1`.
 
@@ -13,7 +13,17 @@ info:
       language, and the `Content-Language` header confirms which one.
     - Validation errors are `422` with `{ message, errors: { field: [..] } }`.
     - Rate limits: 180 requests/min per user or IP. OTP requests: 1/min and 5/hour per phone,
-      20/hour per IP. OTP verify: 10/min. Limits answer `429` with `Retry-After`.
+      20/hour per IP. OTP verify: 10/min. Quotes: 60/min. Checkout: 10/min. Limits answer `429`
+      with `Retry-After`.
+    - Tokens carry their app's ability (`app:customer`, `app:restaurant`, `app:driver`); customer
+      and restaurant endpoints answer `403` to the wrong app.
+
+    **Live updates** (Reverb, Pusher protocol). Authorise private channels at
+    `POST /api/broadcasting/auth` with the same bearer token.
+    - `private-branch.{id}`: `order.status_changed`, `order.escalated` (level 1 re-alarm, 2 manager),
+      `order.rerouted`, `branch.status_changed` (auto busy/pause/recover). Staff of the branch only.
+    - `private-order.{id}`: `order.status_changed`, `order.rerouted`. The customer, the branch, the driver.
+    - `private-driver.{id}`: that driver only (offers arrive in Phase 4).
 servers:
   - url: http://localhost:8000/api/v1
     description: Local
@@ -22,6 +32,10 @@ tags:
     description: Phone sign-in with a one-time code, sessions and push devices.
   - name: Catalogue
     description: Brands, branches, menus and delivery zones. No account needed.
+  - name: Orders
+    description: Quote, checkout, follow and cancel orders (customer app).
+  - name: Restaurant
+    description: The branch's live board and status buttons (restaurant app).
   - name: System
 
 paths:
@@ -294,6 +308,237 @@ paths:
                       covered: { type: boolean }
         '422': { $ref: '#/components/responses/ValidationError' }
 
+  /orders/quote:
+    post:
+      tags: [Orders]
+      summary: Route, price and time a cart
+      description: |
+        Picks the branch that should cook the order: its zone covers the address, it is open and
+        not paused, under its hard load limit and able to sell every item. Candidates are scored
+        `w_distance·km + w_load·load_ratio + w_prep·predicted_prep − w_preferred·(usual branch)`;
+        lowest wins. Call it on every cart change. Works signed out; signed in, the customer's
+        usual branch gets a small preference and personal vouchers apply.
+      security: [{}, { bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CartRequest' }
+      responses:
+        '200':
+          description: The quote
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Quote' }
+        '422':
+          description: Invalid cart (`errors`, per line) or no branch can take it (`reason`)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/Unavailable'
+                  - type: object
+                    properties:
+                      message: { type: string }
+                      errors: { type: object, additionalProperties: { type: array, items: { type: string } } }
+
+  /orders:
+    get:
+      tags: [Orders]
+      summary: The customer's orders, newest first
+      parameters:
+        - { name: active, in: query, schema: { type: boolean }, description: Only orders not finished yet }
+        - { name: page, in: query, schema: { type: integer } }
+      responses:
+        '200':
+          description: OK (20 per page)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Order' } }
+    post:
+      tags: [Orders]
+      summary: Place an order
+      description: |
+        Re-quotes, then in one transaction stores the order with item and option snapshots, uses
+        the coupon and holds the card. Auto-accept branches send it straight to the kitchen
+        (`accepted`); others start ringing (`pending_acceptance`). Unaccepted orders re-alarm,
+        alert the manager, then move to a sister branch or are cancelled with an apology voucher.
+
+        Send a new `Idempotency-Key` per checkout attempt. A retry with the same key and body
+        returns the first order (`200`, `Idempotent-Replayed: true`); the same key with a
+        different body is `409`.
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 8, maxLength: 80 }, example: 3f1c1d7e-0b5a-4f7c-9a55-5b8f5f7f2a10 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/CartRequest'
+                - type: object
+                  required: [payment_method]
+                  properties:
+                    payment_method: { type: string, enum: [cash, card] }
+                    notes: { type: [string, 'null'], maxLength: 500 }
+                    address:
+                      type: object
+                      description: Door details for a pin without a saved address
+                      properties:
+                        label: { type: string }
+                        street: { type: [string, 'null'] }
+                        building: { type: [string, 'null'] }
+                        floor: { type: [string, 'null'] }
+                        apartment: { type: [string, 'null'] }
+                        directions: { type: [string, 'null'] }
+      responses:
+        '201':
+          description: Placed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Order' }
+        '200': { description: Replay of an earlier request with the same key }
+        '403': { description: Not a customer-app token }
+        '409': { description: Same key, different request }
+        '422': { description: Invalid cart, coupon or payment method, or no branch can take it (see /orders/quote) }
+
+  /orders/{code}:
+    get:
+      tags: [Orders]
+      summary: One order with items and timeline
+      description: The delivery code is included for the customer only.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string }, example: K7Q4MZ }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Order' }
+        '403': { description: Not your order }
+        '404': { description: Unknown code, or another branch's order }
+
+  /orders/{code}/cancel:
+    post:
+      tags: [Orders]
+      summary: Cancel before the branch accepts
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string, example: changed_mind }
+      responses:
+        '200': { description: Cancelled; a card hold is released and a coupon given back }
+        '409': { description: Already accepted }
+
+  /me/addresses:
+    get:
+      tags: [Orders]
+      summary: Saved addresses, default first
+      responses:
+        '200': { description: OK }
+    post:
+      tags: [Orders]
+      summary: Save an address
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [label, lat, lng]
+              properties:
+                label: { type: string, example: Home }
+                lat: { type: number }
+                lng: { type: number }
+                street: { type: [string, 'null'] }
+                building: { type: [string, 'null'] }
+                floor: { type: [string, 'null'] }
+                apartment: { type: [string, 'null'] }
+                directions: { type: [string, 'null'] }
+                is_default: { type: boolean, description: The first address is always the default }
+      responses:
+        '201': { description: Saved }
+
+  /me/addresses/{id}:
+    delete:
+      tags: [Orders]
+      summary: Remove a saved address (past orders keep their copy)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '204': { description: Removed }
+        '404': { description: Not yours }
+
+  /branches/{id}/orders:
+    get:
+      tags: [Restaurant]
+      summary: The branch's open orders, oldest first
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Order' } }
+        '404': { description: Not a branch you work at }
+
+  /orders/{code}/status:
+    post:
+      tags: [Restaurant]
+      summary: Move an order along (accept, reject, preparing, ready, handed over, cancel)
+      description: |
+        Allowed moves follow the lifecycle:
+        `placed → pending_acceptance → accepted → preparing → ready → driver_assigned →
+        driver_at_branch → picked_up → on_the_way → arrived → delivered`; pickup orders go
+        `ready → delivered`. Side exits: `rejected`, `cancelled_by_customer`, `cancelled_by_branch`,
+        `failed_delivery`, then `refunded` (paid orders only). The restaurant sets the statuses
+        listed in the enum; drivers and the system set the rest.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [accepted, rejected, preparing, ready, delivered, cancelled_by_branch] }
+                reason: { type: string, description: Required for rejected and cancelled_by_branch, example: out_of_stock }
+      responses:
+        '200': { description: Updated order }
+        '409':
+          description: Not allowed from the current status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  from: { type: string }
+                  to: { type: string }
+
 components:
   securitySchemes:
     bearer:
@@ -440,6 +685,146 @@ components:
                     price_delta: { type: integer, description: Minor units; may be negative }
                     is_default: { type: boolean }
                     is_available: { type: boolean }
+
+    CartRequest:
+      type: object
+      required: [brand_id, type, items]
+      properties:
+        brand_id: { type: integer }
+        type: { type: string, enum: [delivery, pickup] }
+        address_id: { type: integer, description: 'Delivery: a saved address (or send lat/lng)' }
+        lat: { type: number, description: 'Delivery: the pin' }
+        lng: { type: number }
+        branch_id: { type: integer, description: 'Pickup: the branch' }
+        coupon_code: { type: [string, 'null'] }
+        items:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: object
+            required: [product_id, quantity]
+            properties:
+              product_id: { type: integer }
+              quantity: { type: integer, minimum: 1, maximum: 50 }
+              option_ids: { type: array, items: { type: integer } }
+              notes: { type: [string, 'null'], maxLength: 200 }
+    Money:
+      type: object
+      properties:
+        currency: { type: string, example: SAR }
+        subtotal: { type: integer }
+        delivery_fee: { type: integer }
+        discount: { type: integer }
+        total: { type: integer }
+    Quote:
+      type: object
+      properties:
+        branch:
+          type: object
+          properties:
+            id: { type: integer }
+            name: { type: string }
+            status: { type: string, enum: [open, busy] }
+        type: { type: string, enum: [delivery, pickup] }
+        distance_km: { type: [number, 'null'] }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              product_id: { type: integer }
+              name: { type: string }
+              quantity: { type: integer }
+              unit_price: { type: integer, description: Including options }
+              line_total: { type: integer }
+        money: { $ref: '#/components/schemas/Money' }
+        coupon: { type: [string, 'null'] }
+        prep_minutes: { type: integer }
+        eta_minutes: { type: integer }
+        eta_at: { type: string, format: date-time }
+    Unavailable:
+      type: object
+      properties:
+        message: { type: string, example: Closed now. Opens at 18:00. }
+        reason: { type: string, enum: [outside_zone, closed, paused, items, overloaded, min_order, branch_inactive] }
+        available_at: { type: [string, 'null'], format: date-time }
+        items: { type: array, items: { type: string }, description: 'Sold-out item names (reason: items)' }
+    OrderStatus:
+      type: string
+      enum: [placed, pending_acceptance, accepted, preparing, ready, driver_assigned, driver_at_branch, picked_up, on_the_way, arrived, delivered, rejected, cancelled_by_customer, cancelled_by_branch, failed_delivery, refunded]
+    Order:
+      type: object
+      properties:
+        id: { type: integer }
+        code: { type: string, example: K7Q4MZ }
+        brand_id: { type: integer }
+        branch_id: { type: integer }
+        branch:
+          type: object
+          properties:
+            id: { type: integer }
+            name: { type: string }
+            phone: { type: [string, 'null'] }
+            location: { type: object, properties: { lat: { type: number }, lng: { type: number } } }
+        type: { type: string, enum: [delivery, pickup] }
+        channel: { type: string, enum: [app, web, whatsapp, pos] }
+        status: { $ref: '#/components/schemas/OrderStatus' }
+        status_label: { type: string, example: Waiting for the restaurant }
+        is_final: { type: boolean }
+        can_cancel: { type: boolean }
+        money: { $ref: '#/components/schemas/Money' }
+        payment:
+          type: object
+          properties:
+            method: { type: string, enum: [cash, card] }
+            status: { type: string, enum: [pending, authorized, paid, voided, refunded, failed] }
+        delivery:
+          type: [object, 'null']
+          properties:
+            location: { type: object, properties: { lat: { type: number }, lng: { type: number } } }
+            address: { type: [object, 'null'] }
+            distance_km: { type: number }
+            code: { type: string, description: 4-digit handover code, customer only, example: '4821' }
+        timing:
+          type: object
+          properties:
+            placed_at: { type: string, format: date-time }
+            accepted_at: { type: [string, 'null'], format: date-time }
+            ready_at: { type: [string, 'null'], format: date-time, description: Predicted }
+            promised_at: { type: [string, 'null'], format: date-time }
+            delivered_at: { type: [string, 'null'], format: date-time }
+            predicted_prep_min: { type: integer }
+            eta_min: { type: integer }
+        notes: { type: [string, 'null'] }
+        cancel_reason: { type: [string, 'null'] }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              product_id: { type: [integer, 'null'] }
+              name: { type: string }
+              quantity: { type: integer }
+              unit_price: { type: integer }
+              line_total: { type: integer }
+              notes: { type: [string, 'null'] }
+              options:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    group: { type: string }
+                    name: { type: string }
+                    price_delta: { type: integer }
+        timeline:
+          type: array
+          items:
+            type: object
+            properties:
+              status: { $ref: '#/components/schemas/OrderStatus' }
+              label: { type: string }
+              at: { type: string, format: date-time }
 
 security:
   - bearer: []

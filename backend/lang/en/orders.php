@@ -1,0 +1,67 @@
+<?php
+
+return [
+    'status' => [
+        'placed' => 'Order placed',
+        'pending_acceptance' => 'Waiting for the restaurant',
+        'accepted' => 'Accepted',
+        'preparing' => 'Being prepared',
+        'ready' => 'Ready',
+        'driver_assigned' => 'Driver on the way to the restaurant',
+        'driver_at_branch' => 'Driver at the restaurant',
+        'picked_up' => 'Picked up',
+        'on_the_way' => 'On the way',
+        'arrived' => 'Driver has arrived',
+        'delivered' => 'Delivered',
+        'rejected' => 'Declined by the restaurant',
+        'cancelled_by_customer' => 'Cancelled',
+        'cancelled_by_branch' => 'Cancelled by the restaurant',
+        'failed_delivery' => 'Delivery failed',
+        'refunded' => 'Refunded',
+    ],
+
+    'unavailable' => [
+        'outside_zone' => 'We don’t deliver to this address yet.',
+        'closed' => 'Closed now. Opens at :time.',
+        'closed_today' => 'Closed now.',
+        'paused' => 'Not taking orders right now. Back at :time.',
+        'items' => 'Not available right now: :items.',
+        'overloaded' => 'Very busy right now. Please try again in a few minutes.',
+        'branch_inactive' => 'This branch isn’t taking orders.',
+        'min_order' => 'The minimum for delivery is :amount.',
+    ],
+
+    'cart' => [
+        'product_missing' => 'This item is no longer on the menu.',
+        'option_invalid' => 'One of the choices is no longer offered.',
+        'option_duplicate' => 'Each choice can be picked once.',
+        'group_min' => 'Choose at least :min for “:group”.',
+        'group_max' => 'Choose at most :max for “:group”.',
+        'empty' => 'Your cart is empty.',
+    ],
+
+    'coupon' => [
+        'invalid' => 'This code isn’t valid.',
+        'expired' => 'This code has expired.',
+        'not_started' => 'This code isn’t active yet.',
+        'used_up' => 'This code has been fully used.',
+        'already_used' => 'You’ve already used this code.',
+        'wrong_brand' => 'This code is for another restaurant.',
+        'min_subtotal' => 'Add :amount more to use this code.',
+    ],
+
+    'payment' => [
+        'card_unavailable' => 'Card payment isn’t available yet. Please pay cash.',
+        'failed' => 'The payment didn’t go through. Please try another way.',
+    ],
+
+    'errors' => [
+        'idempotency_mismatch' => 'This request was already sent with different details.',
+        'cannot_cancel' => 'The restaurant has already started on this order, so it can’t be cancelled here.',
+        'transition' => 'An order that is “:from” can’t become “:to”.',
+        'delivery_only' => 'Only delivery orders can be “:to”.',
+        'pickup_only' => 'Only pickup orders are handed over at the counter.',
+        'not_paid' => 'Nothing was paid, so there is nothing to refund.',
+        'staff_status' => 'The restaurant can’t set this status.',
+    ],
+];
