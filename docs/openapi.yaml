@@ -226,6 +226,51 @@ paths:
                   data: { $ref: '#/components/schemas/Loyalty' }
         '403': { description: Not a customer-app token }
 
+  /me/notification-preferences:
+    get:
+      tags: [Customer]
+      summary: Notification preferences
+      description: |
+        The customer's notification switches. Order updates go out on the cheapest channel that
+        reaches them (in-app, push, WhatsApp, e-mail); these switches decide which channels may be
+        used. `order_updates.push` is the same switch as `push_opt_in` on /me, and
+        `marketing.whatsapp` the same as `wa_opt_in`. `whatsapp.opted_out` is true after the
+        customer replied STOP on WhatsApp (until they reply START); nothing is sent there meanwhile.
+        `whatsapp.display_number` is the business number to message (E.164), or null.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/NotificationPreferences' }
+        '401': { description: Not signed in }
+        '403': { description: Not a customer-app token }
+    put:
+      tags: [Customer]
+      summary: Change notification preferences
+      description: Any subset of the switches; the ones not sent keep their value. Answers like GET.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NotificationPreferencesUpdate' }
+            example: { order_updates: { whatsapp: false }, marketing: { push: false } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/NotificationPreferences' }
+        '401': { description: Not signed in }
+        '403': { description: Not a customer-app token }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
   /auth/logout:
     post:
       tags: [Auth]
@@ -1768,6 +1813,45 @@ components:
               balance_after: { type: integer }
               order_code: { type: [string, 'null'] }
               created_at: { type: string, format: date-time }
+    NotificationPreferences:
+      type: object
+      required: [order_updates, marketing, whatsapp]
+      properties:
+        order_updates:
+          type: object
+          required: [push, whatsapp, email]
+          properties:
+            push: { type: boolean, description: 'Same as push_opt_in on /me. Default true.' }
+            whatsapp: { type: boolean, description: 'Inside the free 24-hour window. Default true.' }
+            email: { type: boolean, description: 'Only used when an e-mail address is on file. Default true.' }
+        marketing:
+          type: object
+          required: [push, whatsapp]
+          properties:
+            push: { type: boolean, description: 'Brand and area broadcasts (FCM topics). Default true.' }
+            whatsapp: { type: boolean, description: 'Same as wa_opt_in on /me. Default false (explicit opt-in).' }
+        whatsapp:
+          type: object
+          required: [opted_out, display_number]
+          properties:
+            opted_out: { type: boolean, description: The customer replied STOP on WhatsApp. }
+            display_number: { type: string, nullable: true, example: '+966500001234' }
+    NotificationPreferencesUpdate:
+      type: object
+      properties:
+        order_updates:
+          type: object
+          additionalProperties: false
+          properties:
+            push: { type: boolean }
+            whatsapp: { type: boolean }
+            email: { type: boolean }
+        marketing:
+          type: object
+          additionalProperties: false
+          properties:
+            push: { type: boolean }
+            whatsapp: { type: boolean }
     Rating:
       type: object
       properties:

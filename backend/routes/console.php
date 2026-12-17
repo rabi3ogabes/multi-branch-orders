@@ -1,6 +1,9 @@
 <?php
 
 use App\Domain\Dispatch\Dispatcher;
+use App\Domain\Notifications\Managers\DailySummary;
+use App\Domain\Notifications\Managers\SlaMonitor;
+use App\Domain\Notifications\Push\DevicePruner;
 use App\Domain\Orders\AcceptanceMonitor;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -30,3 +33,27 @@ Artisan::command('dispatch:tick', function (Dispatcher $dispatcher) {
 })->purpose('Plan trips, offer them to drivers, alert HQ and reassign stuck trips');
 
 Schedule::command('dispatch:tick')->everyTenSeconds()->withoutOverlapping()->onOneServer();
+
+Artisan::command('notifications:watch-sla', function (SlaMonitor $monitor) {
+    $alerted = $monitor->sweep();
+    if ($alerted > 0) {
+        $this->info(sprintf('Alerted managers about %d late order(s).', $alerted));
+    }
+})->purpose('Alert branch managers about orders past their predicted ready time');
+
+Schedule::command('notifications:watch-sla')->everyMinute()->withoutOverlapping()->onOneServer();
+
+Artisan::command('notifications:daily-summaries', function (DailySummary $summary) {
+    $sent = $summary->sweep();
+    if ($sent > 0) {
+        $this->info(sprintf('Sent the daily summary for %d branch(es).', $sent));
+    }
+})->purpose('Send each branch its daily summary at its local summary time');
+
+Schedule::command('notifications:daily-summaries')->everyMinute()->withoutOverlapping()->onOneServer();
+
+Artisan::command('notifications:prune-devices', function (DevicePruner $pruner) {
+    $this->info(sprintf('Forgot %d app install(s) not seen for a while.', $pruner->prune()));
+})->purpose('Forget push tokens of app installs not seen for notifications.device_prune_days');
+
+Schedule::command('notifications:prune-devices')->dailyAt('03:15')->onOneServer();

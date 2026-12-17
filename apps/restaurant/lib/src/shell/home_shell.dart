@@ -10,8 +10,10 @@ import '../alarm/alarm_overlay.dart';
 import '../alarm/alarm_providers.dart';
 import '../controls/branch_controls_sheet.dart';
 import '../data/models.dart';
+import '../manager/order_detail_sheet.dart' show showOrderDetailSheet;
 import '../offline/action_queue.dart';
 import '../offline/offline_providers.dart';
+import '../push/manager_push_inbox.dart';
 import '../realtime/branch_event.dart';
 import '../realtime/branch_feed.dart';
 import '../session/session_controller.dart';
@@ -26,7 +28,9 @@ const double kRailBreakpoint = 840;
 /// a top bar (branch, status, sync state) and the connection banner.
 ///
 /// It also keeps the branch feed alive, applies `branch.status_changed` to
-/// the session, and surfaces offline actions the server refused.
+/// the session, surfaces offline actions the server refused, and opens
+/// manager pushes (`manager.alert` → the order, `manager.summary` → the
+/// manager view).
 class HomeShell extends ConsumerWidget {
   const HomeShell({super.key, required this.location, required this.child});
 
@@ -51,6 +55,9 @@ class HomeShell extends ConsumerWidget {
     });
     ref.listen<AsyncValue<QueueEvent>>(actionQueueEventsProvider, (_, next) {
       if (next case AsyncData(:final value)) _showQueueEvent(context, value);
+    });
+    ref.listen<ManagerPushNotice?>(managerPushInboxProvider, (_, next) {
+      if (next != null) _onManagerPush(context, ref, next);
     });
 
     final destinations = visibleDestinations(isManager: isManager);
@@ -128,6 +135,30 @@ class HomeShell extends ConsumerWidget {
     unawaited(controller.refresh());
   }
 
+  /// A tapped notification opens at once; a push that arrives while the app
+  /// is in front is offered with an "Open" action instead of taking over.
+  static void _onManagerPush(BuildContext context, WidgetRef ref, ManagerPushNotice notice) {
+    if (notice.opened) {
+      openManagerPush(context, ref, notice.push);
+      return;
+    }
+    unawaited(AppHaptics.warning());
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(managerPushText(notice.push)),
+          duration: const Duration(seconds: 8),
+          action: SnackBarAction(
+            label: 'restaurant.push.open'.tr(),
+            onPressed: () {
+              if (context.mounted) openManagerPush(context, ref, notice.push);
+            },
+          ),
+        ),
+      );
+  }
+
   static void _showQueueEvent(BuildContext context, QueueEvent event) {
     final message = switch (event) {
       ActionSynced() => null,
@@ -139,6 +170,66 @@ class HomeShell extends ConsumerWidget {
     if (message == null) return;
     unawaited(AppHaptics.error());
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(message)));
+  }
+}
+
+/// What a manager push says: the server's title and body, or a fallback
+/// built from the order code.
+String managerPushText(ManagerPush push) {
+  final title = push.title;
+  if (title != null) {
+    final body = push.body;
+    return body == null ? title : '$title\n$body';
+  }
+  return switch (push) {
+    ManagerAlertPush(kind: ManagerAlertKind.unaccepted, :final orderCode) =>
+      'restaurant.push.unaccepted'.tr(args: [orderCode]),
+    ManagerAlertPush(:final orderCode) => 'restaurant.push.sla_breach'.tr(args: [orderCode]),
+    ManagerSummaryPush() => 'restaurant.push.summary'.tr(),
+  };
+}
+
+/// Opens what [push] is about: its order on the board (the alarm takeover
+/// while it still rings, else the order's details) or the manager view.
+/// A push for another branch only says so.
+void openManagerPush(BuildContext context, WidgetRef ref, ManagerPush push) {
+  final session = ref.read(sessionControllerProvider);
+  final target = managerPushTarget(
+    push,
+    currentBranchId: ref.read(currentBranchProvider)?.id,
+    isManager: ref.read(isManagerProvider),
+  );
+  switch (target) {
+    case OtherBranchPush(:final branchId):
+      String? name;
+      if (session is SessionSignedIn) {
+        for (final branch in session.branches) {
+          if (branch.id == branchId) name = branch.name;
+        }
+      }
+      ScaffoldMessenger.maybeOf(context)
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              'restaurant.push.other_branch'.tr(
+                args: [name ?? 'restaurant.push.another_branch'.tr()],
+              ),
+            ),
+          ),
+        );
+    case OpenManagerPush(:final path, :final orderCode):
+      context.go(path);
+      if (orderCode == null) return;
+      final alarm = ref.read(alarmControllerProvider);
+      if (alarm.snapshot.ringingCodes.contains(orderCode)) {
+        alarm.focus(orderCode);
+        return;
+      }
+      // After the route change, so the sheet opens over the new screen.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) unawaited(showOrderDetailSheet(context, code: orderCode));
+      });
   }
 }
 

@@ -112,7 +112,9 @@ it('sends nothing for kitchen progress', function () {
 
     app(OrderStateMachine::class)->transition($order, OrderStatus::Accepted, Actor::staff($this->kit->northStaff));
 
-    expect($this->push->sent)->toBe([]);
+    // No restaurant alarm; the customer's "order confirmed" update (Phase 6) is the only push.
+    expect(collect($this->push->sent)->flatMap(fn ($s) => $s['tokens'])->all())->toBe(['customer-phone'])
+        ->and($this->push->sent[0]['data']['type'])->toBe('order.status');
 });
 
 it('moves the alarm when an order is rerouted', function () {

@@ -3,8 +3,14 @@
 namespace App\Domain\Notifications\Push;
 
 /**
- * A data-only push. Every value is a string (FCM data payloads are string
- * maps); the app builds its own notification or alarm from them.
+ * A push. Every data value is a string (FCM data payloads are string maps).
+ *
+ * Without a notification block it is data-only, as every push before
+ * Phase 6: the app builds its own notification or alarm from the data (the
+ * restaurant tablet's ringing, the driver's offer). With one, the operating
+ * system shows the title and body itself while the app is in the background,
+ * and a tap opens `link` (a path such as /orders/K7Q4MZ, or an absolute URL).
+ * `collapseKey` lets a newer push replace an older one (one per order).
  */
 final readonly class PushMessage
 {
@@ -14,5 +20,13 @@ final readonly class PushMessage
     public function __construct(
         public array $data,
         public bool $highPriority = true,
+        public ?PushNotification $notification = null,
+        public ?string $link = null,
+        public ?string $collapseKey = null,
     ) {}
+
+    public function isDataOnly(): bool
+    {
+        return $this->notification === null;
+    }
 }

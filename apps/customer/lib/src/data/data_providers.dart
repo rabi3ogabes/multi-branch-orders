@@ -9,6 +9,7 @@ import 'auth_api.dart';
 import 'customer_api.dart';
 import 'key_value_store.dart';
 import 'models.dart';
+import 'notification_preferences_api.dart';
 
 /// Every customer endpoint. Override in tests with a fake.
 final customerApiProvider = Provider<CustomerApi>(
@@ -16,6 +17,11 @@ final customerApiProvider = Provider<CustomerApi>(
 );
 
 final authApiProvider = Provider<AuthApi>((ref) => AuthApi(ref.watch(apiClientProvider)));
+
+/// Notification preferences endpoints. Override in tests with a fake.
+final notificationPreferencesApiProvider = Provider<NotificationPreferencesApi>(
+  (ref) => NotificationPreferencesApi(ref.watch(apiClientProvider)),
+);
 
 /// Local persistence. Override with `InMemoryKeyValueStore` in tests.
 final keyValueStoreProvider = Provider<KeyValueStore>((ref) => SharedPrefsKeyValueStore());

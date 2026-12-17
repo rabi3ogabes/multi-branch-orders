@@ -44,6 +44,27 @@ class AuthApi {
     decode: (body) => AuthResult.fromJson(dataObject(body)),
   );
 
+  /// Exchanges the one-time token of a WhatsApp ordering link
+  /// (`/wa/{token}`) for a device token, like [verifyOtp]. A link that was
+  /// already used or has expired fails with HTTP 410 (see
+  /// [isExpiredLinkFailure]).
+  Future<Result<WhatsAppLinkSignIn>> exchangeWhatsAppLink({
+    required String token,
+    required String deviceName,
+    String? fcmToken,
+    String? platform,
+  }) => _client.post(
+    'auth/whatsapp-link',
+    auth: false,
+    data: {
+      'token': token.trim(),
+      'device_name': deviceName,
+      'fcm_token': ?fcmToken,
+      'platform': ?platform,
+    },
+    decode: (body) => WhatsAppLinkSignIn.fromJson(dataObject(body)),
+  );
+
   /// Revokes this device's token on the server.
   Future<Result<Object?>> logout() => _client.post('auth/logout', decode: (_) => null);
 
@@ -63,3 +84,13 @@ class AuthApi {
     decode: (_) => null,
   );
 }
+
+/// True when a WhatsApp sign-in link can't sign anyone in: already used or
+/// expired (HTTP 410), unknown (404) or malformed (422). Network and server
+/// errors are false: retrying those can still work.
+bool isExpiredLinkFailure(Object failure) => switch (failure) {
+  NotFoundFailure() || ValidationFailure() => true,
+  // core maps statuses it has no type for to "Unexpected HTTP <status>: …".
+  UnknownFailure(:final error) => '$error'.startsWith('Unexpected HTTP 410'),
+  _ => false,
+};

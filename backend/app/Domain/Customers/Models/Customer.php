@@ -23,6 +23,9 @@ use Illuminate\Support\Str;
  * @property CarbonImmutable|null $birthday
  * @property bool $wa_opt_in
  * @property bool $push_opt_in
+ * @property bool $wa_order_updates
+ * @property bool $email_order_updates
+ * @property bool $push_marketing
  * @property string $referral_code
  * @property int|null $referred_by
  * @property int $points
@@ -36,7 +39,7 @@ class Customer extends Model
     /** @use HasFactory<CustomerFactory> */
     use HasFactory;
 
-    protected $fillable = ['user_id', 'company_id', 'birthday', 'wa_opt_in', 'push_opt_in', 'referral_code', 'referred_by'];
+    protected $fillable = ['user_id', 'company_id', 'birthday', 'wa_opt_in', 'push_opt_in', 'wa_order_updates', 'email_order_updates', 'push_marketing', 'referral_code', 'referred_by'];
 
     protected function casts(): array
     {
@@ -44,6 +47,9 @@ class Customer extends Model
             'birthday' => 'immutable_date',
             'wa_opt_in' => 'boolean',
             'push_opt_in' => 'boolean',
+            'wa_order_updates' => 'boolean',
+            'email_order_updates' => 'boolean',
+            'push_marketing' => 'boolean',
             'points' => 'integer',
             'orders_count' => 'integer',
             'last_order_at' => 'immutable_datetime',

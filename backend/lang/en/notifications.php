@@ -1,0 +1,133 @@
+<?php
+
+return [
+
+    // Customer order updates (push, WhatsApp, e-mail).
+    'order' => [
+        'accepted_title' => 'Order #:code confirmed',
+        'accepted_body_delivery' => ':brand is preparing your order. It should arrive around :time.',
+        'accepted_body_pickup' => ':brand is preparing your order. It will be ready around :time.',
+        'on_the_way_title' => 'Your order is on its way',
+        'on_the_way_body' => 'Your :brand order #:code has left the restaurant. Arriving around :time.',
+        'arrived_title' => 'Your driver is at your door',
+        'arrived_body' => 'Your :brand order #:code has arrived.',
+        'delivered_title' => 'Enjoy your meal',
+        'delivered_body' => 'Order #:code has been delivered. Thank you for ordering from :brand.',
+        'ready_title' => 'Ready for pickup',
+        'ready_body' => 'Order #:code is ready at :branch. See you soon.',
+        'cancelled_title' => 'Order #:code was cancelled',
+        'cancelled_body' => 'We are sorry, :brand could not take your order this time. Anything you paid will be refunded.',
+        'failed_title' => 'We could not deliver order #:code',
+        'failed_body' => 'Our team will contact you shortly to put it right.',
+        'rerouted_title' => 'Order #:code moved to :branch',
+        'rerouted_body' => 'Another :brand branch is preparing it to keep it on time. New arrival around :time.',
+        'track_line' => 'Track your order: :link',
+        'track_action' => 'Track your order',
+    ],
+
+    // Branch manager alerts and the daily summary (restaurant app).
+    'manager' => [
+        'unaccepted_title' => 'Order #:code is waiting to be accepted',
+        'unaccepted_body' => ':branch has not accepted it for :minutes min. Open the board to accept or reject it.',
+        'sla_breach_title' => 'Order #:code is running late',
+        'sla_breach_body' => 'At :branch, it is :minutes min past its ready time and still in the kitchen.',
+        'open_action' => 'Open the order board',
+        'summary_title' => ':branch · :date',
+        'summary_body' => ':orders orders · :revenue · :cancelled cancelled',
+        'summary_lines' => [
+            'orders' => 'Orders: :orders (:completed completed)',
+            'revenue' => 'Revenue: :revenue',
+            'accept' => 'Average time to accept: :value',
+            'prep' => 'Average prep time: :value',
+            'cancelled' => 'Cancellations: :cancelled',
+        ],
+        'seconds' => ':value sec',
+        'minutes' => ':value min',
+        'none' => '—',
+        'report_action' => 'Open today’s report',
+    ],
+
+    'mail' => [
+        'signature' => '— :app',
+    ],
+
+    // Admin panel: notification log and cost report.
+    'admin' => [
+        'nav' => [
+            'group' => 'Notifications',
+            'log' => 'Notification log',
+            'costs' => 'Cost report',
+        ],
+        'log' => [
+            'model' => 'notification',
+            'models' => 'notifications',
+            'fields' => [
+                'created_at' => 'When',
+                'event' => 'Event',
+                'channel' => 'Channel',
+                'category' => 'Category',
+                'status' => 'Status',
+                'recipient' => 'Recipient',
+                'user' => 'Person',
+                'order' => 'Order',
+                'branch' => 'Branch',
+                'template' => 'Template',
+                'cost' => 'Cost',
+                'reason' => 'Reason',
+                'provider_message_id' => 'Provider message ID',
+                'meta' => 'Details',
+                'sent_at' => 'Sent',
+                'delivered_at' => 'Delivered',
+                'read_at' => 'Read',
+                'failed_at' => 'Failed',
+            ],
+            'from' => 'From',
+            'until' => 'Until',
+        ],
+        'channel' => [
+            'in_app' => 'In-app',
+            'push' => 'Push',
+            'whatsapp' => 'WhatsApp',
+            'email' => 'E-mail',
+        ],
+        'status' => [
+            'queued' => 'Queued',
+            'sent' => 'Sent',
+            'delivered' => 'Delivered',
+            'read' => 'Read',
+            'failed' => 'Failed',
+            'skipped' => 'Skipped',
+        ],
+        'category' => [
+            'service' => 'Service (free window)',
+            'utility' => 'Utility',
+            'marketing' => 'Marketing',
+            'authentication' => 'Authentication',
+            'none' => 'Not WhatsApp',
+        ],
+        'costs' => [
+            'title' => 'Notification costs',
+            'subheading' => 'What every message cost, by channel, WhatsApp category and day. Service-window replies are free.',
+            'period' => 'Period',
+            'periods' => [
+                '7' => 'Last 7 days',
+                '30' => 'Last 30 days',
+                '90' => 'Last 90 days',
+            ],
+            'total_cost' => 'Total cost',
+            'messages_sent' => 'Messages sent',
+            'free_share' => 'Sent for free',
+            'window_cost' => 'Service-window cost',
+            'by_channel' => 'By channel',
+            'by_category' => 'WhatsApp by category',
+            'by_day' => 'By day',
+            'sent' => 'Sent',
+            'failed' => 'Failed',
+            'skipped' => 'Skipped',
+            'cost' => 'Cost',
+            'day' => 'Day',
+            'empty' => 'No notifications in this period yet.',
+        ],
+    ],
+
+];
