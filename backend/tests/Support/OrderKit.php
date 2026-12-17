@@ -6,6 +6,9 @@ use App\Domain\Branches\Models\Branch;
 use App\Domain\Branches\Models\Brand;
 use App\Domain\Branches\Models\Company;
 use App\Domain\Customers\Models\Customer;
+use App\Domain\Drivers\Enums\DriverStatus;
+use App\Domain\Drivers\Models\Driver;
+use App\Domain\Drivers\Models\DriverShift;
 use App\Domain\Identity\Enums\Role;
 use App\Domain\Menu\Models\Category;
 use App\Domain\Menu\Models\Option;
@@ -15,6 +18,7 @@ use App\Domain\Orders\Models\Order;
 use App\Domain\Shared\Settings\SettingLevel;
 use App\Domain\Shared\Settings\SettingsService;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Database\Seeders\RolesSeeder;
 
 /**
@@ -179,6 +183,59 @@ final class OrderKit
         $user->branches()->attach($branch, ['role' => Role::BranchManager->value]);
 
         return $user;
+    }
+
+    /**
+     * A driver of the kit's company, online (with an open shift) and seen
+     * just now at the given point, unless overridden.
+     *
+     * @param  array<string, mixed>  $overrides  drivers columns
+     */
+    public function driver(float $lat = 24.7010, float $lng = 46.7000, array $overrides = []): Driver
+    {
+        $user = User::factory()->driver()->create(['company_id' => null])->refresh();
+        $driver = Driver::query()->create([
+            'user_id' => $user->id,
+            'company_id' => $this->company->id,
+            'status' => DriverStatus::Available,
+            'last_lat' => $lat,
+            'last_lng' => $lng,
+            'last_seen_at' => CarbonImmutable::now(),
+            ...$overrides,
+        ])->refresh();
+
+        if ($driver->status !== DriverStatus::Offline && $driver->current_shift_id === null) {
+            $shift = DriverShift::query()->create([
+                'driver_id' => $driver->id, 'company_id' => $this->company->id, 'started_at' => CarbonImmutable::now(),
+            ]);
+            $driver->forceFill(['current_shift_id' => $shift->id])->save();
+        }
+
+        return $driver->refresh();
+    }
+
+    /**
+     * A delivery order of $branch going to ($lat, $lng), written straight to
+     * the database. Defaults: ready now, cash, OTP 4821.
+     *
+     * @param  array<string, mixed>  $overrides
+     */
+    public function deliveryOrder(Branch $branch, float $lat = 24.7150, float $lng = 46.7000, array $overrides = []): Order
+    {
+        $now = CarbonImmutable::now();
+
+        return $this->order($branch, [
+            'status' => 'ready',
+            'delivery_lat' => $lat,
+            'delivery_lng' => $lng,
+            'delivery_address' => ['label' => 'Home', 'street' => 'Tahlia St', 'building' => '12', 'floor' => '2', 'apartment' => null, 'directions' => 'Gate 3'],
+            'delivery_otp' => '4821',
+            'accepted_at' => $now->subMinutes(10),
+            'ready_at' => $now,
+            'ready_actual_at' => $now,
+            'total' => 6400,
+            ...$overrides,
+        ]);
     }
 
     public function setting(string $key, mixed $value): void

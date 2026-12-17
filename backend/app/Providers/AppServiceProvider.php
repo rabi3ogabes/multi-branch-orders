@@ -4,11 +4,19 @@ namespace App\Providers;
 
 use App\Domain\Branches\Models\Branch;
 use App\Domain\Branches\Models\Brand;
+use App\Domain\Dispatch\DatabaseDriverLocator;
+use App\Domain\Dispatch\DriverLocator;
+use App\Domain\Dispatch\Events\OfferMade;
+use App\Domain\Dispatch\Events\TripUpdated;
+use App\Domain\Dispatch\Events\TripWithdrawn;
+use App\Domain\Dispatch\Listeners\SyncTripWithOrder;
+use App\Domain\Dispatch\RedisDriverLocator;
 use App\Domain\Identity\Otp\LogOtpSender;
 use App\Domain\Identity\Otp\OtpSender;
 use App\Domain\Menu\Models\Category;
 use App\Domain\Menu\Models\Product;
 use App\Domain\Notifications\Listeners\SendBranchOrderPush;
+use App\Domain\Notifications\Listeners\SendDriverPush;
 use App\Domain\Notifications\Push\FcmPushSender;
 use App\Domain\Notifications\Push\LogPushSender;
 use App\Domain\Notifications\Push\PushSender;
@@ -55,6 +63,13 @@ class AppServiceProvider extends ServiceProvider
             ),
             default => throw new \InvalidArgumentException('Unknown push driver ['.config('platform.push.driver').'].'),
         });
+
+        // Live driver search: Redis GEO (production) or the drivers table.
+        $this->app->bind(DriverLocator::class, fn ($app) => match (config('platform.dispatch.locator')) {
+            'redis' => $app->make(RedisDriverLocator::class),
+            'database' => new DatabaseDriverLocator,
+            default => throw new \InvalidArgumentException('Unknown dispatch locator ['.config('platform.dispatch.locator').'].'),
+        });
     }
 
     public function boot(): void
@@ -94,5 +109,9 @@ class AppServiceProvider extends ServiceProvider
         // Order events drive the automations (see Domain\Orders\Events).
         Event::listen(OrderStatusChanged::class, ReevaluateBranchLoad::class);
         Event::listen([OrderStatusChanged::class, OrderAcceptanceEscalated::class, OrderRerouted::class], SendBranchOrderPush::class);
+
+        // Dispatch: trips follow their orders; drivers get pushed.
+        Event::listen(OrderStatusChanged::class, SyncTripWithOrder::class);
+        Event::listen([OfferMade::class, TripWithdrawn::class, TripUpdated::class], SendDriverPush::class);
     }
 }

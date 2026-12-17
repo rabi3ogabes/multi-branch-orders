@@ -187,12 +187,29 @@ class AutomationSettings extends Page
         $field = match ($def['type']) {
             'bool' => Toggle::make($name)->inline(false),
             'time' => TimePicker::make($name)->seconds(false)->format('H:i')->required(),
+            'string' => $this->hourRangesField($name),
             default => TextInput::make($name)->integer()->required()
                 ->minValue($def['min'] ?? 0)->maxValue($def['max'] ?? PHP_INT_MAX)
                 ->suffix($def['suffix'] ?? null),
         };
 
         return $field->label($def['label'])->helperText($def['help'])->hint(fn () => $this->sourceLabel($key));
+    }
+
+    /**
+     * Hour ranges such as "12-14,19-23" (hours 0–24). The only text setting
+     * so far is driver_pay.peak_hours.
+     */
+    private function hourRangesField(string $name): TextInput
+    {
+        $hour = '(?:[01]?\\d|2[0-4])';
+
+        return TextInput::make($name)->required()->maxLength(120)
+            ->placeholder('12-14,19-23')
+            ->extraInputAttributes(['dir' => 'ltr'])
+            ->dehydrateStateUsing(fn (?string $state) => preg_replace('/\\s+/', '', (string) $state))
+            ->regex("/^\\s*{$hour}\\s*-\\s*{$hour}\\s*(?:,\\s*{$hour}\\s*-\\s*{$hour}\\s*)*$/")
+            ->validationMessages(['regex' => __('dispatch_admin.settings.peak_hours_invalid')]);
     }
 
     private function stateKey(string $key): string
@@ -205,6 +222,7 @@ class AutomationSettings extends Page
         return match ($type) {
             'bool' => (bool) $value,
             'int' => (int) $value,
+            'string' => preg_replace('/\\s+/', '', (string) $value),
             default => substr((string) $value, 0, 5),
         };
     }

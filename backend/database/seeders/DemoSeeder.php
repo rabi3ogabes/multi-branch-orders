@@ -7,6 +7,9 @@ use App\Domain\Branches\Models\Branch;
 use App\Domain\Branches\Models\BranchHourException;
 use App\Domain\Branches\Models\Brand;
 use App\Domain\Branches\Models\Company;
+use App\Domain\Drivers\Enums\DriverStatus;
+use App\Domain\Drivers\Enums\Vehicle;
+use App\Domain\Drivers\Models\Driver;
 use App\Domain\Identity\Enums\Role;
 use App\Domain\Identity\Enums\UserType;
 use App\Domain\Menu\Models\BranchProduct;
@@ -154,6 +157,13 @@ class DemoSeeder extends Seeder
     {
         $olaya = Branch::where('slug', 'burger-house-olaya')->sole();
 
+        // Demo drivers start offline a few streets from Olaya; going online in
+        // the driver app opens their shift.
+        $drivers = [
+            '+966500000005' => ['lat' => 24.6981, 'lng' => 46.6874, 'vehicle' => Vehicle::Motorbike, 'rating' => 4.9],
+            '+966500000006' => ['lat' => 24.6915, 'lng' => 46.6830, 'vehicle' => Vehicle::Car, 'rating' => 4.7],
+        ];
+
         $people = [
             ['+966500000001', 'Nora Al-Harbi', 'hq@demo.test', Role::HqAdmin],
             ['+966500000002', 'Khalid Al-Otaibi', 'burger.manager@demo.test', Role::BrandManager],
@@ -186,6 +196,21 @@ class DemoSeeder extends Seeder
                 Role::BranchManager, Role::BranchStaff => $user->branches()->sync([$olaya->id => ['role' => $role->value]]),
                 default => null,
             };
+
+            if (isset($drivers[$phone])) {
+                $start = $drivers[$phone];
+                Driver::withoutGlobalScopes()->updateOrCreate(['user_id' => $user->id], [
+                    'company_id' => $company->id,
+                    'vehicle' => $start['vehicle'],
+                    'status' => DriverStatus::Offline,
+                    'rating' => $start['rating'],
+                    'cash_limit' => 50000,
+                    'last_lat' => $start['lat'],
+                    'last_lng' => $start['lng'],
+                    'current_shift_id' => null,
+                    'active' => true,
+                ]);
+            }
         }
     }
 

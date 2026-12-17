@@ -10,6 +10,12 @@ use App\Http\Controllers\Api\V1\BranchReportController;
 use App\Http\Controllers\Api\V1\BranchStockController;
 use App\Http\Controllers\Api\V1\BrandController;
 use App\Http\Controllers\Api\V1\DeviceController;
+use App\Http\Controllers\Api\V1\Driver\DriverEarningsController;
+use App\Http\Controllers\Api\V1\Driver\DriverLocationController;
+use App\Http\Controllers\Api\V1\Driver\DriverOfferController;
+use App\Http\Controllers\Api\V1\Driver\DriverOrderController;
+use App\Http\Controllers\Api\V1\Driver\DriverProfileController;
+use App\Http\Controllers\Api\V1\Driver\DriverTripController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\MenuController;
 use App\Http\Controllers\Api\V1\OrderController;
@@ -74,6 +80,30 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::post('branches/{branch}/stock', [BranchStockController::class, 'update'])->name('branches.stock.update');
             Route::get('branches/{branch}/kpis', [BranchReportController::class, 'kpis'])->name('branches.kpis');
             Route::get('branches/{branch}/cash-summary', [BranchReportController::class, 'cash'])->name('branches.cash');
+        });
+
+        // Driver app (token ability app:driver and a driver account; another
+        // driver's trip or order answers 404).
+        Route::middleware(EnsureClientApp::class.':driver')->prefix('driver')->name('driver.')->group(function () {
+            Route::get('me', [DriverProfileController::class, 'me'])->name('me');
+            Route::post('status', [DriverProfileController::class, 'status'])->name('status');
+            Route::post('locations', [DriverLocationController::class, 'store'])->middleware('throttle:30,1')->name('locations');
+
+            Route::get('offers/current', [DriverOfferController::class, 'current'])->name('offers.current');
+            Route::post('offers/{offer}/accept', [DriverOfferController::class, 'accept'])->whereNumber('offer')->name('offers.accept');
+            Route::post('offers/{offer}/decline', [DriverOfferController::class, 'decline'])->whereNumber('offer')->name('offers.decline');
+
+            Route::get('trips/current', [DriverTripController::class, 'current'])->name('trips.current');
+            Route::post('trips/{trip}/arrived-branch', [DriverTripController::class, 'arrivedBranch'])->whereNumber('trip')->name('trips.arrived_branch');
+            Route::post('trips/{trip}/pickup', [DriverTripController::class, 'pickup'])->whereNumber('trip')->name('trips.pickup');
+
+            Route::post('orders/{code}/arrived', [DriverOrderController::class, 'arrived'])->name('orders.arrived');
+            Route::post('orders/{code}/deliver', [DriverOrderController::class, 'deliver'])->name('orders.deliver');
+            Route::post('orders/{code}/fail', [DriverOrderController::class, 'fail'])->name('orders.fail');
+
+            Route::get('earnings', [DriverEarningsController::class, 'earnings'])->name('earnings');
+            Route::get('shifts', [DriverEarningsController::class, 'shifts'])->name('shifts');
+            Route::get('cash', [DriverEarningsController::class, 'cash'])->name('cash');
         });
     });
 });

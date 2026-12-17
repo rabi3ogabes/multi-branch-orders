@@ -7,7 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Scope;
 
 /**
- * Filters TenantOwned models to the signed-in staff member's brands/branches.
+ * Filters TenantOwned models to the signed-in staff member's brands, branches
+ * or company.
  * Unrestricted users (HQ of all, customers, drivers, console) pass through.
  *
  * @template TModel of Model
@@ -28,7 +29,11 @@ final class TenantScope implements Scope
 
         [$column, $level] = $model::tenantKey();
         $context = app(TenantContext::class);
-        $ids = $level === 'brand' ? $context->brandIds() : $context->branchIds();
+        $ids = match ($level) {
+            'brand' => $context->brandIds(),
+            'company' => $context->companyIds(),
+            default => $context->branchIds(),
+        };
 
         if ($ids !== null) {
             $builder->whereIn($model->qualifyColumn($column), $ids);

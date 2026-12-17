@@ -25,4 +25,10 @@ final class Money
     {
         return $minor === null ? '—' : config('platform.currency').' '.number_format(((int) $minor) / 100, 2);
     }
+
+    /** Minor units in a given currency (a company's own). */
+    public static function formatIn(mixed $minor, ?string $currency): string
+    {
+        return $minor === null ? '—' : ($currency ?: config('platform.currency')).' '.number_format(((int) $minor) / 100, 2);
+    }
 }
