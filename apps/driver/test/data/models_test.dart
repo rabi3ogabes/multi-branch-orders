@@ -95,7 +95,8 @@ void main() {
       expect(profile.userId, 12);
       expect(profile.status, DriverStatus.available);
       expect(profile.isOnline, isTrue);
-      expect(profile.isOnTrip, isFalse);
+      // The example carries current_trip_id 55, which counts as being on a trip.
+      expect(profile.isOnTrip, isTrue);
       expect(profile.rating, 4.9);
       expect(profile.cashLimit, 50000);
       expect(profile.shift?.ordersCount, 3);

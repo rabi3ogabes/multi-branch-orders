@@ -45,7 +45,7 @@ void main() {
     Future<void> open(WidgetTester tester) async {
       tester.view
         ..physicalSize = const Size(1080, 2340)
-        ..devicePixelRatio = 3;
+        ..devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       harness.container.listen(offerControllerProvider, (_, _) {});
       harness.container

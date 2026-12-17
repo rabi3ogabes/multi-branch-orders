@@ -21,7 +21,7 @@ Widget _app(FeatureHarness harness, Widget home) => UncontrolledProviderScope(
 void _phone(WidgetTester tester) {
   tester.view
     ..physicalSize = const Size(1080, 2600)
-    ..devicePixelRatio = 3;
+    ..devicePixelRatio = 1;
   addTearDown(tester.view.reset);
 }
 
