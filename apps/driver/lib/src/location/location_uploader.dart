@@ -136,9 +136,8 @@ class LocationUploader {
     _running.value = false;
     _tick?.cancel();
     _tick = null;
-    final positions = _positions;
+    await _positions?.cancel();
     _positions = null;
-    await positions?.cancel();
     if (flush) await _flushOnce(heartbeat: false);
     _buffer.clear();
     _sourceError.value = null;
@@ -162,9 +161,8 @@ class LocationUploader {
   /// only applies new settings to a fresh one. Calls run one after another.
   Future<void> _resubscribe() {
     final next = _resubscribing.then((_) async {
-      final previous = _positions;
+      await _positions?.cancel();
       _positions = null;
-      await previous?.cancel();
       if (!_running.value || _disposed) return;
       _positions = _source
           .watch(interval: _interval)

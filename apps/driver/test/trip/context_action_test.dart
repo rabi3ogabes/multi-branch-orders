@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'trip_fixtures.dart';
 
 void main() {
-  group('ContextAction.of', () {
+  group('TripStepAction.of', () {
     test('maps every next_action to one big button', () {
       final expected = {
         NextAction.arriveBranch: ('driver.trip.action.arrive_branch', ContextHandler.arriveBranch),
@@ -20,7 +20,7 @@ void main() {
         NextAction.done: ('driver.trip.action.done', ContextHandler.finish),
       };
       for (final next in NextAction.values) {
-        final action = ContextAction.of(next);
+        final action = TripStepAction.of(next);
         expect(action.next, next);
         expect((action.labelKey, action.handler), expected[next], reason: '$next');
       }
@@ -28,16 +28,16 @@ void main() {
 
     test('only waiting for the kitchen is disabled', () {
       for (final next in NextAction.values) {
-        expect(ContextAction.of(next).enabled, next != NextAction.waitReady, reason: '$next');
+        expect(TripStepAction.of(next).enabled, next != NextAction.waitReady, reason: '$next');
       }
     });
 
     test('pickup and deliver open a sheet; the rest act directly', () {
-      expect(ContextAction.of(NextAction.pickup).opensSheet, isTrue);
-      expect(ContextAction.of(NextAction.deliver).opensSheet, isTrue);
-      expect(ContextAction.of(NextAction.arriveBranch).opensSheet, isFalse);
-      expect(ContextAction.of(NextAction.arriveCustomer).opensSheet, isFalse);
-      expect(ContextAction.of(NextAction.done).opensSheet, isFalse);
+      expect(TripStepAction.of(NextAction.pickup).opensSheet, isTrue);
+      expect(TripStepAction.of(NextAction.deliver).opensSheet, isTrue);
+      expect(TripStepAction.of(NextAction.arriveBranch).opensSheet, isFalse);
+      expect(TripStepAction.of(NextAction.arriveCustomer).opensSheet, isFalse);
+      expect(TripStepAction.of(NextAction.done).opensSheet, isFalse);
     });
 
     test('a cash stop asks the driver to collect before delivering', () {
@@ -47,8 +47,8 @@ void main() {
         stops: [stopJson(payment: 'card')],
       ).stops.single;
 
-      final forCash = ContextAction.of(NextAction.deliver, stop: cash);
-      final forCard = ContextAction.of(NextAction.deliver, stop: card);
+      final forCash = TripStepAction.of(NextAction.deliver, stop: cash);
+      final forCard = TripStepAction.of(NextAction.deliver, stop: card);
       expect(forCash.labelKey, 'driver.trip.action.deliver_cash');
       expect(forCard.labelKey, 'driver.trip.action.deliver');
       expect(forCash.handler, ContextHandler.deliverSheet);
@@ -56,7 +56,7 @@ void main() {
 
     test('every action has an icon', () {
       for (final next in NextAction.values) {
-        expect(ContextAction.of(next).icon, isA<IconData>());
+        expect(TripStepAction.of(next).icon, isA<IconData>());
       }
     });
   });

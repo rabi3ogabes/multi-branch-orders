@@ -26,8 +26,8 @@ enum ContextHandler {
 /// The single context button of the trip screen, derived only from the
 /// server's `next_action`. Pure, so it is unit tested without widgets.
 @immutable
-class ContextAction {
-  const ContextAction({
+class TripStepAction {
+  const TripStepAction({
     required this.next,
     required this.labelKey,
     required this.icon,
@@ -37,36 +37,36 @@ class ContextAction {
 
   /// Maps [next] to its button. [stop] is the current stop; a cash stop gets
   /// the "collect and deliver" label, so the driver never forgets the money.
-  factory ContextAction.of(NextAction next, {TripStop? stop}) => switch (next) {
-    NextAction.arriveBranch => const ContextAction(
+  factory TripStepAction.of(NextAction next, {TripStop? stop}) => switch (next) {
+    NextAction.arriveBranch => const TripStepAction(
       next: NextAction.arriveBranch,
       labelKey: 'driver.trip.action.arrive_branch',
       icon: Icons.storefront_rounded,
       handler: ContextHandler.arriveBranch,
       enabled: true,
     ),
-    NextAction.waitReady => const ContextAction(
+    NextAction.waitReady => const TripStepAction(
       next: NextAction.waitReady,
       labelKey: 'driver.trip.action.wait_ready',
       icon: Icons.hourglass_top_rounded,
       handler: ContextHandler.waitReady,
       enabled: false,
     ),
-    NextAction.pickup => const ContextAction(
+    NextAction.pickup => const TripStepAction(
       next: NextAction.pickup,
       labelKey: 'driver.trip.action.pickup',
       icon: Icons.shopping_bag_rounded,
       handler: ContextHandler.pickupSheet,
       enabled: true,
     ),
-    NextAction.arriveCustomer => const ContextAction(
+    NextAction.arriveCustomer => const TripStepAction(
       next: NextAction.arriveCustomer,
       labelKey: 'driver.trip.action.arrive_customer',
       icon: Icons.location_on_rounded,
       handler: ContextHandler.arriveCustomer,
       enabled: true,
     ),
-    NextAction.deliver => ContextAction(
+    NextAction.deliver => TripStepAction(
       next: NextAction.deliver,
       labelKey: stop != null && stop.isCash
           ? 'driver.trip.action.deliver_cash'
@@ -75,7 +75,7 @@ class ContextAction {
       handler: ContextHandler.deliverSheet,
       enabled: true,
     ),
-    NextAction.done => const ContextAction(
+    NextAction.done => const TripStepAction(
       next: NextAction.done,
       labelKey: 'driver.trip.action.done',
       icon: Icons.home_rounded,

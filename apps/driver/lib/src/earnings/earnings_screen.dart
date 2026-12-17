@@ -42,7 +42,8 @@ class EarningsScreen extends ConsumerWidget {
     Future<void> refresh() async {
       ref.invalidate(cashSummaryProvider);
       try {
-        await ref.refresh(earningsProvider(period).future);
+        ref.invalidate(earningsProvider(period));
+        await ref.read(earningsProvider(period).future);
       } on Object {
         // The error state below shows it, with a retry.
       }

@@ -21,7 +21,8 @@ class CashScreen extends ConsumerWidget {
 
     Future<void> refresh() async {
       try {
-        await ref.refresh(cashSummaryProvider.future);
+        ref.invalidate(cashSummaryProvider);
+        await ref.read(cashSummaryProvider.future);
       } on Object {
         // The error state below shows it, with a retry.
       }

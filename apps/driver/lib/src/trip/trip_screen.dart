@@ -75,7 +75,7 @@ class _TripScreenState extends ConsumerState<TripScreen> {
     }
   }
 
-  Future<void> _onSwipe(Trip trip, ContextAction action) async {
+  Future<void> _onSwipe(Trip trip, TripStepAction action) async {
     final notify = notifierFor(context);
     switch (action.handler) {
       case ContextHandler.arriveBranch:
@@ -202,13 +202,13 @@ class _TripBody extends ConsumerWidget {
   final Trip trip;
   final int swipeGeneration;
   final bool busy;
-  final Future<void> Function(ContextAction action) onSwipe;
+  final Future<void> Function(TripStepAction action) onSwipe;
   final ValueChanged<TripStop> onProblem;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final stop = trip.currentStop;
-    final action = ContextAction.of(trip.nextAction, stop: stop);
+    final action = TripStepAction.of(trip.nextAction, stop: stop);
     final beforePickup = switch (trip.nextAction) {
       NextAction.arriveBranch || NextAction.waitReady || NextAction.pickup => true,
       _ => false,

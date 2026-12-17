@@ -327,7 +327,7 @@ class _CurrentTripCard extends StatelessWidget {
     final theme = Theme.of(context);
     final tokens = AppTokens.of(context);
     final brand = brandColor(trip.branch.brandColor);
-    final action = ContextAction.of(trip.nextAction, stop: trip.currentStop);
+    final action = TripStepAction.of(trip.nextAction, stop: trip.currentStop);
     return Material(
       color: tokens.surfaceRaised,
       shape: RoundedRectangleBorder(
