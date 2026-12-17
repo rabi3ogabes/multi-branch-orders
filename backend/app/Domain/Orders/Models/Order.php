@@ -70,7 +70,7 @@ use Illuminate\Support\Str;
  * @property CarbonImmutable|null $promised_at
  * @property CarbonImmutable|null $arrived_at the driver reached the customer
  * @property string|null $proof_method otp|photo
- * @property string|null $proof_photo_path on the public disk
+ * @property string|null $proof_photo_path on the private (local) disk; removed after platform.privacy.proof_photo_days
  * @property int|null $cash_collected minor units, cash orders only
  * @property string|null $failed_reason
  * @property CarbonImmutable|null $delivered_at
@@ -120,7 +120,9 @@ class Order extends Model implements TenantOwned
             'total' => 'integer',
             'delivery_lat' => 'float',
             'delivery_lng' => 'float',
-            'delivery_address' => 'array',
+            // Personal data, encrypted at rest (never searched by value).
+            'delivery_address' => 'encrypted:array',
+            'notes' => 'encrypted',
             'distance_km' => 'float',
             'predicted_prep_min' => 'integer',
             'actual_prep_min' => 'integer',

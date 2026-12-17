@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\BranchOrderController;
 use App\Http\Controllers\Api\V1\BranchReportController;
 use App\Http\Controllers\Api\V1\BranchStockController;
 use App\Http\Controllers\Api\V1\BrandController;
+use App\Http\Controllers\Api\V1\Customer\DeleteAccountController;
 use App\Http\Controllers\Api\V1\Customer\FoodCourtController;
 use App\Http\Controllers\Api\V1\Customer\LoyaltyController;
 use App\Http\Controllers\Api\V1\Customer\NotificationPreferencesController;
@@ -48,7 +49,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     // Phone sign-in.
     Route::prefix('auth/otp')->name('auth.otp.')->group(function () {
         Route::post('request', [OtpController::class, 'request'])->middleware('throttle:otp')->name('request');
-        Route::post('verify', [OtpController::class, 'verify'])->middleware('throttle:10,1')->name('verify');
+        Route::post('verify', [OtpController::class, 'verify'])->middleware('throttle:otp-verify')->name('verify');
     });
 
     // Public catalogue: browsing needs no account.
@@ -91,6 +92,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         // notification preferences, reorder and ratings.
         Route::middleware(EnsureClientApp::class.':customer')->group(function () {
             Route::patch('me', ProfileController::class)->name('me.update');
+            Route::delete('me', DeleteAccountController::class)->middleware('throttle:5,1')->name('me.destroy');
             Route::get('me/loyalty', LoyaltyController::class)->name('me.loyalty');
             Route::get('me/notification-preferences', [NotificationPreferencesController::class, 'show'])->name('me.notification_preferences');
             Route::put('me/notification-preferences', [NotificationPreferencesController::class, 'update'])->name('me.notification_preferences.update');

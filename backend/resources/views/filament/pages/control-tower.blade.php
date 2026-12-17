@@ -31,6 +31,8 @@
 
 <x-filament-panels::page>
     <style>
+        .map-tiles-muted .leaflet-tile-pane { filter: saturate(0.45) brightness(1.04) contrast(0.95); }
+        .map-tiles-dimmed .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.85) saturate(0.6); }
         .ct { --ct-card: #fff; --ct-line: rgb(0 0 0 / .07); --ct-muted: rgb(87 83 78); --ct-soft: rgb(245 245 244); --ct-ink: rgb(28 25 23); }
         .dark .ct { --ct-card: rgb(28 25 23); --ct-line: rgb(255 255 255 / .08); --ct-muted: rgb(168 162 158); --ct-soft: rgb(41 37 36); --ct-ink: rgb(250 250 249); }
         .ct-tiles { display: grid; gap: .75rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -138,11 +140,14 @@
                     this.render(this.data);
                 },
                 setTiles() {
+                    const tiles = @js(config('platform.maps'));
                     const dark = document.documentElement.classList.contains('dark');
-                    const url = `https://{s}.basemaps.cartocdn.com/${dark ? 'dark_all' : 'light_all'}/{z}/{x}/{y}{r}.png`;
+                    const url = dark && tiles.tiles_dark ? tiles.tiles_dark : tiles.tiles;
+                    state.map.getContainer().classList.toggle('map-tiles-dimmed', dark && ! tiles.tiles_dark);
+                    state.map.getContainer().classList.toggle('map-tiles-muted', ! dark && tiles.tiles.includes('tile.openstreetmap.org'));
                     if (state.tiles && state.tiles._url === url) return;
                     if (state.tiles) state.map.removeLayer(state.tiles);
-                    state.tiles = L.tileLayer(url, { attribution: '&copy; OpenStreetMap contributors &copy; CARTO', maxZoom: 19 }).addTo(state.map);
+                    state.tiles = L.tileLayer(url, { attribution: tiles.attribution, maxZoom: 19 }).addTo(state.map);
                 },
                 esc(v) {
                     return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

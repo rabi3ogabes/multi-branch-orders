@@ -2,53 +2,34 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Domain\Ops\HealthReport;
+use App\Domain\Ops\OpsAlerts;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
-use Throwable;
+use Illuminate\Http\Request;
 
 /**
- * Liveness + dependency check used by the apps' launch screens and by
- * uptime monitors / load balancers. Returns 503 when any check fails.
+ * Liveness + dependency check used by the apps' launch screens, uptime
+ * monitors and load balancers (see HealthReport for the layers). 503 when
+ * the database or cache fails; with ?strict=1 also when ops are degraded.
+ *
+ * A stale scheduler cannot report itself (its own alerts run on it), so the
+ * monitors polling this endpoint are what notice it: after the response is
+ * sent, HQ is alerted (with a cooldown).
  */
 class HealthController extends Controller
 {
-    public function __invoke(): JsonResponse
+    public function __invoke(Request $request, HealthReport $report): JsonResponse
     {
-        $checks = [
-            'database' => $this->check(fn () => DB::select('select 1')),
-            'cache' => $this->check(function (): void {
-                $probe = 'health:'.Str::random(8);
-                Cache::put($probe, 'ok', 10);
-                if (Cache::pull($probe) !== 'ok') {
-                    throw new \RuntimeException('Cache round trip failed.');
-                }
-            }),
-        ];
+        $result = $report->build();
 
-        $healthy = ! in_array('fail', $checks, true);
-
-        return response()->json([
-            'status' => $healthy ? 'ok' : 'degraded',
-            'version' => config('platform.version'),
-            'checks' => $checks,
-            'time' => now()->toIso8601String(),
-        ], $healthy ? 200 : 503);
-    }
-
-    private function check(callable $probe): string
-    {
-        try {
-            $probe();
-
-            return 'ok';
-        } catch (Throwable $e) {
-            Log::warning('Health check failed', ['error' => $e->getMessage()]);
-
-            return 'fail';
+        if (! $result['down'] && ($result['body']['ops']['scheduler']['status'] ?? null) === 'stale') {
+            dispatch(fn (OpsAlerts $alerts) => $alerts->checkScheduler())->afterResponse();
         }
+
+        $failing = $result['down'] || ($result['degraded'] && $request->boolean('strict'));
+
+        return response()->json($result['body'], $failing ? 503 : 200)
+            ->header('Cache-Control', 'no-store');
     }
 }

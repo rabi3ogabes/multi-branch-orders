@@ -3,7 +3,11 @@
 namespace App\Domain\Branches;
 
 use App\Domain\Branches\Models\Branch;
+use App\Domain\Branches\Models\BranchHourException;
+use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -24,7 +28,7 @@ final class ZoneService
     public function branchesCovering(float $lat, float $lng, ?int $brandId = null): Collection
     {
         $query = Branch::query()
-            ->with('brand')
+            ->with(['brand', 'hourExceptions' => self::upcomingExceptions(CarbonImmutable::now())])
             ->where('is_active', true)
             ->whereNotNull('delivery_zone')
             ->when($brandId !== null, fn (Builder $q) => $q->where('brand_id', $brandId));
@@ -32,6 +36,21 @@ final class ZoneService
         return $this->usesPostgis()
             ? $this->viaPostgis($query, $lat, $lng)
             : $this->viaPhp($query, $lat, $lng);
+    }
+
+    /**
+     * Eager-load constraint for Branch::hours(): the exceptions from two days
+     * back (covers yesterday in any branch timezone), one query for all.
+     *
+     * @return Closure(HasMany<BranchHourException, Branch>): void
+     */
+    public static function upcomingExceptions(CarbonImmutable $now): Closure
+    {
+        $from = $now->utc()->subDays(2)->toDateString();
+
+        return static function ($query) use ($from): void {
+            $query->where('date', '>=', $from);
+        };
     }
 
     public function usesPostgis(): bool

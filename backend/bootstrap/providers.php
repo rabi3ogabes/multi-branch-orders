@@ -5,6 +5,7 @@ use App\Providers\ControlTowerServiceProvider;
 use App\Providers\Filament\AdminPanelProvider;
 use App\Providers\HorizonServiceProvider;
 use App\Providers\MarketingTriggersServiceProvider;
+use App\Providers\OpsServiceProvider;
 use App\Providers\PrepTimeServiceProvider;
 use App\Providers\ReportsServiceProvider;
 use App\Providers\WhatsAppServiceProvider;
@@ -18,4 +19,5 @@ return [
     ControlTowerServiceProvider::class,
     ReportsServiceProvider::class,
     PrepTimeServiceProvider::class,
+    OpsServiceProvider::class,
 ];

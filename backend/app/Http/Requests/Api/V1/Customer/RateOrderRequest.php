@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Api\V1\Customer;
 
+use App\Domain\Orders\Models\Order;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -10,6 +11,17 @@ use Illuminate\Foundation\Http\FormRequest;
  */
 class RateOrderRequest extends FormRequest
 {
+    /**
+     * Ownership first: someone else's order answers 403 before the body is
+     * validated, so a 422 can't confirm that an order code exists.
+     */
+    public function authorize(): bool
+    {
+        $order = $this->route('order');
+
+        return $order instanceof Order && $this->user()?->can('rate', $order) === true;
+    }
+
     /**
      * @return array<string, mixed>
      */

@@ -35,6 +35,9 @@ class Address extends Model
             'lat' => 'float',
             'lng' => 'float',
             'is_default' => 'boolean',
+            // Encrypted at rest: never searched by value.
+            'street' => 'encrypted',
+            'directions' => 'encrypted',
         ];
     }
 

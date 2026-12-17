@@ -8,6 +8,7 @@ use App\Domain\Orders\Enums\OrderStatus;
 use App\Domain\Orders\Models\Order;
 use App\Domain\Orders\OrderStateMachine;
 use App\Domain\Orders\Support\Actor;
+use App\Domain\Tracking\DriverCard;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\CheckoutRequest;
 use App\Http\Resources\V1\OrderResource;
@@ -33,6 +34,7 @@ class OrderController extends Controller
             ->with(['brand', 'branch', 'items.options', 'rating', 'loyaltyEntries'])
             ->latest('id')
             ->paginate(20);
+        DriverCard::preload($orders->getCollection());
 
         return OrderResource::collection($orders->through(fn (Order $o) => (new OrderResource($o))->forCustomer()));
     }

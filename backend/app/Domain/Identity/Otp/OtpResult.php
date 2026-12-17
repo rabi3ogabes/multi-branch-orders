@@ -8,4 +8,6 @@ enum OtpResult
     case Invalid;
     case Expired;
     case TooManyAttempts;
+    /** Too many wrong codes for this phone across codes: no code is accepted until the lock ends. */
+    case Locked;
 }

@@ -3,8 +3,8 @@
 namespace App\Domain\Identity\Otp;
 
 /**
- * Delivers a one-time code to a phone. Drivers: log (dev) now; SMS and
- * WhatsApp authentication templates arrive with the messaging phase.
+ * Delivers a one-time code to a phone. Drivers: log (development) and
+ * whatsapp (an authentication template, production).
  */
 interface OtpSender
 {

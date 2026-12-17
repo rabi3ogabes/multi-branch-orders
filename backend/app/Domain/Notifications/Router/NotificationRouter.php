@@ -13,6 +13,7 @@ use App\Domain\Notifications\Support\Locales;
 use App\Domain\Notifications\WhatsApp\ConversationWindow;
 use App\Domain\Notifications\WhatsApp\WhatsAppGateway;
 use App\Domain\Notifications\WhatsApp\WhatsAppTemplates;
+use App\Domain\Shared\Queue\DeliveryGuard;
 use App\Domain\Shared\Settings\SettingScope;
 use App\Domain\Shared\Settings\SettingsService;
 use Carbon\CarbonImmutable;
@@ -37,9 +38,28 @@ final class NotificationRouter
         private readonly DevicePush $push,
         private readonly SettingsService $settings,
         private readonly Container $container,
+        private readonly DeliveryGuard $guard,
     ) {}
 
+    /**
+     * Inside a retried queue job (DeliveryGuard), a notification that already
+     * went to this person in an earlier try is not sent or logged again.
+     */
     public function route(Notification $notification, Recipient $recipient): RouteResult
+    {
+        $key = $this->guard->key('route:'.$notification->event.':'.($notification->orderId ?? '-').':'.$recipient->user->id);
+        $done = $this->guard->recall($key);
+        if ($done !== null) {
+            return new RouteResult(NotificationChannel::tryFrom($done), []);
+        }
+
+        $result = $this->deliver($notification, $recipient);
+        $this->guard->remember($key, $result->reachedBy->value ?? 'none');
+
+        return $result;
+    }
+
+    private function deliver(Notification $notification, Recipient $recipient): RouteResult
     {
         $facts = $this->facts($notification, $recipient);
         $plan = $this->selector->select($facts);

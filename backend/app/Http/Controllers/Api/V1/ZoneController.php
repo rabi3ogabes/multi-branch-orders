@@ -28,8 +28,6 @@ class ZoneController extends Controller
             isset($validated['brand_id']) ? (int) $validated['brand_id'] : null,
         );
 
-        $matches->pluck('branch')->each->load('hourExceptions');
-
         return response()->json([
             'data' => $matches->map(fn (array $m) => (new BranchResource($m['branch']))->distance($m['distance_km'])->resolve($request))->values(),
             'meta' => ['covered' => $matches->isNotEmpty()],

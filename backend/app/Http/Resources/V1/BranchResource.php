@@ -37,7 +37,8 @@ class BranchResource extends JsonResource
             'timezone' => $this->timezone,
             'status' => $this->effectiveStatus($now)->value,
             'is_open_now' => $isOpen,
-            'accepts_orders' => $this->acceptsOrdersAt($now),
+            // Branch::acceptsOrdersAt() with the hours already resolved above.
+            'accepts_orders' => $this->is_active && $this->effectiveStatus($now)->acceptsOrders() && $isOpen,
             'closes_at' => $hours->closesAt($now)?->toIso8601ZuluString(),
             'next_opening_at' => $isOpen ? null : $hours->nextOpening($now)?->toIso8601ZuluString(),
             'busy_extra_minutes' => $this->effectiveStatus($now)->value === 'busy' ? $this->busy_extra_minutes : 0,

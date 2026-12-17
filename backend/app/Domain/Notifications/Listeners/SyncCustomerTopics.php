@@ -6,7 +6,9 @@ use App\Domain\Customers\Models\Customer;
 use App\Domain\Notifications\Push\TopicSubscriptions;
 use App\Domain\Orders\Enums\OrderStatus;
 use App\Domain\Orders\Events\OrderStatusChanged;
+use App\Domain\Shared\Queue\ReliableQueueWork;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Queue\InteractsWithQueue;
 
 /**
  * A delivered order makes the customer part of that brand's and that
@@ -14,6 +16,9 @@ use Illuminate\Contracts\Queue\ShouldQueue;
  */
 final class SyncCustomerTopics implements ShouldQueue
 {
+    use InteractsWithQueue;
+    use ReliableQueueWork;
+
     public int $tries = 3;
 
     /** @var list<int> */

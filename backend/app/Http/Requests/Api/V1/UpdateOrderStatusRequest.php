@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Api\V1;
 
 use App\Domain\Orders\Enums\OrderStatus;
+use App\Domain\Orders\Models\Order;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -27,9 +28,18 @@ class UpdateOrderStatusRequest extends FormRequest
         ];
     }
 
+    /**
+     * The restaurant app, and staff of the order's branch: checked before the
+     * body is validated, so a 422 can't confirm that an order code exists.
+     */
     public function authorize(): bool
     {
-        return (bool) $this->user()?->tokenCan('app:restaurant');
+        $order = $this->route('order');
+
+        $user = $this->user();
+
+        return $user !== null && $user->tokenCan('app:restaurant')
+            && $order instanceof Order && $user->can('operate', $order);
     }
 
     /**

@@ -87,6 +87,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Alert e-mail
+    |--------------------------------------------------------------------------
+    |
+    | Where Horizon e-mails long-wait and failing-supervisor notifications
+    | (HorizonServiceProvider). Empty: no e-mail; the ops alerts still reach HQ.
+    |
+    */
+
+    'alert_email' => env('HORIZON_ALERT_EMAIL'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Queue Wait Time Thresholds
     |--------------------------------------------------------------------------
     |

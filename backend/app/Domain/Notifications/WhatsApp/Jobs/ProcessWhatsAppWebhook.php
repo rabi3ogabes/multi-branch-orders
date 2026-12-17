@@ -5,6 +5,7 @@ namespace App\Domain\Notifications\WhatsApp\Jobs;
 use App\Domain\Notifications\WhatsApp\Inbound\InboundHandler;
 use App\Domain\Notifications\WhatsApp\Inbound\InboundMessage;
 use App\Domain\Notifications\WhatsApp\Inbound\StatusUpdater;
+use App\Domain\Shared\Queue\ReliableQueueWork;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 
@@ -16,6 +17,7 @@ use Illuminate\Foundation\Queue\Queueable;
 class ProcessWhatsAppWebhook implements ShouldQueue
 {
     use Queueable;
+    use ReliableQueueWork;
 
     public int $tries = 3;
 
@@ -28,6 +30,11 @@ class ProcessWhatsAppWebhook implements ShouldQueue
     public function __construct(public readonly array $payload) {}
 
     public function handle(InboundHandler $inbound, StatusUpdater $statuses): void
+    {
+        $this->deliverOnce(fn () => $this->process($inbound, $statuses));
+    }
+
+    private function process(InboundHandler $inbound, StatusUpdater $statuses): void
     {
         if (($this->payload['object'] ?? null) !== 'whatsapp_business_account') {
             return;

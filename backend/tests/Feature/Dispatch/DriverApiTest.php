@@ -198,8 +198,10 @@ describe('offers', function () {
         $offer = DriverOffer::query()->sole();
         $other = $this->kit->driver(24.7300, 46.7000);
 
-        ($this->as)($other)->postJson("/api/v1/driver/offers/{$offer->id}/accept")->assertStatus(409);
-        ($this->as)($other)->postJson("/api/v1/driver/offers/{$offer->id}/decline")->assertStatus(409);
+        // Someone else's offer answers like an unknown one, so offer ids can't be probed.
+        ($this->as)($other)->postJson("/api/v1/driver/offers/{$offer->id}/accept")->assertNotFound();
+        ($this->as)($other)->postJson("/api/v1/driver/offers/{$offer->id}/decline")->assertNotFound();
+        expect($offer->refresh()->status)->toBe(OfferStatus::Pending);
         ($this->as)()->postJson('/api/v1/driver/offers/999999/accept')->assertNotFound();
     });
 
@@ -289,6 +291,7 @@ describe('delivery', function () {
     });
 
     it('takes a photo as proof and stores it', function () {
+        Storage::fake('local');
         Storage::fake('public');
         [, $order] = ($this->toCustomer)(['payment_method' => 'card', 'payment_status' => 'authorized']);
 
@@ -303,7 +306,8 @@ describe('delivery', function () {
         expect($order->proof_method)->toBe('photo')
             ->and($order->proof_photo_path)->toBe("proofs/{$order->company_id}/{$order->code}.jpg")
             ->and($order->cash_collected)->toBeNull();
-        Storage::disk('public')->assertExists($order->proof_photo_path);
+        Storage::disk('local')->assertExists($order->proof_photo_path);
+        Storage::disk('public')->assertMissing($order->proof_photo_path);
     });
 
     it('records cash on a cash order and refuses it on a card order', function () {

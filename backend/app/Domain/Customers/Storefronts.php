@@ -8,11 +8,13 @@ use App\Domain\Branches\Models\Brand;
 use App\Domain\Branches\ZoneService;
 use App\Domain\Menu\MenuBuilder;
 use App\Domain\Menu\Models\Product;
+use App\Domain\Menu\Support\MenuCache;
 use App\Domain\Orders\Pricing\DeliveryFee;
 use App\Domain\Orders\Support\BranchLoad;
 use App\Domain\Orders\Support\PrepTimePredictor;
 use App\Domain\Shared\Settings\SettingsService;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Support\Collection;
 
 /**
@@ -23,11 +25,19 @@ use Illuminate\Support\Collection;
  * "Best branch" uses the routing weights without a cart: distance, kitchen
  * load and a typical prep time (the brand's average dish), lowest score
  * wins, among branches that take orders now.
+ *
+ * Hot path (every app open): the menu and each brand's typical prep time
+ * come from the cache (keyed on the brand's menu version, so a menu edit
+ * rebuilds them), kitchen loads are counted in one grouped query and the
+ * branches' upcoming hour exceptions are eager loaded.
  */
 final class Storefronts
 {
-    /** @var array<int, int>|null brand id → average prep minutes of its active dishes */
-    private ?array $typicalPrep = null;
+    /** Typical prep minutes for a brand without active dishes. */
+    private const DEFAULT_PREP_MINUTES = 10;
+
+    /** @var array<int, int> brand id → average prep minutes of its active dishes */
+    private array $typicalPrep = [];
 
     public function __construct(
         private readonly ZoneService $zones,
@@ -36,6 +46,8 @@ final class Storefronts
         private readonly DeliveryFee $fees,
         private readonly SettingsService $settings,
         private readonly MenuBuilder $menus,
+        private readonly Cache $cache,
+        private readonly MenuCache $menuKeys,
     ) {}
 
     /**
@@ -48,14 +60,15 @@ final class Storefronts
     {
         $now ??= CarbonImmutable::now();
 
-        $byBrand = $this->zones->branchesCovering($lat, $lng)
-            ->filter(fn (array $m) => $m['branch']->brand->is_active)
-            ->groupBy(fn (array $m) => $m['branch']->brand_id);
+        $covering = $this->zones->branchesCovering($lat, $lng)
+            ->filter(fn (array $m) => $m['branch']->brand->is_active);
+        $loads = $this->load->counts($covering->map(fn (array $m) => $m['branch']->id)->values()->all());
+        $byBrand = $covering->groupBy(fn (array $m) => $m['branch']->brand_id);
 
         $open = [];
         $closed = [];
         foreach ($byBrand as $matches) {
-            $evaluated = $matches->map(fn (array $m) => $this->evaluate($m['branch'], $m['distance_km'], $now));
+            $evaluated = $matches->map(fn (array $m) => $this->evaluate($m['branch'], $m['distance_km'], $now, $loads[$m['branch']->id] ?? null));
             $best = $this->best($evaluated);
 
             if ($best !== null) {
@@ -93,21 +106,27 @@ final class Storefronts
 
         $delivering = null;
         if ($hasPoint) {
-            $delivering = $this->best($this->zones->branchesCovering($lat, $lng, $brand->id)
-                ->map(fn (array $m) => $this->evaluate($m['branch'], $m['distance_km'], $now)));
+            $covering = $this->zones->branchesCovering($lat, $lng, $brand->id);
+            $loads = $this->load->counts($covering->map(fn (array $m) => $m['branch']->id)->values()->all());
+            $delivering = $this->best($covering
+                ->map(fn (array $m) => $this->evaluate($m['branch'], $m['distance_km'], $now, $loads[$m['branch']->id] ?? null)));
         }
 
         $chosen = $delivering;
         if ($chosen === null) {
-            $branches = Branch::query()->where('brand_id', $brand->id)->where('is_active', true)->orderBy('id')->get();
+            $branches = Branch::query()
+                ->with(['hourExceptions' => ZoneService::upcomingExceptions($now)])
+                ->where('brand_id', $brand->id)->where('is_active', true)->orderBy('id')->get();
             if ($branches->isEmpty()) {
                 return null;
             }
 
+            $loads = $this->load->counts($branches->map(fn (Branch $b) => $b->id)->all());
             $evaluated = $branches->map(fn (Branch $b) => $this->evaluate(
                 $b,
                 $hasPoint ? round(ZoneService::haversineKm($lat, $lng, $b->lat, $b->lng), 2) : null,
                 $now,
+                $loads[$b->id] ?? null,
             ));
             $order = fn (Collection $c) => $hasPoint ? $c->sortBy(fn (array $e) => $e['distance_km'])->values() : $c->values();
             $chosen = $order($evaluated->filter(fn (array $e) => $e['open']))->first() ?? $order($evaluated)->first();
@@ -201,16 +220,17 @@ final class Storefronts
      * Can the branch take an order now, how good a choice it is, and when it
      * opens if it can't.
      *
+     * @param  array{load: int, cooking: int}|null  $load  pre-counted (BranchLoad::counts), else counted here
      * @return array{branch: Branch, distance_km: float|null, open: bool, opens_at: CarbonImmutable|null, score: float, prep_min: int, eta_min: int, delivery_fee: int}
      */
-    private function evaluate(Branch $branch, ?float $km, CarbonImmutable $now): array
+    private function evaluate(Branch $branch, ?float $km, CarbonImmutable $now, ?array $load = null): array
     {
         $scope = $branch->settingScope();
-        $ratio = $this->load->ratio($branch);
+        $ratio = $load === null ? $this->load->ratio($branch) : $load['load'] / max(1, $branch->max_parallel_orders);
         $pauseAt = (int) $this->settings->get('order.pause_at_percent', $scope, 150) / 100;
         $open = $branch->acceptsOrdersAt($now) && $ratio < $pauseAt;
 
-        $prep = $this->prep->predict($branch, [['minutes' => $this->typicalPrep($branch->brand_id), 'quantity' => 1]]);
+        $prep = $this->prep->predict($branch, [['minutes' => $this->typicalPrep($branch->brand_id), 'quantity' => 1]], $load['cooking'] ?? null);
         $travel = $km === null ? 0 : $this->prep->travelMinutes($branch, $km);
 
         $score = (float) $this->settings->get('routing.weight_distance', $scope, 1.0) * ($km ?? 0)
@@ -249,17 +269,23 @@ final class Storefronts
         return $branch->hours()->isOpenAt($now) ? null : $branch->hours()->nextOpening($now);
     }
 
+    /**
+     * The brand's average active-dish prep time, cached until its menu
+     * changes (products bump the menu version, see FlushesMenuCache).
+     */
     private function typicalPrep(int $brandId): int
     {
-        $this->typicalPrep ??= Product::withoutGlobalScopes()
-            ->where('is_active', true)
-            ->groupBy('brand_id')
-            ->selectRaw('brand_id, AVG(prep_minutes) AS prep')
-            ->toBase()
-            ->get()
-            ->mapWithKeys(fn (object $row) => [(int) $row->brand_id => (int) round((float) $row->prep)])
-            ->all();
+        return $this->typicalPrep[$brandId] ??= (int) $this->cache->remember(
+            $this->menuKeys->typicalPrepKey($brandId),
+            CarbonImmutable::now()->addDay(),
+            function () use ($brandId): int {
+                $avg = Product::withoutGlobalScopes()
+                    ->where('brand_id', $brandId)
+                    ->where('is_active', true)
+                    ->avg('prep_minutes');
 
-        return $this->typicalPrep[$brandId] ?? 10;
+                return $avg === null ? self::DEFAULT_PREP_MINUTES : (int) round((float) $avg);
+            },
+        );
     }
 }
