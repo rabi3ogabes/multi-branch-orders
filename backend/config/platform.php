@@ -50,6 +50,30 @@ return [
         ],
     ],
 
+    // Driver dispatch engine (not per company; per-company knobs are the
+    // dispatch.* and driver_pay.* settings below).
+    'dispatch' => [
+        // Where live driver positions are searched: redis (GEO set per
+        // company) or database (haversine over drivers.last_lat/lng).
+        'locator' => env('DISPATCH_LOCATOR', 'redis'),
+        // No routing API: road distance ≈ straight line × this factor.
+        'road_factor' => 1.3,
+        'speed_kmh' => 25,
+        // A driver counts as live when seen within this many seconds.
+        'seen_within_seconds' => 90,
+        // Candidate score, lowest wins:
+        // a·eta_min + b·active_orders + c/(minutes_since_last_order+1)
+        // + d·(1 − rating/5) − e·same_direction
+        'weights' => ['a' => 1.0, 'b' => 4.0, 'c' => 3.0, 'd' => 5.0, 'e' => 3.0],
+        // How often the driver app sends its position.
+        'location_interval' => ['on_trip_s' => 4, 'idle_s' => 45],
+        // One stored history point per driver per this many seconds.
+        'location_sample_seconds' => 30,
+        // Proof of delivery: wrong codes before the lock, and the lock length.
+        'otp_max_attempts' => 5,
+        'otp_lock_minutes' => 10,
+    ],
+
     'defaults' => [
 
         'order' => [
@@ -103,6 +127,24 @@ return [
             'arrival_buffer_minutes' => 2,
             'max_orders_per_trip' => 3,
             'max_batch_detour_minutes' => 8,
+            // Unassigned this long after its first dispatch time: alert HQ.
+            'alert_after_minutes' => 5,
+            // Every 3 declined/expired offers widen the search by this much.
+            'radius_step_km' => 2,
+            // Reassign when the driver hasn't been seen for this long…
+            'reassign_offline_seconds' => 90,
+            // …or hasn't moved towards the branch for this long.
+            'reassign_stalled_minutes' => 4,
+        ],
+
+        // Trip pay = base + per_km·km + per_extra_order·(orders−1) + peak bonus.
+        'driver_pay' => [
+            'base' => 500,
+            'per_km' => 150,
+            'per_extra_order' => 300,
+            'peak_bonus' => 400,
+            // Hour ranges in the branch's timezone, end exclusive.
+            'peak_hours' => '12-14,19-23',
         ],
 
         'marketing' => [

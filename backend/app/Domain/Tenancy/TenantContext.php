@@ -48,6 +48,23 @@ final class TenantContext
         return $this->resolve()['branches'];
     }
 
+    /**
+     * Company-wide rows (drivers, their shifts and cash): a restricted staff
+     * member sees their own company's only.
+     *
+     * @return list<int>|null
+     */
+    public function companyIds(): ?array
+    {
+        if ($this->brandIds() === null) {
+            return null;
+        }
+
+        $companyId = $this->user()?->company_id;
+
+        return $companyId === null ? [] : [$companyId];
+    }
+
     public function isRestricted(): bool
     {
         return $this->brandIds() !== null;

@@ -6,6 +6,7 @@ use App\Domain\Branches\Models\Branch;
 use App\Domain\Branches\Models\Brand;
 use App\Domain\Customers\Models\Address;
 use App\Domain\Customers\Models\Customer;
+use App\Domain\Dispatch\Models\Trip;
 use App\Domain\Marketing\Models\Coupon;
 use App\Domain\Orders\Enums\OrderChannel;
 use App\Domain\Orders\Enums\OrderStatus;
@@ -33,7 +34,9 @@ use Illuminate\Support\Str;
  * @property int $branch_id
  * @property int $original_branch_id
  * @property int $customer_id
- * @property int|null $driver_id
+ * @property int|null $driver_id users.id of the driver
+ * @property int|null $trip_id
+ * @property int|null $trip_sequence stop order within the trip
  * @property int|null $address_id
  * @property OrderChannel $channel
  * @property OrderType $type
@@ -60,6 +63,11 @@ use Illuminate\Support\Str;
  * @property CarbonImmutable|null $ready_at predicted
  * @property CarbonImmutable|null $ready_actual_at
  * @property CarbonImmutable|null $promised_at
+ * @property CarbonImmutable|null $arrived_at the driver reached the customer
+ * @property string|null $proof_method otp|photo
+ * @property string|null $proof_photo_path on the public disk
+ * @property int|null $cash_collected minor units, cash orders only
+ * @property string|null $failed_reason
  * @property CarbonImmutable|null $delivered_at
  * @property CarbonImmutable|null $cancelled_at
  * @property int $escalation_level
@@ -74,6 +82,7 @@ use Illuminate\Support\Str;
  * @property-read Brand $brand
  * @property-read Customer $customer
  * @property-read User|null $driver
+ * @property-read Trip|null $trip
  * @property-read Collection<int, OrderItem> $items
  * @property-read Collection<int, OrderEvent> $events
  */
@@ -112,6 +121,9 @@ class Order extends Model implements TenantOwned
             'ready_at' => 'immutable_datetime',
             'ready_actual_at' => 'immutable_datetime',
             'promised_at' => 'immutable_datetime',
+            'arrived_at' => 'immutable_datetime',
+            'trip_sequence' => 'integer',
+            'cash_collected' => 'integer',
             'delivered_at' => 'immutable_datetime',
             'cancelled_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
@@ -161,6 +173,12 @@ class Order extends Model implements TenantOwned
     public function driver(): BelongsTo
     {
         return $this->belongsTo(User::class, 'driver_id');
+    }
+
+    /** @return BelongsTo<Trip, $this> */
+    public function trip(): BelongsTo
+    {
+        return $this->belongsTo(Trip::class);
     }
 
     /** @return BelongsTo<Address, $this> */

@@ -1,0 +1,31 @@
+<?php
+
+return [
+    'push' => [
+        'offer_title' => 'New delivery · :amount',
+        'offer_body' => '{1} :branch · 1 order|[2,*] :branch · :count orders',
+        'trip_withdrawn_title' => 'Trip reassigned',
+        'trip_withdrawn_body' => 'This trip was given to another driver.',
+        'trip_updated_title' => 'Your trip changed',
+        'trip_updated_body' => 'Open the app to see the latest stops.',
+    ],
+
+    'errors' => [
+        'wrong_app' => 'This is only available in the driver app.',
+        'not_driver' => 'This account isn’t a driver account.',
+        'no_profile' => 'Your driver profile isn’t set up yet. Please contact your dispatcher.',
+        'inactive' => 'Your driver account is paused. Please contact your dispatcher.',
+        'offer' => 'This offer is no longer available.',
+        'status' => 'That isn’t possible right now.',
+        'offline' => 'Go online first.',
+        'offline_on_trip' => 'Finish your trip before going offline.',
+        'arrive_first' => 'Confirm you’re at the restaurant first.',
+        'not_ready' => 'Some orders aren’t ready yet.',
+        'order_codes' => 'The order codes don’t match this trip.',
+        'otp' => '{1} Wrong code. 1 try left.|[2,*] Wrong code. :left tries left.',
+        'otp_locked' => '{1} Too many wrong codes. Try again in 1 minute.|[2,*] Too many wrong codes. Try again in :minutes minutes.',
+        'cash_required' => 'Enter the cash you collected.',
+        'cash_not_allowed' => 'This order was paid by card: no cash to collect.',
+        'photo_required' => 'Take a photo of the delivery.',
+    ],
+];

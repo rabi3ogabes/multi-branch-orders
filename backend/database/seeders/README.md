@@ -32,8 +32,12 @@ only, ignored in production) to skip reading the log.
 | Brand manager | +966500000002 | Restaurant |
 | Branch manager | +966500000003 | Restaurant (Olaya) |
 | Branch staff | +966500000004 | Restaurant (Olaya) |
-| Driver | +966500000005 | Driver |
-| Driver | +966500000006 | Driver |
+| Driver | +966500000005 | Driver (Yousef, motorbike) |
+| Driver | +966500000006 | Driver (Majed, car) |
 | Customer | +966500000007 | Customer (any new number also signs up) |
+
+Both drivers belong to Saffron Table Group, start offline a few streets from Burger House
+Olaya and have a SAR 500 cash limit. Going online in the driver app opens their shift.
+`php artisan dispatch:demo` runs a whole delivery with simulated drivers instead.
 
 These accounts exist for demos. Never run the demo seeder against a production database.

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Multi-Brand Orders API
-  version: 1.0.0-phase3
+  version: 1.0.0-phase4
   description: |
     API for the customer, restaurant and driver apps. Every route lives under `/api/v1`.
 
@@ -16,7 +16,8 @@ info:
       20/hour per IP. OTP verify: 10/min. Quotes: 60/min. Checkout: 10/min. Limits answer `429`
       with `Retry-After`.
     - Tokens carry their app's ability (`app:customer`, `app:restaurant`, `app:driver`); customer
-      and restaurant endpoints answer `403` to the wrong app.
+      and restaurant endpoints answer `403` to the wrong app. Driver endpoints also need a driver
+      account with a driver profile.
 
     **Live updates** (Reverb, Pusher protocol). Authorise private channels at
     `POST /api/broadcasting/auth` with the same bearer token.
@@ -24,13 +25,21 @@ info:
       `order.rerouted`, `branch.status_changed` (auto or manual busy/pause/close/open),
       `menu.stock_changed` `{type, id, available, out_of_stock_until}`. Staff of the branch only.
     - `private-order.{id}`: `order.status_changed`, `order.rerouted`. The customer, the branch, the driver.
-    - `private-driver.{id}`: that driver only (offers arrive in Phase 4).
+    - `private-driver.{id}` (the driver's user id): `offer.new` `{offer}`, `offer.withdrawn`
+      `{offer_id, reason: expired|taken|cancelled}`, `trip.updated` `{trip, notify}`, `trip.withdrawn`
+      `{trip_id, reason: driver_offline|driver_stalled|cancelled|manual}`, `order.status_changed`.
+    - `private-dispatch.{companyId}`: `dispatch.alert` `{trip_id, branch_id, reason, since}`. HQ
+      admins of the company only.
 
     **Push** (restaurant app, FCM high-priority data-only; every value is a string):
     `{type, order_code, branch_id, level, title, body}` with `type` one of `order.new` (order
     waiting for acceptance, or rerouted here), `order.escalated` (`level` 1 re-alarm, 2 manager) and
     `order.cancelled` (stop the alarm; also sent to the old branch on reroute). Sent to every
     `restaurant` device of the branch's staff (register with `POST /devices`).
+
+    **Push** (driver app, same format): `driver.offer` `{offer_id, trip_id, expires_at, earnings}`,
+    `driver.trip_withdrawn` `{trip_id, reason}` and `driver.trip_updated` `{trip_id, notify}` (an
+    order added, removed or ready), each with `title` and `body` in the device's language.
 servers:
   - url: http://localhost:8000/api/v1
     description: Local
@@ -46,6 +55,12 @@ tags:
       The restaurant app (token ability `app:restaurant`; other apps get `403`, another branch's
       resources `404`): branch picker, live board, history, status buttons, branch controls,
       stock, KPIs and cash summary.
+  - name: Driver
+    description: |
+      The driver app (token ability `app:driver` and a driver account; other apps `403`, another
+      driver's trips and orders `404`): online/offline shifts, location, offers, trip steps with
+      delivery proof, earnings and cash. Repeating a step already done answers `200` with the current
+      trip, so the app's offline queue can replay safely.
   - name: System
 
 paths:
@@ -786,6 +801,330 @@ paths:
                   from: { type: string }
                   to: { type: string }
 
+  # ── Driver app (Phase 4) ──────────────────────────────────────────────
+  /driver/me:
+    get:
+      tags: [Driver]
+      summary: D1 · The driver's profile, open shift, cash and what they're on
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/DriverProfile' }
+        '403': { $ref: '#/components/responses/DriverForbidden' }
+
+  /driver/status:
+    post:
+      tags: [Driver]
+      summary: D2 · Go online (opens a shift) or offline (closes it)
+      description: Repeating the current status answers `200`. Going offline mid-trip answers `409`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [online, offline] }
+      responses:
+        '200':
+          description: The updated profile
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/DriverProfile' }
+        '403': { description: Not a driver, or the account is deactivated (going online) }
+        '409': { $ref: '#/components/responses/DispatchConflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /driver/locations:
+    post:
+      tags: [Driver]
+      summary: D3 · Batched location points (30/min)
+      description: |
+        Send every `next_interval_s` seconds (4 s on a trip, 45 s idle), batching points recorded
+        offline. Points older than 10 minutes or more than 1 minute in the future are refused. The
+        history keeps one point per 30 s; the driver's live position always takes the newest.
+        `409` while offline.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [points]
+              properties:
+                points:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  items:
+                    type: object
+                    required: [lat, lng, recorded_at]
+                    properties:
+                      lat: { type: number }
+                      lng: { type: number }
+                      accuracy: { type: [number, 'null'], description: Metres }
+                      speed: { type: [number, 'null'], description: km/h }
+                      heading: { type: [integer, 'null'], minimum: 0, maximum: 360 }
+                      battery: { type: [integer, 'null'], minimum: 0, maximum: 100 }
+                      recorded_at: { type: string, format: date-time }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      accepted: { type: integer }
+                      next_interval_s: { type: integer, example: 4 }
+        '409': { $ref: '#/components/responses/DispatchConflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { description: More than 30 batches a minute }
+
+  /driver/offers/current:
+    get:
+      tags: [Driver]
+      summary: D4 · The open offer, if any
+      description: Stops show only the area until the offer is accepted. `data` is `null` when there is none.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { oneOf: [{ $ref: '#/components/schemas/DriverOffer' }, { type: 'null' }] }
+
+  /driver/offers/{id}/accept:
+    post:
+      tags: [Driver]
+      summary: D5 · Accept an offer
+      description: |
+        Assigns the trip, moves its orders to `driver_assigned` and answers the full trip. Accepting
+        an offer already accepted answers `200` with the trip. `409` when it expired, was withdrawn
+        or belongs to another driver.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { $ref: '#/components/responses/DriverTrip' }
+        '404': { description: No such offer }
+        '409': { $ref: '#/components/responses/DispatchConflict' }
+
+  /driver/offers/{id}/decline:
+    post:
+      tags: [Driver]
+      summary: D6 · Decline an offer
+      description: The next driver is offered the trip straight away. Repeating answers `200`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: [string, 'null'], maxLength: 120 }
+      responses:
+        '200':
+          description: Declined
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id: { type: integer }
+                      status: { type: string, enum: [declined] }
+        '404': { description: No such offer }
+        '409': { $ref: '#/components/responses/DispatchConflict' }
+
+  /driver/trips/current:
+    get:
+      tags: [Driver]
+      summary: D7 · The driver's active trip, if any
+      responses:
+        '200':
+          description: OK (`data` is `null` without an active trip)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { oneOf: [{ $ref: '#/components/schemas/DriverTrip' }, { type: 'null' }] }
+
+  /driver/trips/{id}/arrived-branch:
+    post:
+      tags: [Driver]
+      summary: D8 · Arrived at the branch
+      description: Orders move to `driver_at_branch`. Repeating answers `200`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { $ref: '#/components/responses/DriverTrip' }
+        '404': { description: Not this driver's trip }
+        '409': { $ref: '#/components/responses/DispatchConflict' }
+
+  /driver/trips/{id}/pickup:
+    post:
+      tags: [Driver]
+      summary: D9 · Picked up every order of the trip
+      description: |
+        The codes must be exactly the trip's order codes (case-insensitive), all ready. Orders move
+        `picked_up → on_the_way`. `409` before arriving or while an order is still cooking.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [order_codes]
+              properties:
+                order_codes: { type: array, items: { type: string }, minItems: 1, maxItems: 3 }
+      responses:
+        '200': { $ref: '#/components/responses/DriverTrip' }
+        '404': { description: Not this driver's trip }
+        '409': { $ref: '#/components/responses/DispatchConflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /driver/orders/{code}/arrived:
+    post:
+      tags: [Driver]
+      summary: D10 · Arrived at the customer
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { $ref: '#/components/responses/DriverTrip' }
+        '404': { description: Not an order on this driver's trips }
+        '409': { $ref: '#/components/responses/DispatchConflict' }
+
+  /driver/orders/{code}/deliver:
+    post:
+      tags: [Driver]
+      summary: D11 · Delivered, with proof
+      description: |
+        Proof is the customer's 4-digit code (`otp`) or a door photo (`photo`, multipart). Five wrong
+        codes lock the order for 10 minutes (`429`). Cash orders need `cash_collected` (the amount
+        taken, recorded in the driver's cash ledger); card orders must not send it. Delivering an
+        order already delivered answers `200`.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeliverBody' }
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/DeliverBody' }
+      responses:
+        '200': { $ref: '#/components/responses/DriverTrip' }
+        '404': { description: Not an order on this driver's trips }
+        '409': { $ref: '#/components/responses/DispatchConflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { description: Too many wrong codes; `errors.otp` says for how long }
+
+  /driver/orders/{code}/fail:
+    post:
+      tags: [Driver]
+      summary: D12 · Delivery failed
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, enum: [customer_unreachable, wrong_address, refused, other] }
+                note: { type: [string, 'null'], maxLength: 500 }
+      responses:
+        '200': { $ref: '#/components/responses/DriverTrip' }
+        '404': { description: Not an order on this driver's trips }
+        '409': { $ref: '#/components/responses/DispatchConflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /driver/earnings:
+    get:
+      tags: [Driver]
+      summary: D13 · Earnings for today or this week
+      description: Days and weeks follow the company's timezone; the week starts on Sunday.
+      parameters:
+        - { name: period, in: query, schema: { type: string, enum: [today, week], default: today } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/DriverEarnings' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /driver/shifts:
+    get:
+      tags: [Driver]
+      summary: D14 · Shift history, newest first (20 per page)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/DriverShift' } }
+                  links: { type: object }
+                  meta: { type: object }
+
+  /driver/cash:
+    get:
+      tags: [Driver]
+      summary: D15 · Cash in hand and the last 50 ledger entries
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      cash_in_hand: { type: integer }
+                      cash_limit: { type: [integer, 'null'] }
+                      currency: { type: string, example: SAR }
+                      ledger:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id: { type: integer }
+                            type: { type: string, enum: [cod_collected, handed_in, adjustment] }
+                            amount: { type: integer, description: Positive in, negative out }
+                            balance_after: { type: integer }
+                            order_code: { type: [string, 'null'] }
+                            created_at: { type: string, format: date-time }
+
 components:
   securitySchemes:
     bearer:
@@ -803,6 +1142,35 @@ components:
               errors:
                 type: object
                 additionalProperties: { type: array, items: { type: string } }
+    DriverForbidden:
+      description: Not a driver-app token, not a driver account, or no driver profile
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message: { type: string }
+    DispatchConflict:
+      description: |
+        The step doesn't fit the offer, trip or order's current state. Same shape as validation
+        errors, keyed by `offer`, `status` or `otp`.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message: { type: string }
+              errors:
+                type: object
+                additionalProperties: { type: array, items: { type: string } }
+    DriverTrip:
+      description: The trip after the step
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data: { $ref: '#/components/schemas/DriverTrip' }
   schemas:
     ClientApp:
       type: string
@@ -1133,6 +1501,166 @@ components:
       properties:
         orders: { type: integer }
         amount: { type: integer }
+    DriverProfile:
+      type: object
+      properties:
+        id: { type: integer }
+        user_id: { type: integer, description: 'The id used in the private-driver.{id} channel' }
+        name: { type: string }
+        phone: { type: string }
+        status: { type: string, enum: [offline, available, on_trip] }
+        vehicle: { type: string, enum: [motorbike, car, bicycle] }
+        rating: { type: number, example: 4.9 }
+        active: { type: boolean }
+        cash_in_hand: { type: integer }
+        cash_limit: { type: [integer, 'null'] }
+        currency: { type: string, example: SAR }
+        shift:
+          type: [object, 'null']
+          properties:
+            id: { type: integer }
+            started_at: { type: string, format: date-time }
+            orders_count: { type: integer }
+            earnings: { type: integer }
+            cash_collected: { type: integer }
+        current_offer_id: { type: [integer, 'null'] }
+        current_trip_id: { type: [integer, 'null'] }
+        location_interval:
+          type: object
+          properties:
+            on_trip_s: { type: integer, example: 4 }
+            idle_s: { type: integer, example: 45 }
+    TripBranch:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        brand: { type: string }
+        brand_color: { type: [string, 'null'], example: '#C8102E' }
+        lat: { type: number }
+        lng: { type: number }
+        address: { type: [string, 'null'] }
+        phone: { type: [string, 'null'], description: On accepted trips only }
+    DriverOffer:
+      type: object
+      properties:
+        id: { type: integer }
+        trip_id: { type: integer }
+        expires_at: { type: string, format: date-time }
+        timeout_s: { type: integer, example: 30 }
+        earnings: { type: integer }
+        currency: { type: string }
+        eta_to_branch_min: { type: integer }
+        pickup_to_drop_km: { type: number }
+        total_km: { type: number }
+        orders_count: { type: integer, maximum: 3 }
+        cash_to_collect: { type: integer, description: Sum of the cash orders' totals }
+        branch: { $ref: '#/components/schemas/TripBranch' }
+        stops:
+          type: array
+          items:
+            type: object
+            properties:
+              sequence: { type: integer }
+              lat: { type: number }
+              lng: { type: number }
+              area: { type: [string, 'null'] }
+    DriverTrip:
+      type: object
+      properties:
+        id: { type: integer }
+        status: { type: string, enum: [assigned, at_branch, picked_up, completed, cancelled] }
+        assigned_at: { type: [string, 'null'], format: date-time }
+        arrived_branch_at: { type: [string, 'null'], format: date-time }
+        picked_up_at: { type: [string, 'null'], format: date-time }
+        completed_at: { type: [string, 'null'], format: date-time }
+        earnings: { type: integer }
+        currency: { type: string }
+        distance_km: { type: [number, 'null'] }
+        branch: { $ref: '#/components/schemas/TripBranch' }
+        next_action: { type: string, enum: [arrive_branch, wait_ready, pickup, arrive_customer, deliver, done] }
+        stops:
+          type: array
+          items:
+            type: object
+            properties:
+              sequence: { type: integer }
+              order_code: { type: string }
+              status: { type: string }
+              ready: { type: boolean }
+              customer:
+                type: object
+                properties:
+                  name: { type: string }
+                  phone: { type: [string, 'null'], description: While the trip is active only }
+              address:
+                type: object
+                properties:
+                  line: { type: [string, 'null'] }
+                  area: { type: [string, 'null'] }
+                  building: { type: [string, 'null'] }
+                  floor: { type: [string, 'null'] }
+                  notes: { type: [string, 'null'] }
+                  lat: { type: number }
+                  lng: { type: number }
+              payment_method: { type: string, enum: [cash, card, apple_pay, mada] }
+              total: { type: integer }
+              cash_to_collect: { type: integer }
+              items_count: { type: integer }
+              notes: { type: [string, 'null'] }
+              arrived_at: { type: [string, 'null'], format: date-time }
+              delivered_at: { type: [string, 'null'], format: date-time }
+    DeliverBody:
+      type: object
+      required: [method]
+      properties:
+        method: { type: string, enum: [otp, photo] }
+        otp: { type: string, description: 'Required with method otp', example: '4821' }
+        photo: { type: string, format: binary, description: 'Required with method photo (jpg, png, webp; 8 MB)' }
+        cash_collected: { type: integer, description: Cash orders only, minor units }
+    DriverShift:
+      type: object
+      properties:
+        id: { type: integer }
+        started_at: { type: string, format: date-time }
+        ended_at: { type: [string, 'null'], format: date-time }
+        orders_count: { type: integer }
+        distance_km: { type: number }
+        earnings: { type: integer }
+        cash_collected: { type: integer }
+        cash_handed_in: { type: integer }
+        reconciled: { type: boolean }
+    DriverEarnings:
+      type: object
+      properties:
+        period: { type: string, enum: [today, week] }
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        currency: { type: string }
+        total: { type: integer }
+        trips_count: { type: integer }
+        orders_count: { type: integer }
+        distance_km: { type: number }
+        online_minutes: { type: integer }
+        by_type:
+          type: object
+          properties:
+            base: { type: integer }
+            distance: { type: integer }
+            per_order: { type: integer }
+            peak_bonus: { type: integer }
+            adjustment: { type: integer }
+        trips:
+          type: array
+          items:
+            type: object
+            properties:
+              trip_id: { type: integer }
+              completed_at: { type: string, format: date-time }
+              branch: { type: string }
+              orders_count: { type: integer }
+              distance_km: { type: [number, 'null'] }
+              earnings: { type: integer }
 
 security:
   - bearer: []

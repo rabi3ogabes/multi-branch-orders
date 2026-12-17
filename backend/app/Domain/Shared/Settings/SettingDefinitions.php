@@ -9,7 +9,7 @@ namespace App\Domain\Shared\Settings;
 final class SettingDefinitions
 {
     /**
-     * @return array<string, array{group: string, label: string, help: string, type: 'bool'|'int'|'time', min?: int, max?: int, suffix?: string}>
+     * @return array<string, array{group: string, label: string, help: string, type: 'bool'|'int'|'time'|'string', min?: int, max?: int, suffix?: string}>
      */
     public static function all(): array
     {
@@ -35,6 +35,16 @@ final class SettingDefinitions
             'dispatch.arrival_buffer_minutes' => ['group' => 'Drivers', 'label' => 'Driver arrives before food is ready by', 'help' => 'Just-in-time dispatch aims for this margin.', 'type' => 'int', 'min' => 0, 'max' => 15, 'suffix' => 'min'],
             'dispatch.max_orders_per_trip' => ['group' => 'Drivers', 'label' => 'Orders per trip, at most', 'help' => 'Batching joins orders going the same way.', 'type' => 'int', 'min' => 1, 'max' => 5],
             'dispatch.max_batch_detour_minutes' => ['group' => 'Drivers', 'label' => 'Extra detour allowed for batching', 'help' => 'A batch never delays the first order by more than this.', 'type' => 'int', 'min' => 0, 'max' => 20, 'suffix' => 'min'],
+            'dispatch.alert_after_minutes' => ['group' => 'Drivers', 'label' => 'Alert HQ when no driver after', 'help' => 'A delivery still without a driver this long after it was due shows on the dispatcher map.', 'type' => 'int', 'min' => 1, 'max' => 60, 'suffix' => 'min'],
+            'dispatch.radius_step_km' => ['group' => 'Drivers', 'label' => 'Widen the search by', 'help' => 'Added to the search ring after every 3 declined or missed offers.', 'type' => 'int', 'min' => 1, 'max' => 10, 'suffix' => 'km'],
+            'dispatch.reassign_offline_seconds' => ['group' => 'Drivers', 'label' => 'Reassign when a driver is silent for', 'help' => 'No location from the driver app this long: the trip goes to another driver.', 'type' => 'int', 'min' => 30, 'max' => 900, 'suffix' => 'sec'],
+            'dispatch.reassign_stalled_minutes' => ['group' => 'Drivers', 'label' => 'Reassign when not heading to the branch for', 'help' => 'A driver more than 1 km away who gets no closer this long loses the trip.', 'type' => 'int', 'min' => 1, 'max' => 30, 'suffix' => 'min'],
+
+            'driver_pay.base' => ['group' => 'Driver pay', 'label' => 'Base pay per trip', 'help' => 'In minor units (halalas): 500 = 5.00.', 'type' => 'int', 'min' => 0, 'max' => 100000],
+            'driver_pay.per_km' => ['group' => 'Driver pay', 'label' => 'Pay per km', 'help' => 'In minor units, for the planned distance from the branch through every stop.', 'type' => 'int', 'min' => 0, 'max' => 10000],
+            'driver_pay.per_extra_order' => ['group' => 'Driver pay', 'label' => 'Pay per extra order in a batch', 'help' => 'In minor units, for each order after the first.', 'type' => 'int', 'min' => 0, 'max' => 10000],
+            'driver_pay.peak_bonus' => ['group' => 'Driver pay', 'label' => 'Peak-hour bonus per trip', 'help' => 'In minor units, added to trips accepted during peak hours.', 'type' => 'int', 'min' => 0, 'max' => 100000],
+            'driver_pay.peak_hours' => ['group' => 'Driver pay', 'label' => 'Peak hours', 'help' => 'Hour ranges in the branch’s local time, e.g. 12-14,19-23.', 'type' => 'string'],
 
             'marketing.max_push_per_week' => ['group' => 'Marketing', 'label' => 'Marketing pushes per customer per week', 'help' => 'Order updates are never counted.', 'type' => 'int', 'min' => 0, 'max' => 14],
             'marketing.quiet_hours_start' => ['group' => 'Marketing', 'label' => 'Quiet hours start', 'help' => 'No marketing messages from this time…', 'type' => 'time'],

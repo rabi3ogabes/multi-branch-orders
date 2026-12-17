@@ -108,6 +108,57 @@ docker compose exec postgres createdb -U multibrand multibrand_test
 DB_CONNECTION=pgsql DB_DATABASE=multibrand_test vendor/bin/pest
 ```
 
+### Driver dispatch (Phase 4)
+
+Once the kitchen is close to done, the backend finds a driver on its own. Every 10 s
+`dispatch:tick` (run by `schedule:work`, or cron in production):
+
+1. **Plans just in time.** A delivery order joins a trip at
+   `ready_at − median driver ETA − arrival_buffer`, so the driver reaches the counter as the
+   food does. Orders from one branch, ready within 5 minutes of each other, heading the same
+   way (within 25°) and within the detour limit, share a trip (at most 3).
+2. **Offers one driver at a time.** Online drivers within the search radius are scored on
+   ETA, current load, time since their last order (fairness), rating and heading. The best one
+   gets a 30 s offer on the driver app (push and `private-driver.{userId}`). A decline or a
+   timeout goes straight to the next driver; every 3 misses widen the radius. Drivers over
+   their cash limit don't get cash trips.
+3. **Watches the trip.** A driver silent for 90 s, or not getting closer to the branch for
+   4 minutes, loses the trip and it is offered again. After pickup it is never taken away:
+   HQ gets a `dispatch.alert` on `private-dispatch.{companyId}` instead. A trip nobody takes
+   within 5 minutes also alerts HQ.
+
+Delivery needs the customer's 4-digit code (5 wrong tries lock it for 10 minutes) or a door
+photo. Cash orders record the amount collected in the driver's cash ledger; HQ reconciles it
+per shift. Trip pay is `base + per_km × km + per_extra_order × (orders − 1)`, plus a peak
+bonus in the branch's local peak hours. All of it is set per brand or branch in
+**Automation settings** (Drivers and Driver pay groups).
+
+Driver live positions use Redis GEO sets (`DISPATCH_LOCATOR=redis`, the default). Without
+Redis, `DISPATCH_LOCATOR=database` searches the `drivers` table instead (tests use it).
+
+See it work, no clicks needed (finishes in seconds on a simulated clock):
+
+```bash
+php artisan dispatch:demo     # one order from checkout to delivered by a simulated driver
+```
+
+On SQLite without Redis: `CACHE_STORE=array QUEUE_CONNECTION=sync BROADCAST_CONNECTION=null
+DISPATCH_LOCATOR=database php artisan dispatch:demo`.
+
+To load-test with live orders, run simulated drivers next to `schedule:work`:
+
+```bash
+php artisan dispatch:simulate --drivers=10 --seconds=600 --speed=8
+```
+
+The driver app endpoints are `GET /driver/me`, `POST /driver/status`, `POST /driver/locations`,
+`GET /driver/offers/current`, `POST /driver/offers/{id}/accept|decline`,
+`GET /driver/trips/current`, `POST /driver/trips/{id}/arrived-branch|pickup`,
+`POST /driver/orders/{code}/arrived|deliver|fail`, `GET /driver/earnings|shifts|cash`. Shapes:
+`docs/phase4-driver-contract.md` and `docs/openapi.yaml`. All need a driver-app token and a
+driver account (`403` otherwise); another driver's trip or order answers `404`. The demo
+drivers (`+966500000005`, `+966500000006`) start offline near Burger House Olaya.
+
 ## 3. Run the Flutter apps
 
 ```bash

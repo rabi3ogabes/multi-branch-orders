@@ -62,7 +62,8 @@ it('gives each branch the user’s highest role there', function () {
 });
 
 it('leaves out inactive branches and shows a live pause', function () {
-    $this->kit->north->forceFill(['status' => BranchStatus::Paused, 'paused_until' => now()->addMinutes(20)])->save();
+    $pausedUntil = now()->addMinutes(20)->startOfSecond();
+    $this->kit->north->forceFill(['status' => BranchStatus::Paused, 'paused_until' => $pausedUntil])->save();
     $this->kit->northStaff->branches()->attach(
         Branch::factory()->for($this->kit->brand)->create(['is_active' => false]),
         ['role' => Role::BranchStaff->value],
@@ -72,5 +73,5 @@ it('leaves out inactive branches and shows a live pause', function () {
         ->assertOk()
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.status', 'paused')
-        ->assertJsonPath('data.0.paused_until', now()->addMinutes(20)->utc()->format('Y-m-d\TH:i:s\Z'));
+        ->assertJsonPath('data.0.paused_until', $pausedUntil->utc()->format('Y-m-d\TH:i:s\Z'));
 });

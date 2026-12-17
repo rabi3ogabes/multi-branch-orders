@@ -1,0 +1,64 @@
+import 'dart:async';
+
+import 'package:battery_plus/battery_plus.dart';
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../data/data_providers.dart';
+import '../data/models.dart';
+import '../offline/offline_providers.dart';
+import '../shared/listenable_bridge.dart';
+import 'location_service.dart';
+import 'location_uploader.dart';
+
+/// GPS fixes. Override with a fake in tests.
+final locationSourceProvider = Provider<LocationSource>(
+  (ref) => GeolocatorLocationSource(
+    notificationTitle: () => 'driver.location.notification_title'.tr(),
+    notificationText: () => 'driver.location.notification_text'.tr(),
+  ),
+);
+
+/// Reads the battery percent for each location point.
+final batteryLevelProvider = Provider<BatteryLevelReader>((ref) {
+  final battery = Battery();
+  return () async {
+    try {
+      return await battery.batteryLevel;
+    } on Object {
+      return null;
+    }
+  };
+});
+
+/// Buffers fixes and uploads them (D3) while the driver is online.
+///
+/// `start(interval: Duration(seconds: profile.idleIntervalS))` when going
+/// online, `setInterval(...onTripIntervalS)` on a trip, `stop()` when going
+/// offline. Sign-out stops it too.
+final locationUploaderProvider = Provider<LocationUploader>((ref) {
+  final api = ref.watch(driverApiProvider);
+  final uploader = LocationUploader(
+    source: ref.watch(locationSourceProvider),
+    send: api.sendLocations,
+    batteryLevel: ref.watch(batteryLevelProvider),
+    network: ref.watch(connectivityServiceProvider),
+  );
+  ref.onDispose(() => unawaited(uploader.dispose()));
+  return uploader;
+});
+
+/// True while the uploader is tracking.
+final locationTrackingProvider = Provider<bool>(
+  (ref) => watchListenable(ref, ref.watch(locationUploaderProvider).running),
+);
+
+/// The latest location problem (permission revoked, location off), or null.
+final locationErrorProvider = Provider<Object?>(
+  (ref) => watchListenable(ref, ref.watch(locationUploaderProvider).sourceError),
+);
+
+/// One fix now (e.g. to centre a map). Null when location is unavailable.
+final currentLocationProvider = FutureProvider.autoDispose<LocationPoint?>(
+  (ref) => ref.watch(locationSourceProvider).current(),
+);

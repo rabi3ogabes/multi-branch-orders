@@ -450,5 +450,262 @@
         "paper": "Paper"
       }
     }
+  },
+  "driver": {
+    "nav": {
+      "home": "Home",
+      "earnings": "Earnings",
+      "settings": "Settings"
+    },
+    "sign_in": {
+      "title": "Sign in to drive",
+      "subtitle": "Enter the phone number HQ registered for you. We'll text you a code.",
+      "phone_label": "Phone number",
+      "phone_hint": "+966 5X XXX XXXX",
+      "phone_required": "Enter your phone number.",
+      "send_code": "Send code",
+      "code_title": "Enter the code",
+      "code_subtitle": "We sent a 6-digit code to {}.",
+      "code_incomplete": "Enter all 6 digits.",
+      "verify": "Sign in",
+      "resend": "Send a new code",
+      "resend_in": "New code in {}s",
+      "change_number": "Change number"
+    },
+    "offline": {
+      "conflict": "An update you made offline no longer applies. The trip was refreshed.",
+      "dropped": "An update you made offline couldn't be saved: {}"
+    },
+    "location": {
+      "notification_title": "You're online",
+      "notification_text": "Sharing your location so we can send you deliveries."
+    },
+    "vehicle": {
+      "motorbike": "Motorbike",
+      "car": "Car",
+      "bicycle": "Bicycle"
+    },
+    "settings": {
+      "title": "Settings",
+      "language": "Language",
+      "appearance": "Appearance",
+      "theme_dark": "Dark",
+      "theme_light": "Light",
+      "theme_system": "Auto",
+      "large_text": "Larger text",
+      "large_text_hint": "Easier to read at arm's length on a phone mount.",
+      "background": "Stay online in the background",
+      "background_hint": "Offers only reach you while the app can run in the background. Allow these once.",
+      "location_always": "Location: allow all the time",
+      "location_always_hint": "Keeps sharing your location when the screen is off.",
+      "battery": "Battery: unrestricted",
+      "battery_hint": "Stops the phone from pausing the app to save battery.",
+      "maker_settings": "Phone maker settings",
+      "maker_settings_hint": "Some phones also need \"Autostart\" or \"No restrictions\" for this app.",
+      "status_on": "Allowed",
+      "status_needed": "Needed",
+      "account": "Account",
+      "rating": "Rating {}",
+      "sign_out": "Sign out",
+      "sign_out_title": "Sign out?",
+      "sign_out_message": "You'll go offline and stop receiving offers on this phone.",
+      "sign_out_pending": "{} updates haven't reached the server yet and will be lost if you sign out now.",
+      "sign_out_on_trip": "You're on a trip. Finish or hand it back to dispatch before signing out, or the trip stays assigned to you."
+    },
+    "common": {
+      "km": "{} km",
+      "minutes": "{} min",
+      "minutes_short": "{}m",
+      "hours_minutes": "{}h {}m"
+    },
+    "home": {
+      "greeting": "Hi, {}",
+      "status_available": "Available",
+      "status_offline": "Offline",
+      "status_on_trip": "On a trip",
+      "current_trip": "Current trip",
+      "searching": "Searching",
+      "searching_hint": "Stay near busy branches. New offers ring right away.",
+      "today": "Today",
+      "today_earnings": "Earnings",
+      "today_trips": "Trips",
+      "today_failed": "Today's earnings aren't available right now.",
+      "profile_failed": "We couldn't load your profile.",
+      "location_problem": "Location is off or blocked. Dispatch can't see you."
+    },
+    "online": {
+      "on_title": "You're online",
+      "off_title": "You're offline",
+      "on_subtitle": "Receiving delivery offers. Tap to go offline.",
+      "off_subtitle": "Tap to go online and start receiving offers.",
+      "queued": "Saved offline. It will sync when you're connected.",
+      "hint_on": "Double tap to go online",
+      "hint_off": "Double tap to go offline",
+      "offline_on_trip": "Finish your trip before going offline.",
+      "location_denied": "Location is needed to receive offers.",
+      "service_off_title": "Turn on location",
+      "service_off_message": "Location services are off on this phone. Turn them on to go online and receive offers.",
+      "blocked_title": "Location is blocked",
+      "blocked_message": "This app isn't allowed to use your location. Allow it in Settings to go online.",
+      "open_settings": "Open settings",
+      "background_title": "Allow location all the time",
+      "background_message": "While you're online we share your location with dispatch, even when the screen is off or you're using Maps. Choose \"Allow all the time\" on the next screen so offers keep reaching you.",
+      "background_allow": "Continue",
+      "background_later": "Not now"
+    },
+    "offer": {
+      "title": "New delivery",
+      "you_earn": "You earn",
+      "to_branch": "To pickup",
+      "trip_distance": "Pickup to drop",
+      "orders": "Orders",
+      "total_distance": "Total distance",
+      "cash_to_collect": "Collect {} in cash",
+      "drop_offs": "Drop-off areas",
+      "area_unknown": "Nearby",
+      "accept": "Accept",
+      "decline": "Decline",
+      "unavailable": "This offer is no longer available.",
+      "closed": {
+        "expired": "The offer expired.",
+        "taken": "Another driver took this delivery.",
+        "cancelled": "The order was cancelled."
+      }
+    },
+    "trip": {
+      "title": "Trip",
+      "you_earn": "You earn",
+      "orders": "{} orders",
+      "items": "{} items",
+      "paid": "Paid",
+      "will_sync": "Will sync",
+      "queued": "Saved offline. It will sync automatically.",
+      "delivered": "Order {} delivered",
+      "go_to_branch": "Pick up at",
+      "stop_of": "Drop-off {}",
+      "building": "Building {}",
+      "floor": "Floor {}",
+      "navigate": "Navigate",
+      "waze": "Waze",
+      "call": "Call",
+      "cannot_open": "Couldn't open that app on this phone.",
+      "collect": "Collect {}",
+      "waiting_kitchen": "The kitchen is still preparing. You'll be able to pick up as soon as every order is ready.",
+      "stops_batch": "{} drop-offs, in order",
+      "stops_single": "Order",
+      "problem": "Problem",
+      "completed_title": "Trip complete",
+      "completed_earned": "You earned {}",
+      "load_failed": "We couldn't load your trip.",
+      "none_title": "No active trip",
+      "none_message": "Go online on the home screen to receive offers.",
+      "back_home": "Back to home",
+      "action": {
+        "arrive_branch": "Arrived at branch",
+        "wait_ready": "Waiting for the food",
+        "pickup": "Picked up",
+        "arrive_customer": "Arrived at customer",
+        "deliver": "Delivered",
+        "deliver_cash": "Cash collected, delivered",
+        "done": "Done, back to home"
+      },
+      "withdrawn": {
+        "driver_offline": "The trip was reassigned because you went offline.",
+        "driver_stalled": "The trip was reassigned because you weren't moving toward the branch.",
+        "cancelled": "The trip was cancelled.",
+        "manual": "Dispatch reassigned this trip."
+      }
+    },
+    "stop_status": {
+      "preparing": "Preparing",
+      "ready": "Ready",
+      "on_the_way": "On the way",
+      "arrived": "Arrived",
+      "delivered": "Delivered",
+      "failed": "Not delivered",
+      "cancelled": "Cancelled"
+    },
+    "pickup": {
+      "title": "Confirm pickup",
+      "hint": "Check each order code against the bags in your hands.",
+      "remaining": "Tick {} more",
+      "confirm": "Picked up all orders"
+    },
+    "deliver": {
+      "title": "Proof of delivery",
+      "method_otp": "Code",
+      "method_photo": "Photo",
+      "otp_hint": "Ask the customer for their 4-digit code.",
+      "take_photo": "Take a photo",
+      "retake": "Retake photo",
+      "photo_online": "Photo proof needs a connection.",
+      "cash_label": "Cash collected",
+      "cash_invalid": "Enter the amount you collected.",
+      "cash_differs": "Differs from the order total. It will be logged.",
+      "confirm": "Confirm delivery"
+    },
+    "fail": {
+      "title": "Problem with {}",
+      "hint": "What's stopping this delivery?",
+      "note": "Note (optional)",
+      "note_required": "Note (required)",
+      "confirm": "Report failed delivery",
+      "reason": {
+        "customer_unreachable": "Customer not reachable",
+        "wrong_address": "Wrong address",
+        "refused": "Customer refused the order",
+        "other": "Something else"
+      }
+    },
+    "earnings": {
+      "title": "Earnings",
+      "today": "Today",
+      "week": "This week",
+      "trips_count": "Trips",
+      "orders_count": "Orders",
+      "distance": "Distance",
+      "online_time": "Online",
+      "breakdown": "Breakdown",
+      "shift_history": "Shift history",
+      "trips": "Trips",
+      "no_trips": "No trips yet",
+      "no_trips_hint": "Completed trips and what they paid show up here.",
+      "load_failed": "We couldn't load your earnings.",
+      "type": {
+        "base": "Base pay",
+        "distance": "Distance",
+        "per_order": "Extra orders",
+        "peak_bonus": "Peak bonus",
+        "adjustment": "Adjustments"
+      }
+    },
+    "cash": {
+      "title": "Cash in hand",
+      "in_hand": "Cash in hand",
+      "limit": "Limit {}",
+      "over_limit": "Over your limit: hand in cash to get cash orders again.",
+      "hand_in_hint": "Hand in cash at the end of your shift. HQ reconciles it.",
+      "ledger": "Recent movements",
+      "ledger_empty": "No cash movements yet",
+      "balance_after": "Balance {}",
+      "load_failed": "We couldn't load your cash.",
+      "type": {
+        "cod_collected": "Collected on delivery",
+        "handed_in": "Handed in",
+        "adjustment": "Adjustment"
+      }
+    },
+    "shifts": {
+      "title": "Shift history",
+      "open": "Open",
+      "reconciled": "Reconciled",
+      "pending": "Awaiting reconciliation",
+      "cash_collected": "Cash collected",
+      "cash_handed_in": "Handed in",
+      "cash_outstanding": "Outstanding",
+      "empty": "No shifts yet",
+      "empty_hint": "Each time you go online a shift starts.",
+      "load_failed": "We couldn't load your shifts."
+    }
   }
 }
