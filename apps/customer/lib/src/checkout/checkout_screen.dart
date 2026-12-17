@@ -899,9 +899,11 @@ class _SummaryCard extends ConsumerWidget {
                 children: [
                   Icon(Icons.schedule_rounded, size: 16, color: tokens.textMuted),
                   const SizedBox(width: AppSpace.xs),
-                  Text(
-                    'customer.checkout.eta'.tr(args: ['${quote!.etaMin}']),
-                    style: theme.textTheme.bodySmall?.copyWith(color: tokens.textMuted),
+                  Flexible(
+                    child: Text(
+                      'customer.checkout.eta'.tr(args: ['${quote!.etaMin}']),
+                      style: theme.textTheme.bodySmall?.copyWith(color: tokens.textMuted),
+                    ),
                   ),
                 ],
               ),
