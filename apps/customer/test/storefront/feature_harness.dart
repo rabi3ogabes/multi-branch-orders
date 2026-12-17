@@ -1,0 +1,461 @@
+/// Fakes, fixtures and a pump helper shared by the feature tests
+/// (food court, storefront, checkout, tracking, orders, wallet).
+library;
+
+import 'dart:async';
+
+import 'package:core/core.dart';
+import 'package:customer/src/cart/cart_controller.dart';
+import 'package:customer/src/data/customer_api.dart';
+import 'package:customer/src/data/data_providers.dart';
+import 'package:customer/src/data/key_value_store.dart';
+import 'package:customer/src/data/models.dart';
+import 'package:customer/src/location/location_controller.dart';
+import 'package:customer/src/session/session_controller.dart';
+import 'package:customer/src/shared/brand_theme.dart';
+import 'package:customer/src/shared/map_tiles.dart';
+import 'package:customer/src/tracking/tracking_controller.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:ui_kit/ui_kit.dart';
+
+import '../support/fixtures.dart';
+
+export '../support/fixtures.dart';
+
+// -----------------------------------------------------------------------------
+// Fixtures (contract §2 shapes).
+
+Map<String, Object?> trackingJson({
+  String code = 'A1B2C3',
+  String status = 'on_the_way',
+  bool isFinal = false,
+  String type = 'delivery',
+  bool withDriver = true,
+}) => {
+  'code': code,
+  'status': status,
+  'status_label': status,
+  'is_final': isFinal,
+  'type': type,
+  'brand': brandJson(),
+  'branch': {
+    'name': 'Olaya',
+    'phone': '+966110000000',
+    'location': {'lat': 24.71, 'lng': 46.67},
+  },
+  'destination': type == 'delivery' ? {'lat': 24.72, 'lng': 46.69} : null,
+  'eta': {'promised_at': '2026-12-17T12:30:00Z', 'minutes_left': 12},
+  'driver': withDriver
+      ? {
+          'name': 'Sami',
+          'phone': '+966500000000',
+          'vehicle': 'motorbike',
+          'rating': 4.8,
+          'location': {'lat': 24.715, 'lng': 46.68, 'updated_at': '2026-12-17T12:10:00Z'},
+        }
+      : null,
+  'delivery_code': '4821',
+  'timeline': [
+    {'status': 'placed', 'label': 'Placed', 'at': '2026-12-17T12:00:00Z'},
+    {'status': 'accepted', 'label': 'Accepted', 'at': '2026-12-17T12:01:00Z'},
+  ],
+  'items_count': 3,
+  'total': 5400,
+  'currency': 'SAR',
+  'realtime': {'channel': 'track.tok123'},
+};
+
+Tracking tracking({String status = 'on_the_way', bool isFinal = false, bool withDriver = true}) =>
+    Tracking.fromJson(trackingJson(status: status, isFinal: isFinal, withDriver: withDriver));
+
+Map<String, Object?> orderJson({
+  String code = 'A1B2C3',
+  String status = 'delivered',
+  bool isFinal = true,
+  bool canRate = false,
+  bool canCancel = false,
+}) => {
+  'id': 41,
+  'code': code,
+  'status': status,
+  'status_label': status,
+  'is_final': isFinal,
+  'can_cancel': canCancel,
+  'can_rate': canRate,
+  'type': 'delivery',
+  'money': {
+    'subtotal': 4500,
+    'delivery_fee': 900,
+    'discount': 0,
+    'total': 5400,
+    'currency': 'SAR',
+  },
+  'payment': {'method': 'cash'},
+  'timing': {'placed_at': '2026-12-17T12:00:00Z', 'promised_at': '2026-12-17T12:30:00Z'},
+  'brand': brandJson(),
+  'branch': {'id': 3, 'name': 'Olaya'},
+  'delivery': {'address': 'Olaya St, Building 12'},
+  'tracking_url': 'https://app.test/t/$code?k=tok123',
+  'items': [
+    {
+      'product_id': 10,
+      'name': 'Classic Burger',
+      'quantity': 2,
+      'line_total': 4500,
+      'options': ['Large'],
+    },
+  ],
+  'timeline': [
+    {'status': 'placed', 'label': 'Placed', 'at': '2026-12-17T12:00:00Z'},
+  ],
+};
+
+CustomerOrder order({String code = 'A1B2C3', bool isFinal = true, bool canRate = false}) =>
+    CustomerOrder.fromJson(orderJson(code: code, isFinal: isFinal, canRate: canRate));
+
+Map<String, Object?> quoteJson({int subtotal = 5500, int fee = 900, int balance = 0}) => {
+  'money': {
+    'subtotal': subtotal,
+    'delivery_fee': fee,
+    'discount': 0,
+    'total': subtotal + fee,
+    'currency': 'SAR',
+  },
+  'eta_minutes': 28,
+  'branch': {'id': 3, 'name': 'Olaya', 'status': 'open'},
+  'loyalty': {
+    'enabled': true,
+    'balance': balance,
+    'point_value': 5,
+    'max_points': balance,
+    'applied_points': 0,
+    'discount': 0,
+  },
+};
+
+Map<String, Object?> foodCourtEntryJson({
+  String slug = 'burger-house',
+  String name = 'Burger House',
+  bool open = true,
+}) => {
+  'brand': brandJson(slug: slug, name: name),
+  'branch': {'id': 3, 'name': 'Olaya', 'distance_km': 2.4},
+  'eta_min': 28,
+  'delivery_fee': 900,
+  'min_order': 3000,
+  'currency': 'SAR',
+  'open': open,
+  'opens_at': open ? null : '2026-12-18T09:00:00Z',
+};
+
+Map<String, Object?> meJson({int ordersCount = 0}) => {
+  'id': 7,
+  'name': 'Noura',
+  'phone': '+966500000001',
+  'locale': 'en',
+  'push_opt_in': false,
+  'orders_count': ordersCount,
+};
+
+Map<String, Object?> loyaltyJson() => {
+  'balance': 600,
+  'value': 3000,
+  'currency': 'SAR',
+  'point_value': 5,
+  'points_per_unit': 1,
+  'referral': {
+    'code': 'NOURA7',
+    'url': 'https://app.test/?ref=NOURA7',
+    'referees': 2,
+    'earned_points': 400,
+    'referrer_points': 200,
+    'referee_points': 100,
+  },
+  'ledger': [
+    {
+      'id': 1,
+      'type': 'earn',
+      'points': 54,
+      'balance_after': 600,
+      'order_code': 'A1B2C3',
+      'created_at': '2026-12-17T12:40:00Z',
+    },
+    {
+      'id': 2,
+      'type': 'redeem',
+      'points': -100,
+      'balance_after': 546,
+      'order_code': 'Z9Y8X7',
+      'created_at': '2026-12-10T19:00:00Z',
+    },
+  ],
+};
+
+// -----------------------------------------------------------------------------
+// Fakes.
+
+/// A [CustomerApi] answering from canned values. Calls are recorded in
+/// [calls]; anything not answered here fails loudly.
+class FakeCustomerApi implements CustomerApi {
+  final calls = <String>[];
+
+  List<FoodCourtEntry> foodCourtEntries = [FoodCourtEntry.fromJson(foodCourtEntryJson())];
+  Map<String, Storefront> storefronts = {'burger-house': storefront()};
+  Quote quoteResult = Quote.fromJson(quoteJson());
+  Object? quoteError;
+  CustomerOrder placed = order(isFinal: false);
+  List<CustomerOrder> history = [order()];
+  ReorderDraft? draft;
+  Tracking trackingResult = tracking();
+  final trackingQueue = <Tracking>[];
+  Object? trackingError;
+  Me meResult = Me.fromJson(meJson());
+  Loyalty loyaltyResult = Loyalty.fromJson(loyaltyJson());
+
+  /// The last body sent to `placeOrder` (named arguments).
+  Map<Symbol, Object?>? lastPlace;
+
+  @override
+  Future<List<FoodCourtEntry>> foodCourt({required double lat, required double lng}) async {
+    calls.add('foodCourt');
+    return foodCourtEntries;
+  }
+
+  @override
+  Future<Storefront> storefront(String slug, {double? lat, double? lng}) async {
+    calls.add('storefront:$slug');
+    final store = storefronts[slug];
+    if (store == null) throw const NotFoundFailure();
+    return store;
+  }
+
+  @override
+  Future<Quote> quote({
+    required int brandId,
+    required OrderType type,
+    int? branchId,
+    int? addressId,
+    double? lat,
+    double? lng,
+    required List<CartLine> lines,
+    String? couponCode,
+    int points = 0,
+  }) async {
+    calls.add('quote');
+    final error = quoteError;
+    if (error != null) throw error;
+    return quoteResult;
+  }
+
+  @override
+  Future<CustomerOrder> placeOrder({
+    required int brandId,
+    required OrderType type,
+    int? branchId,
+    int? addressId,
+    double? lat,
+    double? lng,
+    Map<String, String?>? addressDetails,
+    required List<CartLine> lines,
+    required PaymentMethod payment,
+    String? couponCode,
+    int points = 0,
+    String? referralCode,
+    String? notes,
+    required String idempotencyKey,
+  }) async {
+    calls.add('placeOrder');
+    lastPlace = {
+      #brandId: brandId,
+      #type: type,
+      #lat: lat,
+      #lng: lng,
+      #referralCode: referralCode,
+      #idempotencyKey: idempotencyKey,
+      #points: points,
+    };
+    return placed;
+  }
+
+  @override
+  Future<List<CustomerOrder>> orders({int page = 1}) async {
+    calls.add('orders:$page');
+    return page == 1 ? history : const [];
+  }
+
+  @override
+  Future<CustomerOrder> order(String code) async {
+    calls.add('order:$code');
+    return history.firstWhere((o) => o.code == code, orElse: () => throw const NotFoundFailure());
+  }
+
+  @override
+  Future<ReorderDraft> reorder(String code) async {
+    calls.add('reorder:$code');
+    final value = draft;
+    if (value == null) throw const NotFoundFailure();
+    return value;
+  }
+
+  @override
+  Future<Tracking> track(String code, String token) async {
+    calls.add('track:$code');
+    final error = trackingError;
+    if (error != null) throw error;
+    if (trackingQueue.isNotEmpty) return trackingQueue.removeAt(0);
+    return trackingResult;
+  }
+
+  @override
+  Future<Me> me() async {
+    calls.add('me');
+    return meResult;
+  }
+
+  @override
+  Future<List<Address>> addresses() async => const [];
+
+  @override
+  Future<Loyalty> loyalty() async {
+    calls.add('loyalty');
+    return loyaltyResult;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// A [TrackingFeed] the test pushes events into.
+class FakeTrackingFeed implements TrackingFeed {
+  final _controllers = <String, StreamController<RealtimeEvent>>{};
+  final closed = <String>[];
+
+  bool isOpen(String channel) => _controllers.containsKey(channel);
+
+  void emit(String channel, String name, Map<String, Object?> data) {
+    _controllers[channel]?.add(RealtimeEvent(channel: channel, name: name, data: data));
+  }
+
+  @override
+  Stream<RealtimeEvent> open(String channel) =>
+      _controllers.putIfAbsent(channel, StreamController<RealtimeEvent>.broadcast).stream;
+
+  @override
+  Future<void> close(String channel) async {
+    closed.add(channel);
+    await _controllers.remove(channel)?.close();
+  }
+
+  Future<void> dispose() async {
+    for (final controller in _controllers.values) {
+      await controller.close();
+    }
+    _controllers.clear();
+  }
+}
+
+/// A session that starts in a fixed state and never touches storage.
+class FakeSession extends SessionController {
+  FakeSession(this.initial);
+
+  final SessionState initial;
+
+  @override
+  SessionState build() => initial;
+}
+
+SessionState signedInSession({int ordersCount = 0}) => SessionState(
+  status: SessionStatus.signedIn,
+  user: Me.fromJson(meJson(ordersCount: ordersCount)),
+);
+
+// -----------------------------------------------------------------------------
+// Container and pump helpers.
+
+/// A container with the fakes wired in. Disposed at tear-down.
+ProviderContainer featureContainer({
+  required FakeCustomerApi api,
+  FakeTrackingFeed? feed,
+  SessionState session = const SessionState.signedOut(),
+  KeyValueStore? store,
+}) {
+  final container = ProviderContainer(
+    overrides: [
+      customerApiProvider.overrideWithValue(api),
+      keyValueStoreProvider.overrideWithValue(store ?? InMemoryKeyValueStore()),
+      sessionControllerProvider.overrideWith(() => FakeSession(session)),
+      trackingFeedProvider.overrideWithValue(feed ?? FakeTrackingFeed()),
+      mapTilesEnabledProvider.overrideWithValue(false),
+      cartSwitchPromptProvider.overrideWithValue((current, next) async => true),
+    ],
+  );
+  addTearDown(container.dispose);
+  return container;
+}
+
+/// Puts the container's location at a fixed point.
+Future<void> placeCustomer(ProviderContainer container) async {
+  final location = container.read(locationControllerProvider.notifier);
+  await location.ready;
+  await location.set(const PickedLocation(lat: 24.72, lng: 46.69, label: 'Home'));
+}
+
+/// Pumps [screen] at [width] inside a router whose other routes are stubs.
+/// Translations aren't loaded in tests, so keys render long: the surface
+/// is tall and the pixel ratio 1.
+Future<GoRouter> pumpFeature(
+  WidgetTester tester,
+  ProviderContainer container,
+  Widget screen, {
+  double width = 360,
+  double height = 2400,
+}) async {
+  brandThemeUsesGoogleFonts = false;
+  AppHaptics.enabled = false;
+  tester.view
+    ..devicePixelRatio = 1
+    ..physicalSize = Size(width, height);
+  addTearDown(tester.view.reset);
+
+  Widget stub(BuildContext context, GoRouterState state) =>
+      Scaffold(body: Text('route:${state.uri}'));
+
+  final router = GoRouter(
+    initialLocation: '/screen',
+    routes: [
+      GoRoute(path: '/screen', builder: (context, state) => screen),
+      GoRoute(path: '/', builder: stub),
+      GoRoute(path: '/b/:slug', builder: stub),
+      GoRoute(path: '/checkout', builder: stub),
+      GoRoute(path: '/t/:code', builder: stub),
+      GoRoute(path: '/orders', builder: stub),
+      GoRoute(path: '/orders/:code', builder: stub),
+    ],
+  );
+  addTearDown(router.dispose);
+
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp.router(
+        theme: AppTheme.light(BrandColors.company, useGoogleFonts: false),
+        routerConfig: router,
+      ),
+    ),
+  );
+  return router;
+}
+
+/// Lets futures and a few frames run without waiting for endless
+/// animations (skeleton shimmer, live chips) to settle.
+Future<void> settle(WidgetTester tester, {int frames = 6}) async {
+  for (var i = 0; i < frames; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
+/// The current URI of [router].
+String locationOf(GoRouter router) => router.routerDelegate.currentConfiguration.uri.toString();

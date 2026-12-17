@@ -1,0 +1,135 @@
+import 'package:flutter/foundation.dart';
+
+import '../json.dart';
+
+/// `POST /orders/quote` (C3): which branch, what it costs, when it arrives.
+@immutable
+class Quote {
+  const Quote({
+    required this.subtotal,
+    required this.deliveryFee,
+    required this.discount,
+    required this.total,
+    required this.currency,
+    required this.loyalty,
+    required this.branchId,
+    this.etaMin,
+    this.couponError,
+    this.branchName,
+    this.branchStatus,
+    this.couponCode,
+    this.prepMinutes,
+    this.distanceKm,
+  });
+
+  factory Quote.fromJson(Json json) {
+    final money = jsonObject(json['money']);
+    final branch = jsonObject(json['branch']);
+    return Quote(
+      subtotal: intOr(money['subtotal']),
+      deliveryFee: intOr(money['delivery_fee']),
+      discount: intOr(money['discount']),
+      total: intOr(money['total']),
+      currency: stringOr(money['currency'], 'SAR'),
+      etaMin: optInt(json['eta_minutes'] ?? json['eta_min']),
+      loyalty: LoyaltyQuote.fromJson(jsonObject(json['loyalty'])),
+      branchId: intOr(branch['id'], intOr(json['branch_id'])),
+      branchName: optText(branch['name']),
+      branchStatus: optText(branch['status']),
+      couponCode: optText(json['coupon']),
+      prepMinutes: optInt(json['prep_minutes']),
+      distanceKm: optDouble(json['distance_km']),
+    );
+  }
+
+  /// Minor units, before the delivery fee and discounts.
+  final int subtotal;
+  final int deliveryFee;
+
+  /// Coupon and points together (minor units).
+  final int discount;
+  final int total;
+  final String currency;
+  final int? etaMin;
+
+  /// Why the coupon was not applied (the server's localised message), or
+  /// null. The quote is then priced without the coupon.
+  final String? couponError;
+  final LoyaltyQuote loyalty;
+  final int branchId;
+  final String? branchName;
+  final String? branchStatus;
+
+  /// The coupon that was applied, as the server normalised it.
+  final String? couponCode;
+  final int? prepMinutes;
+  final double? distanceKm;
+
+  Quote withCouponError(String? error) => Quote(
+    subtotal: subtotal,
+    deliveryFee: deliveryFee,
+    discount: discount,
+    total: total,
+    currency: currency,
+    loyalty: loyalty,
+    branchId: branchId,
+    etaMin: etaMin,
+    couponError: error,
+    branchName: branchName,
+    branchStatus: branchStatus,
+    couponCode: couponCode,
+    prepMinutes: prepMinutes,
+    distanceKm: distanceKm,
+  );
+}
+
+/// The `loyalty` block of a quote: how many points can be used, and what
+/// they take off.
+@immutable
+class LoyaltyQuote {
+  const LoyaltyQuote({
+    required this.enabled,
+    required this.balance,
+    required this.pointValue,
+    required this.maxPoints,
+    required this.appliedPoints,
+    required this.discount,
+  });
+
+  factory LoyaltyQuote.fromJson(Json json) => LoyaltyQuote(
+    enabled: boolOr(json['enabled']),
+    balance: intOr(json['balance']),
+    pointValue: intOr(json['point_value']),
+    maxPoints: intOr(json['max_points']),
+    appliedPoints: intOr(json['applied_points']),
+    discount: intOr(json['discount']),
+  );
+
+  static const none = LoyaltyQuote(
+    enabled: false,
+    balance: 0,
+    pointValue: 0,
+    maxPoints: 0,
+    appliedPoints: 0,
+    discount: 0,
+  );
+
+  final bool enabled;
+  final int balance;
+
+  /// Minor units per point.
+  final int pointValue;
+
+  /// Most points this order can use.
+  final int maxPoints;
+  final int appliedPoints;
+
+  /// Minor units taken off by [appliedPoints].
+  final int discount;
+
+  /// Whether the points toggle makes sense for this order.
+  bool get canRedeem => enabled && maxPoints > 0;
+
+  /// What [maxPoints] would take off (minor units).
+  int get maxDiscount => maxPoints * pointValue;
+}

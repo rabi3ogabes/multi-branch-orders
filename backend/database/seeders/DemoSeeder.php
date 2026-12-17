@@ -7,16 +7,24 @@ use App\Domain\Branches\Models\Branch;
 use App\Domain\Branches\Models\BranchHourException;
 use App\Domain\Branches\Models\Brand;
 use App\Domain\Branches\Models\Company;
+use App\Domain\Customers\Models\Customer;
 use App\Domain\Drivers\Enums\DriverStatus;
 use App\Domain\Drivers\Enums\Vehicle;
 use App\Domain\Drivers\Models\Driver;
 use App\Domain\Identity\Enums\Role;
 use App\Domain\Identity\Enums\UserType;
+use App\Domain\Loyalty\Enums\LedgerType;
+use App\Domain\Loyalty\LoyaltyService;
+use App\Domain\Loyalty\Models\LoyaltyEntry;
 use App\Domain\Menu\Models\BranchProduct;
 use App\Domain\Menu\Models\Category;
 use App\Domain\Menu\Models\Option;
 use App\Domain\Menu\Models\OptionGroup;
 use App\Domain\Menu\Models\Product;
+use App\Domain\Orders\Enums\ActorType;
+use App\Domain\Orders\Enums\OrderStatus;
+use App\Domain\Orders\Models\Order;
+use App\Domain\Orders\Models\OrderEvent;
 use App\Domain\Tenancy\TenantContext;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -96,6 +104,7 @@ class DemoSeeder extends Seeder
             BranchProduct::updateOrCreate(['branch_id' => $olaya->id, 'product_id' => $products[0]->id], ['price_override' => $products[0]->base_price - 200, 'is_available' => true]);
 
             $this->seedUsers($company, $brands);
+            $this->seedCustomerHistory($company);
         });
     }
 
@@ -212,6 +221,110 @@ class DemoSeeder extends Seeder
                 ]);
             }
         }
+    }
+
+    /**
+     * The demo customer's past: one delivered Burger House order (with its
+     * tracking link, ready to rate) and a points balance of 1,240 with its
+     * ledger, so the customer app's wallet, orders and tracking have data.
+     */
+    private function seedCustomerHistory(Company $company): void
+    {
+        $sara = User::where('phone', '+966500000007')->sole();
+        $customer = Customer::for($sara);
+        $customer->forceFill(['company_id' => $company->id])->save();
+
+        $olaya = Branch::where('slug', 'burger-house-olaya')->sole();
+        $driver = User::where('phone', '+966500000005')->sole();
+        $products = Product::where('brand_id', $olaya->brand_id)->orderBy('id')->take(2)->get();
+        $lines = [[$products[0], 2], [$products[1], 1]];
+        $subtotal = array_sum(array_map(fn (array $l) => $l[0]->base_price * $l[1], $lines));
+
+        $deliveredAt = CarbonImmutable::now()->subDay()->setTime(13, 40);
+        $placedAt = $deliveredAt->subMinutes(38);
+
+        $order = Order::withoutGlobalScopes()->firstOrNew(['customer_id' => $customer->id, 'idempotency_key' => 'demo-delivered-1']);
+        $order->fill([
+            'code' => $order->code ?? 'BH7K2Q',
+            'tracking_token' => $order->tracking_token ?? Order::newTrackingToken(),
+            'company_id' => $company->id,
+            'brand_id' => $olaya->brand_id,
+            'branch_id' => $olaya->id,
+            'original_branch_id' => $olaya->id,
+            'driver_id' => $driver->id,
+            'channel' => 'app',
+            'type' => 'delivery',
+            'status' => OrderStatus::Delivered,
+            'subtotal' => $subtotal,
+            'delivery_fee' => 700,
+            'discount' => 0,
+            'total' => $subtotal + 700,
+            'currency' => 'SAR',
+            'payment_method' => 'cash',
+            'payment_status' => 'paid',
+            'delivery_lat' => 24.7005,
+            'delivery_lng' => 46.6801,
+            'delivery_address' => ['label' => 'Home', 'street' => 'Al Urubah Rd', 'building' => '14', 'floor' => '2', 'apartment' => '5', 'directions' => 'Blue gate'],
+            'distance_km' => 1.4,
+            'delivery_otp' => '4821',
+            'cash_collected' => $subtotal + 700,
+            'proof_method' => 'otp',
+            'predicted_prep_min' => 14,
+            'actual_prep_min' => 15,
+            'quoted_eta_min' => 30,
+            'pending_since' => $placedAt,
+            'accepted_at' => $placedAt->addMinute(),
+            'ready_at' => $placedAt->addMinutes(15),
+            'ready_actual_at' => $placedAt->addMinutes(16),
+            'promised_at' => $placedAt->addMinutes(31),
+            'arrived_at' => $deliveredAt->subMinute(),
+            'delivered_at' => $deliveredAt,
+            'request_hash' => hash('sha256', 'demo-delivered-1'),
+        ]);
+        $order->created_at = $placedAt;
+        $order->save();
+
+        $order->items()->delete();
+        foreach ($lines as [$product, $quantity]) {
+            $order->items()->create([
+                'product_id' => $product->id,
+                'name_en' => $product->name_en,
+                'name_ar' => $product->name_ar,
+                'unit_price' => $product->base_price,
+                'options_total' => 0,
+                'quantity' => $quantity,
+                'line_total' => $product->base_price * $quantity,
+                'prep_minutes' => $product->prep_minutes,
+            ]);
+        }
+
+        $order->events()->delete();
+        $steps = [
+            [null, OrderStatus::Placed, 0, ActorType::Customer, $sara->id],
+            [OrderStatus::Placed, OrderStatus::Accepted, 1, ActorType::System, null],
+            [OrderStatus::Accepted, OrderStatus::Preparing, 2, ActorType::System, null],
+            [OrderStatus::Preparing, OrderStatus::Ready, 16, ActorType::System, null],
+            [OrderStatus::Ready, OrderStatus::DriverAssigned, 17, ActorType::System, null],
+            [OrderStatus::DriverAssigned, OrderStatus::DriverAtBranch, 20, ActorType::System, null],
+            [OrderStatus::DriverAtBranch, OrderStatus::PickedUp, 22, ActorType::System, null],
+            [OrderStatus::PickedUp, OrderStatus::OnTheWay, 22, ActorType::System, null],
+            [OrderStatus::OnTheWay, OrderStatus::Arrived, 37, ActorType::System, null],
+            [OrderStatus::Arrived, OrderStatus::Delivered, 38, ActorType::System, null],
+        ];
+        foreach ($steps as [$from, $to, $minute, $actor, $actorId]) {
+            OrderEvent::query()->create([
+                'order_id' => $order->id, 'type' => 'status', 'from_status' => $from?->value, 'to_status' => $to->value,
+                'actor_type' => $actor, 'actor_id' => $actorId, 'created_at' => $placedAt->addMinutes($minute),
+            ]);
+        }
+
+        // Points: a starter balance and what the order earned (1 per SAR).
+        LoyaltyEntry::query()->where('customer_id', $customer->id)->delete();
+        $customer->forceFill(['points' => 0, 'orders_count' => Order::withoutGlobalScopes()->where('customer_id', $customer->id)->count(), 'last_order_at' => $placedAt])->save();
+        $earned = intdiv($subtotal, 100);
+        $loyalty = app(LoyaltyService::class);
+        $loyalty->append($customer->refresh(), $company->id, null, LedgerType::Adjustment, 1240 - $earned, 'Demo starter points');
+        $loyalty->append($customer->refresh(), $company->id, $order->id, LedgerType::Earn, $earned, null);
     }
 
     /**

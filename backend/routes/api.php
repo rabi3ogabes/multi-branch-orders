@@ -9,6 +9,13 @@ use App\Http\Controllers\Api\V1\BranchOrderController;
 use App\Http\Controllers\Api\V1\BranchReportController;
 use App\Http\Controllers\Api\V1\BranchStockController;
 use App\Http\Controllers\Api\V1\BrandController;
+use App\Http\Controllers\Api\V1\Customer\FoodCourtController;
+use App\Http\Controllers\Api\V1\Customer\LoyaltyController;
+use App\Http\Controllers\Api\V1\Customer\ProfileController;
+use App\Http\Controllers\Api\V1\Customer\RatingController;
+use App\Http\Controllers\Api\V1\Customer\ReorderController;
+use App\Http\Controllers\Api\V1\Customer\StorefrontController;
+use App\Http\Controllers\Api\V1\Customer\TrackingController;
 use App\Http\Controllers\Api\V1\DeviceController;
 use App\Http\Controllers\Api\V1\Driver\DriverEarningsController;
 use App\Http\Controllers\Api\V1\Driver\DriverLocationController;
@@ -49,6 +56,11 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::get('branches/{branch}/menu', MenuController::class)->name('branches.menu');
     Route::get('zones/lookup', ZoneController::class)->name('zones.lookup');
 
+    // Customer web app: food court, storefront and the public tracking link.
+    Route::get('foodcourt', FoodCourtController::class)->middleware('throttle:120,1')->name('foodcourt');
+    Route::get('brands/{brand:slug}/storefront', StorefrontController::class)->middleware('throttle:120,1')->name('brands.storefront');
+    Route::get('track/{code}', TrackingController::class)->middleware('throttle:60,1')->name('track');
+
     // Route + price + ETA for a cart. Signed-in or not.
     Route::post('orders/quote', QuoteController::class)->middleware('throttle:quote')->name('orders.quote');
 
@@ -68,6 +80,15 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('orders', [OrderController::class, 'store'])->middleware('throttle:10,1')->name('orders.store');
         Route::get('orders/{order:code}', [OrderController::class, 'show'])->name('orders.show');
         Route::post('orders/{order:code}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
+
+        // Customer app only (token ability app:customer): profile, wallet,
+        // reorder and ratings.
+        Route::middleware(EnsureClientApp::class.':customer')->group(function () {
+            Route::patch('me', ProfileController::class)->name('me.update');
+            Route::get('me/loyalty', LoyaltyController::class)->name('me.loyalty');
+            Route::post('orders/{order:code}/reorder', ReorderController::class)->name('orders.reorder');
+            Route::post('orders/{order:code}/rating', RatingController::class)->middleware('throttle:10,1')->name('orders.rating');
+        });
 
         // Restaurant app (token ability app:restaurant; another branch answers 404).
         Route::middleware(EnsureClientApp::class.':restaurant')->group(function () {

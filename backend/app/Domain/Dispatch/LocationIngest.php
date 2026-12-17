@@ -2,6 +2,7 @@
 
 namespace App\Domain\Dispatch;
 
+use App\Domain\Dispatch\Events\DriverLocationUpdated;
 use App\Domain\Drivers\Enums\DriverStatus;
 use App\Domain\Drivers\Models\Driver;
 use App\Domain\Drivers\Models\DriverLocation;
@@ -13,6 +14,7 @@ use Carbon\CarbonImmutable;
  * The newest point (by recorded_at) becomes the driver's live position:
  * drivers.last_*, last_seen_at = now and the locator. Points are sampled
  * into driver_locations, at most one per driver per 30 s.
+ * DriverLocationUpdated then tells the customers' tracking pages.
  */
 final class LocationIngest
 {
@@ -74,6 +76,7 @@ final class LocationIngest
             'last_seen_at' => $now,
         ])->save();
         $this->locator->update($driver, $latest['lat'], $latest['lng']);
+        DriverLocationUpdated::dispatch($driver, (float) $latest['lat'], (float) $latest['lng'], $now, $tripId);
 
         return count($points);
     }

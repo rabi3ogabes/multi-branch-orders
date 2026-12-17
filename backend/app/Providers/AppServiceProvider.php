@@ -6,6 +6,7 @@ use App\Domain\Branches\Models\Branch;
 use App\Domain\Branches\Models\Brand;
 use App\Domain\Dispatch\DatabaseDriverLocator;
 use App\Domain\Dispatch\DriverLocator;
+use App\Domain\Dispatch\Events\DriverLocationUpdated;
 use App\Domain\Dispatch\Events\OfferMade;
 use App\Domain\Dispatch\Events\TripUpdated;
 use App\Domain\Dispatch\Events\TripWithdrawn;
@@ -13,6 +14,7 @@ use App\Domain\Dispatch\Listeners\SyncTripWithOrder;
 use App\Domain\Dispatch\RedisDriverLocator;
 use App\Domain\Identity\Otp\LogOtpSender;
 use App\Domain\Identity\Otp\OtpSender;
+use App\Domain\Loyalty\Listeners\ApplyLoyaltyOnStatusChange;
 use App\Domain\Menu\Models\Category;
 use App\Domain\Menu\Models\Product;
 use App\Domain\Notifications\Listeners\SendBranchOrderPush;
@@ -27,6 +29,8 @@ use App\Domain\Orders\Listeners\ReevaluateBranchLoad;
 use App\Domain\Orders\Models\Order;
 use App\Domain\Shared\Settings\SettingsService;
 use App\Domain\Tenancy\TenantContext;
+use App\Domain\Tracking\Listeners\BroadcastDriverPosition;
+use App\Domain\Tracking\Listeners\BroadcastTrackingUpdate;
 use App\Policies\BranchPolicy;
 use App\Policies\BrandPolicy;
 use App\Policies\MenuPolicy;
@@ -113,5 +117,11 @@ class AppServiceProvider extends ServiceProvider
         // Dispatch: trips follow their orders; drivers get pushed.
         Event::listen(OrderStatusChanged::class, SyncTripWithOrder::class);
         Event::listen([OfferMade::class, TripWithdrawn::class, TripUpdated::class], SendDriverPush::class);
+
+        // Customer experience: points follow the order; the public tracking
+        // page follows the order and its driver.
+        Event::listen(OrderStatusChanged::class, ApplyLoyaltyOnStatusChange::class);
+        Event::listen([OrderStatusChanged::class, OrderRerouted::class], BroadcastTrackingUpdate::class);
+        Event::listen(DriverLocationUpdated::class, BroadcastDriverPosition::class);
     }
 }

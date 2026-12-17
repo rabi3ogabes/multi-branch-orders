@@ -1,32 +1,67 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:ui_kit/ui_kit.dart';
 
-import 'startup/startup_screen.dart';
+import 'push/web_push.dart';
+import 'settings/app_settings.dart';
+import 'shared/brand_theme.dart';
+import 'shared/web_bridge.dart';
+import 'shell/router.dart';
 
-class CustomerApp extends ConsumerWidget {
+/// The customer web app: path URLs, AR/EN with RTL, light by default.
+class CustomerApp extends ConsumerStatefulWidget {
   const CustomerApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<CustomerApp> createState() => _CustomerAppState();
+}
+
+class _CustomerAppState extends ConsumerState<CustomerApp> {
+  @override
+  void initState() {
+    super.initState();
+    // Starts web push re-registration for returning customers.
+    ref.read(webPushProvider);
+    // The web shell removes its server-rendered SEO block on this signal.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(appReadyProvider).signal();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final locale = context.locale;
     final arabic = AppLocales.isRtl(locale);
     // Keep the API's Accept-Language in step with the UI language.
     ref.read(apiClientProvider).language = locale.languageCode;
 
-    return MaterialApp(
+    // A `?lang=` link switches the language once.
+    ref.listen<String?>(localeRequestProvider, (_, next) {
+      if (next == null) return;
+      ref.read(localeRequestProvider.notifier).done();
+      if (next != context.locale.languageCode) unawaited(context.setLocale(Locale(next)));
+    });
+
+    final settings = ref.watch(settingsProvider);
+    final router = ref.watch(routerProvider);
+
+    return MaterialApp.router(
+      routerConfig: router,
       onGenerateTitle: (_) => 'app.customer'.tr(),
       debugShowCheckedModeBanner: false,
       localizationsDelegates: context.localizationDelegates,
       supportedLocales: context.supportedLocales,
       locale: locale,
-      // Follows the device theme.
-      themeMode: ThemeMode.system,
-      theme: AppTheme.light(BrandColors.company, arabic: arabic),
-      darkTheme: AppTheme.dark(BrandColors.company, arabic: arabic),
-      home: const StartupScreen(),
+      themeMode: settings.themeMode,
+      theme: brandThemeData(colors: customerColors, arabic: arabic),
+      darkTheme: brandThemeData(
+        colors: customerColors,
+        brightness: Brightness.dark,
+        arabic: arabic,
+      ),
     );
   }
 }

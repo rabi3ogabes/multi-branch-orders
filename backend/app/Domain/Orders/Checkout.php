@@ -5,6 +5,9 @@ namespace App\Domain\Orders;
 use App\Domain\Branches\Models\Branch;
 use App\Domain\Customers\Models\Address;
 use App\Domain\Customers\Models\Customer;
+use App\Domain\Loyalty\LoyaltyQuote;
+use App\Domain\Loyalty\LoyaltyService;
+use App\Domain\Loyalty\Referrals;
 use App\Domain\Marketing\Coupons;
 use App\Domain\Marketing\Models\Coupon;
 use App\Domain\Orders\Enums\ActorType;
@@ -34,11 +37,12 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 /**
  * Quote and place orders.
  *
- * quote(): routing + prices + ETA, no side effects (the cart screen calls it
- * on every change).
+ * quote(): routing + prices + ETA, coupon and loyalty points, no side
+ * effects (the cart screen calls it on every change).
  * place(): the same quote, then in one transaction the order, its items and
- * option snapshots, the coupon use and the card hold. The order then goes
- * straight to the kitchen (auto-accept) or starts ringing the branch.
+ * option snapshots, the coupon use, the points spent, the referral and the
+ * card hold. The order then goes straight to the kitchen (auto-accept) or
+ * starts ringing the branch.
  *
  * Retrying with the same Idempotency-Key returns the first order instead of
  * creating a second one.
@@ -53,11 +57,16 @@ final class Checkout
         private readonly OrderStateMachine $machine,
         private readonly OverloadGuard $overload,
         private readonly SettingsService $settings,
+        private readonly LoyaltyService $loyalty,
+        private readonly Referrals $referrals,
     ) {}
 
     /**
+     * `discount` is the coupon and the points together; points apply only
+     * for a signed-in customer.
+     *
      * @param  array<string, mixed>  $input  validated QuoteRequest / CheckoutRequest data
-     * @return array{quote: Quote, discount: int, coupon: Coupon|null, lat: float|null, lng: float|null, address: Address|null}
+     * @return array{quote: Quote, discount: int, coupon: Coupon|null, loyalty: LoyaltyQuote, lat: float|null, lng: float|null, address: Address|null}
      *
      * @throws RouteUnavailable|ValidationException
      */
@@ -101,7 +110,24 @@ final class Checkout
             $discount = $coupon->discountFor($quote->subtotal());
         }
 
-        return ['quote' => $quote, 'discount' => $discount, 'coupon' => $coupon, 'lat' => $lat, 'lng' => $lng, 'address' => $address];
+        $loyalty = $this->loyalty->quote(
+            $customer,
+            $quote->branch->company_id,
+            $brandId,
+            $quote->subtotal(),
+            $customer === null ? 0 : (int) ($input['points'] ?? 0),
+            $discount,
+        );
+
+        return [
+            'quote' => $quote,
+            'discount' => $discount + $loyalty->discount(),
+            'coupon' => $coupon,
+            'loyalty' => $loyalty,
+            'lat' => $lat,
+            'lng' => $lng,
+            'address' => $address,
+        ];
     }
 
     /**
@@ -124,14 +150,17 @@ final class Checkout
             throw ValidationException::withMessages(['payment_method' => __('orders.payment.card_unavailable')]);
         }
 
-        ['quote' => $quote, 'discount' => $discount, 'coupon' => $coupon, 'lat' => $lat, 'lng' => $lng, 'address' => $address] = $this->quote($input, $user);
+        $referrer = $this->referrals->referrerFor($customer, isset($input['referral_code']) ? (string) $input['referral_code'] : null);
+
+        ['quote' => $quote, 'discount' => $discount, 'coupon' => $coupon, 'loyalty' => $loyalty, 'lat' => $lat, 'lng' => $lng, 'address' => $address] = $this->quote($input, $user);
         $branch = $quote->branch;
         $now = CarbonImmutable::now();
 
         try {
-            $order = DB::transaction(function () use ($input, $customer, $idempotencyKey, $hash, $channel, $method, $quote, $discount, $coupon, $lat, $lng, $address, $branch, $now) {
+            $order = DB::transaction(function () use ($input, $customer, $idempotencyKey, $hash, $channel, $method, $quote, $discount, $coupon, $loyalty, $referrer, $lat, $lng, $address, $branch, $now) {
                 $order = Order::query()->create([
                     'code' => Order::newCode(),
+                    'tracking_token' => Order::newTrackingToken(),
                     'company_id' => $branch->company_id,
                     'brand_id' => $branch->brand_id,
                     'branch_id' => $branch->id,
@@ -144,6 +173,8 @@ final class Checkout
                     'subtotal' => $quote->subtotal(),
                     'delivery_fee' => $quote->deliveryFee,
                     'discount' => $discount,
+                    'points_redeemed' => $loyalty->appliedPoints,
+                    'points_discount' => $loyalty->discount(),
                     'total' => $quote->subtotal() + $quote->deliveryFee - $discount,
                     'currency' => (string) config('platform.currency'),
                     'coupon_id' => $coupon?->id,
@@ -179,12 +210,15 @@ final class Checkout
                     $this->coupons->redeem($coupon, $order);
                 }
 
+                $this->loyalty->redeem($customer, $order, $loyalty->appliedPoints);
+
                 $this->payments->authorize($order);
                 $order->save();
 
                 $customer->forceFill([
                     'orders_count' => $customer->orders_count + 1,
                     'last_order_at' => $now,
+                    ...($referrer === null ? [] : ['referred_by' => $referrer->id]),
                 ])->save();
 
                 $this->hand($order, $branch);

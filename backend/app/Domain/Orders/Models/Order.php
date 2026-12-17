@@ -7,6 +7,7 @@ use App\Domain\Branches\Models\Brand;
 use App\Domain\Customers\Models\Address;
 use App\Domain\Customers\Models\Customer;
 use App\Domain\Dispatch\Models\Trip;
+use App\Domain\Loyalty\Models\LoyaltyEntry;
 use App\Domain\Marketing\Models\Coupon;
 use App\Domain\Orders\Enums\OrderChannel;
 use App\Domain\Orders\Enums\OrderStatus;
@@ -21,6 +22,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Str;
 
 /**
@@ -29,6 +31,7 @@ use Illuminate\Support\Str;
  *
  * @property int $id
  * @property string $code
+ * @property string|null $tracking_token secret of the public tracking link
  * @property int $company_id
  * @property int $brand_id
  * @property int $branch_id
@@ -43,7 +46,9 @@ use Illuminate\Support\Str;
  * @property OrderStatus $status
  * @property int $subtotal
  * @property int $delivery_fee
- * @property int $discount
+ * @property int $discount coupon and points together
+ * @property int $points_redeemed
+ * @property int $points_discount minor units, part of $discount
  * @property int $total
  * @property string $currency
  * @property int|null $coupon_id
@@ -85,6 +90,8 @@ use Illuminate\Support\Str;
  * @property-read Trip|null $trip
  * @property-read Collection<int, OrderItem> $items
  * @property-read Collection<int, OrderEvent> $events
+ * @property-read Rating|null $rating
+ * @property-read Collection<int, LoyaltyEntry> $loyaltyEntries
  */
 class Order extends Model implements TenantOwned
 {
@@ -108,6 +115,8 @@ class Order extends Model implements TenantOwned
             'subtotal' => 'integer',
             'delivery_fee' => 'integer',
             'discount' => 'integer',
+            'points_redeemed' => 'integer',
+            'points_discount' => 'integer',
             'total' => 'integer',
             'delivery_lat' => 'float',
             'delivery_lng' => 'float',
@@ -144,6 +153,20 @@ class Order extends Model implements TenantOwned
         } while (strlen($code) < 6 || self::withoutGlobalScopes()->where('code', $code)->exists());
 
         return $code;
+    }
+
+    /** The secret of the public tracking link: 32 URL-safe characters. */
+    public static function newTrackingToken(): string
+    {
+        return Str::random(32);
+    }
+
+    /** The shareable tracking page: {APP_URL}/t/{code}?k={token}. */
+    public function trackingUrl(): ?string
+    {
+        return $this->tracking_token === null
+            ? null
+            : rtrim((string) config('app.url'), '/').'/t/'.$this->code.'?k='.$this->tracking_token;
     }
 
     public function isDelivery(): bool
@@ -197,6 +220,18 @@ class Order extends Model implements TenantOwned
     public function items(): HasMany
     {
         return $this->hasMany(OrderItem::class);
+    }
+
+    /** @return HasOne<Rating, $this> */
+    public function rating(): HasOne
+    {
+        return $this->hasOne(Rating::class);
+    }
+
+    /** @return HasMany<LoyaltyEntry, $this> */
+    public function loyaltyEntries(): HasMany
+    {
+        return $this->hasMany(LoyaltyEntry::class);
     }
 
     /** @return HasMany<OrderEvent, $this> */

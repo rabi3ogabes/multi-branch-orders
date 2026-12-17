@@ -1,50 +1,80 @@
 import 'package:core/core.dart';
-import 'package:customer/src/startup/startup_status.dart';
+import 'package:customer/src/data/data_providers.dart';
+import 'package:customer/src/data/key_value_store.dart';
+import 'package:customer/src/shell/app_shell.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_kit/ui_kit.dart';
 
+const _env = AppEnv(
+  flavor: Flavor.dev,
+  apiBaseUrl: 'http://localhost:8000/api/v1',
+  reverbHost: 'localhost',
+  reverbPort: 8080,
+  reverbScheme: 'http',
+  reverbAppKey: 'test',
+);
+
+Widget _app({required String location, required Widget child}) => ProviderScope(
+  overrides: [
+    envProvider.overrideWithValue(_env),
+    appIdentityProvider.overrideWithValue(const AppIdentity(name: 'customer', version: 'test')),
+    tokenStorageProvider.overrideWithValue(InMemoryTokenStorage()),
+    keyValueStoreProvider.overrideWithValue(InMemoryKeyValueStore()),
+  ],
+  child: MaterialApp(
+    theme: AppTheme.light(BrandColors.company, useGoogleFonts: false),
+    home: AppShell(location: location, child: child),
+  ),
+);
+
+Future<void> _setWidth(WidgetTester tester, double width) async {
+  // Translations aren't loaded in tests, so keys render long: keep the
+  // surface tall enough and the pixel ratio at 1.
+  tester.view
+    ..devicePixelRatio = 1
+    ..physicalSize = Size(width, 1600);
+  addTearDown(tester.view.reset);
+}
+
 void main() {
-  group('launchStatusOf', () {
-    test('is checking while loading', () {
-      expect(launchStatusOf(const AsyncLoading()), LaunchStatus.checking);
-    });
+  setUp(() => AppHaptics.enabled = false);
 
-    test('is ok only when the server reports ok', () {
-      const healthy = HealthStatus(ok: true, version: '1', checks: {'database': true});
-      const degraded = HealthStatus(ok: false, version: '1', checks: {'database': false});
-      expect(launchStatusOf(const AsyncData(Success(healthy))), LaunchStatus.ok);
-      expect(launchStatusOf(const AsyncData(Success(degraded))), LaunchStatus.down);
-    });
+  for (final width in [360.0, 1280.0]) {
+    testWidgets('shell shows the top bar and the screen at $width px', (tester) async {
+      await _setWidth(tester, width);
+      await tester.pumpWidget(_app(location: '/', child: const Text('food court body')));
+      await tester.pump();
 
-    test('is down on any failure', () {
-      expect(launchStatusOf(const AsyncData(Failure(NetworkFailure()))), LaunchStatus.down);
-      expect(launchStatusOf(AsyncError(Exception('x'), StackTrace.empty)), LaunchStatus.down);
+      expect(find.byType(AppTopBar), findsOneWidget);
+      expect(find.byType(LocationChip), findsOneWidget);
+      expect(find.byType(CartButton), findsOneWidget);
+      expect(find.byType(AccountButton), findsOneWidget);
+      expect(find.text('food court body'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
+  }
+
+  testWidgets('guests see a sign-in prompt on account screens', (tester) async {
+    await _setWidth(tester, 1280);
+    await tester.pumpWidget(_app(location: '/wallet', child: const Text('wallet body')));
+    // Let the session restore (no token: guest).
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byType(SignInPrompt), findsOneWidget);
+    expect(find.text('wallet body'), findsNothing);
+    expect(find.byType(LocationChip), findsNothing);
   });
 
-  testWidgets('launch view offers retry when the server is down', (tester) async {
-    AppHaptics.enabled = false;
-    var retried = false;
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.light(BrandColors.company, useGoogleFonts: false),
-        home: BrandLaunchView(
-          appName: 'customer',
-          tagline: 'tagline',
-          icon: Icons.ramen_dining_rounded,
-          status: LaunchStatus.down,
-          statusLabel: 'Server down',
-          retryLabel: 'Try again',
-          onRetry: () => retried = true,
-          languageLabel: 'العربية',
-          onToggleLanguage: () {},
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Try again'));
-    expect(retried, isTrue);
+  testWidgets('tracking hides the cart and location', (tester) async {
+    await _setWidth(tester, 360);
+    await tester.pumpWidget(_app(location: '/t/BH7K2Q', child: const Text('tracking body')));
+    await tester.pump();
+
+    expect(find.byType(CartButton), findsNothing);
+    expect(find.byType(LocationChip), findsNothing);
+    expect(find.text('tracking body'), findsOneWidget);
   });
 }

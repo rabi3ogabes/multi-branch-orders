@@ -31,6 +31,8 @@ class QuoteRequest extends FormRequest
             'items.*.option_ids.*' => ['integer'],
             'items.*.notes' => ['sometimes', 'nullable', 'string', 'max:200'],
             'coupon_code' => ['sometimes', 'nullable', 'string', 'max:32'],
+            // Loyalty points to spend; applied only for a signed-in customer.
+            'points' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:10000000'],
         ];
     }
 }
