@@ -2,18 +2,16 @@
 
 namespace App\Http\Controllers\Api\V1\Auth;
 
+use App\Domain\Identity\CustomerSignUp;
 use App\Domain\Identity\DeviceRegistry;
-use App\Domain\Identity\Enums\Role;
-use App\Domain\Identity\Enums\UserType;
 use App\Domain\Identity\Otp\OtpResult;
 use App\Domain\Identity\Otp\OtpService;
+use App\Http\Controllers\Api\V1\Auth\Concerns\IssuesSession;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\RequestOtpRequest;
 use App\Http\Requests\Api\V1\VerifyOtpRequest;
-use App\Http\Resources\V1\UserResource;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -23,7 +21,12 @@ use Illuminate\Validation\ValidationException;
  */
 class OtpController extends Controller
 {
-    public function __construct(private readonly OtpService $otp) {}
+    use IssuesSession;
+
+    public function __construct(
+        private readonly OtpService $otp,
+        private readonly CustomerSignUp $signUp,
+    ) {}
 
     public function request(RequestOtpRequest $request): JsonResponse
     {
@@ -61,40 +64,15 @@ class OtpController extends Controller
         $user = $this->findMember($phone, $app->roles());
 
         if ($user === null && $app->allowsSignUp()) {
-            $user = $this->signUpCustomer($phone, $request->input('name'));
+            $name = $request->input('name');
+            $user = $this->signUp->forPhone($phone, is_string($name) && $name !== '' ? $name : null);
         }
 
         if ($user === null || ! $user->is_active) {
             throw ValidationException::withMessages(['phone' => __('otp.not_allowed')]);
         }
 
-        $user->forceFill([
-            'phone_verified_at' => $user->phone_verified_at ?? now(),
-            'last_login_at' => now(),
-        ])->save();
-
-        $token = $user->createToken($request->string('device_name')->toString(), [$app->ability()]);
-
-        if ($request->filled('fcm_token')) {
-            $devices->register(
-                $user,
-                $request->string('fcm_token')->toString(),
-                $request->string('platform')->toString(),
-                $app->value,
-                $token->accessToken->getKey(),
-                $request->input('app_version'),
-                app()->getLocale(),
-            );
-        }
-
-        $user->load('branches');
-
-        return response()->json(['data' => [
-            'token' => $token->plainTextToken,
-            'token_type' => 'Bearer',
-            'is_new' => $user->wasRecentlyCreated,
-            'user' => (new UserResource($user))->resolve($request),
-        ]]);
+        return $this->issueSession($request, $user, $app, $devices, $user->wasRecentlyCreated);
     }
 
     /**
@@ -103,22 +81,5 @@ class OtpController extends Controller
     private function findMember(string $phone, array $roles): ?User
     {
         return User::where('phone', $phone)->role($roles)->first();
-    }
-
-    private function signUpCustomer(string $phone, mixed $name): User
-    {
-        return DB::transaction(function () use ($phone, $name): User {
-            $user = User::firstOrCreate(['phone' => $phone], [
-                'name' => is_string($name) && $name !== '' ? $name : '',
-                'type' => UserType::Customer,
-                'locale' => app()->getLocale(),
-                'is_active' => true,
-            ]);
-            // An existing staff or driver phone becomes a customer too: one
-            // person, one account, several roles.
-            $user->assignRole(Role::Customer->value);
-
-            return $user;
-        });
     }
 }

@@ -177,6 +177,28 @@ New API: `GET /foodcourt`, `GET /brands/{slug}/storefront`, `GET /track/{code}?k
 A referral pays both customers once the first order is delivered. All of it is configurable in
 **Automation settings** (Loyalty group). Shapes: `docs/phase5-customer-contract.md`.
 
+### Notifications and WhatsApp (Phase 6)
+
+Every message goes through one router that picks the cheapest channel that reaches the person:
+the live in-app update (free), then push, then WhatsApp, then email. Each attempt, and each channel
+skipped, is written to the notification log with its cost; the **Notification costs** page in the
+admin panel sums it up. WhatsApp is used only inside the free customer service window (24 h after
+the customer's last message, 72 h after a click-to-WhatsApp ad) unless a paid send is switched on
+in **Automation settings** (Notifications group), which is off by default.
+
+- Customers get order updates (accepted, on the way, delivered, ready, cancelled) and choose their
+  channels at `GET|PUT /api/v1/me/notification-preferences`.
+- Managers get alerts for unaccepted orders and orders past their ready time, plus a daily summary
+  at the branch's local time.
+- On WhatsApp, a customer who says "Hi" or scans a brand QR gets the brand list and a one-time
+  ordering link (30 minutes) that signs them in at `/wa/{token}`. STOP and START work in Arabic
+  and English.
+
+The scheduler runs `notifications:watch-sla`, `notifications:daily-summaries`,
+`notifications:prune-devices` and `whatsapp:sync-templates`. Locally `WHATSAPP_DRIVER=log` and
+`PUSH_DRIVER=log` write messages to the log. Meta setup, webhook and templates:
+`docs/whatsapp.md`.
+
 ## 3. Run the Flutter apps
 
 ```bash

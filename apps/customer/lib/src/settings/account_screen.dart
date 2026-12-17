@@ -17,8 +17,9 @@ import '../shared/failure_text.dart';
 import '../shared/ltr.dart';
 import '../shell/app_routes.dart';
 import 'app_settings.dart';
+import 'notification_preferences_card.dart';
 
-/// Profile, saved addresses, language, appearance, notifications and
+/// Profile, saved addresses, notifications, language, appearance and
 /// sign-out. The shell shows a sign-in prompt to guests instead.
 class AccountScreen extends ConsumerWidget {
   const AccountScreen({super.key});
@@ -45,6 +46,10 @@ class AccountScreen extends ConsumerWidget {
               const SizedBox(height: AppSpace.xl),
               _SectionTitle('customer.account.addresses'.tr()),
               const _AddressesCard(),
+              const SizedBox(height: AppSpace.xl),
+              _SectionTitle('customer.notifications.title'.tr()),
+              const NotificationPreferencesCard(),
+              const _BrowserPushRow(),
               const SizedBox(height: AppSpace.xl),
               _SectionTitle('customer.account.preferences'.tr()),
               const _PreferencesCard(),
@@ -479,7 +484,6 @@ class _PreferencesCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final settings = ref.watch(settingsProvider);
-    final push = ref.watch(webPushProvider);
     final language = context.locale.languageCode;
 
     return _Panel(
@@ -524,22 +528,6 @@ class _PreferencesCard extends ConsumerWidget {
               onSelectionChanged: (selection) =>
                   unawaited(ref.read(settingsProvider.notifier).setThemeMode(selection.first)),
             ),
-            if (push.supported) ...[
-              const SizedBox(height: AppSpace.lg),
-              Text('customer.push.title'.tr(), style: theme.textTheme.labelLarge),
-              const SizedBox(height: AppSpace.xs),
-              Text('customer.push.message'.tr(), style: theme.textTheme.bodyMedium),
-              const SizedBox(height: AppSpace.sm),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: AppButton(
-                  label: 'customer.push.enable'.tr(),
-                  icon: Icons.notifications_active_rounded,
-                  variant: AppButtonVariant.secondary,
-                  onPressed: () => unawaited(_enablePush(context, push)),
-                ),
-              ),
-            ],
           ],
         ),
       ),
@@ -554,6 +542,49 @@ class _PreferencesCard extends ConsumerWidget {
     } on AppFailure catch (failure) {
       debugPrint('Account: could not save the language: $failure');
     }
+  }
+}
+
+/// Push needs this browser's permission too: offered under the
+/// notification switches when push can work here.
+class _BrowserPushRow extends ConsumerWidget {
+  const _BrowserPushRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final push = ref.watch(webPushProvider);
+    if (!push.supported) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    final tokens = AppTokens.of(context);
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(top: AppSpace.md),
+      child: _Panel(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpace.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('customer.notifications.browser_title'.tr(), style: theme.textTheme.titleSmall),
+              const SizedBox(height: AppSpace.xxs),
+              Text(
+                'customer.notifications.browser_message'.tr(),
+                style: theme.textTheme.bodySmall?.copyWith(color: tokens.textMuted),
+              ),
+              const SizedBox(height: AppSpace.md),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: AppButton(
+                  label: 'customer.push.enable'.tr(),
+                  icon: Icons.notifications_active_rounded,
+                  variant: AppButtonVariant.secondary,
+                  onPressed: () => unawaited(_enablePush(context, push)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   static Future<void> _enablePush(BuildContext context, WebPush push) async {

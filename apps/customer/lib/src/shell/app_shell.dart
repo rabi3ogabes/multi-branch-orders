@@ -9,6 +9,7 @@ import 'package:ui_kit/ui_kit.dart';
 import '../cart/cart_controller.dart';
 import '../location/location_controller.dart';
 import '../location/location_picker_sheet.dart';
+import '../push/order_update_banner.dart';
 import '../session/otp_sheet.dart';
 import '../session/session_controller.dart';
 import '../shared/brand_theme.dart';
@@ -16,7 +17,8 @@ import 'app_routes.dart';
 
 /// The frame around every screen: a slim top bar (home, location chip,
 /// cart, account) over the routed [child]. Guests who open an
-/// account-only screen get a sign-in prompt in place of it.
+/// account-only screen get a sign-in prompt in place of it. Order updates
+/// pushed while the app is open show as a banner on top.
 class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.location, required this.child});
 
@@ -30,17 +32,22 @@ class AppShell extends ConsumerWidget {
     final gated = AppRoutes.requiresAccount(location) && !session.signedIn;
 
     return Scaffold(
-      body: Column(
-        children: [
-          AppTopBar(location: location),
-          Expanded(
-            child: gated
-                ? (session.restoring
-                      ? const Center(child: CircularProgressIndicator())
-                      : const SignInPrompt())
-                : child,
-          ),
-        ],
+      // Order updates that arrive while the app is open drop in over the page.
+      body: OrderUpdateBannerHost(
+        currentLocation: location,
+        onOpen: context.go,
+        child: Column(
+          children: [
+            AppTopBar(location: location),
+            Expanded(
+              child: gated
+                  ? (session.restoring
+                        ? const Center(child: CircularProgressIndicator())
+                        : const SignInPrompt())
+                  : child,
+            ),
+          ],
+        ),
       ),
     );
   }

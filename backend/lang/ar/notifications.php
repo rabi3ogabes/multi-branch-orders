@@ -1,0 +1,133 @@
+<?php
+
+return [
+
+    // تحديثات الطلب للعميل (الإشعارات، واتساب، البريد).
+    'order' => [
+        'accepted_title' => 'تم تأكيد طلبك #:code',
+        'accepted_body_delivery' => 'بدأ :brand بتحضير طلبك، ومن المتوقع أن يصلك قرابة :time.',
+        'accepted_body_pickup' => 'بدأ :brand بتحضير طلبك، وسيكون جاهزًا للاستلام قرابة :time.',
+        'on_the_way_title' => 'طلبك في الطريق إليك',
+        'on_the_way_body' => 'خرج طلبك #:code من :brand، ومن المتوقع وصوله قرابة :time.',
+        'arrived_title' => 'المندوب عند بابك',
+        'arrived_body' => 'وصل طلبك #:code من :brand.',
+        'delivered_title' => 'بالهناء والعافية',
+        'delivered_body' => 'تم توصيل طلبك #:code. شكرًا لطلبك من :brand.',
+        'ready_title' => 'طلبك جاهز للاستلام',
+        'ready_body' => 'طلبك #:code جاهز في فرع :branch. بانتظارك.',
+        'cancelled_title' => 'أُلغي طلبك #:code',
+        'cancelled_body' => 'نعتذر منك، لم يتمكن :brand من تلبية طلبك هذه المرة. سيُعاد إليك أي مبلغ دفعته.',
+        'failed_title' => 'تعذّر توصيل طلبك #:code',
+        'failed_body' => 'سيتواصل معك فريقنا قريبًا لحل الأمر.',
+        'rerouted_title' => 'انتقل طلبك #:code إلى فرع :branch',
+        'rerouted_body' => 'يحضّر طلبك الآن فرع آخر من :brand ليصلك في الوقت المناسب، والوصول المتوقع قرابة :time.',
+        'track_line' => 'تابع طلبك: :link',
+        'track_action' => 'تابع طلبك',
+    ],
+
+    // تنبيهات مدير الفرع والملخص اليومي (تطبيق المطعم).
+    'manager' => [
+        'unaccepted_title' => 'الطلب #:code بانتظار القبول',
+        'unaccepted_body' => 'لم يقبل فرع :branch الطلب منذ :minutes دقيقة. افتح لوحة الطلبات لقبوله أو رفضه.',
+        'sla_breach_title' => 'الطلب #:code متأخر',
+        'sla_breach_body' => 'في فرع :branch، تجاوز الطلب موعد جاهزيته بـ :minutes دقيقة وما زال في المطبخ.',
+        'open_action' => 'افتح لوحة الطلبات',
+        'summary_title' => ':branch · :date',
+        'summary_body' => ':orders طلبًا · :revenue · :cancelled ملغى',
+        'summary_lines' => [
+            'orders' => 'الطلبات: :orders (المكتمل منها :completed)',
+            'revenue' => 'الإيرادات: :revenue',
+            'accept' => 'متوسط وقت القبول: :value',
+            'prep' => 'متوسط وقت التحضير: :value',
+            'cancelled' => 'الطلبات الملغاة: :cancelled',
+        ],
+        'seconds' => ':value ثانية',
+        'minutes' => ':value دقيقة',
+        'none' => '—',
+        'report_action' => 'افتح تقرير اليوم',
+    ],
+
+    'mail' => [
+        'signature' => '— :app',
+    ],
+
+    // لوحة الإدارة: سجل الإشعارات وتقرير التكلفة.
+    'admin' => [
+        'nav' => [
+            'group' => 'الإشعارات',
+            'log' => 'سجل الإشعارات',
+            'costs' => 'تقرير التكلفة',
+        ],
+        'log' => [
+            'model' => 'إشعار',
+            'models' => 'الإشعارات',
+            'fields' => [
+                'created_at' => 'الوقت',
+                'event' => 'الحدث',
+                'channel' => 'القناة',
+                'category' => 'الفئة',
+                'status' => 'الحالة',
+                'recipient' => 'المستلم',
+                'user' => 'الشخص',
+                'order' => 'الطلب',
+                'branch' => 'الفرع',
+                'template' => 'القالب',
+                'cost' => 'التكلفة',
+                'reason' => 'السبب',
+                'provider_message_id' => 'معرّف الرسالة لدى المزوّد',
+                'meta' => 'التفاصيل',
+                'sent_at' => 'أُرسل',
+                'delivered_at' => 'وصل',
+                'read_at' => 'قُرئ',
+                'failed_at' => 'فشل',
+            ],
+            'from' => 'من',
+            'until' => 'إلى',
+        ],
+        'channel' => [
+            'in_app' => 'داخل التطبيق',
+            'push' => 'إشعار فوري',
+            'whatsapp' => 'واتساب',
+            'email' => 'البريد الإلكتروني',
+        ],
+        'status' => [
+            'queued' => 'في الانتظار',
+            'sent' => 'أُرسل',
+            'delivered' => 'وصل',
+            'read' => 'قُرئ',
+            'failed' => 'فشل',
+            'skipped' => 'تم تخطيه',
+        ],
+        'category' => [
+            'service' => 'خدمة (ضمن النافذة المجانية)',
+            'utility' => 'خدمية',
+            'marketing' => 'تسويقية',
+            'authentication' => 'تحقق',
+            'none' => 'ليست واتساب',
+        ],
+        'costs' => [
+            'title' => 'تكلفة الإشعارات',
+            'subheading' => 'تكلفة كل رسالة حسب القناة وفئة واتساب واليوم. الردود ضمن نافذة الخدمة مجانية.',
+            'period' => 'الفترة',
+            'periods' => [
+                '7' => 'آخر 7 أيام',
+                '30' => 'آخر 30 يومًا',
+                '90' => 'آخر 90 يومًا',
+            ],
+            'total_cost' => 'إجمالي التكلفة',
+            'messages_sent' => 'الرسائل المرسلة',
+            'free_share' => 'أُرسل مجانًا',
+            'window_cost' => 'تكلفة نافذة الخدمة',
+            'by_channel' => 'حسب القناة',
+            'by_category' => 'واتساب حسب الفئة',
+            'by_day' => 'حسب اليوم',
+            'sent' => 'أُرسل',
+            'failed' => 'فشل',
+            'skipped' => 'تم تخطيه',
+            'cost' => 'التكلفة',
+            'day' => 'اليوم',
+            'empty' => 'لا توجد إشعارات في هذه الفترة بعد.',
+        ],
+    ],
+
+];

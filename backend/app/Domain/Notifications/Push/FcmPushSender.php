@@ -14,12 +14,25 @@ use RuntimeException;
  * Authenticates with a service account: a JWT signed with its private key
  * (RS256, openssl) is exchanged for an OAuth access token, cached until
  * shortly before it expires. HTTP v1 sends one message per token.
+ *
+ * Data-only messages keep their background delivery (content-available on
+ * iOS). A message with a notification block also carries the platform
+ * blocks: Android tag and sound, an APNs alert, and a Web Push notification
+ * whose tap opens `fcm_options.link` (absolute, on APP_URL).
+ *
+ * Topics go through the Instance ID batch API (batchAdd / batchRemove, up to
+ * 1000 tokens a call) with the same OAuth token; HTTP v1 has no topic
+ * management endpoint of its own.
  */
-final class FcmPushSender implements PushSender
+final class FcmPushSender implements PushSender, PushTopics
 {
     private const SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
 
     private const DEFAULT_TOKEN_URI = 'https://oauth2.googleapis.com/token';
+
+    private const IID_URL = 'https://iid.googleapis.com/iid/v1';
+
+    private const TOPIC_BATCH = 1000;
 
     public function __construct(
         private readonly Cache $cache,
@@ -57,22 +70,129 @@ final class FcmPushSender implements PushSender
         return $gone;
     }
 
+    public function subscribe(string $topic, array $tokens): array
+    {
+        return $this->topicBatch('batchAdd', $topic, $tokens);
+    }
+
+    public function unsubscribe(string $topic, array $tokens): array
+    {
+        return $this->topicBatch('batchRemove', $topic, $tokens);
+    }
+
+    /**
+     * @param  list<string>  $tokens
+     * @return list<string> tokens the Instance ID service no longer knows
+     */
+    private function topicBatch(string $operation, string $topic, array $tokens): array
+    {
+        if ($tokens === []) {
+            return [];
+        }
+
+        $accessToken = $this->accessToken();
+        $gone = [];
+
+        foreach (array_chunk($tokens, self::TOPIC_BATCH) as $chunk) {
+            $response = Http::withToken($accessToken)
+                ->withHeaders(['access_token_auth' => 'true'])
+                ->acceptJson()->timeout(10)
+                ->post(self::IID_URL.':'.$operation, ['to' => '/topics/'.$topic, 'registration_tokens' => $chunk]);
+
+            if (! $response->successful()) {
+                Log::warning('FCM topic change failed', ['operation' => $operation, 'topic' => $topic, 'status' => $response->status()]);
+
+                continue;
+            }
+
+            $results = $response->json('results');
+            foreach (is_array($results) ? array_values($results) : [] as $i => $result) {
+                $error = is_array($result) ? ($result['error'] ?? null) : null;
+                if (in_array($error, ['NOT_FOUND', 'INVALID_ARGUMENT'], true) && isset($chunk[$i])) {
+                    $gone[] = $chunk[$i];
+                }
+            }
+        }
+
+        return $gone;
+    }
+
     /**
      * @return array<string, mixed>
      */
     private function payload(PushMessage $message, string $token): array
     {
         $priority = $message->highPriority;
+        $notification = $message->notification;
 
-        return [
-            'token' => $token,
-            'data' => (object) $message->data,
-            'android' => ['priority' => $priority ? 'HIGH' : 'NORMAL'],
-            'apns' => [
-                'headers' => ['apns-priority' => $priority ? '10' : '5', 'apns-push-type' => 'background'],
-                'payload' => ['aps' => ['content-available' => 1]],
-            ],
+        if ($notification === null) {
+            return [
+                'token' => $token,
+                'data' => (object) $message->data,
+                'android' => ['priority' => $priority ? 'HIGH' : 'NORMAL'],
+                'apns' => [
+                    'headers' => ['apns-priority' => $priority ? '10' : '5', 'apns-push-type' => 'background'],
+                    'payload' => ['aps' => ['content-available' => 1]],
+                ],
+            ];
+        }
+
+        $android = ['sound' => 'default'];
+        $apnsHeaders = ['apns-priority' => $priority ? '10' : '5', 'apns-push-type' => 'alert'];
+        $web = ['title' => $notification->title, 'body' => $notification->body, 'icon' => '/icons/Icon-192.png'];
+
+        if ($message->collapseKey !== null) {
+            $android['tag'] = $message->collapseKey;
+            $apnsHeaders['apns-collapse-id'] = $message->collapseKey;
+            $web['tag'] = $message->collapseKey;
+        }
+
+        $webpush = [
+            'headers' => ['Urgency' => $priority ? 'high' : 'normal'],
+            'notification' => $web,
         ];
+        $link = $this->absoluteLink($message->link);
+        if ($link !== null) {
+            $webpush['fcm_options'] = ['link' => $link];
+        }
+
+        $payload = [
+            'token' => $token,
+            'notification' => ['title' => $notification->title, 'body' => $notification->body],
+            'data' => (object) $message->data,
+            'android' => [
+                'priority' => $priority ? 'HIGH' : 'NORMAL',
+                'notification' => $android,
+            ],
+            'apns' => [
+                'headers' => $apnsHeaders,
+                'payload' => ['aps' => [
+                    'alert' => ['title' => $notification->title, 'body' => $notification->body],
+                    'sound' => 'default',
+                ]],
+            ],
+            'webpush' => $webpush,
+        ];
+
+        if ($message->collapseKey !== null) {
+            $payload['android']['collapse_key'] = $message->collapseKey;
+        }
+
+        return $payload;
+    }
+
+    /** Web Push needs an absolute link; app paths are resolved against APP_URL. */
+    private function absoluteLink(?string $link): ?string
+    {
+        if ($link === null || $link === '') {
+            return null;
+        }
+
+        if (preg_match('#^https?://#i', $link) === 1) {
+            return $link;
+        }
+
+        return rtrim((string) config('app.url'), '/').'/'.ltrim($link, '/');
     }
 
     /** The token is gone: HTTP 404 (NOT_FOUND) or an UNREGISTERED error code. */

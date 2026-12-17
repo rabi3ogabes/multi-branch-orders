@@ -21,6 +21,10 @@ abstract final class AppRoutes {
   static const wallet = '/wallet';
   static const account = '/account';
 
+  /// Route pattern of the sign-in link sent on WhatsApp
+  /// (`/wa/{token}?b={brandSlug}`). Full screen, outside the shell.
+  static const whatsAppLink = '/wa/:token';
+
   /// `/b/burger-house`.
   static String storefrontPath(String slug) => '/b/${Uri.encodeComponent(slug)}';
 
@@ -42,6 +46,35 @@ abstract final class AppRoutes {
   /// Screens where the cart button makes sense.
   static bool showsCart(String location) =>
       location != checkout && !isUnderPath(location, '/t');
+}
+
+/// [raw] when it is a path inside this app (`/b/burger-house`,
+/// `/orders/BH7K2Q`), else null. Paths from the server or a push message
+/// can never send the customer to another site.
+String? appPathOrNull(String? raw) {
+  final path = raw?.trim();
+  if (path == null || !path.startsWith('/') || path.startsWith('//') || path.contains(r'\')) {
+    return null;
+  }
+  final uri = Uri.tryParse(path);
+  if (uri == null || uri.hasScheme || uri.hasAuthority) return null;
+  return path;
+}
+
+/// Where a WhatsApp sign-in link lands once the customer is signed in: the
+/// server's [redirect] when it is a path in this app (never back to
+/// `/wa/…`), else [whatsAppFallbackPath].
+String whatsAppLinkTarget({String? redirect, String? brandSlug}) {
+  final path = appPathOrNull(redirect);
+  if (path != null && !isUnderPath(Uri.parse(path).path, '/wa')) return path;
+  return whatsAppFallbackPath(brandSlug);
+}
+
+/// The storefront of the brand the WhatsApp link named (`?b=`), else the
+/// food court.
+String whatsAppFallbackPath(String? brandSlug) {
+  final slug = brandSlug?.trim() ?? '';
+  return slug.isEmpty ? AppRoutes.foodCourt : AppRoutes.storefrontPath(slug);
 }
 
 /// True for [root] itself and anything nested below it.

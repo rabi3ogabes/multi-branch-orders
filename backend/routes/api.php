@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\V1\BranchStockController;
 use App\Http\Controllers\Api\V1\BrandController;
 use App\Http\Controllers\Api\V1\Customer\FoodCourtController;
 use App\Http\Controllers\Api\V1\Customer\LoyaltyController;
+use App\Http\Controllers\Api\V1\Customer\NotificationPreferencesController;
 use App\Http\Controllers\Api\V1\Customer\ProfileController;
 use App\Http\Controllers\Api\V1\Customer\RatingController;
 use App\Http\Controllers\Api\V1\Customer\ReorderController;
@@ -82,10 +83,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('orders/{order:code}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
 
         // Customer app only (token ability app:customer): profile, wallet,
-        // reorder and ratings.
+        // notification preferences, reorder and ratings.
         Route::middleware(EnsureClientApp::class.':customer')->group(function () {
             Route::patch('me', ProfileController::class)->name('me.update');
             Route::get('me/loyalty', LoyaltyController::class)->name('me.loyalty');
+            Route::get('me/notification-preferences', [NotificationPreferencesController::class, 'show'])->name('me.notification_preferences');
+            Route::put('me/notification-preferences', [NotificationPreferencesController::class, 'update'])->name('me.notification_preferences.update');
             Route::post('orders/{order:code}/reorder', ReorderController::class)->name('orders.reorder');
             Route::post('orders/{order:code}/rating', RatingController::class)->middleware('throttle:10,1')->name('orders.rating');
         });

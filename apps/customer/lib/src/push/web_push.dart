@@ -208,6 +208,97 @@ class WebPush {
   }
 }
 
+/// A push the app saw while it runs: its `data`, and the notification's
+/// title and body (already localised by the server).
+@immutable
+class PushMessage {
+  const PushMessage({required this.data, this.title, this.body, this.opened = false});
+
+  factory PushMessage.fromRemote(RemoteMessage message, {required bool opened}) {
+    final data = Map<String, Object?>.of(message.data);
+    return PushMessage(
+      data: data,
+      title: message.notification?.title ?? data['title']?.toString(),
+      body: message.notification?.body ?? data['body']?.toString(),
+      opened: opened,
+    );
+  }
+
+  final Map<String, Object?> data;
+  final String? title;
+  final String? body;
+
+  /// True when the customer tapped the notification to get here; false for
+  /// a push that arrived while the app was in front.
+  final bool opened;
+}
+
+/// Pushes that reach the running app. Swapped for a fake in tests.
+abstract interface class PushMessageSource {
+  /// Foreground pushes, notification taps, and the tap that launched the
+  /// app (delivered first, when there was one).
+  Stream<PushMessage> get messages;
+}
+
+/// Firebase Cloud Messaging for the web. Empty when push isn't configured
+/// or Firebase didn't start.
+class FirebaseWebMessageSource implements PushMessageSource {
+  const FirebaseWebMessageSource(this.config);
+
+  final WebPushConfig config;
+
+  bool get _available {
+    if (!kIsWeb || !config.isConfigured) return false;
+    try {
+      return Firebase.apps.isNotEmpty;
+    } on Object {
+      return false;
+    }
+  }
+
+  @override
+  Stream<PushMessage> get messages {
+    if (!_available) return const Stream<PushMessage>.empty();
+    final subscriptions = <StreamSubscription<RemoteMessage>>[];
+    late final StreamController<PushMessage> controller;
+
+    void forward(RemoteMessage message, {required bool opened}) {
+      if (!controller.isClosed) controller.add(PushMessage.fromRemote(message, opened: opened));
+    }
+
+    Future<void> deliverLaunchMessage() async {
+      try {
+        final initial = await FirebaseMessaging.instance.getInitialMessage();
+        if (initial != null) forward(initial, opened: true);
+      } on Object catch (error) {
+        debugPrint('Push: no launch message: $error');
+      }
+    }
+
+    controller = StreamController<PushMessage>(
+      onListen: () {
+        subscriptions
+          ..add(FirebaseMessaging.onMessage.listen((m) => forward(m, opened: false)))
+          ..add(FirebaseMessaging.onMessageOpenedApp.listen((m) => forward(m, opened: true)));
+        unawaited(deliverLaunchMessage());
+      },
+      onCancel: () async {
+        for (final subscription in subscriptions) {
+          await subscription.cancel();
+        }
+        subscriptions.clear();
+        await controller.close();
+      },
+    );
+    return controller.stream;
+  }
+}
+
+/// Pushes for the running app (see `orderPushInboxProvider`).
+final pushMessageSourceProvider = Provider<PushMessageSource>(
+  (ref) => const FirebaseWebMessageSource(WebPushConfig.fromEnvironment),
+);
+
 final pushTokenSourceProvider = Provider<PushTokenSource>(
   (ref) => const FirebaseWebTokenSource(WebPushConfig.fromEnvironment),
 );

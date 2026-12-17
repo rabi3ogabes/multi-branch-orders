@@ -331,6 +331,14 @@
       "more_items": "+{} more items",
       "semantics": "New order {}. Accept or reject."
     },
+    "push": {
+      "open": "Open",
+      "other_branch": "This alert is for {}. Switch to that branch to see the order.",
+      "another_branch": "another branch",
+      "unaccepted": "Order #{} is still waiting to be accepted",
+      "sla_breach": "Order #{} is running late",
+      "summary": "Your daily summary is ready"
+    },
     "accept": {
       "title": "Accept #{}",
       "accept": "Accept",
@@ -790,6 +798,44 @@
       "enable": "Turn on notifications",
       "enabled": "Notifications are on.",
       "blocked": "Notifications are blocked. Allow them in your browser settings."
+    },
+    "notifications": {
+      "title": "Notifications",
+      "order_updates": "Order updates",
+      "order_updates_hint": "When your order is accepted, on its way and at your door.",
+      "marketing": "Offers & rewards",
+      "marketing_hint": "New dishes, deals and points from the brands you love.",
+      "push": "App notifications",
+      "whatsapp": "WhatsApp",
+      "email": "Email",
+      "whatsapp_paused": "Paused. Reply START in the chat to resume.",
+      "save_failed": "Couldn't save that change.",
+      "load_failed": "We couldn't load your notification settings",
+      "opted_out_title": "WhatsApp messages are paused",
+      "opted_out_body": "You replied STOP, so we won't message you on WhatsApp. Reply START in the chat whenever you want them back.",
+      "reply_start": "Reply START on WhatsApp",
+      "chat": "Chat with us on WhatsApp",
+      "chat_hint": "Questions about an order? We reply right in the chat.",
+      "open_failed": "Couldn't open WhatsApp on this device.",
+      "browser_title": "Notifications in this browser",
+      "browser_message": "App notifications also need your browser's permission."
+    },
+    "wa_link": {
+      "signing_in": "Signing you in…",
+      "signing_in_hint": "One moment while we open your order from WhatsApp.",
+      "expired_title": "This link has expired",
+      "expired_body": "Sign-in links from WhatsApp work once, for 30 minutes. You can still order now and sign in with your phone number whenever you like.",
+      "continue": "Continue to the menu",
+      "browse": "Browse restaurants",
+      "sign_in": "Sign in with a code",
+      "failed_title": "We couldn't sign you in",
+      "welcome": "You're signed in.",
+      "welcome_name": "Welcome back, {}"
+    },
+    "order_push": {
+      "title_fallback": "Order #{} update",
+      "body_fallback": "Tap to see the latest on your order.",
+      "dismiss": "Dismiss"
     },
     "not_found": {
       "title": "This page isn't on the menu",

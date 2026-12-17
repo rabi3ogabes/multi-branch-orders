@@ -57,6 +57,16 @@ final class SettingDefinitions
             'marketing.max_push_per_week' => ['group' => 'Marketing', 'label' => 'Marketing pushes per customer per week', 'help' => 'Order updates are never counted.', 'type' => 'int', 'min' => 0, 'max' => 14],
             'marketing.quiet_hours_start' => ['group' => 'Marketing', 'label' => 'Quiet hours start', 'help' => 'No marketing messages from this time…', 'type' => 'time'],
             'marketing.quiet_hours_end' => ['group' => 'Marketing', 'label' => 'Quiet hours end', 'help' => '…until this time (branch local time).', 'type' => 'time'],
+
+            'notifications.paid_whatsapp_order_updates' => ['group' => 'Notifications', 'label' => 'Paid WhatsApp for order updates', 'help' => 'Outside the free 24-hour window, send order updates as a paid utility template. Off: those customers get push or e-mail instead.', 'type' => 'bool'],
+            'notifications.paid_whatsapp_manager_alerts' => ['group' => 'Notifications', 'label' => 'Paid WhatsApp for manager alerts', 'help' => 'Unaccepted-order and late-order alerts may use a paid utility template when the manager has no open WhatsApp window.', 'type' => 'bool'],
+            'notifications.paid_whatsapp_daily_summary' => ['group' => 'Notifications', 'label' => 'Paid WhatsApp for the daily summary', 'help' => 'The managers’ end-of-day numbers may use a paid template outside the window.', 'type' => 'bool'],
+            'notifications.paid_whatsapp_marketing' => ['group' => 'Notifications', 'label' => 'Paid WhatsApp for marketing', 'help' => 'Marketing templates are always charged; only to customers who opted in to WhatsApp offers.', 'type' => 'bool'],
+            'notifications.sla_alerts' => ['group' => 'Notifications', 'label' => 'Alert managers about late orders', 'help' => 'An accepted order still in the kitchen past its predicted ready time (plus the grace below) alerts the branch managers once.', 'type' => 'bool'],
+            'notifications.sla_prep_grace_minutes' => ['group' => 'Notifications', 'label' => 'Late-order grace', 'help' => 'Minutes past the predicted ready time before an order counts as late.', 'type' => 'int', 'min' => 0, 'max' => 120, 'suffix' => 'min'],
+            'notifications.daily_summary' => ['group' => 'Notifications', 'label' => 'Daily summary to managers', 'help' => 'Orders, revenue, average accept and prep times and cancellations, once a day.', 'type' => 'bool'],
+            'notifications.daily_summary_time' => ['group' => 'Notifications', 'label' => 'Send the daily summary at', 'help' => 'Branch local time. From noon on it covers the same day; an earlier time sends a morning recap of yesterday.', 'type' => 'time'],
+            'notifications.device_prune_days' => ['group' => 'Notifications', 'label' => 'Forget app installs unseen for', 'help' => 'Phones that have not opened the app this long stop receiving pushes. Read per company (brand and branch values do not apply); at least 7 days.', 'type' => 'int', 'min' => 7, 'max' => 365, 'suffix' => 'days'],
         ];
     }
 }

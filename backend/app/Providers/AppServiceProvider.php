@@ -17,11 +17,15 @@ use App\Domain\Identity\Otp\OtpSender;
 use App\Domain\Loyalty\Listeners\ApplyLoyaltyOnStatusChange;
 use App\Domain\Menu\Models\Category;
 use App\Domain\Menu\Models\Product;
+use App\Domain\Notifications\Listeners\AlertManagersOfUnacceptedOrder;
+use App\Domain\Notifications\Listeners\NotifyCustomerOfOrderStatus;
 use App\Domain\Notifications\Listeners\SendBranchOrderPush;
 use App\Domain\Notifications\Listeners\SendDriverPush;
+use App\Domain\Notifications\Listeners\SyncCustomerTopics;
 use App\Domain\Notifications\Push\FcmPushSender;
 use App\Domain\Notifications\Push\LogPushSender;
 use App\Domain\Notifications\Push\PushSender;
+use App\Domain\Notifications\Push\PushTopics;
 use App\Domain\Orders\Events\OrderAcceptanceEscalated;
 use App\Domain\Orders\Events\OrderRerouted;
 use App\Domain\Orders\Events\OrderStatusChanged;
@@ -58,7 +62,8 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // Push to the apps: log (dev/test) or Firebase (PUSH_DRIVER=fcm).
-        $this->app->bind(PushSender::class, fn ($app) => match (config('platform.push.driver')) {
+        // Topic membership (brand/area broadcasts) uses the same driver.
+        $push = fn ($app) => match (config('platform.push.driver')) {
             'log' => new LogPushSender,
             'fcm' => new FcmPushSender(
                 $app->make(Cache::class),
@@ -66,7 +71,9 @@ class AppServiceProvider extends ServiceProvider
                 (string) config('platform.push.fcm.credentials'),
             ),
             default => throw new \InvalidArgumentException('Unknown push driver ['.config('platform.push.driver').'].'),
-        });
+        };
+        $this->app->bind(PushSender::class, $push);
+        $this->app->bind(PushTopics::class, $push);
 
         // Live driver search: Redis GEO (production) or the drivers table.
         $this->app->bind(DriverLocator::class, fn ($app) => match (config('platform.dispatch.locator')) {
@@ -123,5 +130,12 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(OrderStatusChanged::class, ApplyLoyaltyOnStatusChange::class);
         Event::listen([OrderStatusChanged::class, OrderRerouted::class], BroadcastTrackingUpdate::class);
         Event::listen(DriverLocationUpdated::class, BroadcastDriverPosition::class);
+
+        // Notifications hub: customers hear about their order on the cheapest
+        // channel that reaches them; managers hear about unaccepted orders;
+        // delivered orders join the customer to the brand and area topics.
+        Event::listen([OrderStatusChanged::class, OrderRerouted::class], NotifyCustomerOfOrderStatus::class);
+        Event::listen(OrderAcceptanceEscalated::class, AlertManagersOfUnacceptedOrder::class);
+        Event::listen(OrderStatusChanged::class, SyncCustomerTopics::class);
     }
 }

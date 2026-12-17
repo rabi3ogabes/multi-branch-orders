@@ -10,6 +10,7 @@ import '../foodcourt/foodcourt_screen.dart';
 import '../orders/order_detail_screen.dart';
 import '../orders/orders_screen.dart';
 import '../session/session_controller.dart';
+import '../session/whatsapp_link_screen.dart';
 import '../settings/account_screen.dart';
 import '../storefront/storefront_screen.dart';
 import '../tracking/tracking_screen.dart';
@@ -33,7 +34,8 @@ final localeRequestProvider = NotifierProvider<LocaleRequestController, String?>
   LocaleRequestController.new,
 );
 
-/// The app's router. Every route sits in the [AppShell] (top bar). Links
+/// The app's router. Every route but the WhatsApp sign-in link
+/// (`/wa/{token}`) sits in the [AppShell] (top bar). Links
 /// carrying `?ref=` or `?lang=` are applied and then cleaned from the
 /// address bar; guests on account-only screens see a sign-in prompt from
 /// the shell instead of a redirect, so the link still works after sign-in.
@@ -67,6 +69,17 @@ final routerProvider = Provider<GoRouter>((ref) {
       child: const NotFoundScreen(),
     ),
     routes: [
+      // Full screen (no top bar): the sign-in link from a WhatsApp chat.
+      GoRoute(
+        path: AppRoutes.whatsAppLink,
+        pageBuilder: (context, state) => NoTransitionPage<void>(
+          key: state.pageKey,
+          child: WhatsAppLinkScreen(
+            token: state.pathParameters['token'] ?? '',
+            brandSlug: state.uri.queryParameters['b'],
+          ),
+        ),
+      ),
       ShellRoute(
         builder: (context, state, child) => AppShell(location: state.uri.path, child: child),
         routes: [

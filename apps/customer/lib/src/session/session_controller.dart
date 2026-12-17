@@ -40,13 +40,14 @@ class SessionController extends Notifier<SessionState> {
   Future<void> restore() async {
     final store = _store;
     final token = await _readToken();
-    if (!ref.mounted) return;
+    // A sign-in that finished first (a WhatsApp link) wins over the restore.
+    if (!ref.mounted || !state.restoring) return;
     if (token == null || token.isEmpty) {
       state = const SessionState.signedOut();
       return;
     }
     final cached = await _readUser(store);
-    if (!ref.mounted) return;
+    if (!ref.mounted || !state.restoring) return;
     state = SessionState(status: SessionStatus.signedIn, user: cached);
   }
 
@@ -80,11 +81,26 @@ class SessionController extends Notifier<SessionState> {
       Success(:final value) => value,
       Failure(:final failure) => throw failure,
     };
+    await _complete(signedIn, tokens, store);
+  }
 
-    await tokens.write(signedIn.token);
-    await _writeUser(store, signedIn.user);
-    if (!ref.mounted) return;
-    state = SessionState(status: SessionStatus.signedIn, user: signedIn.user);
+  /// Signs in with the one-time token of a WhatsApp ordering link
+  /// (`/wa/{token}`) and returns where the link points (`redirect`, not yet
+  /// checked). The token is stored exactly as an OTP sign-in stores it.
+  /// Throws an [AppFailure]; `isExpiredLinkFailure` tells a used or expired
+  /// link apart from a network problem.
+  Future<String?> signInWithWhatsAppLink(String token) async {
+    final auth = _auth;
+    final tokens = _tokens;
+    final store = _store;
+
+    final result = await auth.exchangeWhatsAppLink(token: token, deviceName: _deviceName());
+    final link = switch (result) {
+      Success(:final value) => value,
+      Failure(:final failure) => throw failure,
+    };
+    await _complete(link.auth, tokens, store);
+    return link.redirect;
   }
 
   /// Keeps the cached profile in step with the latest `/me` (called by
@@ -112,6 +128,14 @@ class SessionController extends Notifier<SessionState> {
   }
 
   // ---------------------------------------------------------------------------
+
+  /// Stores the device token and the profile, then marks the session signed in.
+  Future<void> _complete(AuthResult signedIn, TokenStorage tokens, KeyValueStore store) async {
+    await tokens.write(signedIn.token);
+    await _writeUser(store, signedIn.user);
+    if (!ref.mounted) return;
+    state = SessionState(status: SessionStatus.signedIn, user: signedIn.user);
+  }
 
   Future<String?> _readToken() async {
     try {

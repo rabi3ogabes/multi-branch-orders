@@ -182,6 +182,25 @@ return [
             'quiet_hours_end' => '09:00',
         ],
 
+        // Notifications hub (Phase 6). WhatsApp templates outside the free
+        // 24-hour window cost money, so each kind of message needs an explicit
+        // yes before the router may pay for it.
+        'notifications' => [
+            'paid_whatsapp_order_updates' => false,
+            'paid_whatsapp_manager_alerts' => false,
+            'paid_whatsapp_daily_summary' => false,
+            'paid_whatsapp_marketing' => false,
+            // Prep-time SLA: still in the kitchen this many minutes after the
+            // predicted ready time = late; the branch managers hear once.
+            'sla_alerts' => true,
+            'sla_prep_grace_minutes' => 10,
+            // Managers' end-of-day numbers, at this branch-local time.
+            'daily_summary' => true,
+            'daily_summary_time' => '23:30',
+            // App installs not seen this long are forgotten (token hygiene).
+            'device_prune_days' => 60,
+        ],
+
     ],
 
 ];

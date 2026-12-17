@@ -7,6 +7,7 @@ export 'src/components/brand_launch_view.dart';
 export 'src/components/connection_banner.dart';
 export 'src/components/countdown_ring.dart';
 export 'src/components/eta_text.dart';
+export 'src/components/in_app_banner.dart';
 export 'src/components/money_text.dart';
 export 'src/components/order_card.dart';
 export 'src/components/skeleton.dart';

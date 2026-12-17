@@ -107,3 +107,19 @@ class AuthResult {
   /// True when this sign-in created the account.
   final bool isNew;
 }
+
+/// `POST /auth/whatsapp-link` answer: the same as [AuthResult], plus where
+/// the WhatsApp link points.
+@immutable
+class WhatsAppLinkSignIn {
+  const WhatsAppLinkSignIn({required this.auth, this.redirect});
+
+  factory WhatsAppLinkSignIn.fromJson(Json json) =>
+      WhatsAppLinkSignIn(auth: AuthResult.fromJson(json), redirect: optText(json['redirect']));
+
+  final AuthResult auth;
+
+  /// A path in this app, e.g. `/b/burger-house` or `/`. Check it with
+  /// `appPathOrNull` before navigating.
+  final String? redirect;
+}
