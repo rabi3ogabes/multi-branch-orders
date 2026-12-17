@@ -222,7 +222,7 @@ final webPushProvider = Provider<WebPush>((ref) {
     appVersion: ref.watch(appIdentityProvider).version,
     onOptedIn: () async {
       try {
-        await ref.read(meProvider.notifier).update(pushOptIn: true);
+        await ref.read(meProvider.notifier).save(pushOptIn: true);
       } on Object catch (error) {
         debugPrint('Push: could not save the opt-in: $error');
       }

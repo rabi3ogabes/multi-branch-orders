@@ -22,6 +22,7 @@ import 'package:go_router/go_router.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import '../support/fixtures.dart';
+import '../support/fixtures.dart' as fx show storefront;
 
 export '../support/fixtures.dart';
 
@@ -197,17 +198,20 @@ Map<String, Object?> loyaltyJson() => {
 // -----------------------------------------------------------------------------
 // Fakes.
 
+// The fake below has an `order` method, which hides the top-level fixture inside it.
+CustomerOrder _seedOrder({bool isFinal = true}) => order(isFinal: isFinal);
+
 /// A [CustomerApi] answering from canned values. Calls are recorded in
 /// [calls]; anything not answered here fails loudly.
 class FakeCustomerApi implements CustomerApi {
   final calls = <String>[];
 
   List<FoodCourtEntry> foodCourtEntries = [FoodCourtEntry.fromJson(foodCourtEntryJson())];
-  Map<String, Storefront> storefronts = {'burger-house': storefront()};
+  Map<String, Storefront> storefronts = {'burger-house': fx.storefront()};
   Quote quoteResult = Quote.fromJson(quoteJson());
   Object? quoteError;
-  CustomerOrder placed = order(isFinal: false);
-  List<CustomerOrder> history = [order()];
+  CustomerOrder placed = _seedOrder(isFinal: false);
+  List<CustomerOrder> history = [_seedOrder()];
   ReorderDraft? draft;
   Tracking trackingResult = tracking();
   final trackingQueue = <Tracking>[];

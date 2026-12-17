@@ -172,7 +172,7 @@ class _ProfileCard extends ConsumerWidget {
     );
     if (name == null || name.trim().isEmpty) return;
     try {
-      await ref.read(meProvider.notifier).update(name: name.trim());
+      await ref.read(meProvider.notifier).save(name: name.trim());
     } on AppFailure catch (failure) {
       messenger.showSnackBar(SnackBar(content: Text(failureText(failure))));
     }
@@ -550,7 +550,7 @@ class _PreferencesCard extends ConsumerWidget {
     await context.setLocale(Locale(code));
     if (!ref.read(sessionControllerProvider).signedIn) return;
     try {
-      await ref.read(meProvider.notifier).update(locale: code);
+      await ref.read(meProvider.notifier).save(locale: code);
     } on AppFailure catch (failure) {
       debugPrint('Account: could not save the language: $failure');
     }
