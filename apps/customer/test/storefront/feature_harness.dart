@@ -23,6 +23,7 @@ import 'package:ui_kit/ui_kit.dart';
 
 import '../support/fixtures.dart';
 import '../support/fixtures.dart' as fx show storefront;
+import '../support/translations.dart';
 
 export '../support/fixtures.dart';
 
@@ -408,8 +409,8 @@ Future<void> placeCustomer(ProviderContainer container) async {
 }
 
 /// Pumps [screen] at [width] inside a router whose other routes are stubs.
-/// Translations aren't loaded in tests, so keys render long: the surface
-/// is tall and the pixel ratio 1.
+/// The real English strings are loaded; the surface is tall and the pixel
+/// ratio 1.
 Future<GoRouter> pumpFeature(
   WidgetTester tester,
   ProviderContainer container,
@@ -417,6 +418,7 @@ Future<GoRouter> pumpFeature(
   double width = 360,
   double height = 2400,
 }) async {
+  loadEnglishStrings();
   brandThemeUsesGoogleFonts = false;
   AppHaptics.enabled = false;
   tester.view
