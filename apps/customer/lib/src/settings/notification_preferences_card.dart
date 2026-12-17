@@ -51,24 +51,24 @@ class NotificationPreferencesCard extends ConsumerWidget {
       content = const _PreferencesSkeleton(key: NotificationPreferencesKeys.skeleton);
     }
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: tokens.surfaceRaised,
+    // A Material, not a DecoratedBox: the switch rows are list tiles, and their ink
+    // ripples paint on the nearest Material, so the card itself has to be one.
+    return Material(
+      color: tokens.surfaceRaised,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
         borderRadius: AppRadius.lgAll,
-        border: Border.all(color: tokens.border),
+        side: BorderSide(color: tokens.border),
       ),
-      child: ClipRRect(
-        borderRadius: AppRadius.lgAll,
-        child: AnimatedSize(
+      child: AnimatedSize(
+        duration: AppMotion.base,
+        curve: AppMotion.standard,
+        alignment: AlignmentDirectional.topCenter,
+        child: AnimatedSwitcher(
           duration: AppMotion.base,
-          curve: AppMotion.standard,
-          alignment: AlignmentDirectional.topCenter,
-          child: AnimatedSwitcher(
-            duration: AppMotion.base,
-            switchInCurve: AppMotion.standard,
-            switchOutCurve: AppMotion.exit,
-            child: content,
-          ),
+          switchInCurve: AppMotion.standard,
+          switchOutCurve: AppMotion.exit,
+          child: content,
         ),
       ),
     );
