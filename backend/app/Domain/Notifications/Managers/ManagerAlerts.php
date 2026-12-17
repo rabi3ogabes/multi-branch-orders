@@ -10,6 +10,7 @@ use App\Domain\Notifications\Router\NotificationKind;
 use App\Domain\Notifications\Router\NotificationRouter;
 use App\Domain\Notifications\Router\Recipient;
 use App\Domain\Orders\Models\Order;
+use App\Models\User;
 
 /**
  * Alerts to a branch's managers, routed per manager (push to the restaurant
@@ -20,11 +21,20 @@ use App\Domain\Orders\Models\Order;
  * - sla_breach: an accepted order still in the kitchen more than
  *   notifications.sla_prep_grace_minutes after its predicted ready time;
  * - low_rating: a customer rated an order at or below the rating campaign's
- *   low_stars (their comment is in the body; an apology voucher went out).
+ *   low_stars (their comment is in the body; an apology voucher went out);
+ * - anomaly: the control tower's anomaly detector saw a pattern (rejection
+ *   spike, rating drop, a driver's repeated delays); not tied to one order,
+ *   sent to the recipients the detector picks (branch managers, brand
+ *   managers and HQ, or HQ alone).
+ *
+ * Every order alert also raises ManagerAlertRaised (for the control tower
+ * feed), whether or not a manager was reached.
  *
  * Restaurant-app push contract:
  *   data {type: 'manager.alert', kind: 'unaccepted'|'sla_breach'|'low_rating', order_id, order_code, branch_id}
  *   (low_rating adds `stars`)
+ *   anomaly: data {type: 'manager.alert', kind: 'anomaly', anomaly: 'rejection_spike'|'rating_drop'|'driver_delays',
+ *   company_id, branch_id?, driver_id?}
  *   plus a notification block (title, body).
  * WhatsApp outside the window needs notifications.paid_whatsapp_manager_alerts
  * and the approved utility template `manager_alert`: {{1}} title, {{2}} body.
@@ -36,6 +46,8 @@ final class ManagerAlerts
     public const SLA_BREACH = 'sla_breach';
 
     public const LOW_RATING = 'low_rating';
+
+    public const ANOMALY = 'anomaly';
 
     public const TEMPLATE = 'manager_alert';
 
@@ -131,6 +143,83 @@ final class ManagerAlerts
             }
         }
 
+        ManagerAlertRaised::dispatch($order, $branch, $kind, $minutes, $extra, $reached);
+
         return $reached;
+    }
+
+    /**
+     * An anomaly alert to the given people. Its words come from
+     * control_tower.alerts.{rule}.title|body with $replace (the branch name
+     * is put in each recipient's language).
+     *
+     * @param  iterable<User>  $recipients
+     * @param  array<string, string|int|float>  $replace
+     * @return int people reached
+     */
+    public function anomaly(iterable $recipients, string $rule, array $replace, int $companyId, ?Branch $branch = null, ?int $driverId = null, ?int $brandId = null): int
+    {
+        $notification = $this->anomalyNotification($rule, $replace, $companyId, $branch, $driverId, $brandId);
+        $reached = 0;
+        $seen = [];
+        foreach ($recipients as $user) {
+            if (isset($seen[$user->id])) {
+                continue;
+            }
+            $seen[$user->id] = true;
+            if ($this->router->route($notification, Recipient::staff($user))->reached()) {
+                $reached++;
+            }
+        }
+
+        return $reached;
+    }
+
+    /**
+     * @param  array<string, string|int|float>  $replace
+     */
+    public function anomalyNotification(string $rule, array $replace, int $companyId, ?Branch $branch = null, ?int $driverId = null, ?int $brandId = null): Notification
+    {
+        $content = function (string $locale) use ($rule, $replace, $branch): NotificationContent {
+            $replace = array_map(static fn (string|int|float $v): string => (string) $v, $replace);
+            if ($branch !== null) {
+                $replace['branch'] = $branch->localized('name', $locale);
+            }
+            $title = __('control_tower.alerts.'.$rule.'.title', $replace, $locale);
+            $body = __('control_tower.alerts.'.$rule.'.body', $replace, $locale);
+
+            return new NotificationContent(
+                title: $title,
+                body: $body,
+                whatsappText: $title."\n".$body,
+                templateParams: [$title, $body],
+                mailLines: [$body],
+                actionUrl: rtrim((string) config('app.url'), '/').'/admin/control-tower',
+                actionLabel: __('control_tower.notify.open_action', [], $locale),
+            );
+        };
+
+        return new Notification(
+            event: 'manager.'.self::ANOMALY,
+            kind: NotificationKind::ManagerAlert,
+            app: ClientApp::Restaurant,
+            inApp: false,
+            urgent: true,
+            pushData: [
+                'type' => self::PUSH_TYPE,
+                'kind' => self::ANOMALY,
+                'anomaly' => $rule,
+                'company_id' => (string) $companyId,
+                ...($branch !== null ? ['branch_id' => (string) $branch->id] : []),
+                ...($driverId !== null ? ['driver_id' => (string) $driverId] : []),
+            ],
+            content: $content,
+            collapseKey: 'anomaly-'.$rule.'-'.($branch !== null ? 'b'.$branch->id : ($driverId !== null ? 'd'.$driverId : 'c'.$companyId)),
+            whatsappTemplate: self::TEMPLATE,
+            companyId: $companyId,
+            brandId: $brandId ?? $branch?->brand_id,
+            branchId: $branch?->id,
+            meta: ['kind' => self::ANOMALY, 'anomaly' => $rule, 'driver_id' => $driverId, 'replace' => $replace],
+        );
     }
 }

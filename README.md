@@ -232,6 +232,31 @@ Scheduler: `marketing:triggers`, `marketing:segments`, `marketing:broadcasts`, `
 Run `php artisan campaigns:install-defaults` once on an existing database (the seeder does it for
 new ones).
 
+### Analytics, reports and the control tower (Phase 8)
+
+All three pages sit under **Analytics** in the admin panel. HQ admins see the whole
+company, brand managers their brands, branch managers their branches.
+
+| Page | What it shows |
+| --- | --- |
+| `/admin/control-tower` | Live KPIs (orders now, late, unaccepted, drivers online/busy, accept time, on-time %, revenue today), a live map of branches and drivers, a table per brand or branch and an alerts feed you can acknowledge. Refreshes every 10 s. |
+| `/admin/reports` | Sales by brand, branch, hour, weekday, channel and type; product mix; prep-time accuracy; the delivery timeline; driver performance; cancellations; customer cohorts and retention; campaign ROI; the Part 5 KPIs. Export CSV or Excel. |
+| `/admin/prep-time-models` | Each branch's prep-time model (v1 formula or learned v2), its accuracy and a "Retrain now" button. HQ only. |
+
+Revenue counts delivered orders only. Hours and days are counted in each branch's own
+timezone. Every report is checked against the raw orders in the tests.
+
+Scheduled jobs (they need `php artisan schedule:work` or the cron entry):
+
+| Command | When | What |
+| --- | --- | --- |
+| `analytics:detect-anomalies` | every 10 min | Rejection spikes (to the branch managers), rating drops (brand managers and HQ), drivers who keep running late (HQ). Each fires at most once per branch or driver per cooldown. |
+| `reports:send` | every 5 min, sends when due | The weekly report to brand managers (Monday 08:00 brand time) and the monthly report to HQ (the 1st, 09:00), with an Excel attachment. Each is sent once. |
+| `prep:train` | daily 03:45 UTC | Retrains every branch's prep-time model. A branch switches to v2 only with 200+ orders of history and when v2 is at least 5% more accurate than v1. |
+
+The daily branch summary now links to that day's report. Thresholds for all of this are
+on the **Automation** settings page, in the Analytics, Reports and Prep time groups.
+
 ## 3. Run the Flutter apps
 
 ```bash

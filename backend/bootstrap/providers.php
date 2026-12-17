@@ -1,9 +1,12 @@
 <?php
 
 use App\Providers\AppServiceProvider;
+use App\Providers\ControlTowerServiceProvider;
 use App\Providers\Filament\AdminPanelProvider;
 use App\Providers\HorizonServiceProvider;
 use App\Providers\MarketingTriggersServiceProvider;
+use App\Providers\PrepTimeServiceProvider;
+use App\Providers\ReportsServiceProvider;
 use App\Providers\WhatsAppServiceProvider;
 
 return [
@@ -12,4 +15,7 @@ return [
     HorizonServiceProvider::class,
     WhatsAppServiceProvider::class,
     MarketingTriggersServiceProvider::class,
+    ControlTowerServiceProvider::class,
+    ReportsServiceProvider::class,
+    PrepTimeServiceProvider::class,
 ];
