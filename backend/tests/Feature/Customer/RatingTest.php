@@ -29,7 +29,7 @@ it('rates the food of a pickup order once', function () {
 
     ($this->rate)($this->pickup, ['food_stars' => 5, 'tags' => ['hot', 'hot', 'fast'], 'comment' => '  Lovely  '])
         ->assertCreated()
-        ->assertExactJson(['data' => ['food_stars' => 5, 'delivery_stars' => null, 'tags' => ['hot', 'fast'], 'comment' => 'Lovely']]);
+        ->assertExactJson(['data' => ['food_stars' => 5, 'delivery_stars' => null, 'tags' => ['hot', 'fast'], 'comment' => 'Lovely', 'review_url' => null, 'apology_coupon' => null]]);
 
     ($this->rate)($this->pickup, ['food_stars' => 4])->assertStatus(409)->assertJsonValidationErrors('rating');
 

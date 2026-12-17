@@ -18,10 +18,13 @@ use App\Domain\Orders\Models\Order;
  * - unaccepted: an order still ringing after the manager-escalation delay
  *   (order.escalate_manager_after_seconds, from the acceptance monitor);
  * - sla_breach: an accepted order still in the kitchen more than
- *   notifications.sla_prep_grace_minutes after its predicted ready time.
+ *   notifications.sla_prep_grace_minutes after its predicted ready time;
+ * - low_rating: a customer rated an order at or below the rating campaign's
+ *   low_stars (their comment is in the body; an apology voucher went out).
  *
  * Restaurant-app push contract:
- *   data {type: 'manager.alert', kind: 'unaccepted'|'sla_breach', order_id, order_code, branch_id}
+ *   data {type: 'manager.alert', kind: 'unaccepted'|'sla_breach'|'low_rating', order_id, order_code, branch_id}
+ *   (low_rating adds `stars`)
  *   plus a notification block (title, body).
  * WhatsApp outside the window needs notifications.paid_whatsapp_manager_alerts
  * and the approved utility template `manager_alert`: {{1}} title, {{2}} body.
@@ -31,6 +34,8 @@ final class ManagerAlerts
     public const UNACCEPTED = 'unaccepted';
 
     public const SLA_BREACH = 'sla_breach';
+
+    public const LOW_RATING = 'low_rating';
 
     public const TEMPLATE = 'manager_alert';
 
@@ -53,10 +58,24 @@ final class ManagerAlerts
         return $this->send($order, self::SLA_BREACH, max(1, $lateMinutes));
     }
 
-    public function notification(Order $order, Branch $branch, string $kind, int $minutes): Notification
+    /**
+     * @return int managers reached
+     */
+    public function lowRating(Order $order, int $stars, ?string $comment): int
     {
-        $content = function (string $locale) use ($order, $branch, $kind, $minutes): NotificationContent {
-            $replace = ['code' => $order->code, 'branch' => $branch->localized('name', $locale), 'minutes' => $minutes];
+        return $this->send($order, self::LOW_RATING, 0, [
+            'stars' => $stars,
+            'comment' => $comment === null || trim($comment) === '' ? '—' : '“'.trim($comment).'”',
+        ]);
+    }
+
+    /**
+     * @param  array<string, string|int>  $extra  more placeholders (low_rating: stars, comment)
+     */
+    public function notification(Order $order, Branch $branch, string $kind, int $minutes, array $extra = []): Notification
+    {
+        $content = function (string $locale) use ($order, $branch, $kind, $minutes, $extra): NotificationContent {
+            $replace = ['code' => $order->code, 'branch' => $branch->localized('name', $locale), 'minutes' => $minutes, ...$extra];
             $title = __('notifications.manager.'.$kind.'_title', $replace, $locale);
             $body = __('notifications.manager.'.$kind.'_body', $replace, $locale);
 
@@ -83,6 +102,7 @@ final class ManagerAlerts
                 'order_id' => (string) $order->id,
                 'order_code' => $order->code,
                 'branch_id' => (string) $branch->id,
+                ...(isset($extra['stars']) ? ['stars' => (string) $extra['stars']] : []),
             ],
             content: $content,
             collapseKey: 'alert-'.$order->code,
@@ -91,18 +111,19 @@ final class ManagerAlerts
             brandId: $order->brand_id,
             branchId: $branch->id,
             orderId: $order->id,
-            meta: ['kind' => $kind, 'minutes' => $minutes],
+            meta: ['kind' => $kind, 'minutes' => $minutes, ...$extra],
         );
     }
 
-    private function send(Order $order, string $kind, int $minutes): int
+    /** @param array<string, string|int> $extra */
+    private function send(Order $order, string $kind, int $minutes, array $extra = []): int
     {
         $branch = Branch::withoutGlobalScopes()->find($order->branch_id);
         if ($branch === null) {
             return 0;
         }
 
-        $notification = $this->notification($order, $branch, $kind, $minutes);
+        $notification = $this->notification($order, $branch, $kind, $minutes, $extra);
         $reached = 0;
         foreach ($this->managers->for($branch) as $manager) {
             if ($this->router->route($notification, Recipient::staff($manager))->reached()) {

@@ -28,5 +28,7 @@ return [
         'welcome_bonus' => 'Welcome reward',
         'reversal' => 'Points returned',
         'adjustment' => 'Adjustment',
+        'birthday_bonus' => 'Birthday gift',
+        'expire' => 'Points expired',
     ],
 ];

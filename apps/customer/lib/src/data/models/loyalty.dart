@@ -18,6 +18,8 @@ class Loyalty {
     required this.referrerPoints,
     required this.refereePoints,
     required this.ledger,
+    this.tier,
+    this.expiring,
   });
 
   factory Loyalty.fromJson(Json json) {
@@ -35,6 +37,8 @@ class Loyalty {
       referrerPoints: intOr(referral['referrer_points']),
       refereePoints: intOr(referral['referee_points']),
       ledger: [for (final entry in jsonList(json['ledger'])) LoyaltyEntry.fromJson(entry)],
+      tier: LoyaltyTier.tryParse(json['tier']),
+      expiring: ExpiringPoints.tryParse(json['expiring']),
     );
   }
 
@@ -69,6 +73,140 @@ class Loyalty {
 
   /// Newest first, the last 50 entries.
   final List<LoyaltyEntry> ledger;
+
+  /// The customer's tier, or null when the server has no tiers (older
+  /// servers, or tiers switched off).
+  final LoyaltyTier? tier;
+
+  /// Points about to expire, or null when none are.
+  final ExpiringPoints? expiring;
+}
+
+/// The customer's loyalty tier: `{key, name, multiplier, perks, next}`.
+/// [name] and [perks] come localised from the server.
+@immutable
+class LoyaltyTier {
+  const LoyaltyTier({
+    required this.key,
+    required this.name,
+    this.multiplier = 1,
+    this.perks = const [],
+    this.next,
+    this.minPoints,
+  });
+
+  /// Null when [json] is missing or has no key.
+  static LoyaltyTier? tryParse(Object? json) {
+    final data = jsonObjectOrNull(json);
+    final key = optText(data?['key']);
+    if (data == null || key == null) return null;
+    return LoyaltyTier(
+      key: key.toLowerCase(),
+      name: optText(data['name']) ?? key,
+      multiplier: doubleOr(data['multiplier'], 1),
+      perks: [
+        for (final perk in jsonValues(data['perks']))
+          if (optText(perk) case final String text) text,
+      ],
+      next: NextTier.tryParse(data['next']),
+      minPoints: optInt(data['min_points']),
+    );
+  }
+
+  /// `bronze`, `silver`, `gold`, `platinum`… (lower case).
+  final String key;
+  final String name;
+
+  /// Points earned per order are multiplied by this (1.5 = 50% more).
+  final double multiplier;
+  final List<String> perks;
+
+  /// The tier above, or null at the top.
+  final NextTier? next;
+
+  /// Points where this tier starts, when the server says.
+  final int? minPoints;
+
+  bool get isTop => next == null;
+
+  /// `1.5` or `2` (whole numbers lose the `.0`).
+  String get multiplierLabel {
+    final rounded = (multiplier * 100).round() / 100;
+    if (rounded == rounded.roundToDouble()) return rounded.toStringAsFixed(0);
+    final text = rounded.toStringAsFixed(2);
+    return text.endsWith('0') ? text.substring(0, text.length - 1) : text;
+  }
+
+  /// How far along the way to [next] the customer is (0–1), or null when
+  /// the server didn't say enough to tell.
+  double? get progress {
+    final up = next;
+    if (up == null) return 1;
+    final given = up.progress;
+    if (given != null) return given.clamp(0, 1).toDouble();
+    final from = minPoints;
+    final to = up.minPoints;
+    if (from == null || to == null || to <= from) return null;
+    final span = to - from;
+    return ((span - up.pointsNeeded) / span).clamp(0, 1).toDouble();
+  }
+}
+
+/// The tier above the customer's: `{key, name, points_needed}`.
+@immutable
+class NextTier {
+  const NextTier({
+    required this.key,
+    required this.name,
+    required this.pointsNeeded,
+    this.minPoints,
+    this.progress,
+  });
+
+  static NextTier? tryParse(Object? json) {
+    final data = jsonObjectOrNull(json);
+    final key = optText(data?['key']);
+    if (data == null || key == null) return null;
+    final needed = intOr(data['points_needed']);
+    return NextTier(
+      key: key.toLowerCase(),
+      name: optText(data['name']) ?? key,
+      pointsNeeded: needed < 0 ? 0 : needed,
+      minPoints: optInt(data['min_points']),
+      progress: optDouble(data['progress']),
+    );
+  }
+
+  final String key;
+  final String name;
+
+  /// Points still to earn to reach this tier.
+  final int pointsNeeded;
+
+  /// Points where this tier starts, when the server says.
+  final int? minPoints;
+
+  /// 0–1 when the server sends it.
+  final double? progress;
+}
+
+/// Points that expire soon: `{points, at}`.
+@immutable
+class ExpiringPoints {
+  const ExpiringPoints({required this.points, required this.at});
+
+  /// Null when [json] is missing, has no date, or no points.
+  static ExpiringPoints? tryParse(Object? json) {
+    final data = jsonObjectOrNull(json);
+    if (data == null) return null;
+    final points = intOr(data['points']);
+    final at = optDateTime(data['at']);
+    if (points <= 0 || at == null) return null;
+    return ExpiringPoints(points: points, at: at);
+  }
+
+  final int points;
+  final DateTime at;
 }
 
 @immutable

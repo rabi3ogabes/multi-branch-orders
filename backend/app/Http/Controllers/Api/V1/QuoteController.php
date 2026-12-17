@@ -14,13 +14,15 @@ use Illuminate\Http\JsonResponse;
  * Which branch, what it costs, when it arrives. Called on every cart change
  * and before checkout; works signed out (signed in, the customer's usual
  * branch gets a small preference and personal vouchers apply).
+ * `coupon`: {code, type} of the applied code, or null.
+ * `free_delivery`: 'coupon' | 'perk' | null, why delivery_fee is zero (see Checkout).
  */
 class QuoteController extends Controller
 {
     public function __invoke(QuoteRequest $request, Checkout $checkout): JsonResponse
     {
         $user = $request->user('sanctum');
-        ['quote' => $quote, 'discount' => $discount, 'coupon' => $coupon, 'loyalty' => $loyalty] = $checkout->quote($request->validated(), $user instanceof User ? $user : null);
+        ['quote' => $quote, 'discount' => $discount, 'coupon' => $coupon, 'free_delivery' => $freeDelivery, 'loyalty' => $loyalty] = $checkout->quote($request->validated(), $user instanceof User ? $user : null);
 
         $branch = $quote->branch;
         $now = CarbonImmutable::now();
@@ -47,7 +49,8 @@ class QuoteController extends Controller
                 'discount' => $discount,
                 'total' => $quote->subtotal() + $quote->deliveryFee - $discount,
             ],
-            'coupon' => $coupon?->code,
+            'coupon' => $coupon === null ? null : ['code' => $coupon->code, 'type' => $coupon->type->value],
+            'free_delivery' => $freeDelivery,
             'loyalty' => $loyalty->toArray(),
             'prep_minutes' => $quote->prepMinutes,
             'eta_minutes' => $quote->etaMinutes,

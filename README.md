@@ -199,6 +199,39 @@ The scheduler runs `notifications:watch-sla`, `notifications:daily-summaries`,
 `PUSH_DRIVER=log` write messages to the log. Meta setup, webhook and templates:
 `docs/whatsapp.md`.
 
+### Marketing autopilot and loyalty (Phase 7)
+
+Campaigns run on their own. Each has a company default that a brand can customise in the admin
+panel (**Campaigns**): switch on/off, wording in Arabic and English, reward and cool-off.
+
+| Campaign | When it fires |
+|---|---|
+| Welcome | After the first delivered order, with the referral code |
+| Abandoned cart | A saved cart left for 30 minutes |
+| Rating request | 20 minutes after delivery; 5★ invites a Google review, 3★ or lower alerts the manager and sends an apology coupon |
+| Win-back | No order for 14, 30 and 60 days, with a bigger offer each time |
+| Birthday | On the day, with bonus points |
+| Cross-brand | After 3 orders from one brand, an offer to try another |
+| Points expiring | 7 days before points expire |
+| Idle capacity | A branch under 30% load for 20 minutes, a short offer to customers in its zone |
+| Moments | Lunch, late night and rainy days (weather from Open-Meteo, no key) |
+
+Every message goes through one sender that enforces dedupe, cool-off, quiet hours (messages wait
+until they end), the weekly cap and opt-outs. **Broadcasts** add scheduled sends to a segment with
+A/B variants. Segments (new, active, at risk, lost, VIP, by brand, area and favourite category) are
+rebuilt nightly. Opens are tracked, and an order is credited to the campaign that led to it;
+**Campaign results** shows sends → opens → orders → revenue.
+
+Loyalty tiers (bronze, silver, gold, platinum) come from points earned in the last 12 months and
+give a points multiplier and monthly free deliveries. Points expire after 12 months (FIFO). Coupons
+can be percent, fixed, free delivery or buy-one-get-one, scoped to a brand, branch, products or a
+customer's first order (**Coupons** in the admin panel). All thresholds are in
+**Automation settings**.
+
+Scheduler: `marketing:triggers`, `marketing:segments`, `marketing:broadcasts`, `loyalty:nightly`.
+Run `php artisan campaigns:install-defaults` once on an existing database (the seeder does it for
+new ones).
+
 ## 3. Run the Flutter apps
 
 ```bash

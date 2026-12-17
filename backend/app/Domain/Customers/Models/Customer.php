@@ -29,7 +29,9 @@ use Illuminate\Support\Str;
  * @property string $referral_code
  * @property int|null $referred_by
  * @property int $points
- * @property string $tier
+ * @property string $tier a Tier value
+ * @property int $tier_points base-rate points of the last 12 months' delivered spend
+ * @property CarbonImmutable|null $tier_updated_at
  * @property int $orders_count
  * @property CarbonImmutable|null $last_order_at
  * @property-read User $user
@@ -51,6 +53,8 @@ class Customer extends Model
             'email_order_updates' => 'boolean',
             'push_marketing' => 'boolean',
             'points' => 'integer',
+            'tier_points' => 'integer',
+            'tier_updated_at' => 'immutable_datetime',
             'orders_count' => 'integer',
             'last_order_at' => 'immutable_datetime',
         ];
@@ -78,6 +82,21 @@ class Customer extends Model
         } while (strlen($code) < 7 || self::query()->where('referral_code', $code)->exists());
 
         return $code;
+    }
+
+    /**
+     * The company the customer belongs to: their own, else that of their
+     * latest order (customers who signed up through the app have none).
+     */
+    public function homeCompanyId(): ?int
+    {
+        if ($this->company_id !== null) {
+            return $this->company_id;
+        }
+
+        $companyId = Order::withoutGlobalScopes()->where('customer_id', $this->id)->latest('id')->value('company_id');
+
+        return $companyId === null ? null : (int) $companyId;
     }
 
     /** @return BelongsTo<User, $this> */

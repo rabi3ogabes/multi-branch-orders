@@ -97,14 +97,14 @@ void main() {
     });
   });
 
-  group('OrderPushInbox', () {
+  group('PushInbox', () {
     test('turns order pushes into notices and refreshes that order', () async {
       final source = _FakeMessageSource();
       final api = FakeCustomerApi();
       final container = _container(source, api);
-      final notices = <OrderPushNotice?>[];
+      final notices = <PushNotice?>[];
       container
-        ..listen(orderPushInboxProvider, (_, next) => notices.add(next))
+        ..listen(pushInboxProvider, (_, next) => notices.add(next))
         ..listen(orderDetailProvider('A1B2C3'), (_, _) {});
       await container.read(orderDetailProvider('A1B2C3').future);
       expect(api.calls.where((c) => c == 'order:A1B2C3'), hasLength(1));
@@ -115,8 +115,9 @@ void main() {
       await Future<void>.delayed(Duration.zero);
 
       expect(notices, hasLength(1));
-      expect(notices.single!.update.orderCode, 'A1B2C3');
-      expect(notices.single!.opened, isFalse);
+      final notice = notices.single! as OrderPushNotice;
+      expect(notice.update.orderCode, 'A1B2C3');
+      expect(notice.opened, isFalse);
 
       await container.read(orderDetailProvider('A1B2C3').future);
       expect(api.calls.where((c) => c == 'order:A1B2C3'), hasLength(2));
@@ -125,8 +126,8 @@ void main() {
     test('the same push twice is two notices', () async {
       final source = _FakeMessageSource();
       final container = _container(source, FakeCustomerApi());
-      final notices = <OrderPushNotice?>[];
-      container.listen(orderPushInboxProvider, (_, next) => notices.add(next));
+      final notices = <PushNotice?>[];
+      container.listen(pushInboxProvider, (_, next) => notices.add(next));
 
       source
         ..send(_orderPush())

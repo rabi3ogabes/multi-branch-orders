@@ -481,6 +481,7 @@ class _RatePrompt extends ConsumerWidget {
                 code: tracking.code,
                 withDelivery: order.type == OrderType.delivery && order.driver != null,
                 brandName: tracking.brandName,
+                currency: tracking.currency,
               );
               if (rating != null) ref.invalidate(orderDetailProvider(tracking.code));
             },

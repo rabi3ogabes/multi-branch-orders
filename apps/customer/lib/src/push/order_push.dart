@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../orders/orders_providers.dart';
 import '../shell/app_routes.dart';
+import 'marketing_push.dart';
 import 'web_push.dart';
 
 /// An `order.status` push: the order moved on (accepted, on its way…).
@@ -54,41 +55,87 @@ class OrderStatusPush {
   final String? body;
 }
 
-/// An order push for the UI: show a banner, or open [OrderStatusPush.link]
-/// when the customer tapped the notification ([opened]). Each push is a new
-/// notice, even when it repeats the last one.
+/// A push for the UI: show a banner, or open [link] at once when the
+/// customer tapped the notification ([opened]). Each push is a new notice,
+/// even when it repeats the last one.
 @immutable
-class OrderPushNotice {
-  const OrderPushNotice({required this.id, required this.update, required this.opened});
+sealed class PushNotice {
+  const PushNotice({required this.id, required this.opened});
 
   final int id;
-  final OrderStatusPush update;
   final bool opened;
+
+  /// Where tapping it goes (an app path).
+  String get link;
+
+  /// Server-localised; null falls back to the app's wording.
+  String? get title;
+  String? get body;
 }
 
-/// Turns `order.status` pushes into [OrderPushNotice]s and refreshes the
-/// order they are about (its page and the orders list), so what the banner
-/// says is already on screen when the customer taps it.
-class OrderPushInbox extends Notifier<OrderPushNotice?> {
+/// An `order.status` push.
+final class OrderPushNotice extends PushNotice {
+  const OrderPushNotice({required super.id, required this.update, required super.opened});
+
+  final OrderStatusPush update;
+
+  @override
+  String get link => update.link;
+
+  @override
+  String? get title => update.title;
+
+  @override
+  String? get body => update.body;
+}
+
+/// A campaign or rating-request push.
+final class MarketingPushNotice extends PushNotice {
+  const MarketingPushNotice({required super.id, required this.push, required super.opened});
+
+  final MarketingPush push;
+
+  @override
+  String get link => push.link;
+
+  @override
+  String? get title => push.title;
+
+  @override
+  String? get body => push.body;
+}
+
+/// Turns pushes into [PushNotice]s.
+///
+/// `order.status` refreshes the order it is about (its page and the
+/// orders list), so what the banner says is already on screen when the
+/// customer taps it. A tapped campaign or rating push records the open
+/// (its `mc` token) right away.
+class PushInbox extends Notifier<PushNotice?> {
   int _count = 0;
 
   @override
-  OrderPushNotice? build() {
+  PushNotice? build() {
     final subscription = ref.watch(pushMessageSourceProvider).messages.listen(_receive);
     ref.onDispose(() => unawaited(subscription.cancel()));
     return null;
   }
 
   void _receive(PushMessage message) {
+    if (!ref.mounted) return;
     final update = OrderStatusPush.tryParse(message);
-    if (update == null || !ref.mounted) return;
-    ref
-      ..invalidate(orderDetailProvider(update.orderCode))
-      ..invalidate(ordersHistoryProvider);
-    state = OrderPushNotice(id: ++_count, update: update, opened: message.opened);
+    if (update != null) {
+      ref
+        ..invalidate(orderDetailProvider(update.orderCode))
+        ..invalidate(ordersHistoryProvider);
+      state = OrderPushNotice(id: ++_count, update: update, opened: message.opened);
+      return;
+    }
+    final marketing = MarketingPush.tryParse(message);
+    if (marketing == null) return;
+    if (message.opened) unawaited(ref.read(marketingTrackerProvider).opened(marketing.token));
+    state = MarketingPushNotice(id: ++_count, push: marketing, opened: message.opened);
   }
 }
 
-final orderPushInboxProvider = NotifierProvider<OrderPushInbox, OrderPushNotice?>(
-  OrderPushInbox.new,
-);
+final pushInboxProvider = NotifierProvider<PushInbox, PushNotice?>(PushInbox.new);

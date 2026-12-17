@@ -8,6 +8,7 @@ import '../session/session_controller.dart';
 import 'auth_api.dart';
 import 'customer_api.dart';
 import 'key_value_store.dart';
+import 'marketing_api.dart';
 import 'models.dart';
 import 'notification_preferences_api.dart';
 
@@ -21,6 +22,11 @@ final authApiProvider = Provider<AuthApi>((ref) => AuthApi(ref.watch(apiClientPr
 /// Notification preferences endpoints. Override in tests with a fake.
 final notificationPreferencesApiProvider = Provider<NotificationPreferencesApi>(
   (ref) => NotificationPreferencesApi(ref.watch(apiClientProvider)),
+);
+
+/// Cart snapshots and campaign open tracking. Override in tests with a fake.
+final marketingApiProvider = Provider<MarketingApi>(
+  (ref) => MarketingApi(ref.watch(apiClientProvider)),
 );
 
 /// Local persistence. Override with `InMemoryKeyValueStore` in tests.

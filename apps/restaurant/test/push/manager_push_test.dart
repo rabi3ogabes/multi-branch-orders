@@ -59,6 +59,11 @@ void main() {
       expect(push.kind, ManagerAlertKind.slaBreach);
     });
 
+    test('reads a low rating', () {
+      final push = ManagerPush.tryParse(_alert(kind: 'low_rating'))! as ManagerAlertPush;
+      expect(push.kind, ManagerAlertKind.lowRating);
+    });
+
     test('reads the daily summary', () {
       final push = ManagerPush.tryParse(_summary)! as ManagerSummaryPush;
       expect(push.branchId, 3);

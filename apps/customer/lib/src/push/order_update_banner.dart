@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ui_kit/ui_kit.dart';
 
+import 'marketing_push.dart';
 import 'order_push.dart';
 
 /// Stable keys for tests.
@@ -12,11 +13,12 @@ abstract final class OrderUpdateBannerKeys {
   static const banner = ValueKey<String>('order_update.banner');
 }
 
-/// Shows an order update over [child] when an `order.status` push arrives
-/// while the app is open: tap it to open the order, or it leaves on its own
-/// after [visibleFor]. A tapped system notification opens its link at once.
+/// Shows a push over [child] when one arrives while the app is open (an
+/// order update, a campaign, a request to rate): tap it to open its link,
+/// or it leaves on its own after [visibleFor]. A tapped system notification
+/// opens its link at once. Opening a campaign push records the open.
 ///
-/// Updates about the page already on screen ([currentLocation]) only
+/// Order updates about the page already on screen ([currentLocation]) only
 /// refresh it; no banner.
 class OrderUpdateBannerHost extends ConsumerStatefulWidget {
   const OrderUpdateBannerHost({
@@ -41,7 +43,7 @@ class OrderUpdateBannerHost extends ConsumerStatefulWidget {
 }
 
 class _OrderUpdateBannerHostState extends ConsumerState<OrderUpdateBannerHost> {
-  OrderPushNotice? _shown;
+  PushNotice? _shown;
   Timer? _timer;
 
   @override
@@ -50,15 +52,16 @@ class _OrderUpdateBannerHostState extends ConsumerState<OrderUpdateBannerHost> {
     super.dispose();
   }
 
-  void _onNotice(OrderPushNotice? previous, OrderPushNotice? next) {
+  void _onNotice(PushNotice? previous, PushNotice? next) {
     if (next == null || !mounted) return;
-    final link = next.update.link;
+    final link = next.link;
     if (next.opened) {
+      // The inbox already recorded a tapped campaign push.
       _hide();
       widget.onOpen(link);
       return;
     }
-    if (widget.currentLocation == link) return;
+    if (next is OrderPushNotice && widget.currentLocation == link) return;
     _timer?.cancel();
     _timer = Timer(widget.visibleFor, _hide);
     unawaited(AppHaptics.tap());
@@ -71,16 +74,43 @@ class _OrderUpdateBannerHostState extends ConsumerState<OrderUpdateBannerHost> {
     if (mounted && _shown != null) setState(() => _shown = null);
   }
 
-  void _open(OrderPushNotice notice) {
+  void _open(PushNotice notice) {
     _hide();
-    widget.onOpen(notice.update.link);
+    if (notice is MarketingPushNotice) {
+      unawaited(ref.read(marketingTrackerProvider).opened(notice.push.token));
+    }
+    widget.onOpen(notice.link);
   }
+
+  static IconData _icon(PushNotice notice) => switch (notice) {
+    OrderPushNotice() => Icons.delivery_dining_rounded,
+    MarketingPushNotice(:final push) when push.isRatingRequest => Icons.star_rounded,
+    MarketingPushNotice() => Icons.local_offer_rounded,
+  };
+
+  static String _title(PushNotice notice) =>
+      notice.title ??
+      switch (notice) {
+        OrderPushNotice(:final update) =>
+          'customer.order_push.title_fallback'.tr(args: [update.orderCode]),
+        MarketingPushNotice(:final push) when push.isRatingRequest =>
+          'customer.marketing_push.rating_title'.tr(),
+        MarketingPushNotice() => 'customer.marketing_push.title_fallback'.tr(),
+      };
+
+  static String _body(PushNotice notice) =>
+      notice.body ??
+      switch (notice) {
+        OrderPushNotice() => 'customer.order_push.body_fallback'.tr(),
+        MarketingPushNotice(:final push) when push.isRatingRequest =>
+          'customer.marketing_push.rating_body'.tr(),
+        MarketingPushNotice() => 'customer.marketing_push.body_fallback'.tr(),
+      };
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<OrderPushNotice?>(orderPushInboxProvider, _onNotice);
+    ref.listen<PushNotice?>(pushInboxProvider, _onNotice);
     final shown = _shown;
-    final update = shown?.update;
 
     return Stack(
       fit: StackFit.expand,
@@ -91,17 +121,15 @@ class _OrderUpdateBannerHostState extends ConsumerState<OrderUpdateBannerHost> {
           start: 0,
           end: 0,
           child: InAppBannerSlot(
-            banner: shown == null || update == null
+            banner: shown == null
                 ? null
                 : KeyedSubtree(
                     key: ValueKey<int>(shown.id),
                     child: InAppBanner(
                       key: OrderUpdateBannerKeys.banner,
-                      icon: Icons.delivery_dining_rounded,
-                      title:
-                          update.title ??
-                          'customer.order_push.title_fallback'.tr(args: [update.orderCode]),
-                      message: update.body ?? 'customer.order_push.body_fallback'.tr(),
+                      icon: _icon(shown),
+                      title: _title(shown),
+                      message: _body(shown),
                       dismissLabel: 'customer.order_push.dismiss'.tr(),
                       onTap: () => _open(shown),
                       onDismiss: _hide,

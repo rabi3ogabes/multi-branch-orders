@@ -15,6 +15,15 @@ use App\Domain\Dispatch\RedisDriverLocator;
 use App\Domain\Identity\Otp\LogOtpSender;
 use App\Domain\Identity\Otp\OtpSender;
 use App\Domain\Loyalty\Listeners\ApplyLoyaltyOnStatusChange;
+use App\Domain\Marketing\Attribution\AttributeOrderToCampaign;
+use App\Domain\Marketing\Broadcasts\CouponsRewardIssuer;
+use App\Domain\Marketing\Broadcasts\RewardIssuer;
+use App\Domain\Marketing\Campaigns\CampaignCatalog;
+use App\Domain\Marketing\Campaigns\DatabaseCampaignCatalog;
+use App\Domain\Marketing\Campaigns\DefaultMarketingSender;
+use App\Domain\Marketing\Campaigns\MarketingSender;
+use App\Domain\Marketing\Models\Broadcast;
+use App\Domain\Marketing\Models\Campaign;
 use App\Domain\Menu\Models\Category;
 use App\Domain\Menu\Models\Product;
 use App\Domain\Notifications\Listeners\AlertManagersOfUnacceptedOrder;
@@ -37,6 +46,8 @@ use App\Domain\Tracking\Listeners\BroadcastDriverPosition;
 use App\Domain\Tracking\Listeners\BroadcastTrackingUpdate;
 use App\Policies\BranchPolicy;
 use App\Policies\BrandPolicy;
+use App\Policies\BroadcastPolicy;
+use App\Policies\CampaignPolicy;
 use App\Policies\MenuPolicy;
 use App\Policies\OrderPolicy;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -74,6 +85,12 @@ class AppServiceProvider extends ServiceProvider
         };
         $this->app->bind(PushSender::class, $push);
         $this->app->bind(PushTopics::class, $push);
+
+        // Marketing engine: campaigns from the database; every marketing
+        // message goes through the sender (caps, quiet hours, opt-outs).
+        $this->app->singleton(CampaignCatalog::class, DatabaseCampaignCatalog::class);
+        $this->app->bind(MarketingSender::class, DefaultMarketingSender::class);
+        $this->app->bind(RewardIssuer::class, CouponsRewardIssuer::class);
 
         // Live driver search: Redis GEO (production) or the drivers table.
         $this->app->bind(DriverLocator::class, fn ($app) => match (config('platform.dispatch.locator')) {
@@ -116,6 +133,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Category::class, MenuPolicy::class);
         Gate::policy(Product::class, MenuPolicy::class);
         Gate::policy(Order::class, OrderPolicy::class);
+        Gate::policy(Campaign::class, CampaignPolicy::class);
+        Gate::policy(Broadcast::class, BroadcastPolicy::class);
 
         // Order events drive the automations (see Domain\Orders\Events).
         Event::listen(OrderStatusChanged::class, ReevaluateBranchLoad::class);
@@ -137,5 +156,8 @@ class AppServiceProvider extends ServiceProvider
         Event::listen([OrderStatusChanged::class, OrderRerouted::class], NotifyCustomerOfOrderStatus::class);
         Event::listen(OrderAcceptanceEscalated::class, AlertManagersOfUnacceptedOrder::class);
         Event::listen(OrderStatusChanged::class, SyncCustomerTopics::class);
+
+        // Marketing: orders are credited to the campaign message that won them.
+        Event::listen(OrderStatusChanged::class, AttributeOrderToCampaign::class);
     }
 }

@@ -337,6 +337,7 @@
       "another_branch": "another branch",
       "unaccepted": "Order #{} is still waiting to be accepted",
       "sla_breach": "Order #{} is running late",
+      "low_rating": "Order #{} got a low rating",
       "summary": "Your daily summary is ready"
     },
     "accept": {
@@ -837,6 +838,12 @@
       "body_fallback": "Tap to see the latest on your order.",
       "dismiss": "Dismiss"
     },
+    "marketing_push": {
+      "title_fallback": "Something special for you",
+      "body_fallback": "Tap to see what we picked for you.",
+      "rating_title": "How was your order?",
+      "rating_body": "Tap to rate it. It takes seconds."
+    },
     "not_found": {
       "title": "This page isn't on the menu",
       "message": "The link may be old or mistyped. Let's get you back to the restaurants.",
@@ -957,6 +964,8 @@
       "savings_title": "Savings",
       "coupon": "Promo code",
       "coupon_applied": "Code applied",
+      "coupon_applied_free_delivery": "Code applied: free delivery",
+      "coupon_applied_bogo": "Code applied: buy one, get one free",
       "apply": "Apply",
       "remove": "Remove",
       "use_points": "Use {} points = {}",
@@ -969,7 +978,11 @@
       "notes_hint": "Anything we should know?",
       "summary_title": "Order summary",
       "delivery_fee": "Delivery fee",
+      "delivery_free_coupon": "Delivery · free with your code",
+      "delivery_free_perk": "Delivery · free with your tier",
       "discount": "Discount",
+      "discount_free_delivery": "Free delivery",
+      "discount_bogo": "Buy one, get one free",
       "total": "Total",
       "eta": "Arrives in about {} min",
       "place": "Place order",
@@ -1070,7 +1083,25 @@
       "comment": "Anything to add? (optional)",
       "submit": "Send rating",
       "already": "You've already rated this order.",
-      "stars": "{} stars"
+      "stars": "{} stars",
+      "thanks_title": "Thank you!",
+      "thanks_body": "We're so glad you enjoyed it. A quick Google review helps other food lovers find us.",
+      "review": "Review us on Google",
+      "later": "Maybe later",
+      "done": "Done",
+      "apology_title": "We're sorry",
+      "apology_body": "Thank you for telling us. The team will look into it, and we'd love the chance to make it right.",
+      "copy_code": "Copy code",
+      "code_copied": "Code copied",
+      "valid_until": "Valid until {}",
+      "open_failed": "Couldn't open the review page. Please try again."
+    },
+    "coupon": {
+      "percent": "{}% off your next order",
+      "fixed": "{} off your next order",
+      "free_delivery": "Free delivery on your next order",
+      "bogo": "Buy one, get one free",
+      "other": "A treat on your next order"
     },
     "wallet": {
       "title": "Wallet",
@@ -1080,6 +1111,13 @@
       "points_label": "points",
       "worth": "Worth {}",
       "earn_rate": "Earn {} points per {} 1 spent",
+      "tier_label": "Your tier",
+      "multiplier": "{}× points",
+      "tier_next": "{} points to {}",
+      "tier_top": "You've reached our top tier. Enjoy every perk.",
+      "perks_title": "Your perks",
+      "expiring_title": "{} points expire on {}",
+      "expiring_body": "Use them on your next order before they go.",
       "referral_title": "Invite friends",
       "referral_body": "Your friend gets {} points on their first order, and you get {} points once it's delivered.",
       "copied": "Code copied",

@@ -237,6 +237,7 @@ class _Sections extends ConsumerWidget {
                 applied: cart.couponCode,
                 error: state.quote?.couponError,
                 discount: state.quote?.couponError == null ? state.quote?.couponCode : null,
+                type: state.quote?.couponType,
                 onApply: controller.setCoupon,
               ),
               if (signedIn) _PointsToggle(state: state, onChanged: controller.setUsePoints),
@@ -608,6 +609,7 @@ class _CouponField extends StatefulWidget {
     required this.error,
     required this.discount,
     required this.onApply,
+    this.type,
   });
 
   final String? applied;
@@ -615,6 +617,9 @@ class _CouponField extends StatefulWidget {
 
   /// The code the server accepted, when it did.
   final String? discount;
+
+  /// What the accepted code does, when the server says.
+  final CouponType? type;
   final ValueChanged<String?> onApply;
 
   @override
@@ -649,7 +654,7 @@ class _CouponFieldState extends State<_CouponField> {
               labelText: 'customer.checkout.coupon'.tr(),
               prefixIcon: const Icon(Icons.confirmation_number_outlined),
               errorText: widget.error,
-              helperText: accepted ? 'customer.checkout.coupon_applied'.tr() : null,
+              helperText: accepted ? couponAppliedText(widget.type) : null,
               helperStyle: TextStyle(color: tokens.success),
               border: const OutlineInputBorder(borderRadius: AppRadius.mdAll),
             ),
@@ -871,14 +876,14 @@ class _SummaryCard extends ConsumerWidget {
                 ),
                 if (cart.type == OrderType.delivery)
                   SummaryRow(
-                    label: 'customer.checkout.delivery_fee'.tr(),
+                    label: deliveryFeeLabel(quote),
                     amount: quote?.deliveryFee ?? store?.delivery.deliveryFee ?? 0,
                     currency: currency,
                   ),
-                if ((quote?.discount ?? 0) > 0)
+                if (quote != null && quote.discount > 0)
                   SummaryRow(
-                    label: 'customer.checkout.discount'.tr(),
-                    amount: quote!.discount,
+                    label: discountLabel(quote),
+                    amount: quote.discount,
                     currency: currency,
                     negative: true,
                   ),
@@ -992,3 +997,34 @@ class _SummaryCard extends ConsumerWidget {
   }
 }
 
+
+/// The coupon field's note once the server accepted the code: what the code
+/// does when that is more than money off.
+String couponAppliedText(CouponType? type) => switch (type) {
+  CouponType.freeDelivery => 'customer.checkout.coupon_applied_free_delivery'.tr(),
+  CouponType.bogo => 'customer.checkout.coupon_applied_bogo'.tr(),
+  _ => 'customer.checkout.coupon_applied'.tr(),
+};
+
+/// The summary's delivery line: says why it is free when the server waived
+/// the fee (a free-delivery code, or a tier perk).
+String deliveryFeeLabel(Quote? quote) => switch (quote?.freeDelivery) {
+  'coupon' => 'customer.checkout.delivery_free_coupon'.tr(),
+  'perk' => 'customer.checkout.delivery_free_perk'.tr(),
+  _ => 'customer.checkout.delivery_fee'.tr(),
+};
+
+/// The summary's discount line: named after the coupon when the coupon is
+/// the whole discount (free delivery, buy one get one), else "Discount".
+/// When the server waives the fee itself ([Quote.freeDelivery]), the
+/// discount is something else and keeps the plain label.
+String discountLabel(Quote quote) {
+  final couponOnly =
+      quote.couponCode != null && quote.couponError == null && quote.loyalty.appliedPoints == 0;
+  return switch (quote.couponType) {
+    CouponType.freeDelivery when couponOnly && quote.freeDelivery == null =>
+      'customer.checkout.discount_free_delivery'.tr(),
+    CouponType.bogo when couponOnly => 'customer.checkout.discount_bogo'.tr(),
+    _ => 'customer.checkout.discount'.tr(),
+  };
+}

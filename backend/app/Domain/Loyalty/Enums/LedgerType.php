@@ -25,6 +25,12 @@ enum LedgerType: string
     /** A manual correction by HQ. */
     case Adjustment = 'adjustment';
 
+    /** The birthday gift (bonus points × the tier multiplier). */
+    case BirthdayBonus = 'birthday_bonus';
+
+    /** Earned points that reached their expiry date unspent (negative, oldest first). */
+    case Expire = 'expire';
+
     public function label(?string $locale = null): string
     {
         return __('customer.ledger.'.$this->value, [], $locale);

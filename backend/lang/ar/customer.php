@@ -28,5 +28,7 @@ return [
         'welcome_bonus' => 'مكافأة ترحيبية',
         'reversal' => 'نقاط مستردة',
         'adjustment' => 'تعديل',
+        'birthday_bonus' => 'هدية عيد الميلاد',
+        'expire' => 'نقاط منتهية الصلاحية',
     ],
 ];

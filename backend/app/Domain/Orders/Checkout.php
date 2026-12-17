@@ -7,8 +7,12 @@ use App\Domain\Customers\Models\Address;
 use App\Domain\Customers\Models\Customer;
 use App\Domain\Loyalty\LoyaltyQuote;
 use App\Domain\Loyalty\LoyaltyService;
+use App\Domain\Loyalty\LoyaltySettings;
+use App\Domain\Loyalty\LoyaltyTiers;
 use App\Domain\Loyalty\Referrals;
+use App\Domain\Marketing\AppliedCoupon;
 use App\Domain\Marketing\Coupons;
+use App\Domain\Marketing\Models\CartSnapshot;
 use App\Domain\Marketing\Models\Coupon;
 use App\Domain\Orders\Enums\ActorType;
 use App\Domain\Orders\Enums\OrderChannel;
@@ -46,6 +50,11 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
  *
  * Retrying with the same Idempotency-Key returns the first order instead of
  * creating a second one.
+ *
+ * Delivery fee: a free-delivery coupon waives it; otherwise a tier's monthly
+ * free delivery does (signed-in customers, applied automatically). Either way
+ * the quote's and the order's delivery_fee is what the customer pays (never
+ * below zero) and `free_delivery` says why it is free.
  */
 final class Checkout
 {
@@ -59,6 +68,7 @@ final class Checkout
         private readonly SettingsService $settings,
         private readonly LoyaltyService $loyalty,
         private readonly Referrals $referrals,
+        private readonly LoyaltyTiers $tiers,
     ) {}
 
     /**
@@ -66,7 +76,7 @@ final class Checkout
      * for a signed-in customer.
      *
      * @param  array<string, mixed>  $input  validated QuoteRequest / CheckoutRequest data
-     * @return array{quote: Quote, discount: int, coupon: Coupon|null, loyalty: LoyaltyQuote, lat: float|null, lng: float|null, address: Address|null}
+     * @return array{quote: Quote, discount: int, coupon: Coupon|null, applied: AppliedCoupon|null, free_delivery: 'coupon'|'perk'|null, loyalty: LoyaltyQuote, lat: float|null, lng: float|null, address: Address|null}
      *
      * @throws RouteUnavailable|ValidationException
      */
@@ -103,11 +113,24 @@ final class Checkout
             $quote = $this->routing->forPickup($branch, $lines);
         }
 
-        $coupon = null;
+        $applied = null;
         $discount = 0;
+        $freeDelivery = null;
         if (! empty($input['coupon_code'])) {
-            $coupon = $this->coupons->check((string) $input['coupon_code'], $quote->branch->company_id, $brandId, $customer, $quote->subtotal());
-            $discount = $coupon->discountFor($quote->subtotal());
+            $applied = $this->coupons->apply((string) $input['coupon_code'], $quote, $customer);
+            $discount = $applied->discount;
+            if ($applied->waivedFee > 0) {
+                $quote = self::withDeliveryFee($quote, $quote->deliveryFee - $applied->waivedFee);
+                $freeDelivery = 'coupon';
+            }
+        }
+
+        if ($freeDelivery === null && $customer !== null && $quote->type === OrderType::Delivery && $quote->deliveryFee > 0) {
+            $settings = LoyaltySettings::forBrand($quote->branch->company_id, $brandId);
+            if ($settings->enabled && $this->tiers->freeDeliveriesLeft($customer, $settings) > 0) {
+                $quote = self::withDeliveryFee($quote, 0);
+                $freeDelivery = 'perk';
+            }
         }
 
         $loyalty = $this->loyalty->quote(
@@ -122,7 +145,9 @@ final class Checkout
         return [
             'quote' => $quote,
             'discount' => $discount + $loyalty->discount(),
-            'coupon' => $coupon,
+            'coupon' => $applied?->coupon,
+            'applied' => $applied,
+            'free_delivery' => $freeDelivery,
             'loyalty' => $loyalty,
             'lat' => $lat,
             'lng' => $lng,
@@ -152,12 +177,12 @@ final class Checkout
 
         $referrer = $this->referrals->referrerFor($customer, isset($input['referral_code']) ? (string) $input['referral_code'] : null);
 
-        ['quote' => $quote, 'discount' => $discount, 'coupon' => $coupon, 'loyalty' => $loyalty, 'lat' => $lat, 'lng' => $lng, 'address' => $address] = $this->quote($input, $user);
+        ['quote' => $quote, 'discount' => $discount, 'coupon' => $coupon, 'applied' => $applied, 'free_delivery' => $freeDelivery, 'loyalty' => $loyalty, 'lat' => $lat, 'lng' => $lng, 'address' => $address] = $this->quote($input, $user);
         $branch = $quote->branch;
         $now = CarbonImmutable::now();
 
         try {
-            $order = DB::transaction(function () use ($input, $customer, $idempotencyKey, $hash, $channel, $method, $quote, $discount, $coupon, $loyalty, $referrer, $lat, $lng, $address, $branch, $now) {
+            $order = DB::transaction(function () use ($input, $customer, $idempotencyKey, $hash, $channel, $method, $quote, $discount, $coupon, $applied, $freeDelivery, $loyalty, $referrer, $lat, $lng, $address, $branch, $now) {
                 $order = Order::query()->create([
                     'code' => Order::newCode(),
                     'tracking_token' => Order::newTrackingToken(),
@@ -175,6 +200,7 @@ final class Checkout
                     'discount' => $discount,
                     'points_redeemed' => $loyalty->appliedPoints,
                     'points_discount' => $loyalty->discount(),
+                    'free_delivery_perk' => $freeDelivery === 'perk',
                     'total' => $quote->subtotal() + $quote->deliveryFee - $discount,
                     'currency' => (string) config('platform.currency'),
                     'coupon_id' => $coupon?->id,
@@ -206,8 +232,8 @@ final class Checkout
                     'created_at' => $now,
                 ]);
 
-                if ($coupon !== null) {
-                    $this->coupons->redeem($coupon, $order);
+                if ($coupon !== null && $applied !== null) {
+                    $this->coupons->redeem($coupon, $order, $applied->saving());
                 }
 
                 $this->loyalty->redeem($customer, $order, $loyalty->appliedPoints);
@@ -233,9 +259,27 @@ final class Checkout
             throw $e;
         }
 
+        // The cart became an order: no abandoned-cart reminder for this brand.
+        CartSnapshot::query()->where('customer_id', $customer->id)->where('brand_id', $branch->brand_id)->delete();
+
         $this->overload->evaluate($branch->refresh());
 
         return ['order' => $order->refresh(), 'replayed' => false];
+    }
+
+    /** The same quote with another delivery fee (free delivery), never below zero. */
+    private static function withDeliveryFee(Quote $quote, int $fee): Quote
+    {
+        return new Quote(
+            branch: $quote->branch,
+            type: $quote->type,
+            cart: $quote->cart,
+            distanceKm: $quote->distanceKm,
+            deliveryFee: max(0, $fee),
+            prepMinutes: $quote->prepMinutes,
+            etaMinutes: $quote->etaMinutes,
+            score: $quote->score,
+        );
     }
 
     /**

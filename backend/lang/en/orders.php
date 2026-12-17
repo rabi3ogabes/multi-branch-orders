@@ -48,6 +48,12 @@ return [
         'already_used' => 'You’ve already used this code.',
         'wrong_brand' => 'This code is for another restaurant.',
         'min_subtotal' => 'Add :amount more to use this code.',
+        'wrong_branch' => 'This code is for another branch of this restaurant.',
+        'sign_in' => 'Sign in to use this code.',
+        'first_order_only' => 'This code is for your first order only.',
+        'delivery_only' => 'This code is for delivery orders.',
+        'no_items' => 'None of the items in your cart qualify for this code.',
+        'bogo_needs_two' => 'Add one more qualifying item to get one free.',
     ],
 
     'payment' => [
