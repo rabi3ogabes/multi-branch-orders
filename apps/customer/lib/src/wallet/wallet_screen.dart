@@ -1,0 +1,472 @@
+import 'dart:async';
+
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:ui_kit/ui_kit.dart';
+
+import '../data/data_providers.dart';
+import '../data/models.dart';
+import '../session/otp_sheet.dart';
+import '../session/session_controller.dart';
+import '../shared/brand_theme.dart';
+import '../shared/failure_text.dart';
+import '../shared/formatters.dart';
+import '../shared/ltr.dart';
+import '../shared/web_bridge.dart';
+import '../storefront/feature_kit.dart';
+
+/// C8 for the signed-in customer.
+/// Reloads when the customer signs in or out.
+final loyaltyProvider = FutureProvider.autoDispose<Loyalty>((ref) {
+  ref.watch(sessionControllerProvider.select((s) => s.signedIn));
+  return ref.watch(customerApiProvider).loyalty();
+}, retry: featureRetry);
+
+/// Stable keys for tests.
+abstract final class WalletKeys {
+  static const balance = ValueKey('wallet.balance');
+  static const copy = ValueKey('wallet.copy');
+  static const share = ValueKey('wallet.share');
+  static const signIn = ValueKey('wallet.sign_in');
+}
+
+/// `/wallet`: points and what they're worth, the referral code with copy
+/// and share, how referrals pay out, and the latest ledger entries.
+class WalletScreen extends ConsumerWidget {
+  const WalletScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final signedIn = ref.watch(sessionControllerProvider.select((s) => s.signedIn));
+    if (!signedIn) {
+      return Scaffold(
+        body: Center(
+          child: EmptyState(
+            key: WalletKeys.signIn,
+            icon: Icons.account_balance_wallet_rounded,
+            title: 'customer.wallet.signed_out_title'.tr(),
+            message: 'customer.wallet.signed_out_body'.tr(),
+            actionLabel: 'customer.common.sign_in'.tr(),
+            onAction: () => unawaited(showOtpSheet(context)),
+          ),
+        ),
+      );
+    }
+
+    final loyalty = ref.watch(loyaltyProvider);
+    return Scaffold(
+      body: RefreshIndicator(
+        onRefresh: () async {
+          ref.invalidate(loyaltyProvider);
+          await ref.read(loyaltyProvider.future);
+        },
+        child: switch (loyalty) {
+          AsyncData(:final value) => _WalletBody(loyalty: value),
+          AsyncError(:final error) => ListView(
+            children: [
+              const SizedBox(height: AppSpace.huge),
+              ErrorState(
+                title: 'customer.wallet.error'.tr(),
+                message: failureText(error),
+                retryLabel: 'actions.retry'.tr(),
+                onRetry: () => ref.invalidate(loyaltyProvider),
+              ),
+            ],
+          ),
+          _ => const _WalletSkeleton(),
+        },
+      ),
+    );
+  }
+}
+
+class _WalletBody extends StatelessWidget {
+  const _WalletBody({required this.loyalty});
+
+  final Loyalty loyalty;
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = isWideLayout(context);
+    final summary = [
+      _BalanceHero(loyalty: loyalty),
+      const SizedBox(height: AppSpace.lg),
+      _ReferralCard(loyalty: loyalty),
+    ];
+    final ledger = _LedgerCard(loyalty: loyalty);
+
+    return ListView(
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.xl),
+      children: [
+        ContentFrame(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('customer.wallet.title'.tr(), style: Theme.of(context).textTheme.headlineMedium),
+              const SizedBox(height: AppSpace.xl),
+              if (wide)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      flex: 5,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: summary,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpace.xl),
+                    Expanded(flex: 6, child: ledger),
+                  ],
+                )
+              else ...[
+                ...summary,
+                const SizedBox(height: AppSpace.lg),
+                ledger,
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _BalanceHero extends StatelessWidget {
+  const _BalanceHero({required this.loyalty});
+
+  final Loyalty loyalty;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final primary = theme.colorScheme.primary;
+    final deep = Color.lerp(primary, Colors.black, 0.35) ?? primary;
+    final onColor = AppTheme.onColor(primary);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: AppRadius.xlAll,
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
+          colors: [primary, deep],
+        ),
+        boxShadow: AppShadows.md,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpace.xl),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.auto_awesome_rounded, color: onColor.withValues(alpha: 0.85)),
+                const SizedBox(width: AppSpace.sm),
+                Text(
+                  'customer.wallet.points_label'.tr(),
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: onColor.withValues(alpha: 0.85),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpace.md),
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: loyalty.balance.toDouble()),
+              duration: AppMotion.emphasis,
+              curve: AppMotion.standard,
+              builder: (context, value, _) => Text(
+                formatCount(value.round()),
+                key: WalletKeys.balance,
+                style: theme.textTheme.displaySmall?.copyWith(
+                  color: onColor,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: AppTypography.tabular,
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpace.xs),
+            Text(
+              'customer.wallet.worth'.tr(
+                args: [moneyLabel(context, loyalty.value, loyalty.currency)],
+              ),
+              style: theme.textTheme.titleMedium?.copyWith(color: onColor),
+            ),
+            const SizedBox(height: AppSpace.lg),
+            Text(
+              'customer.wallet.earn_rate'.tr(args: [formatCount(loyalty.pointsPerUnit), loyalty.currency]),
+              style: theme.textTheme.bodySmall?.copyWith(color: onColor.withValues(alpha: 0.8)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ReferralCard extends StatelessWidget {
+  const _ReferralCard({required this.loyalty});
+
+  final Loyalty loyalty;
+
+  Future<void> _copy(BuildContext context) async {
+    await Clipboard.setData(ClipboardData(text: loyalty.referralUrl));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text('customer.wallet.copied'.tr())));
+  }
+
+  Future<void> _share(BuildContext context) async {
+    final outcome = await shareOrCopy(loyalty.referralUrl, 'customer.wallet.share_title'.tr());
+    if (!context.mounted) return;
+    final message = switch (outcome) {
+      ShareOutcome.copied => 'customer.wallet.copied'.tr(),
+      ShareOutcome.failed => 'customer.common.share_failed'.tr(),
+      ShareOutcome.shared || ShareOutcome.dismissed => null,
+    };
+    if (message == null) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tokens = AppTokens.of(context);
+    return FeatureCard(
+      title: 'customer.wallet.referral_title'.tr(),
+      icon: Icons.card_giftcard_rounded,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'customer.wallet.referral_body'.tr(
+              args: ['${loyalty.refereePoints}', '${loyalty.referrerPoints}'],
+            ),
+            style: theme.textTheme.bodyMedium?.copyWith(color: tokens.textMuted),
+          ),
+          const SizedBox(height: AppSpace.lg),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: theme.colorScheme.primary.withValues(alpha: 0.08),
+              borderRadius: AppRadius.mdAll,
+              border: Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.35)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpace.lg),
+              child: Ltr(
+                child: SelectableText(
+                  loyalty.referralCode,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    letterSpacing: 4,
+                    fontWeight: FontWeight.w700,
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpace.lg),
+          Row(
+            children: [
+              Expanded(
+                child: AppButton(
+                  key: WalletKeys.copy,
+                  label: 'customer.common.copy_link'.tr(),
+                  icon: Icons.copy_rounded,
+                  variant: AppButtonVariant.secondary,
+                  expand: true,
+                  onPressed: () => unawaited(_copy(context)),
+                ),
+              ),
+              const SizedBox(width: AppSpace.md),
+              Expanded(
+                child: AppButton(
+                  key: WalletKeys.share,
+                  label: 'customer.common.share'.tr(),
+                  icon: Icons.ios_share_rounded,
+                  expand: true,
+                  onPressed: () => unawaited(_share(context)),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpace.lg),
+          Row(
+            children: [
+              Expanded(
+                child: _Stat(
+                  value: '${loyalty.referees}',
+                  label: 'customer.wallet.referees'.tr(),
+                ),
+              ),
+              Expanded(
+                child: _Stat(
+                  value: formatCount(loyalty.earnedPoints),
+                  label: 'customer.wallet.referral_points'.tr(),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat({required this.value, required this.label});
+
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          value,
+          style: theme.textTheme.titleLarge?.copyWith(fontFeatures: AppTypography.tabular),
+        ),
+        Text(
+          label,
+          style: theme.textTheme.bodySmall?.copyWith(color: AppTokens.of(context).textMuted),
+        ),
+      ],
+    );
+  }
+}
+
+class _LedgerCard extends StatelessWidget {
+  const _LedgerCard({required this.loyalty});
+
+  final Loyalty loyalty;
+
+  @override
+  Widget build(BuildContext context) {
+    return FeatureCard(
+      title: 'customer.wallet.ledger_title'.tr(),
+      icon: Icons.receipt_long_rounded,
+      padding: const EdgeInsets.fromLTRB(AppSpace.xl, AppSpace.xl, AppSpace.xl, AppSpace.md),
+      child: loyalty.ledger.isEmpty
+          ? Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpace.xl),
+              child: Text(
+                'customer.wallet.ledger_empty'.tr(),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: AppTokens.of(context).textMuted,
+                ),
+              ),
+            )
+          : Column(
+              children: [
+                for (final (index, entry) in loyalty.ledger.indexed) ...[
+                  if (index > 0) const Divider(height: 1),
+                  _LedgerRow(entry: entry),
+                ],
+              ],
+            ),
+    );
+  }
+}
+
+class _LedgerRow extends StatelessWidget {
+  const _LedgerRow({required this.entry});
+
+  final LoyaltyEntry entry;
+
+  IconData get _icon => switch (entry.type) {
+    'earn' => Icons.add_circle_outline_rounded,
+    'redeem' => Icons.redeem_rounded,
+    'referral_bonus' || 'welcome_bonus' => Icons.card_giftcard_rounded,
+    'reversal' => Icons.undo_rounded,
+    _ => Icons.tune_rounded,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tokens = AppTokens.of(context);
+    final credit = entry.isCredit;
+    final color = credit ? tokens.success : tokens.danger;
+    final code = entry.orderCode;
+    final subtitle = [
+      dateTimeText(entry.createdAt),
+      ?code,
+    ].join(' · ');
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
+      child: Row(
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: credit ? tokens.successSoft : tokens.dangerSoft,
+              shape: BoxShape.circle,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpace.sm),
+              child: Icon(_icon, size: 20, color: color),
+            ),
+          ),
+          const SizedBox(width: AppSpace.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('customer.wallet.type.${entry.type}'.tr(), style: theme.textTheme.bodyLarge),
+                Text(
+                  subtitle,
+                  style: theme.textTheme.bodySmall?.copyWith(color: tokens.textMuted),
+                ),
+              ],
+            ),
+          ),
+          Ltr(
+            child: Text(
+              '${credit ? '+' : ''}${entry.points}',
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: color,
+                fontFeatures: AppTypography.tabular,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WalletSkeleton extends StatelessWidget {
+  const _WalletSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return SkeletonScope(
+      child: ListView(
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.xl),
+        children: const [
+          ContentFrame(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Skeleton.line(width: 160, height: 28),
+                SizedBox(height: AppSpace.xl),
+                Skeleton(height: 180, radius: AppRadius.xl),
+                SizedBox(height: AppSpace.lg),
+                Skeleton(height: 220, radius: AppRadius.lg),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

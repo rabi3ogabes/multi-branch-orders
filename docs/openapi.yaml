@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Multi-Brand Orders API
-  version: 1.0.0-phase4
+  version: 1.0.0-phase5
   description: |
     API for the customer, restaurant and driver apps. Every route lives under `/api/v1`.
 
@@ -30,6 +30,12 @@ info:
       `{trip_id, reason: driver_offline|driver_stalled|cancelled|manual}`, `order.status_changed`.
     - `private-dispatch.{companyId}`: `dispatch.alert` `{trip_id, branch_id, reason, since}`. HQ
       admins of the company only.
+    - `track.{token}` (**public**, no authorisation; the token is the secret of the order's tracking
+      link, see `GET /track/{code}`):
+      - `tracking.updated` `{status, status_label, is_final, eta: {promised_at, minutes_left}, driver}`
+        on every status change and reroute (`driver` as in the tracking payload, or null);
+      - `tracking.driver` `{lat, lng, updated_at}`: the driver's position, at most once per 5 s per
+        order, while a driver is bringing it.
 
     **Push** (restaurant app, FCM high-priority data-only; every value is a string):
     `{type, order_code, branch_id, level, title, body}` with `type` one of `order.new` (order
@@ -50,6 +56,10 @@ tags:
     description: Brands, branches, menus and delivery zones. No account needed.
   - name: Orders
     description: Quote, checkout, follow and cancel orders (customer app).
+  - name: Customer
+    description: |
+      The customer web app: food court, storefront, public tracking link, reorder, ratings, wallet
+      and profile. Endpoints with a token need the `app:customer` ability (other apps `403`).
   - name: Restaurant
     description: |
       The restaurant app (token ability `app:restaurant`; other apps get `403`, another branch's
@@ -172,6 +182,49 @@ paths:
                   data: { $ref: '#/components/schemas/User' }
           description: OK
         '401': { description: Missing or revoked token }
+    patch:
+      tags: [Customer]
+      summary: Update the customer's profile (C10)
+      description: Only the fields sent change. Answers like `GET /me`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, minLength: 2, maxLength: 80 }
+                locale: { type: string, enum: [ar, en] }
+                push_opt_in: { type: boolean }
+                wa_opt_in: { type: boolean }
+                birthday: { type: [string, 'null'], format: date, description: Before today }
+      responses:
+        '200':
+          description: The updated user
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/User' }
+        '403': { description: Not a customer-app token }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /me/loyalty:
+    get:
+      tags: [Customer]
+      summary: The wallet (C8)
+      description: Balance, its value, the referral code and rewards, and the last 50 ledger entries (newest first).
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Loyalty' }
+        '403': { description: Not a customer-app token }
 
   /auth/logout:
     post:
@@ -333,6 +386,81 @@ paths:
                       covered: { type: boolean }
         '422': { $ref: '#/components/responses/ValidationError' }
 
+  /foodcourt:
+    get:
+      tags: [Customer]
+      summary: Brands delivering to a point (C1)
+      description: |
+        Every active brand whose zones cover the point, each through its best branch (lowest routing
+        score among branches taking orders now: distance, kitchen load and a typical prep time).
+        Open brands come first by ETA; closed brands that cover the point follow with `open: false`
+        and `opens_at` (soonest first). Public, 120 requests/min.
+      security: [{}]
+      parameters:
+        - { name: lat, in: query, required: true, schema: { type: number }, example: 24.71 }
+        - { name: lng, in: query, required: true, schema: { type: number }, example: 46.67 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/FoodCourtEntry' } }
+                  meta: { type: object, properties: { covered: { type: boolean } } }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /brands/{slug}/storefront:
+    get:
+      tags: [Customer]
+      summary: A brand's theme, serving branch and menu in one call (C2)
+      description: |
+        With a covered point and an open branch there, that branch serves and `delivery.available` is
+        true. Without `lat`/`lng`, or when nobody can deliver there now, delivery is unavailable and
+        the branch is the nearest open one (the first open one without a point) for pickup, else the
+        nearest (first) active one with its `opens_at`. Public, 120 requests/min.
+      security: [{}]
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string }, example: burger-house }
+        - { name: lat, in: query, schema: { type: number } }
+        - { name: lng, in: query, schema: { type: number } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Storefront' }
+        '404': { description: Unknown or inactive brand, or a brand without an active branch }
+
+  /track/{code}:
+    get:
+      tags: [Customer]
+      summary: Public order tracking (C9)
+      description: |
+        The tracking link `{APP_URL}/t/{code}?k={token}` opens this. A wrong or missing token answers
+        exactly like an unknown code (`404`). Never includes the customer's name, phone or address
+        text. `driver` is set from `driver_assigned` to `arrived`; `delivery_code` only while the
+        order isn't final; `minutes_left = max(0, ceil((promised_at − now)/60))`, or null. Subscribe
+        to the public channel in `realtime.channel` for live updates. Public, 60 requests/min.
+      security: [{}]
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string }, example: BH7K2Q }
+        - { name: k, in: query, required: true, schema: { type: string, minLength: 32, maxLength: 32 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Tracking' }
+        '404': { description: Unknown code or wrong token }
+
   /orders/quote:
     post:
       tags: [Orders]
@@ -342,7 +470,9 @@ paths:
         not paused, under its hard load limit and able to sell every item. Candidates are scored
         `w_distance·km + w_load·load_ratio + w_prep·predicted_prep − w_preferred·(usual branch)`;
         lowest wins. Call it on every cart change. Works signed out; signed in, the customer's
-        usual branch gets a small preference and personal vouchers apply.
+        usual branch gets a small preference, personal vouchers apply and `points` are redeemed
+        (`loyalty` block; guests always get `balance` and `applied_points` 0). The money totals
+        include the points discount.
       security: [{}, { bearer: [] }]
       requestBody:
         required: true
@@ -391,7 +521,8 @@ paths:
       summary: Place an order
       description: |
         Re-quotes, then in one transaction stores the order with item and option snapshots, uses
-        the coupon and holds the card. Auto-accept branches send it straight to the kitchen
+        the coupon, spends the `points` (a `redeem` ledger row), records the referrer and holds the
+        card. The order gets a `tracking_url`. Auto-accept branches send it straight to the kitchen
         (`accepted`); others start ringing (`pending_acceptance`). Unaccepted orders re-alarm,
         alert the manager, then move to a sister branch or are cancelled with an apology voucher.
 
@@ -412,6 +543,13 @@ paths:
                   properties:
                     payment_method: { type: string, enum: [cash, card] }
                     notes: { type: [string, 'null'], maxLength: 500 }
+                    referral_code:
+                      type: [string, 'null']
+                      maxLength: 12
+                      description: |
+                        A friend's code, honoured on the customer's first order only. Unknown or
+                        the customer's own code: 422 `errors.referral_code`. A code that can no
+                        longer be used (not the first order, already referred) is ignored.
                     address:
                       type: object
                       description: Door details for a pin without a saved address
@@ -434,7 +572,7 @@ paths:
         '200': { description: Replay of an earlier request with the same key }
         '403': { description: Not a customer-app token }
         '409': { description: Same key, different request }
-        '422': { description: Invalid cart, coupon or payment method, or no branch can take it (see /orders/quote) }
+        '422': { description: 'Invalid cart, coupon, points, referral code or payment method, or no branch can take it (see /orders/quote)' }
 
   /orders/{code}:
     get:
@@ -469,8 +607,66 @@ paths:
               properties:
                 reason: { type: string, example: changed_mind }
       responses:
-        '200': { description: Cancelled; a card hold is released and a coupon given back }
+        '200': { description: Cancelled; a card hold is released, a coupon and redeemed points given back }
         '409': { description: Already accepted }
+
+  /orders/{code}/reorder:
+    post:
+      tags: [Customer]
+      summary: Rebuild the cart of a past order (C6)
+      description: |
+        Against today's menu at the same branch. Items whose product or a required choice is gone
+        (`removed`) or sold out (`sold_out`) move to `unavailable`. A removed optional choice is
+        dropped and the item kept; it is listed under `unavailable` too (`option_removed`). Quote
+        the result as usual.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ReorderDraft' }
+        '403': { description: Not your order, or not a customer-app token }
+        '404': { description: Unknown code }
+
+  /orders/{code}/rating:
+    post:
+      tags: [Customer]
+      summary: Rate the food and the delivery (C7)
+      description: |
+        Once per order, by its customer, within 7 days of delivery. `delivery_stars` is required for
+        delivery orders a driver brought and must be absent otherwise. A delivery rating updates the
+        driver's score (average of their last 100, 2 decimals).
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [food_stars]
+              properties:
+                food_stars: { type: integer, minimum: 1, maximum: 5 }
+                delivery_stars: { type: [integer, 'null'], minimum: 1, maximum: 5 }
+                tags: { type: array, maxItems: 10, items: { type: string, pattern: '^[a-z][a-z_]*$' }, example: [hot, fast, friendly] }
+                comment: { type: [string, 'null'], maxLength: 500 }
+      responses:
+        '201':
+          description: Rated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Rating' }
+        '403': { description: Not your order, or not a customer-app token }
+        '409': { description: Already rated (`errors.rating`) }
+        '422': { description: 'Not delivered yet or too late (`errors.rating`), or bad stars (`errors.delivery_stars`)' }
 
   /me/addresses:
     get:
@@ -1197,6 +1393,12 @@ components:
               brand_id: { type: integer }
               name: { type: string }
               role: { type: string, enum: [branch_manager, branch_staff] }
+        push_opt_in: { type: boolean, description: Customers only }
+        wa_opt_in: { type: boolean, description: Customers only }
+        birthday: { type: [string, 'null'], format: date, description: Customers only }
+        orders_count: { type: integer, description: Customers only }
+        points: { type: integer, description: Customers only; the loyalty balance }
+        referral_code: { type: string, description: Customers only, example: SARA7K2 }
     Brand:
       type: object
       properties:
@@ -1312,6 +1514,7 @@ components:
         lng: { type: number }
         branch_id: { type: integer, description: 'Pickup: the branch' }
         coupon_code: { type: [string, 'null'] }
+        points: { type: [integer, 'null'], minimum: 0, description: Loyalty points to spend (signed-in customers) }
         items:
           type: array
           minItems: 1
@@ -1355,6 +1558,7 @@ components:
               line_total: { type: integer }
         money: { $ref: '#/components/schemas/Money' }
         coupon: { type: [string, 'null'] }
+        loyalty: { $ref: '#/components/schemas/LoyaltyQuote' }
         prep_minutes: { type: integer }
         eta_minutes: { type: integer }
         eta_at: { type: string, format: date-time }
@@ -1419,8 +1623,23 @@ components:
             phone_last4: { type: [string, 'null'], example: '4821' }
             orders_count: { type: integer, example: 7 }
         driver:
-          type: [object, 'null']
-          description: Always null until Phase 4 ({id, name, phone, eta_to_branch_min})
+          description: Customer view only, from driver_assigned until final; always null for staff
+          oneOf:
+            - type: 'null'
+            - allOf:
+                - $ref: '#/components/schemas/DriverCard'
+                - type: object
+                  properties:
+                    rating: { type: number, example: 4.9 }
+        tracking_url: { type: [string, 'null'], description: 'Customer view only: {APP_URL}/t/{code}?k={token}' }
+        can_rate: { type: boolean, description: Customer view only }
+        rating:
+          description: Customer view only
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/Rating'
+        points_redeemed: { type: integer, description: Customer view only }
+        points_earned: { type: integer, description: 'Customer view only; 0 until delivered' }
         elapsed:
           type: object
           properties:
@@ -1455,6 +1674,180 @@ components:
               status: { $ref: '#/components/schemas/OrderStatus' }
               label: { type: string }
               at: { type: string, format: date-time }
+
+    BrandCard:
+      type: object
+      properties:
+        id: { type: integer }
+        slug: { type: string }
+        name: { type: string }
+        tagline: { type: [string, 'null'] }
+        logo_url: { type: [string, 'null'] }
+        cover_url: { type: 'null', description: Brands have no cover image yet }
+        colors: { type: object, properties: { primary: { type: string, example: '#C8102E' }, secondary: { type: string } } }
+    FoodCourtEntry:
+      type: object
+      properties:
+        brand: { $ref: '#/components/schemas/BrandCard' }
+        branch:
+          type: object
+          properties:
+            id: { type: integer }
+            name: { type: string }
+            status: { type: string, enum: [open, busy, paused, closed] }
+            distance_km: { type: number }
+        eta_min: { type: [integer, 'null'], description: Null when closed }
+        delivery_fee: { type: integer }
+        min_order: { type: integer }
+        currency: { type: string, example: SAR }
+        open: { type: boolean }
+        opens_at: { type: [string, 'null'], format: date-time }
+    Storefront:
+      type: object
+      properties:
+        brand: { $ref: '#/components/schemas/BrandCard' }
+        branch:
+          type: object
+          properties:
+            id: { type: integer }
+            name: { type: string }
+            status: { type: string, enum: [open, busy, paused, closed] }
+            phone: { type: [string, 'null'] }
+            location: { type: object, properties: { lat: { type: number }, lng: { type: number } } }
+            distance_km: { type: [number, 'null'] }
+            opens_at: { type: [string, 'null'], format: date-time }
+        delivery:
+          type: object
+          properties:
+            available: { type: boolean }
+            eta_min: { type: [integer, 'null'] }
+            delivery_fee: { type: integer }
+            min_order: { type: integer }
+        pickup:
+          type: object
+          properties:
+            available: { type: boolean }
+            prep_min: { type: [integer, 'null'] }
+        currency: { type: string }
+        menu: { $ref: '#/components/schemas/Menu' }
+    LoyaltyQuote:
+      type: object
+      properties:
+        enabled: { type: boolean }
+        balance: { type: integer, example: 1240 }
+        point_value: { type: integer, description: Minor units per point, example: 5 }
+        max_points: { type: integer, description: 'min(balance, subtotal × max_redeem% / point_value); 0 below the minimum', example: 600 }
+        applied_points: { type: integer, example: 600 }
+        discount: { type: integer, description: applied_points × point_value, example: 3000 }
+    Loyalty:
+      type: object
+      properties:
+        balance: { type: integer }
+        value: { type: integer, description: Minor units }
+        currency: { type: string }
+        point_value: { type: integer }
+        points_per_unit: { type: integer, description: Points per 1 major unit of subtotal, earned on delivery }
+        referral:
+          type: object
+          properties:
+            code: { type: string }
+            url: { type: string, description: '{APP_URL}/?ref={code}' }
+            referees: { type: integer }
+            earned_points: { type: integer }
+            referrer_points: { type: integer }
+            referee_points: { type: integer }
+        ledger:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              type: { type: string, enum: [earn, redeem, referral_bonus, welcome_bonus, reversal, adjustment] }
+              label: { type: string }
+              points: { type: integer, description: Signed }
+              balance_after: { type: integer }
+              order_code: { type: [string, 'null'] }
+              created_at: { type: string, format: date-time }
+    Rating:
+      type: object
+      properties:
+        food_stars: { type: integer }
+        delivery_stars: { type: [integer, 'null'] }
+        tags: { type: array, items: { type: string } }
+        comment: { type: [string, 'null'] }
+    ReorderDraft:
+      type: object
+      properties:
+        brand: { type: object, properties: { id: { type: integer }, slug: { type: string } } }
+        branch_id: { type: integer }
+        type: { type: string, enum: [delivery, pickup] }
+        address_id: { type: [integer, 'null'], description: Null when the saved address is gone }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              product_id: { type: integer }
+              quantity: { type: integer }
+              option_ids: { type: array, items: { type: integer } }
+              notes: { type: [string, 'null'] }
+        unavailable:
+          type: array
+          items:
+            type: object
+            properties:
+              name: { type: string }
+              reason: { type: string, enum: [sold_out, removed, option_removed] }
+    DriverCard:
+      type: object
+      properties:
+        name: { type: string, description: First name }
+        phone: { type: [string, 'null'] }
+        vehicle: { type: string, enum: [motorbike, car, bicycle] }
+        location:
+          type: [object, 'null']
+          properties:
+            lat: { type: number }
+            lng: { type: number }
+            updated_at: { type: [string, 'null'], format: date-time }
+    Tracking:
+      type: object
+      properties:
+        code: { type: string }
+        status: { $ref: '#/components/schemas/OrderStatus' }
+        status_label: { type: string }
+        is_final: { type: boolean }
+        type: { type: string, enum: [delivery, pickup] }
+        brand: { type: object, properties: { name: { type: string }, logo_url: { type: [string, 'null'] }, colors: { type: object } } }
+        branch:
+          type: object
+          properties:
+            name: { type: string }
+            phone: { type: [string, 'null'] }
+            location: { type: object, properties: { lat: { type: number }, lng: { type: number } } }
+        destination: { type: [object, 'null'], properties: { lat: { type: number }, lng: { type: number } } }
+        eta:
+          type: object
+          properties:
+            promised_at: { type: [string, 'null'], format: date-time }
+            minutes_left: { type: [integer, 'null'] }
+        driver:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/DriverCard'
+        delivery_code: { type: [string, 'null'] }
+        timeline:
+          type: array
+          items:
+            type: object
+            properties:
+              status: { $ref: '#/components/schemas/OrderStatus' }
+              label: { type: string }
+              at: { type: string, format: date-time }
+        items_count: { type: integer }
+        total: { type: integer }
+        currency: { type: string }
+        realtime: { type: object, properties: { channel: { type: string, example: track.Xq3… } } }
 
     StaffBranch:
       type: object

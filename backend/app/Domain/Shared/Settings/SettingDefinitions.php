@@ -46,6 +46,14 @@ final class SettingDefinitions
             'driver_pay.peak_bonus' => ['group' => 'Driver pay', 'label' => 'Peak-hour bonus per trip', 'help' => 'In minor units, added to trips accepted during peak hours.', 'type' => 'int', 'min' => 0, 'max' => 100000],
             'driver_pay.peak_hours' => ['group' => 'Driver pay', 'label' => 'Peak hours', 'help' => 'Hour ranges in the branch’s local time, e.g. 12-14,19-23.', 'type' => 'string'],
 
+            'loyalty.enabled' => ['group' => 'Loyalty', 'label' => 'Loyalty points', 'help' => 'Customers earn points on delivered orders and spend them at checkout.', 'type' => 'bool'],
+            'loyalty.points_per_unit' => ['group' => 'Loyalty', 'label' => 'Points per 1.00 spent', 'help' => 'Earned on the subtotal when the order is delivered.', 'type' => 'int', 'min' => 0, 'max' => 100],
+            'loyalty.point_value' => ['group' => 'Loyalty', 'label' => 'Value of one point', 'help' => 'In minor units (halalas): 5 means 100 points = 5.00.', 'type' => 'int', 'min' => 1, 'max' => 1000],
+            'loyalty.max_redeem_percent' => ['group' => 'Loyalty', 'label' => 'Points may pay up to', 'help' => 'Share of the order subtotal.', 'type' => 'int', 'min' => 0, 'max' => 100, 'suffix' => '%'],
+            'loyalty.min_redeem_points' => ['group' => 'Loyalty', 'label' => 'Smallest redemption', 'help' => 'Fewer points than this can’t be spent at once.', 'type' => 'int', 'min' => 0, 'max' => 100000, 'suffix' => 'pts'],
+            'referral.referrer_points' => ['group' => 'Loyalty', 'label' => 'Referral reward (inviter)', 'help' => 'Paid when the invited friend’s first order is delivered.', 'type' => 'int', 'min' => 0, 'max' => 100000, 'suffix' => 'pts'],
+            'referral.referee_points' => ['group' => 'Loyalty', 'label' => 'Welcome reward (invited friend)', 'help' => 'Paid with that same first delivery.', 'type' => 'int', 'min' => 0, 'max' => 100000, 'suffix' => 'pts'],
+
             'marketing.max_push_per_week' => ['group' => 'Marketing', 'label' => 'Marketing pushes per customer per week', 'help' => 'Order updates are never counted.', 'type' => 'int', 'min' => 0, 'max' => 14],
             'marketing.quiet_hours_start' => ['group' => 'Marketing', 'label' => 'Quiet hours start', 'help' => 'No marketing messages from this time…', 'type' => 'time'],
             'marketing.quiet_hours_end' => ['group' => 'Marketing', 'label' => 'Quiet hours end', 'help' => '…until this time (branch local time).', 'type' => 'time'],

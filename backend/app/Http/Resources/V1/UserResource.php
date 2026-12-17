@@ -2,11 +2,17 @@
 
 namespace App\Http\Resources\V1;
 
+use App\Domain\Customers\Models\Customer;
+use App\Domain\Identity\Enums\UserType;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
+ * The signed-in user. Customers also get their profile settings and
+ * counters (push_opt_in, wa_opt_in, birthday, orders_count, points,
+ * referral_code); other users never have them.
+ *
  * @mixin User
  */
 class UserResource extends JsonResource
@@ -30,6 +36,24 @@ class UserResource extends JsonResource
                 'name' => $branch->localized('name'),
                 'role' => $branch->pivot?->getAttribute('role'),
             ])->values()),
+            ...($this->type === UserType::Customer ? $this->customerProfile() : []),
+        ];
+    }
+
+    /**
+     * @return array{push_opt_in: bool, wa_opt_in: bool, birthday: string|null, orders_count: int, points: int, referral_code: string}
+     */
+    private function customerProfile(): array
+    {
+        $customer = Customer::for($this->resource);
+
+        return [
+            'push_opt_in' => $customer->push_opt_in,
+            'wa_opt_in' => $customer->wa_opt_in,
+            'birthday' => $customer->birthday?->format('Y-m-d'),
+            'orders_count' => $customer->orders_count,
+            'points' => $customer->points,
+            'referral_code' => $customer->referral_code,
         ];
     }
 }

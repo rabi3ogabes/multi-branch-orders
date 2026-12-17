@@ -34,6 +34,8 @@ class CheckoutRequest extends QuoteRequest
             'address.floor' => ['sometimes', 'nullable', 'string', 'max:20'],
             'address.apartment' => ['sometimes', 'nullable', 'string', 'max:20'],
             'address.directions' => ['sometimes', 'nullable', 'string', 'max:500'],
+            // A friend's code, honoured on the customer's first order only.
+            'referral_code' => ['sometimes', 'nullable', 'string', 'max:12'],
             'idempotency_key' => ['required', 'string', 'min:8', 'max:80'],
         ];
     }

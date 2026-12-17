@@ -30,7 +30,7 @@ class OrderController extends Controller
         $orders = Order::query()
             ->where('customer_id', $customer->id)
             ->when($request->boolean('active'), fn ($q) => $q->whereIn('status', OrderStatus::active()))
-            ->with(['branch', 'items.options'])
+            ->with(['brand', 'branch', 'items.options', 'rating', 'loyaltyEntries'])
             ->latest('id')
             ->paginate(20);
 
@@ -45,7 +45,7 @@ class OrderController extends Controller
 
         ['order' => $order, 'replayed' => $replayed] = $checkout->place($input, $this->user($request), $key);
 
-        $order->load(['branch', 'items.options', 'events']);
+        $order->load(['brand', 'branch', 'items.options', 'events']);
 
         return (new OrderResource($order))->forCustomer()
             ->response()
@@ -57,7 +57,7 @@ class OrderController extends Controller
     {
         $this->authorize('view', $order);
 
-        $order->load(['branch', 'items.options', 'events', 'customer.user']);
+        $order->load(['brand', 'branch', 'items.options', 'events', 'customer.user', 'rating', 'loyaltyEntries']);
         $resource = new OrderResource($order);
 
         return $order->customer()->where('user_id', $this->user($request)->id)->exists()
@@ -78,7 +78,7 @@ class OrderController extends Controller
             'reason' => (string) $request->input('reason', 'changed_mind'),
         ]);
 
-        return (new OrderResource($order->refresh()->load(['branch', 'items.options', 'events'])))->forCustomer();
+        return (new OrderResource($order->refresh()->load(['brand', 'branch', 'items.options', 'events'])))->forCustomer();
     }
 
     private function user(Request $request): User

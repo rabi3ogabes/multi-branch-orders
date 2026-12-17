@@ -1,0 +1,265 @@
+<?php
+
+namespace App\Domain\Customers;
+
+use App\Domain\Branches\Enums\BranchStatus;
+use App\Domain\Branches\Models\Branch;
+use App\Domain\Branches\Models\Brand;
+use App\Domain\Branches\ZoneService;
+use App\Domain\Menu\MenuBuilder;
+use App\Domain\Menu\Models\Product;
+use App\Domain\Orders\Pricing\DeliveryFee;
+use App\Domain\Orders\Support\BranchLoad;
+use App\Domain\Orders\Support\PrepTimePredictor;
+use App\Domain\Shared\Settings\SettingsService;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
+
+/**
+ * What the customer web app opens on: the food court (every brand that
+ * delivers to a point, through its best branch) and one brand's storefront
+ * (theme, serving branch and menu in one call).
+ *
+ * "Best branch" uses the routing weights without a cart: distance, kitchen
+ * load and a typical prep time (the brand's average dish), lowest score
+ * wins, among branches that take orders now.
+ */
+final class Storefronts
+{
+    /** @var array<int, int>|null brand id → average prep minutes of its active dishes */
+    private ?array $typicalPrep = null;
+
+    public function __construct(
+        private readonly ZoneService $zones,
+        private readonly BranchLoad $load,
+        private readonly PrepTimePredictor $prep,
+        private readonly DeliveryFee $fees,
+        private readonly SettingsService $settings,
+        private readonly MenuBuilder $menus,
+    ) {}
+
+    /**
+     * C1: brands delivering to the point. Open ones first by ETA, then the
+     * closed ones that cover it (soonest opening first).
+     *
+     * @return array{data: list<array<string, mixed>>, meta: array{covered: bool}}
+     */
+    public function foodCourt(float $lat, float $lng, ?CarbonImmutable $now = null): array
+    {
+        $now ??= CarbonImmutable::now();
+
+        $byBrand = $this->zones->branchesCovering($lat, $lng)
+            ->filter(fn (array $m) => $m['branch']->brand->is_active)
+            ->groupBy(fn (array $m) => $m['branch']->brand_id);
+
+        $open = [];
+        $closed = [];
+        foreach ($byBrand as $matches) {
+            $evaluated = $matches->map(fn (array $m) => $this->evaluate($m['branch'], $m['distance_km'], $now));
+            $best = $this->best($evaluated);
+
+            if ($best !== null) {
+                $open[] = $this->entry($best, true);
+
+                continue;
+            }
+
+            $soonest = $evaluated
+                ->sortBy(fn (array $e) => [$e['opens_at']?->getTimestamp() ?? PHP_INT_MAX, $e['distance_km'] ?? 0.0])
+                ->first();
+            if ($soonest !== null) {
+                $closed[] = $this->entry($soonest, false);
+            }
+        }
+
+        usort($open, fn (array $a, array $b) => [$a['eta_min'], $a['branch']['distance_km'], $a['brand']['id']] <=> [$b['eta_min'], $b['branch']['distance_km'], $b['brand']['id']]);
+        usort($closed, fn (array $a, array $b) => [$a['opens_at'] ?? "\u{FFFF}", $a['brand']['id']] <=> [$b['opens_at'] ?? "\u{FFFF}", $b['brand']['id']]);
+
+        return ['data' => [...$open, ...$closed], 'meta' => ['covered' => $byBrand->isNotEmpty()]];
+    }
+
+    /**
+     * C2: one brand's storefront. With a point it covers and an open branch
+     * there, that branch serves (delivery available). Otherwise delivery is
+     * unavailable and the branch is the nearest open one for pickup (the
+     * first open one without a point), else the nearest/first active one.
+     *
+     * @return array<string, mixed>|null null when the brand has no active branch
+     */
+    public function storefront(Brand $brand, ?float $lat, ?float $lng, string $locale, ?CarbonImmutable $now = null): ?array
+    {
+        $now ??= CarbonImmutable::now();
+        $hasPoint = $lat !== null && $lng !== null;
+
+        $delivering = null;
+        if ($hasPoint) {
+            $delivering = $this->best($this->zones->branchesCovering($lat, $lng, $brand->id)
+                ->map(fn (array $m) => $this->evaluate($m['branch'], $m['distance_km'], $now)));
+        }
+
+        $chosen = $delivering;
+        if ($chosen === null) {
+            $branches = Branch::query()->where('brand_id', $brand->id)->where('is_active', true)->orderBy('id')->get();
+            if ($branches->isEmpty()) {
+                return null;
+            }
+
+            $evaluated = $branches->map(fn (Branch $b) => $this->evaluate(
+                $b,
+                $hasPoint ? round(ZoneService::haversineKm($lat, $lng, $b->lat, $b->lng), 2) : null,
+                $now,
+            ));
+            $order = fn (Collection $c) => $hasPoint ? $c->sortBy(fn (array $e) => $e['distance_km'])->values() : $c->values();
+            $chosen = $order($evaluated->filter(fn (array $e) => $e['open']))->first() ?? $order($evaluated)->first();
+        }
+
+        /** @var Branch $branch */
+        $branch = $chosen['branch'];
+
+        return [
+            'brand' => self::brand($brand),
+            'branch' => [
+                'id' => $branch->id,
+                'name' => $branch->localized('name'),
+                'status' => $branch->effectiveStatus($now)->value,
+                'phone' => $branch->phone,
+                'location' => ['lat' => $branch->lat, 'lng' => $branch->lng],
+                'distance_km' => $chosen['distance_km'],
+                'opens_at' => $chosen['open'] ? null : $chosen['opens_at']?->toIso8601ZuluString(),
+            ],
+            'delivery' => [
+                'available' => $delivering !== null,
+                'eta_min' => $delivering === null ? null : $delivering['eta_min'],
+                'delivery_fee' => $delivering === null ? 0 : $delivering['delivery_fee'],
+                'min_order' => $this->fees->minimumOrder($branch),
+            ],
+            'pickup' => [
+                'available' => $chosen['open'],
+                'prep_min' => $chosen['open'] ? $chosen['prep_min'] : null,
+            ],
+            'currency' => (string) config('platform.currency'),
+            'menu' => $this->menus->forBranch($branch, $locale, $now),
+        ];
+    }
+
+    /**
+     * The brand card shared by the food court and the storefront.
+     *
+     * @return array{id: int, slug: string, name: string, tagline: string|null, logo_url: string|null, cover_url: null, colors: array<string, string>|object}
+     */
+    public static function brand(Brand $brand): array
+    {
+        return [
+            'id' => $brand->id,
+            'slug' => $brand->slug,
+            'name' => $brand->localized('name'),
+            'tagline' => $brand->localized('tagline') ?: null,
+            'logo_url' => $brand->logo_path ? asset('storage/'.$brand->logo_path) : null,
+            // Brands have no cover image (yet); the app falls back to its colours.
+            'cover_url' => null,
+            'colors' => $brand->colors ?? (object) [],
+        ];
+    }
+
+    /**
+     * @param  array{branch: Branch, distance_km: float|null, open: bool, opens_at: CarbonImmutable|null, score: float, prep_min: int, eta_min: int, delivery_fee: int}  $e
+     * @return array<string, mixed>
+     */
+    private function entry(array $e, bool $open): array
+    {
+        $branch = $e['branch'];
+
+        return [
+            'brand' => self::brand($branch->brand),
+            'branch' => [
+                'id' => $branch->id,
+                'name' => $branch->localized('name'),
+                'status' => $branch->effectiveStatus()->value,
+                'distance_km' => $e['distance_km'],
+            ],
+            'eta_min' => $open ? $e['eta_min'] : null,
+            'delivery_fee' => $e['delivery_fee'],
+            'min_order' => $this->fees->minimumOrder($branch),
+            'currency' => (string) config('platform.currency'),
+            'open' => $open,
+            'opens_at' => $open ? null : $e['opens_at']?->toIso8601ZuluString(),
+        ];
+    }
+
+    /**
+     * The open branch with the lowest routing score.
+     *
+     * @param  Collection<int, array{branch: Branch, distance_km: float|null, open: bool, opens_at: CarbonImmutable|null, score: float, prep_min: int, eta_min: int, delivery_fee: int}>  $evaluated
+     * @return array{branch: Branch, distance_km: float|null, open: bool, opens_at: CarbonImmutable|null, score: float, prep_min: int, eta_min: int, delivery_fee: int}|null
+     */
+    private function best(Collection $evaluated): ?array
+    {
+        return $evaluated->filter(fn (array $e) => $e['open'])->sortBy('score')->first();
+    }
+
+    /**
+     * Can the branch take an order now, how good a choice it is, and when it
+     * opens if it can't.
+     *
+     * @return array{branch: Branch, distance_km: float|null, open: bool, opens_at: CarbonImmutable|null, score: float, prep_min: int, eta_min: int, delivery_fee: int}
+     */
+    private function evaluate(Branch $branch, ?float $km, CarbonImmutable $now): array
+    {
+        $scope = $branch->settingScope();
+        $ratio = $this->load->ratio($branch);
+        $pauseAt = (int) $this->settings->get('order.pause_at_percent', $scope, 150) / 100;
+        $open = $branch->acceptsOrdersAt($now) && $ratio < $pauseAt;
+
+        $prep = $this->prep->predict($branch, [['minutes' => $this->typicalPrep($branch->brand_id), 'quantity' => 1]]);
+        $travel = $km === null ? 0 : $this->prep->travelMinutes($branch, $km);
+
+        $score = (float) $this->settings->get('routing.weight_distance', $scope, 1.0) * ($km ?? 0)
+            + (float) $this->settings->get('routing.weight_load', $scope, 10.0) * $ratio
+            + (float) $this->settings->get('routing.weight_prep', $scope, 0.5) * $prep;
+
+        return [
+            'branch' => $branch,
+            'distance_km' => $km,
+            'open' => $open,
+            'opens_at' => $open ? null : $this->opensAt($branch, $now),
+            'score' => round($score, 3),
+            'prep_min' => $prep,
+            'eta_min' => $prep + $travel,
+            'delivery_fee' => $km === null ? 0 : $this->fees->for($branch, $km, 0),
+        ];
+    }
+
+    /** When a branch that can't take orders now will again, if known. */
+    private function opensAt(Branch $branch, CarbonImmutable $now): ?CarbonImmutable
+    {
+        if (! $branch->is_active) {
+            return null;
+        }
+
+        $status = $branch->effectiveStatus($now);
+        if (in_array($status, [BranchStatus::Paused, BranchStatus::Closed], true)) {
+            $until = $branch->paused_until;
+            if ($until === null) {
+                return null;
+            }
+
+            return $branch->hours()->isOpenAt($until) ? $until : $branch->hours()->nextOpening($until);
+        }
+
+        return $branch->hours()->isOpenAt($now) ? null : $branch->hours()->nextOpening($now);
+    }
+
+    private function typicalPrep(int $brandId): int
+    {
+        $this->typicalPrep ??= Product::withoutGlobalScopes()
+            ->where('is_active', true)
+            ->groupBy('brand_id')
+            ->selectRaw('brand_id, AVG(prep_minutes) AS prep')
+            ->toBase()
+            ->get()
+            ->mapWithKeys(fn (object $row) => [(int) $row->brand_id => (int) round((float) $row->prep)])
+            ->all();
+
+        return $this->typicalPrep[$brandId] ?? 10;
+    }
+}

@@ -8,15 +8,40 @@ environment:
   sdk: ^3.9.0
   flutter: ">=3.35.0"
 
+# Every dependency the Phase 5 app needs is declared here once, so feature
+# work never has to touch this file. Versions shared with the restaurant and
+# driver apps use the same constraints (one workspace resolution).
 dependencies:
   flutter:
     sdk: flutter
+  # usePathUrlStrategy(): clean /b/{slug} links instead of /#/b/{slug}.
+  flutter_web_plugins:
+    sdk: flutter
+  connectivity_plus: ^7.0.0
   core:
     path: ../../packages/core
+  dio: ^5.8.0
   easy_localization: ^3.0.8
+  # Same majors as core: web push (FCM) when FIREBASE_WEB_* is defined.
+  firebase_core: ^4.0.0
+  firebase_messaging: ^16.0.0
+  # Location pin picker and live tracking map (OSM tiles, no key).
+  flutter_map: ^8.2.0
   flutter_riverpod: ^3.0.0
+  # "Use my location" (browser geolocation on web).
+  geolocator: ^14.0.0
+  go_router: ^18.0.0
+  intl: ^0.20.2
+  latlong2: ">=0.9.1 <0.11.0"
+  # Cart, location, referral code and settings persist as JSON here.
+  shared_preferences: ^2.5.3
   ui_kit:
     path: ../../packages/ui_kit
+  # tel: links (call the driver or the branch).
+  url_launcher: ^6.3.0
+  # Browser APIs (Web Share, display-mode, app-ready signal), only behind
+  # the conditional import in lib/src/shared/web_bridge.dart.
+  web: ^1.1.0
 
 dev_dependencies:
   flutter_test:

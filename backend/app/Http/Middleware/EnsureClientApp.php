@@ -19,7 +19,11 @@ final class EnsureClientApp
     public function handle(Request $request, Closure $next, string $app): Response
     {
         $user = $request->user();
-        $message = $app === ClientApp::Driver->value ? __('driver.errors.wrong_app') : __('restaurant.errors.wrong_app');
+        $message = match ($app) {
+            ClientApp::Driver->value => __('driver.errors.wrong_app'),
+            ClientApp::Customer->value => __('customer.errors.wrong_app'),
+            default => __('restaurant.errors.wrong_app'),
+        };
 
         abort_unless($user instanceof User && $user->tokenCan('app:'.$app), 403, $message);
 

@@ -159,6 +159,24 @@ The driver app endpoints are `GET /driver/me`, `POST /driver/status`, `POST /dri
 driver account (`403` otherwise); another driver's trip or order answers `404`. The demo
 drivers (`+966500000005`, `+966500000006`) start offline near Burger House Olaya.
 
+### Customer web app (Phase 5)
+
+The customer app is a Flutter web PWA served behind a Laravel SEO shell:
+- `/` lists the brands that deliver to your location.
+- `/b/{slug}` is a brand storefront, rendered on the server with menu, OG and JSON-LD.
+- `/t/{code}?k=…` is live tracking, a link you can share.
+- `/orders`, `/wallet` and `/account` are the signed-in pages.
+- `/sitemap.xml` and `/robots.txt` are generated.
+
+Deploy: run `flutter build web --release` in `apps/customer`, then copy `build/web/*` except
+`index.html` into `backend/public/`. Details and web push setup: `docs/phase5-web-shell.md`.
+
+New API: `GET /foodcourt`, `GET /brands/{slug}/storefront`, `GET /track/{code}?k=`,
+`POST /orders/{code}/reorder|rating`, `GET /me/loyalty`, `PATCH /me`; quote and checkout take
+`points` and `referral_code`. Points are earned on delivery and redeemed at checkout up to a cap.
+A referral pays both customers once the first order is delivered. All of it is configurable in
+**Automation settings** (Loyalty group). Shapes: `docs/phase5-customer-contract.md`.
+
 ## 3. Run the Flutter apps
 
 ```bash

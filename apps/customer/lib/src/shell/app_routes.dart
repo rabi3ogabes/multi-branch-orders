@@ -1,0 +1,90 @@
+import 'package:flutter/widgets.dart';
+
+/// The root navigator, for dialogs raised outside a widget (the cart's
+/// "start a new cart?" question).
+final rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
+
+/// Every route path (contract §4).
+abstract final class AppRoutes {
+  static const foodCourt = '/';
+
+  /// Route pattern; navigate with [storefrontPath].
+  static const storefront = '/b/:slug';
+  static const checkout = '/checkout';
+
+  /// Route pattern (query `k` = tracking token); navigate with [trackingPath].
+  static const tracking = '/t/:code';
+  static const orders = '/orders';
+
+  /// Route pattern; navigate with [orderPath].
+  static const orderDetail = '/orders/:code';
+  static const wallet = '/wallet';
+  static const account = '/account';
+
+  /// `/b/burger-house`.
+  static String storefrontPath(String slug) => '/b/${Uri.encodeComponent(slug)}';
+
+  /// `/t/BH7K2Q?k=…`.
+  static String trackingPath(String code, String token) =>
+      Uri(path: '/t/${Uri.encodeComponent(code)}', queryParameters: {'k': token}).toString();
+
+  /// `/orders/BH7K2Q`.
+  static String orderPath(String code) => '/orders/${Uri.encodeComponent(code)}';
+
+  /// Screens that need a signed-in customer (the shell asks guests to sign in).
+  static bool requiresAccount(String location) =>
+      isUnderPath(location, orders) || location == wallet || location == account;
+
+  /// Screens where the location chip makes sense.
+  static bool showsLocation(String location) =>
+      location == foodCourt || isUnderPath(location, '/b');
+
+  /// Screens where the cart button makes sense.
+  static bool showsCart(String location) =>
+      location != checkout && !isUnderPath(location, '/t');
+}
+
+/// True for [root] itself and anything nested below it.
+bool isUnderPath(String location, String root) =>
+    location == root || location.startsWith('$root/');
+
+/// What a link's query asks of the app: a referral code to keep for
+/// checkout (`?ref=`) and a language (`?lang=ar|en`).
+@immutable
+class LinkParams {
+  const LinkParams({this.referralCode, this.language, this.cleanLocation});
+
+  /// As given in the link; normalise before storing.
+  final String? referralCode;
+
+  /// `ar` or `en` (anything else is ignored).
+  final String? language;
+
+  /// The same location without `ref` and `lang`, or null when the link had
+  /// neither (no redirect needed).
+  final String? cleanLocation;
+
+  bool get isEmpty => referralCode == null && language == null;
+}
+
+/// Reads `?ref=` and `?lang=` from [uri] and drops them from the address
+/// (other query parameters, like the tracking `k`, stay). Pure, so it is
+/// unit-tested without a router.
+LinkParams readLinkParams(Uri uri) {
+  final query = uri.queryParameters;
+  if (!query.containsKey('ref') && !query.containsKey('lang')) return const LinkParams();
+
+  final ref = query['ref']?.trim();
+  final lang = query['lang']?.trim().toLowerCase();
+  final rest = {
+    for (final entry in query.entries)
+      if (entry.key != 'ref' && entry.key != 'lang') entry.key: entry.value,
+  };
+  final path = uri.path.isEmpty ? '/' : uri.path;
+  final clean = Uri(path: path, queryParameters: rest.isEmpty ? null : rest).toString();
+  return LinkParams(
+    referralCode: (ref == null || ref.isEmpty) ? null : ref,
+    language: (lang == 'ar' || lang == 'en') ? lang : null,
+    cleanLocation: clean,
+  );
+}

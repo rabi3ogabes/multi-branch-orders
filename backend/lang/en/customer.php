@@ -1,0 +1,32 @@
+<?php
+
+return [
+    'errors' => [
+        'wrong_app' => 'This is only available in the customer app.',
+    ],
+
+    'loyalty' => [
+        'insufficient' => 'You don’t have enough points for this any more. Please check your points and try again.',
+    ],
+
+    'referral' => [
+        'invalid' => 'This invite code isn’t valid.',
+    ],
+
+    'rating' => [
+        'not_delivered' => 'You can rate this order once it has been delivered.',
+        'too_late' => 'Orders can be rated for :days days after delivery.',
+        'already_rated' => 'You’ve already rated this order.',
+        'delivery_required' => 'Please rate the delivery too.',
+        'delivery_not_allowed' => 'This order had no delivery to rate.',
+    ],
+
+    'ledger' => [
+        'earn' => 'Points earned',
+        'redeem' => 'Points used',
+        'referral_bonus' => 'Invite reward',
+        'welcome_bonus' => 'Welcome reward',
+        'reversal' => 'Points returned',
+        'adjustment' => 'Adjustment',
+    ],
+];

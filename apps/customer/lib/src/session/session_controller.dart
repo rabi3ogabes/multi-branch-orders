@@ -1,0 +1,168 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:core/core.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../data/auth_api.dart';
+import '../data/data_providers.dart';
+import '../data/json.dart';
+import '../data/key_value_store.dart';
+import '../data/models.dart';
+import 'session_state.dart';
+
+export 'session_state.dart';
+
+/// Owns sign-in and sign-out.
+///
+/// Customers browse as guests; signing in happens inline (the OTP sheet,
+/// or the checkout's phone step). Starts in [SessionStatus.restoring] and
+/// resolves on its own from the stored token. A 401 anywhere
+/// (`sessionExpiredProvider`) turns the session back into a guest one.
+class SessionController extends Notifier<SessionState> {
+  @override
+  SessionState build() {
+    final expired = ref.read(sessionExpiredProvider).stream.listen((_) {
+      unawaited(_onSessionExpired());
+    });
+    ref.onDispose(() => unawaited(expired.cancel()));
+    unawaited(Future<void>.microtask(restore));
+    return const SessionState.restoring();
+  }
+
+  AuthApi get _auth => ref.read(authApiProvider);
+  TokenStorage get _tokens => ref.read(tokenStorageProvider);
+  KeyValueStore get _store => ref.read(keyValueStoreProvider);
+
+  /// Reads the stored token and cached profile. A token without a profile
+  /// still counts as signed in; `meProvider` loads the profile.
+  Future<void> restore() async {
+    final store = _store;
+    final token = await _readToken();
+    if (!ref.mounted) return;
+    if (token == null || token.isEmpty) {
+      state = const SessionState.signedOut();
+      return;
+    }
+    final cached = await _readUser(store);
+    if (!ref.mounted) return;
+    state = SessionState(status: SessionStatus.signedIn, user: cached);
+  }
+
+  /// Step 1 of sign-in: sends a code to [phone]. Throws an [AppFailure]
+  /// (`ValidationFailure.errorFor('phone')` for a bad number).
+  Future<OtpChallenge> requestCode(String phone) async {
+    final result = await _auth.requestOtp(phone: phone);
+    return switch (result) {
+      Success(:final value) => value,
+      Failure(:final failure) => throw failure,
+    };
+  }
+
+  /// Step 2: verifies the code and stores the token. Use the phone from the
+  /// [OtpChallenge] (normalised by the server). Throws an [AppFailure]
+  /// (`ValidationFailure.errorFor('code')` for a wrong code).
+  Future<void> verify(String phone, String code, {String? name}) async {
+    final auth = _auth;
+    final tokens = _tokens;
+    final store = _store;
+    final version = ref.read(appIdentityProvider).version;
+
+    final result = await auth.verifyOtp(
+      phone: phone,
+      code: code,
+      name: name,
+      deviceName: _deviceName(),
+      appVersion: version,
+    );
+    final signedIn = switch (result) {
+      Success(:final value) => value,
+      Failure(:final failure) => throw failure,
+    };
+
+    await tokens.write(signedIn.token);
+    await _writeUser(store, signedIn.user);
+    if (!ref.mounted) return;
+    state = SessionState(status: SessionStatus.signedIn, user: signedIn.user);
+  }
+
+  /// Keeps the cached profile in step with the latest `/me` (called by
+  /// `meProvider`).
+  void updateUser(Me user) {
+    if (!state.signedIn) return;
+    state = SessionState(status: SessionStatus.signedIn, user: user);
+    unawaited(_writeUser(_store, user));
+  }
+
+  /// Signs this browser out: revokes the token (best effort) and forgets
+  /// the cached profile. The cart and location stay.
+  Future<void> signOut() async {
+    final auth = _auth;
+    final tokens = _tokens;
+    final store = _store;
+    await auth.logout().timeout(
+      const Duration(seconds: 5),
+      onTimeout: () => const Failure<Object?>(TimeoutFailure()),
+    );
+    await tokens.clear();
+    await _clearUser(store);
+    if (!ref.mounted) return;
+    state = const SessionState.signedOut();
+  }
+
+  // ---------------------------------------------------------------------------
+
+  Future<String?> _readToken() async {
+    try {
+      return await _tokens.read();
+    } on Object catch (error) {
+      debugPrint('Session: token storage unreadable: $error');
+      return null;
+    }
+  }
+
+  Future<void> _onSessionExpired() async {
+    if (!state.signedIn) return;
+    // The auth interceptor has already cleared the token.
+    await _clearUser(_store);
+    if (!ref.mounted) return;
+    state = const SessionState.signedOut();
+  }
+
+  static Future<Me?> _readUser(KeyValueStore store) async {
+    try {
+      final raw = await store.read(StoreKeys.sessionUser);
+      if (raw == null || raw.isEmpty) return null;
+      return Me.fromJson(jsonObject(jsonDecode(raw)));
+    } on Object catch (error) {
+      debugPrint('Session: ignoring unreadable cache: $error');
+      return null;
+    }
+  }
+
+  static Future<void> _writeUser(KeyValueStore store, Me user) async {
+    try {
+      await store.write(StoreKeys.sessionUser, jsonEncode(user.toJson()));
+    } on Object catch (error) {
+      debugPrint('Session: could not cache the user: $error');
+    }
+  }
+
+  static Future<void> _clearUser(KeyValueStore store) async {
+    try {
+      await store.delete(StoreKeys.sessionUser);
+    } on Object catch (error) {
+      debugPrint('Session: could not clear the cache: $error');
+    }
+  }
+
+  static String _deviceName() {
+    final platform = kIsWeb ? 'web' : defaultTargetPlatform.name;
+    return 'Customer app ($platform)';
+  }
+}
+
+final sessionControllerProvider = NotifierProvider<SessionController, SessionState>(
+  SessionController.new,
+);

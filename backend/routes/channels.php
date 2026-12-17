@@ -15,6 +15,9 @@ use Illuminate\Support\Facades\Broadcast;
 | order.{id}   one order's live status (its customer, branch staff, its driver)
 | driver.{id}  a driver's offers and trips (that driver only; the user id)
 | dispatch.{id} HQ's dispatch alerts for a company (its HQ admins)
+|
+| Public (no authorisation): track.{token}, one order's tracking link
+| (tracking.updated, tracking.driver). The token is the link's secret.
 */
 
 Broadcast::channel('App.Models.User.{id}', function (User $user, int $id): bool {

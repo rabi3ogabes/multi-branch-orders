@@ -1,0 +1,265 @@
+import 'dart:math' as math;
+
+import 'package:customer/src/cart/cart_controller.dart';
+import 'package:customer/src/checkout/checkout_controller.dart';
+import 'package:customer/src/checkout/checkout_screen.dart';
+import 'package:customer/src/data/data_providers.dart';
+import 'package:customer/src/data/models.dart';
+import 'package:customer/src/session/session_controller.dart';
+import 'package:customer/src/storefront/storefront_controller.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../storefront/feature_harness.dart';
+
+CartState _cart({int quantity = 2, OrderType type = OrderType.delivery, List<int> optionIds = const [4]}) {
+  final store = storefront();
+  final burger = store.menu.productById(10)!;
+  return CartState(
+    brandId: 1,
+    brandSlug: 'burger-house',
+    branchId: 3,
+    type: type,
+    lines: [
+      CartLine(
+        product: burger,
+        quantity: quantity,
+        options: [for (final id in optionIds) burger.optionById(id)!],
+      ),
+    ],
+  );
+}
+
+final _quote = Quote.fromJson(quoteJson());
+
+void main() {
+  group('checkout validation', () {
+    test('an empty cart is the only issue', () {
+      expect(
+        checkoutIssues(cart: const CartState(), signedIn: false, hasDeliveryPoint: false),
+        [CheckoutIssue.emptyCart],
+      );
+    });
+
+    test('a complete delivery order has no issues', () {
+      expect(
+        checkoutIssues(
+          cart: _cart(),
+          signedIn: true,
+          hasDeliveryPoint: true,
+          store: storefront(),
+          quote: _quote,
+        ),
+        isEmpty,
+      );
+    });
+
+    test('guests must sign in and delivery needs a point', () {
+      final issues = checkoutIssues(
+        cart: _cart(),
+        signedIn: false,
+        hasDeliveryPoint: false,
+        store: storefront(),
+        quote: _quote,
+      );
+      expect(issues, containsAllInOrder([CheckoutIssue.signIn, CheckoutIssue.needsLocation]));
+    });
+
+    test('the minimum order applies to delivery only', () {
+      // One burger is 25.00 against a 30.00 minimum.
+      final delivery = checkoutIssues(
+        cart: _cart(quantity: 1),
+        signedIn: true,
+        hasDeliveryPoint: true,
+        store: storefront(),
+        quote: _quote,
+      );
+      expect(delivery, [CheckoutIssue.belowMinimum]);
+      expect(minimumGap(_cart(quantity: 1)), 500);
+
+      final pickup = checkoutIssues(
+        cart: _cart(quantity: 1, type: OrderType.pickup),
+        signedIn: true,
+        hasDeliveryPoint: false,
+        store: storefront(),
+        quote: _quote,
+      );
+      expect(pickup, isEmpty);
+    });
+
+    test('a line missing its required group blocks the order', () {
+      final cart = _cart(optionIds: const []);
+      expect(invalidCartLines(cart.lines, storefront().menu), hasLength(1));
+      expect(
+        checkoutIssues(
+          cart: cart,
+          signedIn: true,
+          hasDeliveryPoint: true,
+          store: storefront(),
+          quote: _quote,
+        ),
+        contains(CheckoutIssue.unavailableItems),
+      );
+    });
+
+    test('sold-out products and options are flagged', () {
+      final store = storefront();
+      final fries = store.menu.productById(12)!;
+      final burger = store.menu.productById(10)!;
+      final lines = [
+        CartLine(product: fries, quantity: 1),
+        CartLine(product: burger, quantity: 1, options: [burger.optionById(4)!, burger.optionById(8)!]),
+        CartLine(product: burger, quantity: 1, options: [burger.optionById(5)!]),
+      ];
+      expect(invalidCartLines(lines, store.menu).map((l) => l.key), [lines[0].key, lines[1].key]);
+      expect(invalidCartLines(lines, null), isEmpty);
+    });
+
+    test('no quote yet blocks placing', () {
+      expect(
+        checkoutIssues(cart: _cart(), signedIn: true, hasDeliveryPoint: true, store: storefront()),
+        [CheckoutIssue.noQuote],
+      );
+    });
+
+    test('idempotency keys are 32 URL-safe characters and differ', () {
+      final a = newIdempotencyKey(math.Random(1));
+      final b = newIdempotencyKey(math.Random(2));
+      expect(a, hasLength(32));
+      expect(RegExp(r'^[A-Za-z0-9_-]{32}$').hasMatch(a), isTrue);
+      expect(a, isNot(b));
+    });
+  });
+
+  group('CheckoutController', () {
+    late FakeCustomerApi api;
+
+    Future<ProviderContainer> ready({bool signedIn = true, int ordersCount = 0}) async {
+      api = FakeCustomerApi()..meResult = Me.fromJson(meJson(ordersCount: ordersCount));
+      final container = featureContainer(
+        api: api,
+        session: signedIn ? signedInSession(ordersCount: ordersCount) : const SessionState.signedOut(),
+      );
+      await container.read(cartControllerProvider.notifier).ready;
+      await placeCustomer(container);
+      final store = storefront();
+      final burger = store.menu.productById(10)!;
+      await container
+          .read(cartControllerProvider.notifier)
+          .add(burger, 2, [burger.optionById(4)!], null, store: store);
+      // Keep the storefront loaded, as the screen does.
+      container.listen(storefrontProvider('burger-house'), (_, _) {});
+      await container.read(storefrontProvider('burger-house').future);
+      return container;
+    }
+
+    test('quotes after the debounce and only once for a burst of edits', () async {
+      final container = await ready();
+      final sub = container.listen(checkoutControllerProvider, (_, _) {});
+      addTearDown(sub.close);
+      final controller = container.read(checkoutControllerProvider.notifier);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      final first = api.calls.where((c) => c == 'quote').length;
+      expect(first, 1);
+
+      controller
+        ..setCoupon('A')
+        ..setCoupon('AB')
+        ..setCoupon('ABC');
+      await Future<void>.delayed(quoteDebounce + const Duration(milliseconds: 50));
+      expect(api.calls.where((c) => c == 'quote').length, first + 1);
+      expect(container.read(checkoutControllerProvider).quote, isNotNull);
+    });
+
+    test('changing the order renews the idempotency key; a retry keeps it', () async {
+      final container = await ready();
+      final sub = container.listen(checkoutControllerProvider, (_, _) {});
+      addTearDown(sub.close);
+      final controller = container.read(checkoutControllerProvider.notifier);
+      final key = container.read(checkoutControllerProvider).idempotencyKey;
+      controller.setNotes('Ring the bell');
+      final renewed = container.read(checkoutControllerProvider).idempotencyKey;
+      expect(renewed, isNot(key));
+      controller.refreshQuote();
+      expect(container.read(checkoutControllerProvider).idempotencyKey, renewed);
+    });
+
+    test('places the order with the referral on a first order, then clears the cart', () async {
+      final container = await ready();
+      final sub = container.listen(checkoutControllerProvider, (_, _) {});
+      addTearDown(sub.close);
+      await container.read(referralCodeProvider.notifier).set('FRIEND1');
+      final controller = container.read(checkoutControllerProvider.notifier)
+        ..setReferral('FRIEND1');
+      await Future<void>.delayed(quoteDebounce + const Duration(milliseconds: 50));
+
+      final placed = await controller.place();
+      expect(placed, isNotNull);
+      expect(api.lastPlace?[#referralCode], 'FRIEND1');
+      expect(api.lastPlace?[#idempotencyKey], hasLength(32));
+      expect(api.lastPlace?[#lat], 24.72);
+      expect(container.read(cartControllerProvider).isEmpty, isTrue);
+    });
+
+    test('guests are stopped before the API is called', () async {
+      final container = await ready(signedIn: false);
+      final sub = container.listen(checkoutControllerProvider, (_, _) {});
+      addTearDown(sub.close);
+      await Future<void>.delayed(quoteDebounce + const Duration(milliseconds: 50));
+      final placed = await container.read(checkoutControllerProvider.notifier).place();
+      expect(placed, isNull);
+      expect(api.calls, isNot(contains('placeOrder')));
+      expect(container.read(checkoutControllerProvider).showErrors, isTrue);
+    });
+  });
+
+  group('CheckoutScreen', () {
+    for (final width in [360.0, 1280.0]) {
+      testWidgets('renders the cart and summary at $width', (tester) async {
+        final api = FakeCustomerApi();
+        final container = featureContainer(api: api, session: signedInSession());
+        await tester.runAsync(() async {
+          await container.read(cartControllerProvider.notifier).ready;
+          await placeCustomer(container);
+          final store = storefront();
+          final burger = store.menu.productById(10)!;
+          await container
+              .read(cartControllerProvider.notifier)
+              .add(burger, 2, [burger.optionById(4)!], null, store: store);
+        });
+        // Layout errors are collected with their full details (which widget,
+        // which file), so a failure here says exactly what overflowed.
+        final errors = <FlutterErrorDetails>[];
+        final previous = FlutterError.onError;
+        FlutterError.onError = errors.add;
+        try {
+          await pumpFeature(tester, container, const CheckoutScreen(), width: width);
+          await settle(tester);
+          await tester.pump(quoteDebounce);
+          await settle(tester);
+        } finally {
+          FlutterError.onError = previous;
+        }
+        expect(errors, isEmpty, reason: errors.map((e) => e.toString()).join('\n'));
+
+        expect(find.byKey(CheckoutKeys.summary), findsOneWidget);
+        expect(find.byKey(CheckoutKeys.place), findsOneWidget);
+        expect(find.byKey(CheckoutKeys.delivery), findsOneWidget);
+        expect(find.textContaining('Classic Burger'), findsWidgets);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('an empty cart shows the empty state', (tester) async {
+      final container = featureContainer(api: FakeCustomerApi());
+      await pumpFeature(tester, container, const CheckoutScreen());
+      await settle(tester);
+      expect(find.byKey(CheckoutKeys.place), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  });
+}
+
+/// The delivery minimum gap of [cart] against the fixture store.
+int minimumGap(CartState cart) => cart.shortfall(storefront().delivery.minOrder);

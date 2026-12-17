@@ -48,6 +48,17 @@ return [
             // Path to the Firebase service-account JSON (never commit it).
             'credentials' => env('FCM_CREDENTIALS'),
         ],
+        // Browser push for the customer web app. These are the public Firebase
+        // web-app values (not secrets, but never commit real ones). Leave any
+        // of the four empty and /firebase-messaging-sw.js answers 404.
+        'web' => [
+            'api_key' => env('FCM_WEB_API_KEY'),
+            'project_id' => env('FCM_WEB_PROJECT_ID'),
+            'sender_id' => env('FCM_WEB_SENDER_ID'),
+            'app_id' => env('FCM_WEB_APP_ID'),
+            // Firebase JS SDK (compat build) loaded from gstatic by the worker.
+            'sdk_version' => env('FCM_WEB_SDK_VERSION', '10.14.1'),
+        ],
     ],
 
     // Driver dispatch engine (not per company; per-company knobs are the
@@ -145,6 +156,24 @@ return [
             'peak_bonus' => 400,
             // Hour ranges in the branch's timezone, end exclusive.
             'peak_hours' => '12-14,19-23',
+        ],
+
+        // Points: earned on delivery per 1 major currency unit of subtotal,
+        // each worth point_value minor units (100 points × 5 = SAR 5.00).
+        'loyalty' => [
+            'enabled' => true,
+            'points_per_unit' => 1,
+            'point_value' => 5,
+            // At most this share of the subtotal can be paid with points…
+            'max_redeem_percent' => 50,
+            // …and never fewer points than this at once.
+            'min_redeem_points' => 100,
+        ],
+
+        // Paid once, when the invited friend's first order is delivered.
+        'referral' => [
+            'referrer_points' => 500,
+            'referee_points' => 250,
         ],
 
         'marketing' => [

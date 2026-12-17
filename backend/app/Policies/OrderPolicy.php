@@ -25,6 +25,17 @@ class OrderPolicy
         return $this->isOwner($user, $order);
     }
 
+    /** Rate it or order it again: only the customer who placed it. */
+    public function rate(User $user, Order $order): bool
+    {
+        return $this->isOwner($user, $order);
+    }
+
+    public function reorder(User $user, Order $order): bool
+    {
+        return $this->isOwner($user, $order);
+    }
+
     /** Accept, reject, preparing, ready: staff of the order's branch. */
     public function operate(User $user, Order $order): bool
     {

@@ -2,18 +2,24 @@
 
 namespace App\Http\Resources\V1;
 
+use App\Domain\Loyalty\Enums\LedgerType;
+use App\Domain\Loyalty\Models\LoyaltyEntry;
 use App\Domain\Orders\Enums\OrderStatus;
 use App\Domain\Orders\Models\Order;
 use App\Domain\Orders\Models\OrderEvent;
 use App\Domain\Orders\Models\OrderItem;
 use App\Domain\Orders\Models\OrderItemOption;
+use App\Domain\Orders\Ratings;
+use App\Domain\Tracking\DriverCard;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
  * One order as the customer or the branch sees it. The delivery code (the
- * customer reads it to the driver) is shown to the customer only.
+ * customer reads it to the driver) is shown to the customer only, and so
+ * are the tracking link, the rating, the driver card and the points. Load
+ * `rating` and `loyaltyEntries` for lists to save a query per order.
  *
  * @mixin Order
  */
@@ -30,6 +36,12 @@ class OrderResource extends JsonResource
             'id' => $this->id,
             'code' => $this->code,
             'brand_id' => $this->brand_id,
+            'brand' => $this->when($this->forCustomer && $this->resource->relationLoaded('brand'), fn () => [
+                'id' => $this->brand->id,
+                'slug' => $this->brand->slug,
+                'name' => $this->brand->localized('name'),
+                'logo_url' => $this->brand->logo_path ? asset('storage/'.$this->brand->logo_path) : null,
+            ]),
             'branch_id' => $this->branch_id,
             'branch' => $this->whenLoaded('branch', fn () => [
                 'id' => $this->branch->id,
@@ -70,8 +82,8 @@ class OrderResource extends JsonResource
                 'eta_min' => $this->quoted_eta_min,
             ],
             'customer' => $this->customerForStaff(),
-            // Filled in Phase 4: {id, name, phone, eta_to_branch_min}.
-            'driver' => null,
+            // Customers see who brings the order while it is on its way; staff never get it here.
+            'driver' => $this->forCustomer ? DriverCard::for($this->resource) : null,
             'elapsed' => $this->elapsed(),
             'notes' => $this->notes,
             'cancel_reason' => $this->cancel_reason,
@@ -95,6 +107,28 @@ class OrderResource extends JsonResource
                     'label' => __('orders.status.'.$e->to_status),
                     'at' => $e->created_at->toIso8601ZuluString(),
                 ])->values()),
+            ...($this->forCustomer ? $this->customerExtras() : []),
+        ];
+    }
+
+    /**
+     * @return array{tracking_url: string|null, can_rate: bool, rating: array<string, mixed>|null, points_redeemed: int, points_earned: int}
+     */
+    private function customerExtras(): array
+    {
+        $order = $this->resource;
+        $rating = $order->relationLoaded('rating') ? $order->rating : $order->rating()->first();
+
+        $earned = $order->relationLoaded('loyaltyEntries')
+            ? (int) $order->loyaltyEntries->filter(fn (LoyaltyEntry $e) => $e->type === LedgerType::Earn)->sum('points')
+            : (int) $order->loyaltyEntries()->where('type', LedgerType::Earn)->sum('points');
+
+        return [
+            'tracking_url' => $order->trackingUrl(),
+            'can_rate' => Ratings::canRate($order, null, $rating !== null),
+            'rating' => $rating?->present(),
+            'points_redeemed' => $order->points_redeemed,
+            'points_earned' => $earned,
         ];
     }
 

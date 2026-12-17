@@ -1,0 +1,274 @@
+import 'package:core/core.dart';
+
+import 'json.dart';
+import 'models.dart';
+
+/// Every customer endpoint (Phase 5 contract §2), as parsed models.
+///
+/// Each method throws an [AppFailure] when the call fails, so screens can
+/// use `AsyncValue.guard` or `try`/`on AppFailure`. Validation errors come
+/// back as [ValidationFailure] with the server's localised field messages.
+class CustomerApi {
+  const CustomerApi(this._client);
+
+  final ApiClient _client;
+
+  /// C1: brands delivering to the point, open ones first.
+  Future<List<FoodCourtEntry>> foodCourt({required double lat, required double lng}) => _run(
+    _client.get(
+      'foodcourt',
+      auth: false,
+      query: {'lat': lat, 'lng': lng},
+      decode: (body) => [for (final entry in dataList(body)) FoodCourtEntry.fromJson(entry)],
+    ),
+  );
+
+  /// C2: brand theme, serving branch and full menu in one call. Without a
+  /// point, delivery is unavailable and the branch is the pickup one.
+  Future<Storefront> storefront(String slug, {double? lat, double? lng}) => _run(
+    _client.get(
+      'brands/${Uri.encodeComponent(slug)}/storefront',
+      auth: false,
+      query: (lat != null && lng != null) ? {'lat': lat, 'lng': lng} : null,
+      decode: (body) => Storefront.fromJson(dataObject(body)),
+    ),
+  );
+
+  /// C3: prices the cart. Points apply only when signed in.
+  ///
+  /// A coupon the server refuses doesn't fail the quote: it is priced again
+  /// without the coupon and the reason comes back in [Quote.couponError].
+  Future<Quote> quote({
+    required int brandId,
+    required OrderType type,
+    int? branchId,
+    int? addressId,
+    double? lat,
+    double? lng,
+    required List<CartLine> lines,
+    String? couponCode,
+    int points = 0,
+  }) async {
+    Future<Result<Quote>> send(String? coupon) => _client.post(
+      'orders/quote',
+      data: _orderBody(
+        brandId: brandId,
+        type: type,
+        branchId: branchId,
+        addressId: addressId,
+        lat: lat,
+        lng: lng,
+        lines: lines,
+        couponCode: coupon,
+        points: points,
+      ),
+      decode: (body) => Quote.fromJson(dataObject(body)),
+    );
+
+    final coupon = couponCode?.trim();
+    final hasCoupon = coupon != null && coupon.isNotEmpty;
+    final first = await send(hasCoupon ? coupon : null);
+    if (first case Failure(failure: final ValidationFailure failure) when hasCoupon) {
+      final couponError = failure.errorFor('coupon_code');
+      if (couponError != null) {
+        final retry = await _run(send(null));
+        return retry.withCouponError(couponError);
+      }
+    }
+    return _unwrap(first);
+  }
+
+  /// C4: places the order. Send the same [idempotencyKey] when retrying one
+  /// checkout attempt, so a retry can't place it twice.
+  Future<CustomerOrder> placeOrder({
+    required int brandId,
+    required OrderType type,
+    int? branchId,
+    int? addressId,
+    double? lat,
+    double? lng,
+    Map<String, String?>? addressDetails,
+    required List<CartLine> lines,
+    required PaymentMethod payment,
+    String? couponCode,
+    int points = 0,
+    String? referralCode,
+    String? notes,
+    required String idempotencyKey,
+  }) {
+    final address = <String, String>{
+      for (final entry in (addressDetails ?? const <String, String?>{}).entries)
+        if (entry.value?.trim() case final String value when value.isNotEmpty) entry.key: value,
+    };
+    final referral = referralCode?.trim();
+    final note = notes?.trim();
+    return _run(
+      _client.post(
+        'orders',
+        idempotencyKey: idempotencyKey,
+        data: {
+          ..._orderBody(
+            brandId: brandId,
+            type: type,
+            branchId: branchId,
+            addressId: addressId,
+            lat: lat,
+            lng: lng,
+            lines: lines,
+            couponCode: couponCode,
+            points: points,
+          ),
+          'payment_method': payment.apiValue,
+          if (type == OrderType.delivery && addressId == null && address.isNotEmpty)
+            'address': address,
+          if (referral != null && referral.isNotEmpty) 'referral_code': referral,
+          if (note != null && note.isNotEmpty) 'notes': note,
+        },
+        decode: (body) => CustomerOrder.fromJson(dataObject(body)),
+      ),
+    );
+  }
+
+  /// Order history, newest first (20 per page).
+  Future<List<CustomerOrder>> orders({int page = 1}) => _run(
+    _client.get(
+      'orders',
+      query: {'page': page},
+      decode: (body) => [for (final order in dataList(body)) CustomerOrder.fromJson(order)],
+    ),
+  );
+
+  Future<CustomerOrder> order(String code) => _run(
+    _client.get(
+      'orders/${Uri.encodeComponent(code)}',
+      decode: (body) => CustomerOrder.fromJson(dataObject(body)),
+    ),
+  );
+
+  /// Cancels before the branch accepts. A 409 means it's too late.
+  Future<CustomerOrder> cancel(String code) => _run(
+    _client.post(
+      'orders/${Uri.encodeComponent(code)}/cancel',
+      decode: (body) => CustomerOrder.fromJson(dataObject(body)),
+    ),
+  );
+
+  /// C6: rebuilds the cart from a past order against today's menu.
+  Future<ReorderDraft> reorder(String code) => _run(
+    _client.post(
+      'orders/${Uri.encodeComponent(code)}/reorder',
+      decode: (body) => ReorderDraft.fromJson(dataObject(body)),
+    ),
+  );
+
+  /// C7: rates the order once. 409 when already rated, 422 when too late.
+  Future<OrderRating> rate(
+    String code, {
+    required int foodStars,
+    int? deliveryStars,
+    List<String> tags = const [],
+    String? comment,
+  }) {
+    final text = comment?.trim();
+    final rating = OrderRating(
+      foodStars: foodStars,
+      deliveryStars: deliveryStars,
+      tags: tags,
+      comment: (text == null || text.isEmpty) ? null : text,
+    );
+    return _run(
+      _client.post(
+        'orders/${Uri.encodeComponent(code)}/rating',
+        data: rating.toJson(),
+        decode: (body) => OrderRating.fromJson(dataObject(body)),
+      ),
+    );
+  }
+
+  /// C9: public tracking. A wrong token reads as [NotFoundFailure].
+  Future<Tracking> track(String code, String token) => _run(
+    _client.get(
+      'track/${Uri.encodeComponent(code)}',
+      auth: false,
+      query: {'k': token},
+      decode: (body) => Tracking.fromJson(dataObject(body)),
+    ),
+  );
+
+  /// C8: points balance, ledger and referral programme.
+  Future<Loyalty> loyalty() =>
+      _run(_client.get('me/loyalty', decode: (body) => Loyalty.fromJson(dataObject(body))));
+
+  Future<List<Address>> addresses() => _run(
+    _client.get(
+      'me/addresses',
+      decode: (body) => [for (final address in dataList(body)) Address.fromJson(address)],
+    ),
+  );
+
+  /// Saves a new address: `{label, lat, lng, street?, building?, floor?,
+  /// apartment?, directions?, is_default?}`.
+  Future<Address> saveAddress(Map<String, Object?> body) => _run(
+    _client.post(
+      'me/addresses',
+      data: body,
+      decode: (response) => Address.fromJson(dataObject(response)),
+    ),
+  );
+
+  Future<void> deleteAddress(int id) async {
+    final result = await _client.delete<Object?>('me/addresses/$id', decode: (_) => null);
+    if (result case Failure(:final failure)) throw failure;
+  }
+
+  Future<Me> me() => _run(_client.get('me', decode: (body) => Me.fromJson(dataObject(body))));
+
+  /// C10: updates the profile and returns it.
+  Future<Me> updateMe({String? name, String? locale, bool? pushOptIn}) => _run(
+    _client.patch(
+      'me',
+      data: {
+        if (name != null) 'name': name.trim(),
+        'locale': ?locale,
+        'push_opt_in': ?pushOptIn,
+      },
+      decode: (body) => Me.fromJson(dataObject(body)),
+    ),
+  );
+
+  // ---------------------------------------------------------------------------
+
+  /// Fields shared by the quote and the checkout. The API refuses
+  /// `branch_id` on delivery orders (routing picks the branch).
+  static Json _orderBody({
+    required int brandId,
+    required OrderType type,
+    required int? branchId,
+    required int? addressId,
+    required double? lat,
+    required double? lng,
+    required List<CartLine> lines,
+    required String? couponCode,
+    required int points,
+  }) {
+    final coupon = couponCode?.trim();
+    final delivery = type == OrderType.delivery;
+    return {
+      'brand_id': brandId,
+      'type': type.apiValue,
+      if (!delivery && branchId != null) 'branch_id': branchId,
+      if (delivery && addressId != null) 'address_id': addressId,
+      if (delivery && addressId == null && lat != null && lng != null) ...{'lat': lat, 'lng': lng},
+      'items': [for (final line in lines) line.toQuoteJson()],
+      if (coupon != null && coupon.isNotEmpty) 'coupon_code': coupon,
+      if (points > 0) 'points': points,
+    };
+  }
+
+  static Future<T> _run<T>(Future<Result<T>> call) async => _unwrap(await call);
+
+  static T _unwrap<T>(Result<T> result) => switch (result) {
+    Success(:final value) => value,
+    Failure(:final failure) => throw failure,
+  };
+}

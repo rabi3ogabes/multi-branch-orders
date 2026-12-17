@@ -20,7 +20,7 @@ class QuoteController extends Controller
     public function __invoke(QuoteRequest $request, Checkout $checkout): JsonResponse
     {
         $user = $request->user('sanctum');
-        ['quote' => $quote, 'discount' => $discount, 'coupon' => $coupon] = $checkout->quote($request->validated(), $user instanceof User ? $user : null);
+        ['quote' => $quote, 'discount' => $discount, 'coupon' => $coupon, 'loyalty' => $loyalty] = $checkout->quote($request->validated(), $user instanceof User ? $user : null);
 
         $branch = $quote->branch;
         $now = CarbonImmutable::now();
@@ -48,6 +48,7 @@ class QuoteController extends Controller
                 'total' => $quote->subtotal() + $quote->deliveryFee - $discount,
             ],
             'coupon' => $coupon?->code,
+            'loyalty' => $loyalty->toArray(),
             'prep_minutes' => $quote->prepMinutes,
             'eta_minutes' => $quote->etaMinutes,
             'eta_at' => $now->addMinutes($quote->etaMinutes)->toIso8601ZuluString(),

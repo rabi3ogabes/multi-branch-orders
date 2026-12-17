@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <!--
+    Development shell only (`flutter run -d chrome`). In production Laravel
+    serves the HTML (SEO page + <div id="app">) and this file is not copied.
+  -->
+  <base href="$FLUTTER_BASE_HREF">
+  <meta charset="UTF-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=Edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Order from your favourite restaurants, track your delivery live and earn points.">
+  <meta name="theme-color" content="#D98A1F">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Order">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="manifest" href="manifest.json">
+  <title>Order</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #F8F6F3; }
+    @media (prefers-color-scheme: dark) { html, body { background: #171614; } }
+  </style>
+  <script>
+    // The production shell defines this to remove its SEO block; the app
+    // calls it after the first frame. Kept here so dev behaves the same.
+    window.__appReady = function () { document.documentElement.dataset.appReady = '1'; };
+  </script>
+</head>
+<body>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>
