@@ -1,0 +1,441 @@
+import 'package:flutter/foundation.dart';
+
+import '../json.dart';
+import 'enums.dart';
+
+/// One order as the branch sees it (`OrderResource` plus the Phase 3
+/// `customer`, `driver` and `elapsed` fields). Immutable.
+@immutable
+class Order {
+  const Order({
+    required this.id,
+    required this.code,
+    required this.brandId,
+    required this.branchId,
+    required this.type,
+    required this.channel,
+    required this.status,
+    required this.statusLabel,
+    required this.isFinal,
+    required this.money,
+    required this.payment,
+    required this.timing,
+    this.branch,
+    this.canCancel = false,
+    this.delivery,
+    this.notes,
+    this.cancelReason,
+    this.items = const [],
+    this.timeline = const [],
+    this.customer,
+    this.driver,
+    this.elapsed,
+  });
+
+  factory Order.fromJson(Json json) {
+    final status = OrderStatus.fromJson(json['status']);
+    return Order(
+      id: reqInt(json, 'id'),
+      code: reqString(json, 'code'),
+      brandId: intOr(json['brand_id']),
+      branchId: intOr(json['branch_id']),
+      branch: switch (jsonObjectOrNull(json['branch'])) {
+        final Json b => OrderBranchRef.fromJson(b),
+        null => null,
+      },
+      type: OrderType.fromJson(json['type']),
+      channel: OrderChannel.fromJson(json['channel']),
+      status: status,
+      statusLabel: stringOr(json['status_label'], status.wire),
+      isFinal: boolOr(json['is_final'], status.isFinal),
+      canCancel: boolOr(json['can_cancel']),
+      money: OrderMoney.fromJson(jsonObject(json['money'])),
+      payment: OrderPayment.fromJson(jsonObject(json['payment'])),
+      delivery: switch (jsonObjectOrNull(json['delivery'])) {
+        final Json d => OrderDelivery.fromJson(d),
+        null => null,
+      },
+      timing: OrderTiming.fromJson(jsonObject(json['timing'])),
+      notes: optText(json['notes']),
+      cancelReason: optText(json['cancel_reason']),
+      items: [for (final item in jsonList(json['items'])) OrderItem.fromJson(item)],
+      timeline: [
+        for (final entry in jsonList(json['timeline'])) OrderTimelineEntry.fromJson(entry),
+      ],
+      customer: switch (jsonObjectOrNull(json['customer'])) {
+        final Json c => OrderCustomer.fromJson(c),
+        null => null,
+      },
+      driver: switch (jsonObjectOrNull(json['driver'])) {
+        final Json d => OrderDriver.fromJson(d),
+        null => null,
+      },
+      elapsed: switch (jsonObjectOrNull(json['elapsed'])) {
+        final Json e => OrderElapsed.fromJson(e),
+        null => null,
+      },
+    );
+  }
+
+  final int id;
+
+  /// Short public code, e.g. `K7Q4MZ`. Used in every order URL.
+  final String code;
+  final int brandId;
+  final int branchId;
+
+  /// Only present when the API loads it (single-order reads).
+  final OrderBranchRef? branch;
+  final OrderType type;
+  final OrderChannel channel;
+  final OrderStatus status;
+
+  /// Localised by the server (Accept-Language).
+  final String statusLabel;
+  final bool isFinal;
+  final bool canCancel;
+  final OrderMoney money;
+  final OrderPayment payment;
+
+  /// Null for pickup orders.
+  final OrderDelivery? delivery;
+  final OrderTiming timing;
+
+  /// Customer notes for the kitchen. Highlight them.
+  final String? notes;
+  final String? cancelReason;
+  final List<OrderItem> items;
+
+  /// Status changes, oldest first. Empty on the board list.
+  final List<OrderTimelineEntry> timeline;
+
+  /// Staff-only customer summary.
+  final OrderCustomer? customer;
+
+  /// Assigned driver (Phase 4). Null until one is assigned.
+  final OrderDriver? driver;
+
+  /// Server-computed timers at response time.
+  final OrderElapsed? elapsed;
+
+  bool get isDelivery => type == OrderType.delivery;
+  bool get isPickup => type == OrderType.pickup;
+
+  /// Total number of units across all lines.
+  int get itemCount => items.fold(0, (sum, item) => sum + item.quantity);
+
+  /// Same order with a new status, for optimistic board updates.
+  Order withStatus(OrderStatus next) => Order(
+    id: id,
+    code: code,
+    brandId: brandId,
+    branchId: branchId,
+    branch: branch,
+    type: type,
+    channel: channel,
+    status: next,
+    statusLabel: statusLabel,
+    isFinal: next.isFinal,
+    canCancel: canCancel,
+    money: money,
+    payment: payment,
+    delivery: delivery,
+    timing: timing,
+    notes: notes,
+    cancelReason: cancelReason,
+    items: items,
+    timeline: timeline,
+    customer: customer,
+    driver: driver,
+    elapsed: elapsed,
+  );
+
+  @override
+  String toString() => 'Order($code, ${status.wire})';
+}
+
+@immutable
+class OrderBranchRef {
+  const OrderBranchRef({required this.id, required this.name, this.phone, this.location});
+
+  factory OrderBranchRef.fromJson(Json json) => OrderBranchRef(
+    id: reqInt(json, 'id'),
+    name: stringOr(json['name']),
+    phone: optText(json['phone']),
+    location: GeoPoint.maybeFromJson(json['location']),
+  );
+
+  final int id;
+  final String name;
+  final String? phone;
+  final GeoPoint? location;
+}
+
+@immutable
+class GeoPoint {
+  const GeoPoint(this.lat, this.lng);
+
+  /// Null unless both coordinates are present.
+  static GeoPoint? maybeFromJson(Object? value) {
+    final json = jsonObjectOrNull(value);
+    if (json == null) return null;
+    final lat = optDouble(json['lat']);
+    final lng = optDouble(json['lng']);
+    return (lat == null || lng == null) ? null : GeoPoint(lat, lng);
+  }
+
+  final double lat;
+  final double lng;
+}
+
+/// Amounts in integer minor units (halalas, cents).
+@immutable
+class OrderMoney {
+  const OrderMoney({
+    required this.currency,
+    required this.subtotal,
+    required this.deliveryFee,
+    required this.discount,
+    required this.total,
+  });
+
+  factory OrderMoney.fromJson(Json json) => OrderMoney(
+    currency: stringOr(json['currency'], 'SAR'),
+    subtotal: intOr(json['subtotal']),
+    deliveryFee: intOr(json['delivery_fee']),
+    discount: intOr(json['discount']),
+    total: intOr(json['total']),
+  );
+
+  final String currency;
+  final int subtotal;
+  final int deliveryFee;
+  final int discount;
+  final int total;
+}
+
+@immutable
+class OrderPayment {
+  const OrderPayment({required this.method, required this.status});
+
+  factory OrderPayment.fromJson(Json json) => OrderPayment(
+    method: PaymentMethod.fromJson(json['method']),
+    status: stringOr(json['status'], 'pending'),
+  );
+
+  final PaymentMethod method;
+
+  /// `pending` | `authorized` | `paid` | `voided` | `refunded` | `failed`.
+  final String status;
+
+  bool get isCash => method == PaymentMethod.cash;
+  bool get isPaid => status == 'paid';
+}
+
+@immutable
+class OrderDelivery {
+  const OrderDelivery({this.location, this.address, this.distanceKm});
+
+  factory OrderDelivery.fromJson(Json json) => OrderDelivery(
+    location: GeoPoint.maybeFromJson(json['location']),
+    address: switch (jsonObjectOrNull(json['address'])) {
+      final Json a => DeliveryAddress.fromJson(a),
+      null => null,
+    },
+    distanceKm: optDouble(json['distance_km']),
+  );
+
+  final GeoPoint? location;
+  final DeliveryAddress? address;
+  final double? distanceKm;
+}
+
+/// The address snapshot taken at checkout.
+@immutable
+class DeliveryAddress {
+  const DeliveryAddress({
+    this.label,
+    this.street,
+    this.building,
+    this.floor,
+    this.apartment,
+    this.directions,
+  });
+
+  factory DeliveryAddress.fromJson(Json json) => DeliveryAddress(
+    label: optText(json['label']),
+    street: optText(json['street']),
+    building: optText(json['building']),
+    floor: optText(json['floor']),
+    apartment: optText(json['apartment']),
+    directions: optText(json['directions']),
+  );
+
+  final String? label;
+  final String? street;
+  final String? building;
+  final String? floor;
+  final String? apartment;
+  final String? directions;
+
+  /// Street, building, floor and apartment on one line (directions excluded).
+  String get oneLine =>
+      [street, building, floor, apartment].whereType<String>().join(', ');
+}
+
+/// UTC timestamps. Convert with `toLocal()` for display.
+@immutable
+class OrderTiming {
+  const OrderTiming({
+    required this.placedAt,
+    this.acceptedAt,
+    this.readyAt,
+    this.promisedAt,
+    this.deliveredAt,
+    this.predictedPrepMin,
+    this.etaMin,
+  });
+
+  factory OrderTiming.fromJson(Json json) => OrderTiming(
+    placedAt:
+        optDateTime(json['placed_at']) ?? DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+    acceptedAt: optDateTime(json['accepted_at']),
+    readyAt: optDateTime(json['ready_at']),
+    promisedAt: optDateTime(json['promised_at']),
+    deliveredAt: optDateTime(json['delivered_at']),
+    predictedPrepMin: optInt(json['predicted_prep_min']),
+    etaMin: optInt(json['eta_min']),
+  );
+
+  final DateTime placedAt;
+  final DateTime? acceptedAt;
+
+  /// Predicted "food ready" time.
+  final DateTime? readyAt;
+
+  /// What the customer was promised.
+  final DateTime? promisedAt;
+  final DateTime? deliveredAt;
+
+  /// The AI's prep-time prediction, pre-filled in the accept sheet.
+  final int? predictedPrepMin;
+  final int? etaMin;
+}
+
+@immutable
+class OrderItem {
+  const OrderItem({
+    required this.name,
+    required this.quantity,
+    required this.unitPrice,
+    required this.lineTotal,
+    this.productId,
+    this.notes,
+    this.options = const [],
+  });
+
+  factory OrderItem.fromJson(Json json) => OrderItem(
+    productId: optInt(json['product_id']),
+    name: stringOr(json['name']),
+    quantity: intOr(json['quantity'], 1),
+    unitPrice: intOr(json['unit_price']),
+    lineTotal: intOr(json['line_total']),
+    notes: optText(json['notes']),
+    options: [for (final o in jsonList(json['options'])) OrderItemOption.fromJson(o)],
+  );
+
+  final int? productId;
+  final String name;
+  final int quantity;
+
+  /// Unit price including options, minor units.
+  final int unitPrice;
+  final int lineTotal;
+  final String? notes;
+  final List<OrderItemOption> options;
+}
+
+@immutable
+class OrderItemOption {
+  const OrderItemOption({required this.group, required this.name, this.priceDelta = 0});
+
+  factory OrderItemOption.fromJson(Json json) => OrderItemOption(
+    group: stringOr(json['group']),
+    name: stringOr(json['name']),
+    priceDelta: intOr(json['price_delta']),
+  );
+
+  final String group;
+  final String name;
+  final int priceDelta;
+}
+
+@immutable
+class OrderTimelineEntry {
+  const OrderTimelineEntry({required this.status, required this.label, required this.at});
+
+  factory OrderTimelineEntry.fromJson(Json json) => OrderTimelineEntry(
+    status: OrderStatus.fromJson(json['status']),
+    label: stringOr(json['label']),
+    at: optDateTime(json['at']) ?? DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+  );
+
+  final OrderStatus status;
+  final String label;
+  final DateTime at;
+}
+
+@immutable
+class OrderCustomer {
+  const OrderCustomer({this.name, this.phoneLast4, this.ordersCount = 0});
+
+  factory OrderCustomer.fromJson(Json json) => OrderCustomer(
+    name: optText(json['name']),
+    phoneLast4: optText(json['phone_last4']),
+    ordersCount: intOr(json['orders_count']),
+  );
+
+  final String? name;
+  final String? phoneLast4;
+
+  /// Orders this customer has placed with the brand (1 = first order).
+  final int ordersCount;
+
+  bool get isFirstOrder => ordersCount <= 1;
+}
+
+@immutable
+class OrderDriver {
+  const OrderDriver({required this.id, required this.name, this.phone, this.etaToBranchMin});
+
+  factory OrderDriver.fromJson(Json json) => OrderDriver(
+    id: intOr(json['id']),
+    name: stringOr(json['name']),
+    phone: optText(json['phone']),
+    etaToBranchMin: optInt(json['eta_to_branch_min']),
+  );
+
+  final int id;
+  final String name;
+  final String? phone;
+  final int? etaToBranchMin;
+}
+
+/// Timers the server computed when it answered. Add the time since the
+/// response to keep them ticking locally.
+@immutable
+class OrderElapsed {
+  const OrderElapsed({required this.sincePlacedSec, required this.lateBySec});
+
+  factory OrderElapsed.fromJson(Json json) => OrderElapsed(
+    sincePlacedSec: intOr(json['since_placed_sec']),
+    lateBySec: intOr(json['late_by_sec']),
+  );
+
+  final int sincePlacedSec;
+
+  /// Seconds past the predicted ready time, never negative.
+  final int lateBySec;
+
+  bool get isLate => lateBySec > 0;
+}

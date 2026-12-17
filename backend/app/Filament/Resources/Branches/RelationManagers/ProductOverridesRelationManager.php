@@ -64,15 +64,16 @@ class ProductOverridesRelationManager extends RelationManager
                 IconColumn::make('is_available')->label('Sold here')->boolean(),
                 TextColumn::make('out_of_stock_until')->label('Sold out until')->since()->placeholder('—')
                     ->color(fn (BranchProduct $record) => $record->out_of_stock_until?->isFuture() ? 'danger' : 'gray'),
+                IconColumn::make('sold_out')->label('Sold out (no end)')->boolean(),
             ])
             ->headerActions([CreateAction::make()->label('Add override')])
             ->recordActions([
                 Action::make('soldOutToday')->label('Sold out today')->icon('heroicon-o-no-symbol')->color('danger')
-                    ->visible(fn (BranchProduct $record) => ! $record->out_of_stock_until?->isFuture())
+                    ->visible(fn (BranchProduct $record) => $record->inStockAt(now()))
                     ->action(fn (BranchProduct $record) => $record->update(['out_of_stock_until' => now($record->branch->timezone)->endOfDay()])),
                 Action::make('backInStock')->label('Back in stock')->icon('heroicon-o-check-circle')->color('success')
-                    ->visible(fn (BranchProduct $record) => (bool) $record->out_of_stock_until?->isFuture())
-                    ->action(fn (BranchProduct $record) => $record->update(['out_of_stock_until' => null])),
+                    ->visible(fn (BranchProduct $record) => ! $record->inStockAt(now()))
+                    ->action(fn (BranchProduct $record) => $record->update(['out_of_stock_until' => null, 'sold_out' => false])),
                 EditAction::make(),
                 DeleteAction::make()->label('Remove'),
             ]);

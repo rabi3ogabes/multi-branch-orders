@@ -1,0 +1,315 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:restaurant/src/data/json.dart';
+import 'package:restaurant/src/data/models.dart';
+
+/// A board order exactly as `OrderResource` renders it for staff
+/// (Phase 3 adds `customer`, `driver` and `elapsed`).
+const _orderJson = '''
+{
+  "data": {
+    "id": 812,
+    "code": "K7Q4MZ",
+    "brand_id": 1,
+    "branch_id": 3,
+    "type": "delivery",
+    "channel": "whatsapp",
+    "status": "pending_acceptance",
+    "status_label": "Waiting for the restaurant",
+    "is_final": false,
+    "can_cancel": false,
+    "money": { "currency": "SAR", "subtotal": 5600, "delivery_fee": 900, "discount": 300, "total": 6200 },
+    "payment": { "method": "cash", "status": "pending" },
+    "delivery": {
+      "location": { "lat": 24.7136, "lng": 46.6753 },
+      "address": { "label": "Home", "street": "Olaya St", "building": "12", "floor": "3", "apartment": null, "directions": "Blue door" },
+      "distance_km": 3.4
+    },
+    "timing": {
+      "placed_at": "2026-12-16T12:00:00Z",
+      "accepted_at": null,
+      "ready_at": "2026-12-16T12:18:00Z",
+      "promised_at": "2026-12-16T12:40:00Z",
+      "delivered_at": null,
+      "predicted_prep_min": 14,
+      "eta_min": 40
+    },
+    "notes": "  No onions please  ",
+    "cancel_reason": null,
+    "items": [
+      {
+        "product_id": 10,
+        "name": "Classic burger",
+        "quantity": 2,
+        "unit_price": 2300,
+        "line_total": 4600,
+        "notes": null,
+        "options": [ { "group": "Extras", "name": "Cheese", "price_delta": 300 } ]
+      },
+      { "product_id": 22, "name": "Fries", "quantity": 1, "unit_price": 1000, "line_total": 1000, "notes": "Extra crispy", "options": [] }
+    ],
+    "timeline": [
+      { "status": "placed", "label": "Placed", "at": "2026-12-16T12:00:00Z" },
+      { "status": "pending_acceptance", "label": "Waiting", "at": "2026-12-16T12:00:01Z" }
+    ],
+    "customer": { "name": "Sara", "phone_last4": "4821", "orders_count": 7 },
+    "driver": null,
+    "elapsed": { "since_placed_sec": 312, "late_by_sec": 0 }
+  }
+}
+''';
+
+Order _decode(String body) => Order.fromJson(dataObject(jsonDecode(body)));
+
+void main() {
+  group('Order.fromJson', () {
+    test('reads a full board order', () {
+      final order = _decode(_orderJson);
+
+      expect(order.id, 812);
+      expect(order.code, 'K7Q4MZ');
+      expect(order.branchId, 3);
+      expect(order.type, OrderType.delivery);
+      expect(order.channel, OrderChannel.whatsapp);
+      expect(order.status, OrderStatus.pendingAcceptance);
+      expect(order.status.awaitsAcceptance, isTrue);
+      expect(order.isFinal, isFalse);
+      expect(order.notes, 'No onions please');
+
+      expect(order.money.total, 6200);
+      expect(order.money.deliveryFee, 900);
+      expect(order.payment.method, PaymentMethod.cash);
+      expect(order.payment.isCash, isTrue);
+
+      expect(order.delivery!.distanceKm, 3.4);
+      expect(order.delivery!.location!.lat, closeTo(24.7136, 1e-9));
+      expect(order.delivery!.address!.oneLine, 'Olaya St, 12, 3');
+      expect(order.delivery!.address!.directions, 'Blue door');
+
+      expect(order.timing.placedAt, DateTime.utc(2026, 12, 16, 12));
+      expect(order.timing.placedAt.isUtc, isTrue);
+      expect(order.timing.acceptedAt, isNull);
+      expect(order.timing.predictedPrepMin, 14);
+
+      expect(order.items, hasLength(2));
+      expect(order.itemCount, 3);
+      expect(order.items.first.options.single.name, 'Cheese');
+      expect(order.items.first.options.single.priceDelta, 300);
+      expect(order.items.last.notes, 'Extra crispy');
+
+      expect(order.timeline.map((e) => e.status).toList(), [
+        OrderStatus.placed,
+        OrderStatus.pendingAcceptance,
+      ]);
+
+      expect(order.customer!.name, 'Sara');
+      expect(order.customer!.phoneLast4, '4821');
+      expect(order.customer!.isFirstOrder, isFalse);
+      expect(order.driver, isNull);
+      expect(order.elapsed!.sincePlacedSec, 312);
+      expect(order.elapsed!.isLate, isFalse);
+    });
+
+    test('tolerates a pickup order with missing optional blocks', () {
+      final order = Order.fromJson({
+        'id': 1,
+        'code': 'ABC123',
+        'type': 'pickup',
+        'status': 'ready',
+        'money': {'currency': 'SAR', 'total': 1500},
+        'payment': {'method': 'card', 'status': 'paid'},
+        'delivery': null,
+        'timing': {'placed_at': '2026-12-16T09:30:00Z'},
+        // PHP encodes an empty map as a list.
+        'customer': <Object?>[],
+      });
+      expect(order.isPickup, isTrue);
+      expect(order.delivery, isNull);
+      expect(order.items, isEmpty);
+      expect(order.timeline, isEmpty);
+      expect(order.customer, isNull);
+      expect(order.elapsed, isNull);
+      expect(order.payment.isPaid, isTrue);
+      expect(order.statusLabel, 'ready');
+    });
+
+    test('a status this build does not know becomes unknown', () {
+      final order = Order.fromJson({'id': 2, 'code': 'X', 'status': 'teleported'});
+      expect(order.status, OrderStatus.unknown);
+      expect(order.status.isFinal, isFalse);
+    });
+
+    test('missing required fields fail loudly (the API layer maps it to UnknownFailure)', () {
+      expect(() => Order.fromJson({'code': 'NOID'}), throwsFormatException);
+    });
+
+    test('withStatus keeps everything else', () {
+      final order = _decode(_orderJson).withStatus(OrderStatus.accepted);
+      expect(order.status, OrderStatus.accepted);
+      expect(order.code, 'K7Q4MZ');
+      expect(order.items, hasLength(2));
+    });
+  });
+
+  group('OrderStatus', () {
+    test('knows all 16 backend values', () {
+      const wire = [
+        'placed',
+        'pending_acceptance',
+        'accepted',
+        'preparing',
+        'ready',
+        'driver_assigned',
+        'driver_at_branch',
+        'picked_up',
+        'on_the_way',
+        'arrived',
+        'delivered',
+        'rejected',
+        'cancelled_by_customer',
+        'cancelled_by_branch',
+        'failed_delivery',
+        'refunded',
+      ];
+      for (final value in wire) {
+        expect(OrderStatus.fromJson(value).wire, value);
+      }
+      expect(OrderStatus.values.where((s) => s != OrderStatus.unknown), hasLength(16));
+      expect(OrderStatus.delivered.isFinal, isTrue);
+      expect(OrderStatus.preparing.isKitchenLoad, isTrue);
+    });
+  });
+
+  group('StaffBranch', () {
+    const json = {
+      'id': 3,
+      'name': 'Olaya',
+      'brand': {'id': 1, 'name': 'Burger House', 'primary_color': '#C8102E', 'logo_url': null},
+      'status': 'busy',
+      'busy_extra_minutes': 20,
+      'paused_until': null,
+      'auto_accept': false,
+      'timezone': 'Asia/Riyadh',
+      'role': 'branch_manager',
+      'open_orders': 4,
+    };
+
+    test('parses E1 and round-trips through toJson', () {
+      final branch = StaffBranch.fromJson(json);
+      expect(branch.status, BranchStatus.busy);
+      expect(branch.busyExtraMinutes, 20);
+      expect(branch.role, StaffRole.branchManager);
+      expect(branch.isManager, isTrue);
+      expect(branch.brand.primaryColor, '#C8102E');
+      expect(StaffBranch.fromJson(jsonDecode(jsonEncode(branch.toJson())) as Json), branch);
+    });
+
+    test('staff is not a manager; unknown roles get no manager rights', () {
+      expect(StaffRole.branchStaff.isManager, isFalse);
+      expect(StaffRole.fromJson('pope').isManager, isFalse);
+      expect(StaffRole.companyAdmin.isManager, isTrue);
+    });
+  });
+
+  group('Stock, KPIs, cash, history', () {
+    test('stock menu parses and toggles immutably', () {
+      final menu = StockMenu.fromJson({
+        'categories': [
+          {
+            'id': 1,
+            'name': 'Burgers',
+            'products': [
+              {
+                'id': 10,
+                'name': 'Classic',
+                'image_url': null,
+                'is_available': true,
+                'out_of_stock_until': null,
+                'option_groups': [
+                  {
+                    'id': 5,
+                    'name': 'Extras',
+                    'options': [
+                      {
+                        'id': 51,
+                        'name': 'Cheese',
+                        'is_available': false,
+                        'out_of_stock_until': '2026-12-17T07:00:00Z',
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      });
+      final product = menu.categories.single.products.single;
+      final cheese = product.optionGroups.single.options.single;
+      expect(product.isAvailable, isTrue);
+      expect(cheese.isAvailable, isFalse);
+      expect(cheese.outOfStockUntil, DateTime.utc(2026, 12, 17, 7));
+
+      final toggled = menu.withAvailability(type: StockItemType.option, id: 51, available: true);
+      final after = toggled.categories.single.products.single.optionGroups.single.options.single;
+      expect(after.isAvailable, isTrue);
+      expect(after.outOfStockUntil, isNull);
+      expect(cheese.isAvailable, isFalse, reason: 'the original is unchanged');
+
+      final off = menu.withAvailability(type: StockItemType.product, id: 10, available: false);
+      expect(off.categories.single.products.single.isAvailable, isFalse);
+    });
+
+    test('KPIs and cash summary parse', () {
+      final kpis = Kpis.fromJson({
+        'date': '2026-12-16',
+        'orders': 42,
+        'completed': 38,
+        'cancelled': 2,
+        'revenue': 184500,
+        'avg_ticket': 4855,
+        'avg_prep_min': 13.4,
+        'late_percent': 7.9,
+        'rating': null,
+        'by_hour': [
+          {'hour': 12, 'orders': 6, 'revenue': 26100},
+        ],
+        'currency': 'SAR',
+      });
+      expect(kpis.orders, 42);
+      expect(kpis.avgPrepMin, 13.4);
+      expect(kpis.rating, isNull);
+      expect(kpis.byHour.single.revenue, 26100);
+
+      final cash = CashSummary.fromJson({
+        'date': '2026-12-16',
+        'currency': 'SAR',
+        'cash': {'orders': 20, 'amount': 90500},
+        'card': {'orders': 18, 'amount': 94000},
+        'refunds': {'orders': 1, 'amount': 4200},
+        'pickup_cash_to_collect': 3500,
+      });
+      expect(cash.cash.amount, 90500);
+      expect(cash.refunds.orders, 1);
+      expect(cash.pickupCashToCollect, 3500);
+    });
+
+    test('history page reads Laravel pagination meta', () {
+      final page = OrderHistoryPage.fromJson({
+        'data': [
+          {'id': 9, 'code': 'OLD001', 'status': 'delivered'},
+        ],
+        'links': {'next': null},
+        'meta': {'current_page': 1, 'last_page': 3, 'per_page': 25, 'total': 61},
+      });
+      expect(page.orders.single.status, OrderStatus.delivered);
+      expect(page.meta.total, 61);
+      expect(page.hasMore, isTrue);
+    });
+
+    test('dates for query parameters are YYYY-MM-DD', () {
+      expect(formatApiDate(DateTime(2026, 3, 7)), '2026-03-07');
+    });
+  });
+}

@@ -18,8 +18,8 @@ use Illuminate\Support\Collection;
  * A branch's menu: the brand menu with the branch's overrides merged in.
  *
  * - Products a branch switched off are left out.
- * - Products or options out of stock until a time are shown as sold out
- *   with `available_again_at`, and come back on their own at that time:
+ * - Products or options the kitchen marked sold out are shown as sold out;
+ *   with an end time (`available_again_at`) they come back on their own:
  *   the cache entry never outlives the earliest restock.
  * - Cached per brand version, branch and locale; any menu edit bumps the
  *   brand version (see FlushesMenuCache).
@@ -119,6 +119,7 @@ final class MenuBuilder
     private function product(Product $product, ?BranchProduct $override, Collection $optionOverrides, string $locale, CarbonImmutable $now): array
     {
         $soldOutUntil = $override?->out_of_stock_until?->greaterThan($now) ? $override->out_of_stock_until : null;
+        $inStock = $override === null || $override->inStockAt($now);
 
         return [
             'id' => $product->id,
@@ -130,8 +131,8 @@ final class MenuBuilder
             'prep_minutes' => $product->prep_minutes,
             'calories' => $product->calories,
             'is_featured' => $product->is_featured,
-            'is_available' => $soldOutUntil === null,
-            'available_again_at' => $soldOutUntil?->toIso8601ZuluString(),
+            'is_available' => $inStock,
+            'available_again_at' => $override?->sold_out ? null : $soldOutUntil?->toIso8601ZuluString(),
             'option_groups' => $product->optionGroups
                 ->map(fn (OptionGroup $group) => [
                     'id' => $group->id,
@@ -142,14 +143,14 @@ final class MenuBuilder
                     'options' => $group->options
                         ->reject(fn (Option $o) => $optionOverrides->get($o->id)?->is_available === false)
                         ->map(function (Option $option) use ($optionOverrides, $locale, $now) {
-                            $until = $optionOverrides->get($option->id)?->out_of_stock_until;
+                            $override = $optionOverrides->get($option->id);
 
                             return [
                                 'id' => $option->id,
                                 'name' => $option->localized('name', $locale),
                                 'price_delta' => $option->price_delta,
                                 'is_default' => $option->is_default,
-                                'is_available' => $until === null || $until->lessThanOrEqualTo($now),
+                                'is_available' => $override === null || $override->inStockAt($now),
                             ];
                         })
                         ->values()

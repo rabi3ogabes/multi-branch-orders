@@ -8,6 +8,12 @@ use App\Domain\Identity\Otp\LogOtpSender;
 use App\Domain\Identity\Otp\OtpSender;
 use App\Domain\Menu\Models\Category;
 use App\Domain\Menu\Models\Product;
+use App\Domain\Notifications\Listeners\SendBranchOrderPush;
+use App\Domain\Notifications\Push\FcmPushSender;
+use App\Domain\Notifications\Push\LogPushSender;
+use App\Domain\Notifications\Push\PushSender;
+use App\Domain\Orders\Events\OrderAcceptanceEscalated;
+use App\Domain\Orders\Events\OrderRerouted;
 use App\Domain\Orders\Events\OrderStatusChanged;
 use App\Domain\Orders\Listeners\ReevaluateBranchLoad;
 use App\Domain\Orders\Models\Order;
@@ -18,6 +24,7 @@ use App\Policies\BrandPolicy;
 use App\Policies\MenuPolicy;
 use App\Policies\OrderPolicy;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
@@ -36,6 +43,17 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(OtpSender::class, fn () => match (config('platform.otp.driver')) {
             'log' => new LogOtpSender,
             default => throw new \InvalidArgumentException('Unknown OTP driver ['.config('platform.otp.driver').'].'),
+        });
+
+        // Push to the apps: log (dev/test) or Firebase (PUSH_DRIVER=fcm).
+        $this->app->bind(PushSender::class, fn ($app) => match (config('platform.push.driver')) {
+            'log' => new LogPushSender,
+            'fcm' => new FcmPushSender(
+                $app->make(Cache::class),
+                (string) config('platform.push.fcm.project_id'),
+                (string) config('platform.push.fcm.credentials'),
+            ),
+            default => throw new \InvalidArgumentException('Unknown push driver ['.config('platform.push.driver').'].'),
         });
     }
 
@@ -75,5 +93,6 @@ class AppServiceProvider extends ServiceProvider
 
         // Order events drive the automations (see Domain\Orders\Events).
         Event::listen(OrderStatusChanged::class, ReevaluateBranchLoad::class);
+        Event::listen([OrderStatusChanged::class, OrderAcceptanceEscalated::class, OrderRerouted::class], SendBranchOrderPush::class);
     }
 }

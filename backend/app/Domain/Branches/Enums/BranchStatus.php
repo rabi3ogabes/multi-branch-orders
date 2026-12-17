@@ -10,7 +10,7 @@ enum BranchStatus: string
     case Busy = 'busy';
     /** Temporarily not taking orders (until `paused_until`). */
     case Paused = 'paused';
-    /** Closed until a manager reopens it. */
+    /** Closed until a manager reopens it, or until `paused_until` when set ("closed for today"). */
     case Closed = 'closed';
 
     public function acceptsOrders(): bool

@@ -7,6 +7,7 @@ use App\Domain\Orders\Models\Order;
 use App\Domain\Orders\Models\OrderEvent;
 use App\Domain\Orders\Models\OrderItem;
 use App\Domain\Orders\Models\OrderItemOption;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -68,6 +69,10 @@ class OrderResource extends JsonResource
                 'predicted_prep_min' => $this->predicted_prep_min,
                 'eta_min' => $this->quoted_eta_min,
             ],
+            'customer' => $this->customerForStaff(),
+            // Filled in Phase 4: {id, name, phone, eta_to_branch_min}.
+            'driver' => null,
+            'elapsed' => $this->elapsed(),
             'notes' => $this->notes,
             'cancel_reason' => $this->cancel_reason,
             'items' => $this->whenLoaded('items', fn () => $this->items->map(fn (OrderItem $item) => [
@@ -90,6 +95,51 @@ class OrderResource extends JsonResource
                     'label' => __('orders.status.'.$e->to_status),
                     'at' => $e->created_at->toIso8601ZuluString(),
                 ])->values()),
+        ];
+    }
+
+    /**
+     * Who ordered, for the kitchen: first name, last digits of the phone and
+     * how many orders they have placed. Never sent to customers. Needs the
+     * `customer.user` relation loaded.
+     *
+     * @return array{name: string, phone_last4: string|null, orders_count: int}|null
+     */
+    private function customerForStaff(): ?array
+    {
+        if ($this->forCustomer || ! $this->resource->relationLoaded('customer')) {
+            return null;
+        }
+
+        $customer = $this->customer;
+        if (! $customer->relationLoaded('user')) {
+            return null;
+        }
+
+        $phone = preg_replace('/\D/', '', (string) $customer->user->phone) ?? '';
+
+        return [
+            'name' => (string) strtok(trim($customer->user->name).' ', ' '),
+            'phone_last4' => $phone === '' ? null : substr($phone, -4),
+            'orders_count' => $customer->orders_count,
+        ];
+    }
+
+    /**
+     * Seconds since the order was placed (frozen once it is finished) and how
+     * far it is past its predicted ready time (frozen once it is ready).
+     *
+     * @return array{since_placed_sec: int, late_by_sec: int}
+     */
+    private function elapsed(): array
+    {
+        $now = CarbonImmutable::now();
+        $end = $this->status->isFinal() ? ($this->delivered_at ?? $this->cancelled_at ?? $this->updated_at) : $now;
+        $readyBy = $this->ready_actual_at ?? ($this->status->isFinal() ? $end : $now);
+
+        return [
+            'since_placed_sec' => (int) max(0, $this->created_at->diffInSeconds($end, false)),
+            'late_by_sec' => $this->ready_at === null ? 0 : (int) max(0, $this->ready_at->diffInSeconds($readyBy, false)),
         ];
     }
 

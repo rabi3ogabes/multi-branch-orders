@@ -1,0 +1,71 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:restaurant/src/accept/prep_time.dart';
+import 'package:restaurant/src/accept/ticket_from_order.dart';
+import 'package:restaurant/src/data/models.dart';
+import 'package:restaurant/src/printing/ticket.dart';
+
+import '../board/fixtures.dart';
+
+void main() {
+  group('prep time', () {
+    test('prefills the AI prediction, else 15 min', () {
+      expect(initialPrepMinutes(testOrder('A', predictedPrepMin: 22)), 22);
+      expect(initialPrepMinutes(testOrder('A', predictedPrepMin: null)), kDefaultPrepMinutes);
+    });
+
+    test('a prediction outside 1–120 is clamped', () {
+      expect(initialPrepMinutes(testOrder('A', predictedPrepMin: 0)), 1);
+      expect(initialPrepMinutes(testOrder('A', predictedPrepMin: 300)), 120);
+    });
+
+    test('chips are −10 −5 +5 +10', () {
+      expect(kPrepChipDeltas, [-10, -5, 5, 10]);
+      expect(kPrepChipDeltas.map(prepDeltaLabel), ['−10', '−5', '+5', '+10']);
+    });
+
+    test('chips add and subtract, clamped to 1–120', () {
+      expect(applyPrepDelta(15, 5), 20);
+      expect(applyPrepDelta(15, -10), 5);
+      expect(applyPrepDelta(4, -5), 1);
+      expect(applyPrepDelta(8, -10), 1);
+      expect(applyPrepDelta(118, 5), 120);
+      expect(applyPrepDelta(115, 10), 120);
+    });
+
+    test('chips that would do nothing are disabled', () {
+      expect(canApplyPrepDelta(1, -5), isFalse);
+      expect(canApplyPrepDelta(1, 5), isTrue);
+      expect(canApplyPrepDelta(120, 10), isFalse);
+      expect(canApplyPrepDelta(120, -10), isTrue);
+      expect(canApplyPrepDelta(3, -5), isTrue, reason: 'still moves to 1');
+    });
+
+    test('clampPrepMinutes', () {
+      expect(clampPrepMinutes(-4), 1);
+      expect(clampPrepMinutes(60), 60);
+      expect(clampPrepMinutes(121), 120);
+    });
+  });
+
+  group('ticketFromOrder', () {
+    test('carries everything the kitchen ticket prints', () {
+      final order = testOrder('K7Q4MZ', notes: 'No onions', type: OrderType.pickup);
+      final ticket = ticketFromOrder(order, brandName: 'Burger House', branchName: 'Olaya');
+
+      expect(ticket.code, 'K7Q4MZ');
+      expect(ticket.type, TicketOrderType.pickup);
+      expect(ticket.brandName, 'Burger House');
+      expect(ticket.branchName, 'Olaya');
+      expect(ticket.notes, 'No onions');
+      expect(ticket.customerName, 'Sara Ahmed');
+      expect(ticket.customerPhoneLast4, '4821');
+      expect(ticket.total, 6200);
+      expect(ticket.currency, 'SAR');
+      expect(ticket.paymentMethod, 'cash');
+      expect(ticket.itemCount, 3);
+      expect(ticket.lines.first.name, 'Classic');
+      expect(ticket.lines.first.options, ['Cheese']);
+      expect(ticket.deliveryAddress, isNull);
+    });
+  });
+}

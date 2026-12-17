@@ -57,7 +57,7 @@ class OrderController extends Controller
     {
         $this->authorize('view', $order);
 
-        $order->load(['branch', 'items.options', 'events']);
+        $order->load(['branch', 'items.options', 'events', 'customer.user']);
         $resource = new OrderResource($order);
 
         return $order->customer()->where('user_id', $this->user($request)->id)->exists()

@@ -8,18 +8,25 @@ use App\Domain\Orders\Models\Order;
 use App\Domain\Orders\OrderStateMachine;
 use App\Domain\Orders\Support\Actor;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\OrderHistoryRequest;
 use App\Http\Requests\Api\V1\UpdateOrderStatusRequest;
 use App\Http\Resources\V1\OrderResource;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 /**
- * The branch side: the live order board and the buttons on it.
- * (The restaurant app builds on these in Phase 3.)
+ * The branch side: the live order board, the buttons on it, and the
+ * history of finished orders.
  */
 class BranchOrderController extends Controller
 {
+    /** What the board and the order sheet show. */
+    private const RELATIONS = ['items.options', 'events', 'customer.user'];
+
+    private const PER_PAGE = 25;
+
     /** Open orders, oldest first: what the kitchen works through. */
     public function index(Request $request, Branch $branch): AnonymousResourceCollection
     {
@@ -28,10 +35,46 @@ class BranchOrderController extends Controller
         $orders = Order::query()
             ->where('branch_id', $branch->id)
             ->whereIn('status', OrderStatus::active())
-            ->with(['items.options'])
+            ->with(self::RELATIONS)
             ->orderBy('id')
             ->limit(200)
             ->get();
+
+        return OrderResource::collection($orders);
+    }
+
+    /**
+     * Finished orders, newest first, 25 a page. Dates are local to the
+     * branch; without `from` the last 7 days up to `to` (default today).
+     */
+    public function history(OrderHistoryRequest $request, Branch $branch): AnonymousResourceCollection
+    {
+        $this->authorize('operate', $branch);
+
+        $to = CarbonImmutable::createFromFormat('!Y-m-d', (string) ($request->validated('to') ?? CarbonImmutable::now($branch->timezone)->toDateString()), $branch->timezone);
+        $from = is_string($request->validated('from'))
+            ? CarbonImmutable::createFromFormat('!Y-m-d', $request->validated('from'), $branch->timezone)
+            : null;
+        $to = $to ?: CarbonImmutable::now($branch->timezone)->startOfDay();
+        $from = $from ?: $to->subDays(6);
+
+        $statuses = match ($request->validated('status') ?? 'all') {
+            'delivered' => [OrderStatus::Delivered],
+            'cancelled' => [OrderStatus::Rejected, OrderStatus::CancelledByCustomer, OrderStatus::CancelledByBranch, OrderStatus::FailedDelivery],
+            default => array_values(array_filter(OrderStatus::cases(), fn (OrderStatus $s) => $s->isFinal())),
+        };
+        $code = strtoupper(trim((string) $request->validated('q')));
+
+        $orders = Order::query()
+            ->where('branch_id', $branch->id)
+            ->whereIn('status', $statuses)
+            ->where('created_at', '>=', $from->utc())
+            ->where('created_at', '<', $to->addDay()->utc())
+            ->when($code !== '', fn ($q) => $q->where('code', 'like', $code.'%'))
+            ->with(self::RELATIONS)
+            ->orderByDesc('id')
+            ->paginate(self::PER_PAGE)
+            ->withQueryString();
 
         return OrderResource::collection($orders);
     }
@@ -48,9 +91,12 @@ class BranchOrderController extends Controller
             $order,
             OrderStatus::from((string) $request->validated('status')),
             Actor::staff($user),
-            $reason === null ? [] : ['reason' => (string) $reason],
+            array_filter([
+                'reason' => $reason === null ? null : (string) $reason,
+                'prep_minutes' => $request->validated('prep_minutes') === null ? null : (int) $request->validated('prep_minutes'),
+            ], fn ($value) => $value !== null),
         );
 
-        return new OrderResource($order->refresh()->load(['items.options', 'events']));
+        return new OrderResource($order->refresh()->load(self::RELATIONS));
     }
 }

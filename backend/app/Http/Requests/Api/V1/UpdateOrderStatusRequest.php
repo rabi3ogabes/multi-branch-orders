@@ -40,6 +40,8 @@ class UpdateOrderStatusRequest extends FormRequest
         return [
             'status' => ['required', Rule::in(array_map(fn (OrderStatus $s) => $s->value, self::staffStatuses()))],
             'reason' => ['required_if:status,rejected,cancelled_by_branch', 'nullable', 'string', 'max:40'],
+            // The kitchen's own estimate when accepting; overrides the prediction.
+            'prep_minutes' => ['nullable', 'integer', 'min:1', 'max:120', 'prohibited_unless:status,accepted'],
         ];
     }
 

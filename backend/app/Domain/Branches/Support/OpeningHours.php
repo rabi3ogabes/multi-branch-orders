@@ -67,6 +67,27 @@ final class OpeningHours
     }
 
     /**
+     * The first opening on a later business day than $moment's: "closed for
+     * today" and "out of stock until tomorrow" both end here. The business
+     * day of a moment inside a past-midnight interval is the day it opened.
+     * Falls back to the next local midnight when no hours are set.
+     */
+    public function nextDayOpening(CarbonInterface $moment): CarbonImmutable
+    {
+        $local = CarbonImmutable::instance($moment)->setTimezone($this->timezone);
+        $businessDay = ($this->intervalAt($moment)[0] ?? $local)->startOfDay();
+
+        for ($offset = 1; $offset <= 14; $offset++) {
+            $opening = $this->intervalsFor($businessDay->addDays($offset))[0][0] ?? null;
+            if ($opening !== null && $opening->greaterThan($local)) {
+                return $opening;
+            }
+        }
+
+        return $local->startOfDay()->addDay();
+    }
+
+    /**
      * Validates a weekly or exception hours map and returns error messages
      * (empty when valid). Used by the admin forms.
      *

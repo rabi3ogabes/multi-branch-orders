@@ -1,0 +1,51 @@
+import '../data/models.dart';
+import '../printing/ticket.dart';
+
+/// Builds a kitchen ticket / receipt from a board [Order].
+///
+/// `Order` doesn't keep its raw JSON, so this maps the parsed model field by
+/// field (the same fields `TicketData.fromOrderJson` reads).
+TicketData ticketFromOrder(Order order, {String brandName = '', String branchName = ''}) {
+  final address = order.delivery?.address;
+  final addressLine = address == null
+      ? null
+      : [
+          address.oneLine,
+          ?address.directions,
+        ].where((part) => part.trim().isNotEmpty).join(' · ');
+  return TicketData(
+    code: order.code,
+    type: order.isPickup ? TicketOrderType.pickup : TicketOrderType.delivery,
+    placedAt: order.timing.placedAt,
+    promisedAt: order.timing.promisedAt,
+    lines: List.unmodifiable([
+      for (final item in order.items)
+        TicketLine(
+          quantity: item.quantity,
+          name: item.name,
+          options: List.unmodifiable([
+            for (final option in item.options)
+              if (option.name.isNotEmpty) option.name,
+          ]),
+          notes: item.notes,
+          unitPrice: item.unitPrice,
+          lineTotal: item.lineTotal,
+        ),
+    ]),
+    brandName: brandName,
+    branchName: branchName.isNotEmpty ? branchName : (order.branch?.name ?? ''),
+    customerName: order.customer?.name,
+    customerPhoneLast4: order.customer?.phoneLast4,
+    deliveryAddress: (addressLine == null || addressLine.isEmpty) ? null : addressLine,
+    notes: order.notes,
+    currency: order.money.currency,
+    subtotal: order.money.subtotal,
+    deliveryFee: order.money.deliveryFee,
+    discount: order.money.discount,
+    total: order.money.total,
+    paymentMethod: order.payment.method == PaymentMethod.unknown
+        ? 'cash'
+        : order.payment.method.wire,
+    paymentStatus: order.payment.status,
+  );
+}

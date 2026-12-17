@@ -3,15 +3,20 @@
 use App\Http\Controllers\Api\V1\AddressController;
 use App\Http\Controllers\Api\V1\Auth\OtpController;
 use App\Http\Controllers\Api\V1\Auth\SessionController;
+use App\Http\Controllers\Api\V1\BranchControlController;
 use App\Http\Controllers\Api\V1\BranchController;
 use App\Http\Controllers\Api\V1\BranchOrderController;
+use App\Http\Controllers\Api\V1\BranchReportController;
+use App\Http\Controllers\Api\V1\BranchStockController;
 use App\Http\Controllers\Api\V1\BrandController;
 use App\Http\Controllers\Api\V1\DeviceController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\MenuController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\QuoteController;
+use App\Http\Controllers\Api\V1\StaffBranchController;
 use App\Http\Controllers\Api\V1\ZoneController;
+use App\Http\Middleware\EnsureClientApp;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -58,8 +63,17 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('orders/{order:code}', [OrderController::class, 'show'])->name('orders.show');
         Route::post('orders/{order:code}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
 
-        // Restaurant: the branch's live board and status buttons.
-        Route::get('branches/{branch}/orders', [BranchOrderController::class, 'index'])->name('branches.orders');
-        Route::post('orders/{order:code}/status', [BranchOrderController::class, 'update'])->name('orders.status');
+        // Restaurant app (token ability app:restaurant; another branch answers 404).
+        Route::middleware(EnsureClientApp::class.':restaurant')->group(function () {
+            Route::get('staff/branches', StaffBranchController::class)->name('staff.branches');
+            Route::get('branches/{branch}/orders', [BranchOrderController::class, 'index'])->name('branches.orders');
+            Route::get('branches/{branch}/orders/history', [BranchOrderController::class, 'history'])->name('branches.orders.history');
+            Route::post('orders/{order:code}/status', [BranchOrderController::class, 'update'])->name('orders.status');
+            Route::post('branches/{branch}/controls', BranchControlController::class)->name('branches.controls');
+            Route::get('branches/{branch}/stock', [BranchStockController::class, 'index'])->name('branches.stock');
+            Route::post('branches/{branch}/stock', [BranchStockController::class, 'update'])->name('branches.stock.update');
+            Route::get('branches/{branch}/kpis', [BranchReportController::class, 'kpis'])->name('branches.kpis');
+            Route::get('branches/{branch}/cash-summary', [BranchReportController::class, 'cash'])->name('branches.cash');
+        });
     });
 });

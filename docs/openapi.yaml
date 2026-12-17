@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Multi-Brand Orders API
-  version: 1.0.0-phase2
+  version: 1.0.0-phase3
   description: |
     API for the customer, restaurant and driver apps. Every route lives under `/api/v1`.
 
@@ -21,9 +21,16 @@ info:
     **Live updates** (Reverb, Pusher protocol). Authorise private channels at
     `POST /api/broadcasting/auth` with the same bearer token.
     - `private-branch.{id}`: `order.status_changed`, `order.escalated` (level 1 re-alarm, 2 manager),
-      `order.rerouted`, `branch.status_changed` (auto busy/pause/recover). Staff of the branch only.
+      `order.rerouted`, `branch.status_changed` (auto or manual busy/pause/close/open),
+      `menu.stock_changed` `{type, id, available, out_of_stock_until}`. Staff of the branch only.
     - `private-order.{id}`: `order.status_changed`, `order.rerouted`. The customer, the branch, the driver.
     - `private-driver.{id}`: that driver only (offers arrive in Phase 4).
+
+    **Push** (restaurant app, FCM high-priority data-only; every value is a string):
+    `{type, order_code, branch_id, level, title, body}` with `type` one of `order.new` (order
+    waiting for acceptance, or rerouted here), `order.escalated` (`level` 1 re-alarm, 2 manager) and
+    `order.cancelled` (stop the alarm; also sent to the old branch on reroute). Sent to every
+    `restaurant` device of the branch's staff (register with `POST /devices`).
 servers:
   - url: http://localhost:8000/api/v1
     description: Local
@@ -35,7 +42,10 @@ tags:
   - name: Orders
     description: Quote, checkout, follow and cancel orders (customer app).
   - name: Restaurant
-    description: The branch's live board and status buttons (restaurant app).
+    description: |
+      The restaurant app (token ability `app:restaurant`; other apps get `403`, another branch's
+      resources `404`): branch picker, live board, history, status buttons, branch controls,
+      stock, KPIs and cash summary.
   - name: System
 
 paths:
@@ -486,6 +496,21 @@ paths:
         '204': { description: Removed }
         '404': { description: Not yours }
 
+  /staff/branches:
+    get:
+      tags: [Restaurant]
+      summary: Branches the signed-in staff member works at (branch picker)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/StaffBranch' } }
+        '403': { description: Not a restaurant-app token }
+
   /branches/{id}/orders:
     get:
       tags: [Restaurant]
@@ -501,7 +526,226 @@ paths:
                 type: object
                 properties:
                   data: { type: array, items: { $ref: '#/components/schemas/Order' } }
+        '403': { description: Not a restaurant-app token }
         '404': { description: Not a branch you work at }
+
+  /branches/{id}/orders/history:
+    get:
+      tags: [Restaurant]
+      summary: Finished orders, newest first, 25 per page
+      description: Dates are calendar days in the branch's timezone, inclusive, at most 92 days apart.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: from, in: query, schema: { type: string, format: date }, description: Default `to` minus 6 days }
+        - { name: to, in: query, schema: { type: string, format: date }, description: Default today }
+        - { name: status, in: query, schema: { type: string, enum: [delivered, cancelled, all], default: all }, description: '`cancelled` = rejected, cancelled_by_customer, cancelled_by_branch, failed_delivery' }
+        - { name: q, in: query, schema: { type: string }, description: Order code or its start, any case }
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Order' } }
+                  meta:
+                    type: object
+                    properties:
+                      current_page: { type: integer }
+                      last_page: { type: integer }
+                      per_page: { type: integer }
+                      total: { type: integer }
+                  links: { type: object }
+        '403': { description: Not a restaurant-app token }
+        '404': { description: Not a branch you work at }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /branches/{id}/controls:
+    post:
+      tags: [Restaurant]
+      summary: Busy, pause, close for today, open
+      description: |
+        Any staff of the branch may set busy and pause; only `branch_manager` and above may
+        `close_today` (`403` with a localized message otherwise). A manual change clears
+        `auto_throttled`, so automatic throttling never overrides it, and fires
+        `branch.status_changed` (reason `manual`). `close_today` sets status `closed` with
+        `paused_until` at the next day's opening; pause and close-today reopen on their own.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [busy, pause, close_today, open] }
+                minutes: { type: integer, description: 'busy: 10, 20 or 30 extra minutes; pause: 15, 30 or 60. Not allowed for close_today and open.' }
+            examples:
+              busy: { value: { action: busy, minutes: 20 } }
+              pause: { value: { action: pause, minutes: 30 } }
+              close_today: { value: { action: close_today } }
+              open: { value: { action: open } }
+      responses:
+        '200':
+          description: The branch after the change
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/StaffBranch' }
+        '403': { description: Not a restaurant-app token, or close_today by branch staff }
+        '404': { description: Not a branch you work at }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /branches/{id}/stock:
+    get:
+      tags: [Restaurant]
+      summary: The branch menu with availability (stock screen)
+      description: Products HQ switched off for this branch are left out.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      categories:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id: { type: integer }
+                            name: { type: string }
+                            products: { type: array, items: { $ref: '#/components/schemas/StockProduct' } }
+        '403': { description: Not a restaurant-app token }
+        '404': { description: Not a branch you work at }
+    post:
+      tags: [Restaurant]
+      summary: Mark a product or option sold out, or back in stock
+      description: |
+        `until: tomorrow` sets `out_of_stock_until` to the branch's next day opening (it comes back
+        on its own); `manual` (default) has no end. The public menu and quotes see the change at
+        once; `menu.stock_changed` is broadcast on `private-branch.{id}`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, id, available]
+              properties:
+                type: { type: string, enum: [product, option] }
+                id: { type: integer }
+                available: { type: boolean }
+                until: { type: string, enum: [tomorrow, manual], default: manual, description: Only used when available is false }
+      responses:
+        '200':
+          description: The toggled item
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      type: { type: string, enum: [product, option] }
+                      id: { type: integer }
+                      is_available: { type: boolean }
+                      out_of_stock_until: { type: [string, 'null'], format: date-time }
+        '403': { description: Not a restaurant-app token }
+        '404': { description: Not a branch you work at }
+        '422': { description: Invalid input, or the item isn't on this branch's menu (errors.id) }
+
+  /branches/{id}/kpis:
+    get:
+      tags: [Restaurant]
+      summary: Manager KPIs for one day
+      description: |
+        A day is a calendar day in the branch's timezone; orders count on the day they were placed.
+        `revenue` and `avg_ticket` cover delivered orders; `cancelled` counts rejected, cancelled and
+        failed deliveries; `late_percent` is the share of orders that reached ready after their
+        predicted `ready_at`. `rating` stays null until Phase 7.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: date, in: query, schema: { type: string, format: date }, description: Default today (branch timezone) }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      date: { type: string, format: date }
+                      orders: { type: integer }
+                      completed: { type: integer }
+                      cancelled: { type: integer }
+                      revenue: { type: integer }
+                      avg_ticket: { type: integer }
+                      avg_prep_min: { type: number, example: 13.4 }
+                      late_percent: { type: number, example: 7.9 }
+                      rating: { type: [number, 'null'] }
+                      by_hour:
+                        type: array
+                        description: Local hours with at least one order, ascending
+                        items:
+                          type: object
+                          properties:
+                            hour: { type: integer, minimum: 0, maximum: 23 }
+                            orders: { type: integer }
+                            revenue: { type: integer }
+                      currency: { type: string, example: SAR }
+        '403': { description: Not a restaurant-app token }
+        '404': { description: Not a branch you work at }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /branches/{id}/cash-summary:
+    get:
+      tags: [Restaurant]
+      summary: Shift cash summary for one day
+      description: |
+        `cash` / `card`: delivered orders by payment method. `refunds`: refunded orders.
+        `pickup_cash_to_collect`: open cash pickup orders still to be paid at the counter.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: date, in: query, schema: { type: string, format: date }, description: Default today (branch timezone) }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      date: { type: string, format: date }
+                      currency: { type: string, example: SAR }
+                      cash: { $ref: '#/components/schemas/CashTally' }
+                      card: { $ref: '#/components/schemas/CashTally' }
+                      refunds: { $ref: '#/components/schemas/CashTally' }
+                      pickup_cash_to_collect: { type: integer }
+        '403': { description: Not a restaurant-app token }
+        '404': { description: Not a branch you work at }
+        '422': { $ref: '#/components/responses/ValidationError' }
 
   /orders/{code}/status:
     post:
@@ -526,8 +770,11 @@ paths:
               properties:
                 status: { type: string, enum: [accepted, rejected, preparing, ready, delivered, cancelled_by_branch] }
                 reason: { type: string, description: Required for rejected and cancelled_by_branch, example: out_of_stock }
+                prep_minutes: { type: integer, minimum: 1, maximum: 120, description: 'Only with status accepted: the kitchen''s estimate, overrides the prediction (sets predicted_prep_min, ready_at, promised_at)' }
       responses:
         '200': { description: Updated order }
+        '403': { description: Not a restaurant-app token }
+        '422': { $ref: '#/components/responses/ValidationError' }
         '409':
           description: Not allowed from the current status
           content:
@@ -796,6 +1043,21 @@ components:
             delivered_at: { type: [string, 'null'], format: date-time }
             predicted_prep_min: { type: integer }
             eta_min: { type: integer }
+        customer:
+          type: [object, 'null']
+          description: Staff only; null for the customer
+          properties:
+            name: { type: string, description: First name, example: Sara }
+            phone_last4: { type: [string, 'null'], example: '4821' }
+            orders_count: { type: integer, example: 7 }
+        driver:
+          type: [object, 'null']
+          description: Always null until Phase 4 ({id, name, phone, eta_to_branch_min})
+        elapsed:
+          type: object
+          properties:
+            since_placed_sec: { type: integer, description: Frozen once the order is finished }
+            late_by_sec: { type: integer, minimum: 0, description: Past the predicted ready_at; frozen once ready }
         notes: { type: [string, 'null'] }
         cancel_reason: { type: [string, 'null'] }
         items:
@@ -825,6 +1087,52 @@ components:
               status: { $ref: '#/components/schemas/OrderStatus' }
               label: { type: string }
               at: { type: string, format: date-time }
+
+    StaffBranch:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        brand:
+          type: object
+          properties:
+            id: { type: integer }
+            name: { type: string }
+            primary_color: { type: [string, 'null'], example: '#C8102E' }
+            logo_url: { type: [string, 'null'] }
+        status: { type: string, enum: [open, busy, paused, closed], description: Live status (an ended pause reads open) }
+        busy_extra_minutes: { type: integer, description: Minutes added to ETAs while busy, else 0 }
+        paused_until: { type: [string, 'null'], format: date-time, description: End of a pause or close-for-today }
+        auto_accept: { type: boolean }
+        timezone: { type: string, example: Asia/Riyadh }
+        role: { type: string, enum: [branch_staff, branch_manager, brand_manager, company_admin] }
+        open_orders: { type: integer }
+    StockItem:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        is_available: { type: boolean }
+        out_of_stock_until: { type: [string, 'null'], format: date-time, description: Set when sold out until a time (auto-restock) }
+    StockProduct:
+      allOf:
+        - $ref: '#/components/schemas/StockItem'
+        - type: object
+          properties:
+            image_url: { type: [string, 'null'] }
+            option_groups:
+              type: array
+              items:
+                type: object
+                properties:
+                  id: { type: integer }
+                  name: { type: string }
+                  options: { type: array, items: { $ref: '#/components/schemas/StockItem' } }
+    CashTally:
+      type: object
+      properties:
+        orders: { type: integer }
+        amount: { type: integer }
 
 security:
   - bearer: []

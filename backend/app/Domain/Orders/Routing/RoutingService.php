@@ -117,7 +117,7 @@ final class RoutingService
         }
 
         if ($status === BranchStatus::Closed || ! $branch->hours()->isOpenAt($now)) {
-            $opens = $status === BranchStatus::Closed ? null : $branch->hours()->nextOpening($now);
+            $opens = $status === BranchStatus::Closed ? $branch->paused_until : $branch->hours()->nextOpening($now);
 
             return $opens === null
                 ? new RouteUnavailable('closed', __('orders.unavailable.closed_today'))
