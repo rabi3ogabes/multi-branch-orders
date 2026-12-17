@@ -4,6 +4,7 @@ namespace App\Domain\Loyalty;
 
 use App\Domain\Customers\Models\Customer;
 use App\Domain\Loyalty\Enums\LedgerType;
+use App\Domain\Loyalty\Enums\Tier;
 use App\Domain\Loyalty\Models\LoyaltyEntry;
 use App\Domain\Orders\Models\Order;
 use Carbon\CarbonImmutable;
@@ -81,19 +82,21 @@ final class LoyaltyService
 
     /**
      * Points for a delivered order: floor(subtotal in major units ×
-     * points_per_unit). Idempotent: an order earns once.
+     * points_per_unit), times the customer's tier multiplier (as it stands
+     * when the order is delivered). Idempotent: an order earns once.
      */
     public function earn(Order $order): ?LoyaltyEntry
     {
         $settings = LoyaltySettings::forBrand($order->company_id, $order->brand_id);
-        $points = $settings->pointsFor($order->subtotal);
-        if (! $settings->enabled || $points <= 0) {
+        $base = $settings->pointsFor($order->subtotal);
+        if (! $settings->enabled || $base <= 0) {
             return null;
         }
 
-        return DB::transaction(function () use ($order, $points) {
+        return DB::transaction(function () use ($order, $base, $settings) {
             $customer = $this->lock(Customer::query()->findOrFail($order->customer_id));
             $earned = LoyaltyEntry::query()->where('order_id', $order->id)->where('type', LedgerType::Earn)->exists();
+            $points = intdiv($base * $settings->multiplierFor(Tier::of($customer->tier)), 100);
 
             return $earned ? null : $this->append($customer, $order->company_id, $order->id, LedgerType::Earn, $points, null);
         });

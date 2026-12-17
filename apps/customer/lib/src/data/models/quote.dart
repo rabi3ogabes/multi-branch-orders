@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../json.dart';
+import 'coupon.dart';
 
 /// `POST /orders/quote` (C3): which branch, what it costs, when it arrives.
 @immutable
@@ -20,11 +21,19 @@ class Quote {
     this.couponCode,
     this.prepMinutes,
     this.distanceKm,
+    this.couponType,
+    this.freeDelivery,
   });
 
   factory Quote.fromJson(Json json) {
     final money = jsonObject(json['money']);
     final branch = jsonObject(json['branch']);
+    // `coupon` is the code; newer servers may send `{code, type}` instead,
+    // or the type beside it as `coupon_type`.
+    final coupon = jsonObjectOrNull(json['coupon']);
+    final freeDelivery = optText(json['free_delivery']);
+    final couponType =
+        coupon?['type'] ?? json['coupon_type'] ?? (freeDelivery == 'coupon' ? 'free_delivery' : null);
     return Quote(
       subtotal: intOr(money['subtotal']),
       deliveryFee: intOr(money['delivery_fee']),
@@ -36,7 +45,9 @@ class Quote {
       branchId: intOr(branch['id'], intOr(json['branch_id'])),
       branchName: optText(branch['name']),
       branchStatus: optText(branch['status']),
-      couponCode: optText(json['coupon']),
+      couponCode: coupon == null ? optText(json['coupon']) : optText(coupon['code']),
+      couponType: couponType == null ? null : CouponType.parse(couponType),
+      freeDelivery: freeDelivery,
       prepMinutes: optInt(json['prep_minutes']),
       distanceKm: optDouble(json['distance_km']),
     );
@@ -62,6 +73,13 @@ class Quote {
 
   /// The coupon that was applied, as the server normalised it.
   final String? couponCode;
+
+  /// What the applied coupon does, when the server says.
+  final CouponType? couponType;
+
+  /// Why the delivery fee is zero: `coupon` (a free-delivery code) or
+  /// `perk` (the customer's tier); null when it isn't waived.
+  final String? freeDelivery;
   final int? prepMinutes;
   final double? distanceKm;
 
@@ -80,6 +98,8 @@ class Quote {
     couponCode: couponCode,
     prepMinutes: prepMinutes,
     distanceKm: distanceKm,
+    couponType: couponType,
+    freeDelivery: freeDelivery,
   );
 }
 

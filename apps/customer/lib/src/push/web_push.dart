@@ -294,7 +294,7 @@ class FirebaseWebMessageSource implements PushMessageSource {
   }
 }
 
-/// Pushes for the running app (see `orderPushInboxProvider`).
+/// Pushes for the running app (see `pushInboxProvider`).
 final pushMessageSourceProvider = Provider<PushMessageSource>(
   (ref) => const FirebaseWebMessageSource(WebPushConfig.fromEnvironment),
 );

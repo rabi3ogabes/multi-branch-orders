@@ -25,6 +25,7 @@ use App\Http\Controllers\Api\V1\Driver\DriverOrderController;
 use App\Http\Controllers\Api\V1\Driver\DriverProfileController;
 use App\Http\Controllers\Api\V1\Driver\DriverTripController;
 use App\Http\Controllers\Api\V1\HealthController;
+use App\Http\Controllers\Api\V1\Marketing\MarketingOpenController;
 use App\Http\Controllers\Api\V1\MenuController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\QuoteController;
@@ -61,6 +62,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::get('foodcourt', FoodCourtController::class)->middleware('throttle:120,1')->name('foodcourt');
     Route::get('brands/{brand:slug}/storefront', StorefrontController::class)->middleware('throttle:120,1')->name('brands.storefront');
     Route::get('track/{code}', TrackingController::class)->middleware('throttle:60,1')->name('track');
+
+    // Campaign tracking: the app (push tap) or the web app (?mc= link) reports an
+    // opened marketing message. Public, always 204.
+    Route::post('marketing/opens', MarketingOpenController::class)->middleware('throttle:30,1')->name('marketing.opens');
 
     // Route + price + ETA for a cart. Signed-in or not.
     Route::post('orders/quote', QuoteController::class)->middleware('throttle:quote')->name('orders.quote');

@@ -5,6 +5,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'cart/cart_sync.dart';
 import 'push/web_push.dart';
 import 'settings/app_settings.dart';
 import 'shared/brand_theme.dart';
@@ -25,6 +26,8 @@ class _CustomerAppState extends ConsumerState<CustomerApp> {
     super.initState();
     // Starts web push re-registration for returning customers.
     ref.read(webPushProvider);
+    // Mirrors a signed-in customer's cart for abandoned-cart reminders.
+    ref.read(cartSyncProvider);
     // The web shell removes its server-rendered SEO block on this signal.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) ref.read(appReadyProvider).signal();

@@ -1,6 +1,10 @@
 <?php
 
+use App\Domain\Branches\Models\Company;
 use App\Domain\Dispatch\Dispatcher;
+use App\Domain\Marketing\Broadcasts\BroadcastRunner;
+use App\Domain\Marketing\Campaigns\CampaignDefaults;
+use App\Domain\Marketing\Segments\SegmentBuilder;
 use App\Domain\Notifications\Managers\DailySummary;
 use App\Domain\Notifications\Managers\SlaMonitor;
 use App\Domain\Notifications\Push\DevicePruner;
@@ -57,3 +61,38 @@ Artisan::command('notifications:prune-devices', function (DevicePruner $pruner) 
 })->purpose('Forget push tokens of app installs not seen for notifications.device_prune_days');
 
 Schedule::command('notifications:prune-devices')->dailyAt('03:15')->onOneServer();
+
+Artisan::command('marketing:segments', function (SegmentBuilder $segments) {
+    $this->info(sprintf('Profiled %d customer(s).', $segments->run()));
+})->purpose('Recompute customer RFM scores and segments from delivered orders');
+
+Schedule::command('marketing:segments')->dailyAt('02:30')->withoutOverlapping()->onOneServer();
+
+Artisan::command('marketing:broadcasts', function (BroadcastRunner $runner) {
+    $tally = $runner->tick();
+    if (array_sum($tally) > 0) {
+        $this->info(sprintf('Started %d, sent %d, skipped %d, finished %d.', $tally['started'], $tally['sent'], $tally['skipped'], $tally['finished']));
+    }
+})->purpose('Send scheduled marketing broadcasts that are due');
+
+Schedule::command('marketing:broadcasts')->everyMinute()->withoutOverlapping()->onOneServer();
+
+Artisan::command('campaigns:install-defaults {--company= : Only this company id}', function (CampaignDefaults $defaults) {
+    $companyId = $this->option('company');
+
+    if ($companyId !== null) {
+        $company = is_numeric($companyId) ? Company::query()->find((int) $companyId) : null;
+        if ($company === null) {
+            $this->error('No company with id '.(is_scalar($companyId) ? (string) $companyId : '?').'.');
+
+            return 1;
+        }
+        $created = $defaults->install($company);
+    } else {
+        $created = $defaults->installAll();
+    }
+
+    $this->info(sprintf('Created %d campaign(s); existing ones were left as they are.', $created));
+
+    return 0;
+})->purpose('Create the default automatic campaigns for every company (idempotent)');

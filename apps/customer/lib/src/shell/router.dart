@@ -9,6 +9,7 @@ import '../data/data_providers.dart';
 import '../foodcourt/foodcourt_screen.dart';
 import '../orders/order_detail_screen.dart';
 import '../orders/orders_screen.dart';
+import '../push/marketing_push.dart';
 import '../session/session_controller.dart';
 import '../session/whatsapp_link_screen.dart';
 import '../settings/account_screen.dart';
@@ -36,9 +37,11 @@ final localeRequestProvider = NotifierProvider<LocaleRequestController, String?>
 
 /// The app's router. Every route but the WhatsApp sign-in link
 /// (`/wa/{token}`) sits in the [AppShell] (top bar). Links
-/// carrying `?ref=` or `?lang=` are applied and then cleaned from the
-/// address bar; guests on account-only screens see a sign-in prompt from
-/// the shell instead of a redirect, so the link still works after sign-in.
+/// carrying `?ref=`, `?lang=` or `?mc=` are applied (a campaign token is
+/// recorded as an open, once) and then cleaned from the address bar;
+/// guests on account-only screens see a sign-in prompt from the shell
+/// instead of a redirect, so the link still works after sign-in. A
+/// rating-request link (`/orders/{code}?rate=1`) opens the rating sheet.
 final routerProvider = Provider<GoRouter>((ref) {
   final refresh = ValueNotifier<int>(0);
   ref.listen<bool>(
@@ -52,9 +55,11 @@ final routerProvider = Provider<GoRouter>((ref) {
     // Providers can't change while the router builds: apply right after.
     final referral = params.referralCode;
     final language = params.language;
+    final campaign = params.marketingToken;
     scheduleMicrotask(() {
       if (referral != null) unawaited(ref.read(referralCodeProvider.notifier).set(referral));
       if (language != null) ref.read(localeRequestProvider.notifier).request(language);
+      if (campaign != null) unawaited(ref.read(marketingTrackerProvider).opened(campaign));
     });
     return params.cleanLocation;
   }
@@ -114,8 +119,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: ':code',
-                builder: (context, state) =>
-                    OrderDetailScreen(code: state.pathParameters['code'] ?? ''),
+                builder: (context, state) => OrderDetailScreen(
+                  code: state.pathParameters['code'] ?? '',
+                  askToRate: state.uri.queryParameters['rate'] == '1',
+                ),
               ),
             ],
           ),

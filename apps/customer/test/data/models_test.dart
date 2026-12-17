@@ -467,4 +467,133 @@ void main() {
       expect(address.isDefault, isTrue);
     });
   });
+
+  group('Phase 7', () {
+    test('a rating without a follow-up (older server)', () {
+      final rating = OrderRating.fromJson({'food_stars': 4, 'tags': <Object?>[]});
+      expect(rating.foodStars, 4);
+      expect(rating.reviewUrl, isNull);
+      expect(rating.apologyCoupon, isNull);
+      expect(rating.hasFollowUp, isFalse);
+    });
+
+    test('a five-star rating invites a Google review', () {
+      final rating = OrderRating.fromJson({
+        'food_stars': 5,
+        'review_url': 'https://g.page/r/burger-house-olaya/review',
+        'apology_coupon': null,
+      });
+      expect(rating.reviewUrl, 'https://g.page/r/burger-house-olaya/review');
+      expect(rating.hasFollowUp, isTrue);
+    });
+
+    test('only web links are review links', () {
+      expect(OrderRating.fromJson({'review_url': 'javascript:alert(1)'}).reviewUrl, isNull);
+      expect(OrderRating.fromJson({'review_url': '/relative'}).reviewUrl, isNull);
+      expect(OrderRating.fromJson({'review_url': ''}).reviewUrl, isNull);
+    });
+
+    test('a low rating carries an apology coupon', () {
+      final rating = OrderRating.fromJson({
+        'food_stars': 2,
+        'review_url': null,
+        'apology_coupon': {
+          'code': 'SORRY-7K2',
+          'type': 'free_delivery',
+          'value': 0,
+          'expires_at': '2026-12-31T20:59:59Z',
+        },
+      });
+      final coupon = rating.apologyCoupon!;
+      expect(coupon.code, 'SORRY-7K2');
+      expect(coupon.type, CouponType.freeDelivery);
+      expect(coupon.expiresAt, DateTime.utc(2026, 12, 31, 20, 59, 59));
+      expect(rating.hasFollowUp, isTrue);
+    });
+
+    test('coupon types, known and new', () {
+      expect(CouponType.parse('percent'), CouponType.percent);
+      expect(CouponType.parse('fixed'), CouponType.fixed);
+      expect(CouponType.parse('bogo'), CouponType.bogo);
+      expect(CouponType.parse('cashback'), CouponType.other);
+      expect(RewardCoupon.tryParse({'type': 'percent'}), isNull);
+      expect(RewardCoupon.tryParse(<Object?>[]), isNull);
+    });
+
+    test('a quote names the coupon type when the server does', () {
+      final plain = Quote.fromJson({'coupon': 'WELCOME'});
+      expect(plain.couponCode, 'WELCOME');
+      expect(plain.couponType, isNull);
+
+      final typed = Quote.fromJson({'coupon': 'FREEDEL', 'coupon_type': 'free_delivery'});
+      expect(typed.couponType, CouponType.freeDelivery);
+
+      final nested = Quote.fromJson({
+        'coupon': {'code': 'TWOFORONE', 'type': 'bogo'},
+      });
+      expect(nested.couponCode, 'TWOFORONE');
+      expect(nested.couponType, CouponType.bogo);
+      expect(nested.withCouponError('x').couponType, CouponType.bogo);
+    });
+
+    test('loyalty without tiers or expiry (older server)', () {
+      final loyalty = Loyalty.fromJson({'balance': 10});
+      expect(loyalty.tier, isNull);
+      expect(loyalty.expiring, isNull);
+    });
+
+    test('loyalty with a tier, the next one and expiring points', () {
+      final loyalty = Loyalty.fromJson({
+        'balance': 600,
+        'tier': {
+          'key': 'Silver',
+          'name': 'Silver',
+          'multiplier': 1.5,
+          'perks': ['Free delivery on Fridays', '', 'Birthday dessert'],
+          'min_points': 500,
+          'next': {'key': 'gold', 'name': 'Gold', 'points_needed': 400, 'min_points': 1500},
+        },
+        'expiring': {'points': 120, 'at': '2026-12-31T20:59:59Z'},
+      });
+      final tier = loyalty.tier!;
+      expect(tier.key, 'silver');
+      expect(tier.multiplier, 1.5);
+      expect(tier.multiplierLabel, '1.5');
+      expect(tier.perks, ['Free delivery on Fridays', 'Birthday dessert']);
+      expect(tier.isTop, isFalse);
+      expect(tier.next!.name, 'Gold');
+      expect(tier.next!.pointsNeeded, 400);
+      expect(tier.progress, closeTo(0.6, 0.0001));
+      expect(loyalty.expiring!.points, 120);
+      expect(loyalty.expiring!.at, DateTime.utc(2026, 12, 31, 20, 59, 59));
+    });
+
+    test('tier progress: from the server, unknown, or complete at the top', () {
+      final given = LoyaltyTier.tryParse({
+        'key': 'bronze',
+        'name': 'Bronze',
+        'next': {'key': 'silver', 'name': 'Silver', 'points_needed': 50, 'progress': 0.8},
+      })!;
+      expect(given.progress, 0.8);
+      expect(given.multiplierLabel, '1');
+
+      final unknown = LoyaltyTier.tryParse({
+        'key': 'bronze',
+        'name': 'Bronze',
+        'next': {'key': 'silver', 'name': 'Silver', 'points_needed': 50},
+      })!;
+      expect(unknown.progress, isNull);
+
+      final top = LoyaltyTier.tryParse({'key': 'gold', 'name': 'Gold', 'multiplier': 2})!;
+      expect(top.isTop, isTrue);
+      expect(top.progress, 1);
+      expect(top.multiplierLabel, '2');
+      expect(LoyaltyTier.tryParse({'name': 'No key'}), isNull);
+    });
+
+    test('nothing expiring reads as null', () {
+      expect(ExpiringPoints.tryParse({'points': 0, 'at': '2026-12-31T00:00:00Z'}), isNull);
+      expect(ExpiringPoints.tryParse({'points': 10}), isNull);
+    });
+  });
 }

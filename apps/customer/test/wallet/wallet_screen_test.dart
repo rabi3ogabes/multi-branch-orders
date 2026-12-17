@@ -1,3 +1,4 @@
+import 'package:customer/src/data/models.dart';
 import 'package:customer/src/wallet/wallet_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -17,9 +18,61 @@ void main() {
       expect(find.byKey(WalletKeys.share), findsOneWidget);
       expect(find.text('NOURA7'), findsOneWidget);
       expect(find.textContaining('A1B2C3'), findsOneWidget);
+      // An older server sends no tier and no expiry: nothing shows for them.
+      expect(find.byKey(WalletKeys.tier), findsNothing);
+      expect(find.byKey(WalletKeys.expiring), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('shows the tier, the way to the next one and expiring points at $width', (
+      tester,
+    ) async {
+      final api = FakeCustomerApi()
+        ..loyaltyResult = Loyalty.fromJson({
+          ...loyaltyJson(),
+          'tier': {
+            'key': 'silver',
+            'name': 'Silver',
+            'multiplier': 1.5,
+            'perks': ['Free delivery every Friday', 'A birthday dessert on us'],
+            'min_points': 500,
+            'next': {'key': 'gold', 'name': 'Gold', 'points_needed': 400, 'min_points': 1500},
+          },
+          'expiring': {'points': 120, 'at': '2026-12-31T12:00:00Z'},
+        });
+      final container = featureContainer(api: api, session: signedInSession(ordersCount: 3));
+      await pumpFeature(tester, container, const WalletScreen(), width: width);
+      await settle(tester, frames: 12);
+
+      expect(find.byKey(WalletKeys.tier), findsOneWidget);
+      expect(find.text('Silver'), findsOneWidget);
+      expect(find.text('1.5× points'), findsOneWidget);
+      expect(find.text('400 points to Gold'), findsOneWidget);
+      expect(find.byKey(WalletKeys.tierProgress), findsOneWidget);
+      expect(find.text('Free delivery every Friday'), findsOneWidget);
+      expect(find.text('A birthday dessert on us'), findsOneWidget);
+      expect(find.byKey(WalletKeys.expiring), findsOneWidget);
+      expect(find.text('120 points expire on 31/12/2026'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('the top tier has no next step', (tester) async {
+    final api = FakeCustomerApi()
+      ..loyaltyResult = Loyalty.fromJson({
+        ...loyaltyJson(),
+        'tier': {'key': 'platinum', 'name': 'Platinum', 'multiplier': 2, 'perks': <String>[]},
+      });
+    final container = featureContainer(api: api, session: signedInSession(ordersCount: 3));
+    await pumpFeature(tester, container, const WalletScreen());
+    await settle(tester, frames: 12);
+
+    expect(find.text('Platinum'), findsOneWidget);
+    expect(find.text('2× points'), findsOneWidget);
+    expect(find.text("You've reached our top tier. Enjoy every perk."), findsOneWidget);
+    expect(find.byKey(WalletKeys.tierProgress), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('guests are asked to sign in', (tester) async {
     final api = FakeCustomerApi();

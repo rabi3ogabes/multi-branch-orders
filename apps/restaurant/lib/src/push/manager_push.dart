@@ -55,7 +55,10 @@ enum ManagerAlertKind {
   unaccepted('unaccepted'),
 
   /// The order is past its promised time.
-  slaBreach('sla_breach');
+  slaBreach('sla_breach'),
+
+  /// A customer rated the order low; the details are in the push text.
+  lowRating('low_rating');
 
   const ManagerAlertKind(this.wire);
 

@@ -30,10 +30,15 @@ abstract final class WalletKeys {
   static const copy = ValueKey('wallet.copy');
   static const share = ValueKey('wallet.share');
   static const signIn = ValueKey('wallet.sign_in');
+  static const tier = ValueKey('wallet.tier');
+  static const tierProgress = ValueKey('wallet.tier.progress');
+  static const expiring = ValueKey('wallet.expiring');
 }
 
-/// `/wallet`: points and what they're worth, the referral code with copy
-/// and share, how referrals pay out, and the latest ledger entries.
+/// `/wallet`: points and what they're worth, points about to expire, the
+/// loyalty tier with its perks and the way to the next one, the referral
+/// code with copy and share, how referrals pay out, and the latest ledger
+/// entries. Tier and expiry show only when the server sends them.
 class WalletScreen extends ConsumerWidget {
   const WalletScreen({super.key});
 
@@ -90,8 +95,18 @@ class _WalletBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final wide = isWideLayout(context);
+    final tier = loyalty.tier;
+    final expiring = loyalty.expiring;
     final summary = [
       _BalanceHero(loyalty: loyalty),
+      if (expiring != null) ...[
+        const SizedBox(height: AppSpace.md),
+        ExpiringPointsNotice(expiring: expiring),
+      ],
+      if (tier != null) ...[
+        const SizedBox(height: AppSpace.lg),
+        LoyaltyTierCard(tier: tier),
+      ],
       const SizedBox(height: AppSpace.lg),
       _ReferralCard(loyalty: loyalty),
     ];
@@ -198,6 +213,212 @@ class _BalanceHero extends StatelessWidget {
             Text(
               'customer.wallet.earn_rate'.tr(args: [formatCount(loyalty.pointsPerUnit), loyalty.currency]),
               style: theme.textTheme.bodySmall?.copyWith(color: onColor.withValues(alpha: 0.8)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The tier's accent: metal colours for the usual tier keys, else the
+/// brand colour.
+Color tierColor(String key, Color fallback) => switch (key) {
+  'bronze' => const Color(0xFFB0703C),
+  'silver' => const Color(0xFF8C98A4),
+  'gold' => const Color(0xFFC79A1E),
+  'platinum' => const Color(0xFF5E7A94),
+  'diamond' => const Color(0xFF2E9CC2),
+  _ => fallback,
+};
+
+/// The customer's tier: its name and points multiplier, the way to the
+/// next tier, and the perks it brings.
+class LoyaltyTierCard extends StatelessWidget {
+  const LoyaltyTierCard({super.key, required this.tier});
+
+  final LoyaltyTier tier;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tokens = AppTokens.of(context);
+    final accent = tierColor(tier.key, theme.colorScheme.primary);
+    final next = tier.next;
+    final progress = tier.progress;
+
+    return DecoratedBox(
+      key: WalletKeys.tier,
+      decoration: BoxDecoration(
+        color: tokens.surfaceRaised,
+        borderRadius: AppRadius.lgAll,
+        border: Border.all(color: accent.withValues(alpha: 0.45)),
+        boxShadow: AppShadows.sm,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpace.xl),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(
+                      begin: AlignmentDirectional.topStart,
+                      end: AlignmentDirectional.bottomEnd,
+                      colors: [
+                        Color.lerp(accent, Colors.white, 0.25) ?? accent,
+                        Color.lerp(accent, Colors.black, 0.2) ?? accent,
+                      ],
+                    ),
+                  ),
+                  child: SizedBox.square(
+                    dimension: 48,
+                    child: Icon(
+                      Icons.workspace_premium_rounded,
+                      color: AppTheme.onColor(accent),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpace.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'customer.wallet.tier_label'.tr(),
+                        style: theme.textTheme.bodySmall?.copyWith(color: tokens.textMuted),
+                      ),
+                      Text(
+                        tier.name,
+                        style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                    ],
+                  ),
+                ),
+                if (tier.multiplier > 1) ...[
+                  const SizedBox(width: AppSpace.sm),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: 0.14),
+                      borderRadius: AppRadius.pillAll,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpace.md,
+                        vertical: AppSpace.xs,
+                      ),
+                      child: Text(
+                        'customer.wallet.multiplier'.tr(args: [tier.multiplierLabel]),
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: AppTypography.tabular,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: AppSpace.lg),
+            if (next != null) ...[
+              if (progress != null) ...[
+                TweenAnimationBuilder<double>(
+                  key: WalletKeys.tierProgress,
+                  tween: Tween(begin: 0, end: progress),
+                  duration: AppMotion.emphasis,
+                  curve: AppMotion.standard,
+                  builder: (context, value, _) => ClipRRect(
+                    borderRadius: AppRadius.pillAll,
+                    child: LinearProgressIndicator(
+                      value: value,
+                      minHeight: 8,
+                      color: accent,
+                      backgroundColor: accent.withValues(alpha: 0.15),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpace.sm),
+              ],
+              Text(
+                'customer.wallet.tier_next'.tr(
+                  args: [formatCount(next.pointsNeeded), next.name],
+                ),
+                style: theme.textTheme.bodyMedium,
+              ),
+            ] else
+              Text('customer.wallet.tier_top'.tr(), style: theme.textTheme.bodyMedium),
+            if (tier.perks.isNotEmpty) ...[
+              const SizedBox(height: AppSpace.lg),
+              Text('customer.wallet.perks_title'.tr(), style: theme.textTheme.titleSmall),
+              const SizedBox(height: AppSpace.sm),
+              for (final perk in tier.perks)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpace.xs),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Icon(Icons.check_circle_rounded, size: 18, color: accent),
+                      ),
+                      const SizedBox(width: AppSpace.sm),
+                      Expanded(child: Text(perk, style: theme.textTheme.bodyMedium)),
+                    ],
+                  ),
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "120 points expire on 31/12/2026": a gentle nudge to use them.
+class ExpiringPointsNotice extends StatelessWidget {
+  const ExpiringPointsNotice({super.key, required this.expiring});
+
+  final ExpiringPoints expiring;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tokens = AppTokens.of(context);
+    return DecoratedBox(
+      key: WalletKeys.expiring,
+      decoration: BoxDecoration(
+        color: tokens.warningSoft,
+        borderRadius: AppRadius.mdAll,
+        border: Border.all(color: tokens.warning.withValues(alpha: 0.4)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpace.lg),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.hourglass_bottom_rounded, size: 20, color: tokens.warning),
+            const SizedBox(width: AppSpace.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'customer.wallet.expiring_title'.tr(
+                      args: [formatCount(expiring.points), shortDate(expiring.at)],
+                    ),
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: AppSpace.xxs),
+                  Text(
+                    'customer.wallet.expiring_body'.tr(),
+                    style: theme.textTheme.bodySmall?.copyWith(color: tokens.textMuted),
+                  ),
+                ],
+              ),
             ),
           ],
         ),

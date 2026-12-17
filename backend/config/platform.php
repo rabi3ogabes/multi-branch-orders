@@ -168,6 +168,22 @@ return [
             'max_redeem_percent' => 50,
             // …and never fewer points than this at once.
             'min_redeem_points' => 100,
+            // Unspent points expire this many months after they were credited,
+            // oldest first (0 = never).
+            'points_expire_months' => 12,
+            // Tiers by the points the last 12 months of delivered spend earn at
+            // the base rate. Multipliers in percent (orders and the birthday
+            // gift); free deliveries per calendar month, applied at checkout.
+            'tier_silver_points' => 1000,
+            'tier_gold_points' => 3000,
+            'tier_platinum_points' => 7500,
+            'tier_bronze_multiplier' => 100,
+            'tier_silver_multiplier' => 125,
+            'tier_gold_multiplier' => 150,
+            'tier_platinum_multiplier' => 200,
+            'tier_silver_free_deliveries' => 0,
+            'tier_gold_free_deliveries' => 1,
+            'tier_platinum_free_deliveries' => 3,
         ],
 
         // Paid once, when the invited friend's first order is delivered.
@@ -180,6 +196,14 @@ return [
             'max_push_per_week' => 3,
             'quiet_hours_start' => '23:00',
             'quiet_hours_end' => '09:00',
+            // Low rating: apology voucher when the rating campaign has no reward.
+            'low_rating_coupon_percent' => 20,
+            'low_rating_coupon_days' => 14,
+            // Quiet-kitchen flash offers (idle-capacity campaign).
+            'idle_capacity_percent' => 15,
+            'idle_capacity_max_per_day' => 2,
+            // Audience cap of one flash offer or one branch's moment.
+            'idle_capacity_max_recipients' => 300,
         ],
 
         // Notifications hub (Phase 6). WhatsApp templates outside the free

@@ -29,10 +29,14 @@ abstract final class OrderDetailKeys {
 
 /// `/orders/:code`: items, totals, timeline and the actions that apply
 /// (track, cancel, rate, reorder).
+///
+/// [askToRate] (`?rate=1`, from the rating-request push) opens the rating
+/// sheet by itself, once, when the order can still be rated.
 class OrderDetailScreen extends ConsumerWidget {
-  const OrderDetailScreen({super.key, required this.code});
+  const OrderDetailScreen({super.key, required this.code, this.askToRate = false});
 
   final String code;
+  final bool askToRate;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -68,7 +72,10 @@ class OrderDetailScreen extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.only(top: AppSpace.lg, bottom: AppSpace.xxxl),
           children: [
-            ContentFrame(maxWidth: 760, child: _OrderBody(order: order)),
+            ContentFrame(
+              maxWidth: 760,
+              child: _OrderBody(order: order, askToRate: askToRate),
+            ),
           ],
         ),
       ),
@@ -77,9 +84,10 @@ class OrderDetailScreen extends ConsumerWidget {
 }
 
 class _OrderBody extends ConsumerStatefulWidget {
-  const _OrderBody({required this.order});
+  const _OrderBody({required this.order, required this.askToRate});
 
   final CustomerOrder order;
+  final bool askToRate;
 
   @override
   ConsumerState<_OrderBody> createState() => _OrderBodyState();
@@ -90,6 +98,26 @@ class _OrderBodyState extends ConsumerState<_OrderBody> {
   bool _reordering = false;
 
   CustomerOrder get order => widget.order;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.askToRate) _askToRateOnce();
+  }
+
+  @override
+  void didUpdateWidget(_OrderBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.askToRate && !oldWidget.askToRate) _askToRateOnce();
+  }
+
+  /// Opens the rating sheet after the first frame, once per order.
+  void _askToRateOnce() {
+    if (!order.canRate || !ref.read(autoRatingPromptsProvider).add(order.code)) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_rate());
+    });
+  }
 
   Future<void> _cancel() async {
     final confirmed = await showDialog<bool>(
@@ -131,8 +159,9 @@ class _OrderBodyState extends ConsumerState<_OrderBody> {
       code: order.code,
       withDelivery: order.type == OrderType.delivery && order.driver != null,
       brandName: order.brandName,
+      currency: order.currency,
     );
-    if (rating != null) ref.invalidate(orderDetailProvider(order.code));
+    if (rating != null && mounted) ref.invalidate(orderDetailProvider(order.code));
   }
 
   Future<void> _reorder() async {

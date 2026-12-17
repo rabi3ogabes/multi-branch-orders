@@ -32,7 +32,8 @@ class AppShell extends ConsumerWidget {
     final gated = AppRoutes.requiresAccount(location) && !session.signedIn;
 
     return Scaffold(
-      // Order updates that arrive while the app is open drop in over the page.
+      // Pushes that arrive while the app is open (order updates, offers, a
+      // request to rate) drop in over the page.
       body: OrderUpdateBannerHost(
         currentLocation: location,
         onOpen: context.go,

@@ -226,6 +226,47 @@ paths:
                   data: { $ref: '#/components/schemas/Loyalty' }
         '403': { description: Not a customer-app token }
 
+  /me/cart:
+    put:
+      tags: [Customer]
+      summary: Save the cart for one brand (abandoned-cart reminders)
+      description: |
+        One snapshot per customer and brand. Empty `items` deletes it; placing an order for that
+        brand deletes it too. If it is left untouched, the abandoned-cart campaign may remind the customer.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [brand_slug, items, subtotal, currency]
+              properties:
+                brand_slug: { type: string }
+                branch_id: { type: [integer, 'null'], description: Must belong to the brand }
+                items:
+                  type: array
+                  items:
+                    type: object
+                    required: [product_id, quantity]
+                    properties:
+                      product_id: { type: integer }
+                      quantity: { type: integer, minimum: 1 }
+                      option_ids: { type: array, items: { type: integer } }
+                subtotal: { type: integer, description: Minor units }
+                currency: { type: string }
+      responses:
+        '204': { description: Saved }
+        '403': { description: Not a customer-app token }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Customer]
+      summary: Forget saved carts
+      parameters:
+        - { name: brand_slug, in: query, required: false, schema: { type: string }, description: Only this brand's cart; all of them when absent }
+      responses:
+        '204': { description: Deleted }
+        '403': { description: Not a customer-app token }
+
   /me/notification-preferences:
     get:
       tags: [Customer]
@@ -505,6 +546,32 @@ paths:
                 properties:
                   data: { $ref: '#/components/schemas/Tracking' }
         '404': { description: Unknown code or wrong token }
+
+  /marketing/opens:
+    post:
+      tags: [Customer]
+      summary: Record that a marketing message was opened
+      description: |
+        Every marketing push carries `data.mc`, a 32-character token, and its `link` ends in
+        `?mc={token}`. The customer app (or the web storefront, from the query string) posts the
+        token once when the message is opened; the first open is kept and later ones change
+        nothing. Orders placed within `marketing.attribution_hours` (default 48) of the open are
+        credited to the message unless they redeem another message's personal coupon. Always
+        `204`, whether or not the token is known, so tokens can't be probed. Public, 30 requests/min.
+      security: [{}, { bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string, maxLength: 64, example: 9fK2mQ7xLp4Rt8Vz1Bn6Hc3Wd5Ys0Ja2 }
+      responses:
+        '204': { description: Recorded, or ignored }
+        '422': { description: No token sent }
+        '429': { description: Too many requests }
 
   /orders/quote:
     post:
@@ -1602,7 +1669,16 @@ components:
               unit_price: { type: integer, description: Including options }
               line_total: { type: integer }
         money: { $ref: '#/components/schemas/Money' }
-        coupon: { type: [string, 'null'] }
+        coupon:
+          type: [object, 'null']
+          description: The applied coupon
+          properties:
+            code: { type: string }
+            type: { type: string, enum: [percent, fixed, free_delivery, bogo] }
+        free_delivery:
+          type: [string, 'null']
+          enum: [coupon, perk, null]
+          description: Why the delivery fee is zero, if it was waived (a coupon, or a tier's monthly free delivery)
         loyalty: { $ref: '#/components/schemas/LoyaltyQuote' }
         prep_minutes: { type: integer }
         eta_minutes: { type: integer }
@@ -1801,13 +1877,38 @@ components:
             earned_points: { type: integer }
             referrer_points: { type: integer }
             referee_points: { type: integer }
+        tier:
+          type: object
+          description: Worked out from points earned on delivered orders in the last 12 months
+          properties:
+            key: { type: string, enum: [bronze, silver, gold, platinum] }
+            name: { type: string, description: Localized }
+            multiplier: { type: number, example: 1.25, description: Applied to points earned and the birthday bonus }
+            min_points: { type: integer }
+            points: { type: integer, description: Tier points over the last 12 months }
+            perks: { type: array, items: { type: string }, description: Localized }
+            next:
+              type: [object, 'null']
+              description: Null at the top tier
+              properties:
+                key: { type: string }
+                name: { type: string }
+                min_points: { type: integer }
+                points_needed: { type: integer }
+                progress: { type: number, minimum: 0, maximum: 1 }
+        expiring:
+          type: [object, 'null']
+          description: The next batch of points to expire, when that is within 30 days
+          properties:
+            points: { type: integer }
+            at: { type: string, format: date-time }
         ledger:
           type: array
           items:
             type: object
             properties:
               id: { type: integer }
-              type: { type: string, enum: [earn, redeem, referral_bonus, welcome_bonus, reversal, adjustment] }
+              type: { type: string, enum: [earn, redeem, referral_bonus, welcome_bonus, birthday_bonus, expire, reversal, adjustment] }
               label: { type: string }
               points: { type: integer, description: Signed }
               balance_after: { type: integer }
@@ -1859,6 +1960,17 @@ components:
         delivery_stars: { type: [integer, 'null'] }
         tags: { type: array, items: { type: string } }
         comment: { type: [string, 'null'] }
+        review_url:
+          type: [string, 'null']
+          description: Only in the POST response. The branch's Google review link after a 5-star rating.
+        apology_coupon:
+          type: [object, 'null']
+          description: Only in the POST response. A personal voucher issued after a low rating.
+          properties:
+            code: { type: string }
+            type: { type: string, enum: [percent, fixed, free_delivery, bogo] }
+            value: { type: integer, description: Percent points, or minor units for fixed }
+            expires_at: { type: string, format: date-time }
     ReorderDraft:
       type: object
       properties:

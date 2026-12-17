@@ -4,6 +4,7 @@ library;
 export 'models/address.dart';
 export 'models/brand.dart';
 export 'models/cart_line.dart';
+export 'models/coupon.dart';
 export 'models/loyalty.dart';
 export 'models/me.dart';
 export 'models/menu.dart';

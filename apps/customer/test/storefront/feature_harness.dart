@@ -220,6 +220,9 @@ class FakeCustomerApi implements CustomerApi {
   Me meResult = Me.fromJson(meJson());
   Loyalty loyaltyResult = Loyalty.fromJson(loyaltyJson());
 
+  /// What `rate` answers (C7), e.g. with a review link or an apology coupon.
+  OrderRating rateResult = const OrderRating(foodStars: 5);
+
   /// The last body sent to `placeOrder` (named arguments).
   Map<Symbol, Object?>? lastPlace;
 
@@ -303,6 +306,18 @@ class FakeCustomerApi implements CustomerApi {
     final value = draft;
     if (value == null) throw const NotFoundFailure();
     return value;
+  }
+
+  @override
+  Future<OrderRating> rate(
+    String code, {
+    required int foodStars,
+    int? deliveryStars,
+    List<String> tags = const [],
+    String? comment,
+  }) async {
+    calls.add('rate:$code:$foodStars');
+    return rateResult;
   }
 
   @override

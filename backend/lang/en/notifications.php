@@ -31,6 +31,8 @@ return [
         'unaccepted_body' => ':branch has not accepted it for :minutes min. Open the board to accept or reject it.',
         'sla_breach_title' => 'Order #:code is running late',
         'sla_breach_body' => 'At :branch, it is :minutes min past its ready time and still in the kitchen.',
+        'low_rating_title' => 'Order #:code was rated :stars★',
+        'low_rating_body' => 'At :branch. The customer wrote: :comment. A quick call goes a long way.',
         'open_action' => 'Open the order board',
         'summary_title' => ':branch · :date',
         'summary_body' => ':orders orders · :revenue · :cancelled cancelled',

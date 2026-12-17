@@ -82,10 +82,11 @@ bool isUnderPath(String location, String root) =>
     location == root || location.startsWith('$root/');
 
 /// What a link's query asks of the app: a referral code to keep for
-/// checkout (`?ref=`) and a language (`?lang=ar|en`).
+/// checkout (`?ref=`), a language (`?lang=ar|en`) and a campaign tracking
+/// token (`?mc=`, sent once as an open).
 @immutable
 class LinkParams {
-  const LinkParams({this.referralCode, this.language, this.cleanLocation});
+  const LinkParams({this.referralCode, this.language, this.marketingToken, this.cleanLocation});
 
   /// As given in the link; normalise before storing.
   final String? referralCode;
@@ -93,31 +94,39 @@ class LinkParams {
   /// `ar` or `en` (anything else is ignored).
   final String? language;
 
-  /// The same location without `ref` and `lang`, or null when the link had
-  /// neither (no redirect needed).
+  /// As given in the link (trimmed).
+  final String? marketingToken;
+
+  /// The same location without `ref`, `lang` and `mc`, or null when the
+  /// link had none of them (no redirect needed).
   final String? cleanLocation;
 
-  bool get isEmpty => referralCode == null && language == null;
+  bool get isEmpty => referralCode == null && language == null && marketingToken == null;
 }
 
-/// Reads `?ref=` and `?lang=` from [uri] and drops them from the address
-/// (other query parameters, like the tracking `k`, stay). Pure, so it is
-/// unit-tested without a router.
+/// The query parameters [readLinkParams] takes out of the address.
+const _linkParamKeys = {'ref', 'lang', 'mc'};
+
+/// Reads `?ref=`, `?lang=` and `?mc=` from [uri] and drops them from the
+/// address (other query parameters, like the tracking `k` or `rate`,
+/// stay). Pure, so it is unit-tested without a router.
 LinkParams readLinkParams(Uri uri) {
   final query = uri.queryParameters;
-  if (!query.containsKey('ref') && !query.containsKey('lang')) return const LinkParams();
+  if (!query.keys.any(_linkParamKeys.contains)) return const LinkParams();
 
   final ref = query['ref']?.trim();
   final lang = query['lang']?.trim().toLowerCase();
+  final mc = query['mc']?.trim();
   final rest = {
     for (final entry in query.entries)
-      if (entry.key != 'ref' && entry.key != 'lang') entry.key: entry.value,
+      if (!_linkParamKeys.contains(entry.key)) entry.key: entry.value,
   };
   final path = uri.path.isEmpty ? '/' : uri.path;
   final clean = Uri(path: path, queryParameters: rest.isEmpty ? null : rest).toString();
   return LinkParams(
     referralCode: (ref == null || ref.isEmpty) ? null : ref,
     language: (lang == 'ar' || lang == 'en') ? lang : null,
+    marketingToken: (mc == null || mc.isEmpty) ? null : mc,
     cleanLocation: clean,
   );
 }
