@@ -58,7 +58,10 @@ final class PrepModelTrainer
         );
 
         $model = DB::transaction(function () use ($branch, $outcome, $lambda, $from, $now): PrepTimeModel {
-            $version = (int) PrepTimeModel::query()->where('branch_id', $branch->id)->lockForUpdate()->max('version') + 1;
+            // Postgres refuses FOR UPDATE on an aggregate, so the branch row is
+            // the lock: it serialises version numbering even before a first model exists.
+            Branch::query()->whereKey($branch->id)->lockForUpdate()->first();
+            $version = (int) PrepTimeModel::query()->where('branch_id', $branch->id)->max('version') + 1;
             PrepTimeModel::query()->where('branch_id', $branch->id)->where('active', true)->update(['active' => false]);
 
             return PrepTimeModel::query()->create([
