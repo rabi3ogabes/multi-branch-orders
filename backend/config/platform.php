@@ -225,6 +225,51 @@ return [
             'device_prune_days' => 60,
         ],
 
+        // Phase 8: anomaly alerts on the control tower.
+        'analytics' => [
+            'anomaly_alerts' => true,
+            'anomaly_cooldown_minutes' => 240,
+            'rejection_window_hours' => 3,
+            'rejection_baseline_days' => 14,
+            'rejection_min_orders' => 8,
+            'rejection_spike_factor' => 2.0,
+            'rejection_min_rate_percent' => 20,
+            'rating_window_days' => 7,
+            'rating_baseline_days' => 30,
+            'rating_min_count' => 8,
+            'rating_drop_stars' => 0.5,
+            'driver_window_hours' => 12,
+            'driver_delay_count' => 3,
+            'driver_late_grace_minutes' => 10,
+            'driver_slow_pickup_minutes' => 15,
+        ],
+
+        // Phase 8: reports and the weekly / monthly report e-mails.
+        'reports' => [
+            'prep_tolerance_minutes' => 5,
+            'on_time_grace_minutes' => 0,
+            'repeat_window_days' => 30,
+            'cohort_months' => 6,
+            'weekly_enabled' => true,
+            'weekly_time' => '08:00',
+            'weekly_top_products' => 5,
+            'monthly_enabled' => true,
+            'monthly_time' => '09:00',
+            'attach_xlsx' => true,
+        ],
+
+        // Phase 8: the learned prep-time model (v2). It replaces the v1 estimate
+        // for a branch only when it has enough history and beats v1.
+        'prep' => [
+            'v2_enabled' => true,
+            'v2_window_days' => 60,
+            'v2_min_samples' => 200,
+            'v2_min_improvement_pct' => 5,
+            'v2_ridge_lambda' => 0.05,
+            // ISO weekdays (1 = Monday … 7 = Sunday).
+            'v2_weekend_days' => [5, 6],
+        ],
+
     ],
 
 ];

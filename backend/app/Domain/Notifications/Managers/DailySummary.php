@@ -27,6 +27,9 @@ use Carbon\CarbonImmutable;
  * Restaurant-app push contract: data {type: 'manager.summary', branch_id, date}
  * plus a notification block. WhatsApp template `daily_summary`:
  * {{1}} branch, {{2}} date, {{3}} orders, {{4}} revenue, {{5}} cancellations.
+ *
+ * The e-mail button and the WhatsApp text link to the Reports page filtered
+ * to that branch and day (reportUrl). The push contract is unchanged.
  */
 final class DailySummary
 {
@@ -141,7 +144,8 @@ final class DailySummary
      */
     public function notification(Branch $branch, string $date, array $figures): Notification
     {
-        $content = function (string $locale) use ($branch, $date, $figures): NotificationContent {
+        $url = self::reportUrl($branch, $date);
+        $content = function (string $locale) use ($branch, $date, $figures, $url): NotificationContent {
             $revenue = trim($figures['currency'].' '.number_format($figures['revenue'] / 100, 2, '.', ','));
             $replace = [
                 'branch' => $branch->localized('name', $locale),
@@ -166,10 +170,10 @@ final class DailySummary
             return new NotificationContent(
                 title: $title,
                 body: $body,
-                whatsappText: $title."\n".implode("\n", $lines),
+                whatsappText: $title."\n".implode("\n", $lines)."\n".$url,
                 templateParams: [$replace['branch'], $date, (string) $figures['orders'], $revenue, (string) $figures['cancelled']],
                 mailLines: $lines,
-                actionUrl: rtrim((string) config('app.url'), '/').'/admin',
+                actionUrl: $url,
                 actionLabel: __('notifications.manager.report_action', [], $locale),
             );
         };
@@ -191,8 +195,16 @@ final class DailySummary
             companyId: $branch->company_id,
             brandId: $branch->brand_id,
             branchId: $branch->id,
-            meta: ['date' => $date, 'figures' => $figures],
+            meta: ['date' => $date, 'figures' => $figures, 'report_url' => $url],
         );
+    }
+
+    /** The Reports page for one branch and one local day (hour by hour). */
+    public static function reportUrl(Branch $branch, string $date): string
+    {
+        return rtrim((string) config('app.url'), '/').'/admin/reports?'.http_build_query([
+            'report' => 'sales_hour', 'from' => $date, 'to' => $date, 'branch' => $branch->id,
+        ]);
     }
 
     private function acceptTime(?int $seconds, string $locale): string

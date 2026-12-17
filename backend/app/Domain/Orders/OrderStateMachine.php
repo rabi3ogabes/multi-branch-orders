@@ -2,6 +2,7 @@
 
 namespace App\Domain\Orders;
 
+use App\Domain\Analytics\PrepTime\PrepEstimate;
 use App\Domain\Branches\Models\Branch;
 use App\Domain\Marketing\Coupons;
 use App\Domain\Orders\Enums\OrderStatus;
@@ -164,11 +165,13 @@ final class OrderStateMachine
             case OrderStatus::Accepted:
                 // The kitchen's own estimate wins; otherwise re-predict with the
                 // kitchen as it is now, not as it was at checkout.
-                $prep = isset($meta['prep_minutes']) && (int) $meta['prep_minutes'] > 0
-                    ? (int) $meta['prep_minutes']
-                    : $this->prep->predict(Branch::withoutGlobalScopes()->findOrFail($order->branch_id), $this->prepLines($order));
+                $estimate = isset($meta['prep_minutes']) && (int) $meta['prep_minutes'] > 0
+                    ? new PrepEstimate((int) $meta['prep_minutes'], PrepEstimate::KITCHEN)
+                    : $this->prep->estimate(Branch::withoutGlobalScopes()->findOrFail($order->branch_id), $this->prepLines($order));
+                $prep = $estimate->minutes;
                 $travel = (int) max(0, $order->quoted_eta_min - $order->predicted_prep_min);
                 $order->predicted_prep_min = $prep;
+                $order->prep_model = $estimate->model;
                 $order->accepted_at = $now;
                 $order->ready_at = $now->addMinutes($prep);
                 $order->promised_at = $now->addMinutes($prep + $travel);
