@@ -39,7 +39,7 @@ class InAppBanner extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 560),
         child: DecoratedBox(
-          decoration: BoxDecoration(borderRadius: AppRadius.lgAll, boxShadow: AppShadows.lg),
+          decoration: const BoxDecoration(borderRadius: AppRadius.lgAll, boxShadow: AppShadows.lg),
           child: Material(
             color: tokens.surfaceRaised,
             shape: RoundedRectangleBorder(

@@ -12,6 +12,7 @@ use App\Filament\Resources\NotificationLogs\Pages\ViewNotificationLog;
 use App\Filament\Support\Money;
 use App\Models\User;
 use BackedEnum;
+use Closure;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Infolists\Components\KeyValueEntry;
@@ -225,5 +226,14 @@ class NotificationLogResource extends Resource
             'index' => ListNotificationLogs::route('/'),
             'view' => ViewNotificationLog::route('/{record}'),
         ];
+    }
+
+    /**
+     * Records are only ever addressed by numeric id. Anything else (such as /create, which
+     * this read-only resource does not have) is a 404, not a database type error.
+     */
+    public static function resolveRecordRouteBinding(int|string $key, ?Closure $modifyQuery = null): ?Model
+    {
+        return ctype_digit((string) $key) ? parent::resolveRecordRouteBinding($key, $modifyQuery) : null;
     }
 }

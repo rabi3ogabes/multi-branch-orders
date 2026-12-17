@@ -7,6 +7,7 @@ use App\Filament\Resources\WhatsAppTemplates\Pages\ListWhatsAppTemplates;
 use App\Filament\Resources\WhatsAppTemplates\Pages\ViewWhatsAppTemplate;
 use App\Models\User;
 use BackedEnum;
+use Closure;
 use Filament\Actions\ViewAction;
 use Filament\Infolists\Components\IconEntry;
 use Filament\Infolists\Components\RepeatableEntry;
@@ -208,5 +209,14 @@ class WhatsAppTemplateResource extends Resource
             'index' => ListWhatsAppTemplates::route('/'),
             'view' => ViewWhatsAppTemplate::route('/{record}'),
         ];
+    }
+
+    /**
+     * Records are only ever addressed by numeric id. Anything else (such as /create, which
+     * this read-only resource does not have) is a 404, not a database type error.
+     */
+    public static function resolveRecordRouteBinding(int|string $key, ?Closure $modifyQuery = null): ?Model
+    {
+        return ctype_digit((string) $key) ? parent::resolveRecordRouteBinding($key, $modifyQuery) : null;
     }
 }
