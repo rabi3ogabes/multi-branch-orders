@@ -47,7 +47,8 @@ void main() {
 
   testWidgets('the item sheet adds a configured item to the cart', (tester) async {
     final container = featureContainer(api: FakeCustomerApi());
-    await tester.runAsync(() => container.read(cartControllerProvider.notifier).ready);
+    // The cart is created inside the test's fake clock (not runAsync), so the
+    // item sheet's `await ready` resumes when the test pumps.
     await pumpFeature(tester, container, const StorefrontScreen(slug: 'burger-house'));
     await settle(tester);
 

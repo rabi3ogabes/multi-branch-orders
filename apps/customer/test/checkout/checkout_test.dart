@@ -7,6 +7,7 @@ import 'package:customer/src/data/data_providers.dart';
 import 'package:customer/src/data/models.dart';
 import 'package:customer/src/session/session_controller.dart';
 import 'package:customer/src/storefront/storefront_controller.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -227,10 +228,20 @@ void main() {
               .read(cartControllerProvider.notifier)
               .add(burger, 2, [burger.optionById(4)!], null, store: store);
         });
-        await pumpFeature(tester, container, const CheckoutScreen(), width: width);
-        await settle(tester);
-        await tester.pump(quoteDebounce);
-        await settle(tester);
+        // Layout errors are collected with their full details (which widget,
+        // which file), so a failure here says exactly what overflowed.
+        final errors = <FlutterErrorDetails>[];
+        final previous = FlutterError.onError;
+        FlutterError.onError = errors.add;
+        try {
+          await pumpFeature(tester, container, const CheckoutScreen(), width: width);
+          await settle(tester);
+          await tester.pump(quoteDebounce);
+          await settle(tester);
+        } finally {
+          FlutterError.onError = previous;
+        }
+        expect(errors, isEmpty, reason: errors.map((e) => e.toString()).join('\n'));
 
         expect(find.byKey(CheckoutKeys.summary), findsOneWidget);
         expect(find.byKey(CheckoutKeys.place), findsOneWidget);
