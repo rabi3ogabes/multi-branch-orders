@@ -3,6 +3,7 @@
 use App\Domain\Drivers\Enums\DriverStatus;
 use App\Domain\Drivers\Models\Driver;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
@@ -19,6 +20,8 @@ afterEach(function () {
 });
 
 it('seeds customers and online drivers and writes their app tokens', function () {
+    // A Wednesday evening, when every demo branch is open (the quote below needs one).
+    $this->travelTo(CarbonImmutable::parse('2026-12-16 15:00:00', 'UTC'));
     $this->seed(DatabaseSeeder::class);
 
     $this->artisan('loadtest:prepare', ['--customers' => 4, '--drivers' => 3, '--output' => $this->path])->assertSuccessful();

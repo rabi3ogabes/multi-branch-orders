@@ -29,7 +29,7 @@ final class Release
     public static function gitSha(string $basePath): ?string
     {
         foreach ([$basePath.'/.git', dirname($basePath).'/.git'] as $git) {
-            $head = @file_get_contents($git.'/HEAD');
+            $head = is_file($git.'/HEAD') ? file_get_contents($git.'/HEAD') : false;
             if (! is_string($head)) {
                 continue;
             }
@@ -37,7 +37,7 @@ final class Release
 
             if (str_starts_with($head, 'ref: ')) {
                 $ref = substr($head, 5);
-                $sha = @file_get_contents($git.'/'.$ref);
+                $sha = is_file($git.'/'.$ref) ? file_get_contents($git.'/'.$ref) : false;
                 if (! is_string($sha)) {
                     $sha = self::packedRef($git, $ref);
                 }
@@ -55,7 +55,7 @@ final class Release
 
     private static function packedRef(string $git, string $ref): ?string
     {
-        $packed = @file_get_contents($git.'/packed-refs');
+        $packed = is_file($git.'/packed-refs') ? file_get_contents($git.'/packed-refs') : false;
         if (! is_string($packed)) {
             return null;
         }
