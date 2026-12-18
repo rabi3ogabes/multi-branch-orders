@@ -94,3 +94,15 @@ it('never shows a customer\'s own or a hidden coupon as an offer', function () {
 
     expect($codes->all())->toBe(['WELCOME20', 'ROMAFREE', 'KUMO2FOR1']);
 });
+
+it('shows the store offers on the website home, linked to their brand', function () {
+    $this->get('/?lang=en')
+        ->assertOk()
+        ->assertSeeInOrder(['Offers for you', 'WELCOME20', 'ROMAFREE', 'KUMO2FOR1', 'Restaurants'])
+        ->assertSee('Every restaurant')
+        ->assertSee('href="'.url('b/pizza-roma').'?lang=en"', false);
+
+    Coupon::where('code', 'ROMAFREE')->sole()->update(['is_featured' => false]);
+
+    $this->get('/?lang=en')->assertOk()->assertDontSee('ROMAFREE');
+});
