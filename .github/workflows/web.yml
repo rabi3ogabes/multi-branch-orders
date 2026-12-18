@@ -1,0 +1,77 @@
+name: Customer web app
+
+# Builds the customer web app (Flutter) for the live site and publishes it as
+# the "web-latest" release. Each deploy of the site downloads it into
+# backend/public (tool/fetch-web-build.sh), where the Laravel shell serves it.
+on:
+  workflow_dispatch:
+    inputs:
+      site:
+        description: Backend address the app talks to
+        default: https://multi.athardesign.qa
+        required: true
+  push:
+    branches: [main]
+    paths:
+      - apps/customer/**
+      - packages/**
+      - .github/workflows/web.yml
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  web:
+    name: Build and publish
+    runs-on: ubuntu-latest
+    env:
+      SITE: ${{ github.event.inputs.site || 'https://multi.athardesign.qa' }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install Melos
+        run: dart pub global activate melos
+
+      - name: Resolve workspace
+        run: flutter pub get
+
+      - name: Generate platform folders (only fills in what is missing)
+        run: melos run platforms
+
+      - name: Build
+        working-directory: apps/customer
+        run: |
+          host="${SITE#https://}"
+          host="${host#http://}"
+          host="${host%%/*}"
+          flutter build web --release \
+            --dart-define=FLAVOR=staging \
+            --dart-define=API_BASE_URL="${SITE%/}/api/v1" \
+            --dart-define=REVERB_HOST="$host" \
+            --dart-define=REVERB_PORT=443 \
+            --dart-define=REVERB_SCHEME=https
+
+      - name: Package (the server renders its own index.html)
+        working-directory: apps/customer/build/web
+        run: |
+          rm -f index.html
+          git -C "$GITHUB_WORKSPACE" rev-parse --short HEAD > build-commit.txt
+          tar -czf "$RUNNER_TEMP/customer-web.tar.gz" .
+          ls -la "$RUNNER_TEMP/customer-web.tar.gz"
+
+      - name: Publish as the web-latest release
+        run: |
+          gh release view web-latest >/dev/null 2>&1 || \
+            gh release create web-latest --prerelease --title "Customer web app (latest main)" \
+              --notes "Built automatically from main. The site downloads it on deploy."
+          gh release upload web-latest "$RUNNER_TEMP/customer-web.tar.gz" --clobber
