@@ -32,9 +32,11 @@ use App\Http\Controllers\Api\V1\Marketing\MarketingOpenController;
 use App\Http\Controllers\Api\V1\MenuController;
 use App\Http\Controllers\Api\V1\OfferController;
 use App\Http\Controllers\Api\V1\OrderController;
+use App\Http\Controllers\Api\V1\Partner\PartnerLoyaltyController;
 use App\Http\Controllers\Api\V1\QuoteController;
 use App\Http\Controllers\Api\V1\StaffBranchController;
 use App\Http\Controllers\Api\V1\ZoneController;
+use App\Http\Middleware\AuthenticateLoyaltyPartner;
 use App\Http\Middleware\EnsureClientApp;
 use Illuminate\Support\Facades\Route;
 
@@ -73,6 +75,17 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     // Campaign tracking: the app (push tap) or the web app (?mc= link) reports an
     // opened marketing message. Public, always 204.
     Route::post('marketing/opens', MarketingOpenController::class)->middleware('throttle:30,1')->name('marketing.opens');
+
+    // Loyalty partners (the drive-thru): the shared points balance, server to
+    // server, every call signed with the partner's secret.
+    Route::prefix('partners/loyalty')->name('partners.loyalty.')
+        ->middleware([AuthenticateLoyaltyPartner::class, 'throttle:240,1'])
+        ->group(function () {
+            Route::post('balance', [PartnerLoyaltyController::class, 'balance'])->name('balance');
+            Route::post('earn', [PartnerLoyaltyController::class, 'earn'])->name('earn');
+            Route::post('redeem', [PartnerLoyaltyController::class, 'redeem'])->name('redeem');
+            Route::post('reverse', [PartnerLoyaltyController::class, 'reverse'])->name('reverse');
+        });
 
     // Route + price + ETA for a cart. Signed-in or not.
     Route::post('orders/quote', QuoteController::class)->middleware('throttle:quote')->name('orders.quote');

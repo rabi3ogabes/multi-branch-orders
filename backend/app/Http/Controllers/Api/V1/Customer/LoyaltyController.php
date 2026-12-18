@@ -42,7 +42,7 @@ class LoyaltyController extends Controller
 
         $ledger = LoyaltyEntry::query()
             ->where('customer_id', $customer->id)
-            ->with('order:id,code')
+            ->with(['order:id,code', 'partner:id,name'])
             ->orderByDesc('id')
             ->limit(self::LEDGER_SIZE)
             ->get();
@@ -72,7 +72,7 @@ class LoyaltyController extends Controller
             'ledger' => $ledger->map(fn (LoyaltyEntry $e) => [
                 'id' => $e->id,
                 'type' => $e->type->value,
-                'label' => $e->type->label(),
+                'label' => $e->type->label(null, ['partner' => $e->partner->name ?? '']),
                 'points' => $e->points,
                 'balance_after' => $e->balance_after,
                 'order_code' => $e->order?->code,

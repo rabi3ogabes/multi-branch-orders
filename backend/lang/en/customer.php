@@ -34,5 +34,7 @@ return [
         'adjustment' => 'Adjustment',
         'birthday_bonus' => 'Birthday gift',
         'expire' => 'Points expired',
+        'partner_earn' => 'Points earned at :partner',
+        'partner_redeem' => 'Points used at :partner',
     ],
 ];
