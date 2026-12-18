@@ -102,6 +102,8 @@ final class Storefronts
      * Each brand's food rating over all its branches: the average of the
      * stars customers gave (one decimal) and how many ratings that is.
      * Brands nobody has rated yet are left out (the app shows them as new).
+     * Kept for ten minutes, so the food court stays one cached read per
+     * brand set; a new rating shows within that time.
      *
      * @param  list<int>  $brandIds
      * @return array<int, array{average: float, count: int}>
@@ -111,7 +113,22 @@ final class Storefronts
         if ($brandIds === []) {
             return [];
         }
+        sort($brandIds);
 
+        /** @var array<int, array{average: float, count: int}> */
+        return $this->cache->remember(
+            'brand-ratings:'.md5(implode(',', $brandIds)),
+            now()->addMinutes(10),
+            fn () => $this->queryBrandRatings($brandIds),
+        );
+    }
+
+    /**
+     * @param  list<int>  $brandIds
+     * @return array<int, array{average: float, count: int}>
+     */
+    private function queryBrandRatings(array $brandIds): array
+    {
         return Rating::query()
             ->join('branches', 'branches.id', '=', 'ratings.branch_id')
             ->whereIn('branches.brand_id', $brandIds)
