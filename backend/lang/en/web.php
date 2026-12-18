@@ -8,6 +8,10 @@ return [
         'lead' => 'Fresh menus, honest prices and live order tracking.',
         'restaurants' => 'Restaurants',
         'empty' => 'Our restaurants are getting ready. Check back soon.',
+        'offers' => 'Offers for you',
+        'every_brand' => 'Every restaurant',
+        'first_order' => 'First order',
+        'use_code' => 'Use code',
     ],
 
     'brand' => [

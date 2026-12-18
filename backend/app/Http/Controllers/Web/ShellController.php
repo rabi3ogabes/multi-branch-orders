@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Web;
 
 use App\Domain\Branches\Models\Brand;
+use App\Domain\Marketing\Models\Coupon;
 use App\Domain\Menu\Support\MenuCache;
 use App\Domain\Seo\AppShell;
 use App\Domain\Seo\BrandPage;
@@ -41,9 +42,14 @@ class ShellController extends Controller
             ->where('is_active', true)
             ->orderBy('sort')->orderBy('id')
             ->get(['id', 'slug', 'name_en', 'name_ar', 'tagline_en', 'tagline_ar', 'logo_path', 'updated_at']);
-        $fingerprint = md5($brands->map(fn (Brand $b) => $b->id.'@'.$b->updated_at?->getTimestamp())->implode(','));
+        /** @var Collection<int, Coupon> $offers */
+        $offers = Coupon::onStore()->get();
+        $fingerprint = md5(
+            $brands->map(fn (Brand $b) => $b->id.'@'.$b->updated_at?->getTimestamp())->implode(',')
+            .'|'.$offers->map(fn (Coupon $c) => $c->id.'@'.$c->updated_at?->getTimestamp())->implode(','),
+        );
 
-        $html = $this->shell->remember(['home', $lang, (int) $locale->explicit, $fingerprint], function () use ($brands, $locale, $lang, $site) {
+        $html = $this->shell->remember(['home', $lang, (int) $locale->explicit, $fingerprint], function () use ($brands, $offers, $locale, $lang, $site) {
             $cards = $brands->map(fn (Brand $brand) => [
                 'name' => $brand->localized('name', $lang),
                 'tagline' => $brand->localized('tagline', $lang) ?: null,
@@ -78,6 +84,13 @@ class ShellController extends Controller
                     ],
                 ],
                 'brands' => $cards,
+                'offers' => $offers->map(fn (Coupon $c) => [
+                    'code' => $c->code,
+                    'headline' => $c->localized('headline', $lang) ?: $c->code,
+                    'where' => $c->brand?->localized('name', $lang) ?? Copy::t('home.every_brand', $lang),
+                    'first' => $c->first_order_only,
+                    'url' => $c->brand === null ? null : $this->urls->to('b/'.$c->brand->slug, $lang),
+                ])->all(),
             ])->render();
         });
 

@@ -9,6 +9,7 @@ use App\Domain\Orders\Enums\CouponType;
 use App\Domain\Orders\Pricing\PricedLine;
 use App\Domain\Shared\Concerns\HasLocalizedFields;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -162,6 +163,31 @@ class Coupon extends Model
     public function isScopedToItems(): bool
     {
         return ($this->product_ids ?? []) !== [] || ($this->category_ids ?? []) !== [];
+    }
+
+    /**
+     * The offers shown on the store (the app's home and the website): featured
+     * public codes that work right now, soonest to end first.
+     *
+     * @return Builder<self>
+     */
+    public static function onStore(): Builder
+    {
+        $now = CarbonImmutable::now();
+
+        return self::query()
+            ->with('brand')
+            ->where('is_featured', true)
+            ->where('is_active', true)
+            ->whereNull('customer_id')
+            ->where(fn (Builder $q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', $now))
+            ->where(fn (Builder $q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', $now))
+            ->where(fn (Builder $q) => $q->whereNull('max_uses')->orWhereColumn('uses', '<', 'max_uses'))
+            ->where(fn (Builder $q) => $q->whereNull('brand_id')->orWhereHas('brand', fn (Builder $b) => $b->where('is_active', true)))
+            ->orderByRaw('expires_at is null')
+            ->orderBy('expires_at')
+            ->orderBy('id')
+            ->limit(12);
     }
 
     /** @return BelongsTo<Brand, $this> */
