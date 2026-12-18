@@ -257,6 +257,66 @@ Scheduled jobs (they need `php artisan schedule:work` or the cron entry):
 The daily branch summary now links to that day's report. Thresholds for all of this are
 on the **Automation** settings page, in the Analytics, Reports and Prep time groups.
 
+### Launch readiness (Phase 9)
+
+- **Security:** sign-in codes are limited per phone number and per device, and a number
+  locks after repeated wrong codes. Replayed WhatsApp webhooks are ignored. Security
+  headers are sent on every page. Free-text notes and addresses are encrypted in the
+  database.
+- **Operations:** `GET /api/v1/health` checks the database, cache, queue and scheduler,
+  and answers 503 when one is down. `ops:watch` runs every minute and alerts HQ about
+  failed jobs, a stopped scheduler or a backed-up queue. `ops:doctor` checks a server
+  by hand. Failed jobs can be retried from **Failed jobs** in the admin panel.
+- **Privacy:** customers delete their account in the app (`DELETE /api/v1/me`). Their
+  orders stay for accounting, without their name or contact details. `/privacy` and
+  `/account/delete` are public pages in Arabic and English for the app stores.
+  `privacy:prune` runs nightly and removes driver location points after 30 days and
+  delivery photos after 90 days (`PRIVACY_LOCATION_DAYS`, `PRIVACY_PROOF_PHOTO_DAYS`).
+  Delivery photos are on the private disk.
+- **Performance:** indexes for every hot query, kitchen load and opening hours loaded in
+  one query, and menu prep times cached. Check a full day before a release:
+
+  ```bash
+  php artisan simulate:day --orders=120   # dry run: rolled back, prints PASS/FAIL checks
+  ```
+
+  See [load testing](docs/load-testing.md) for k6 runs with 500 customers and 300 drivers.
+
+### Production deploy
+
+The repository deploys to a SixPanel website through [`sixpanel.json`](sixpanel.json).
+It sets up PHP 8.5, PostgreSQL with PostGIS, Redis, the scheduler, the queue worker and
+Reverb. After the first deploy, set these on the website's **Environment** page:
+
+| Variable | What |
+| --- | --- |
+| `INSTALL_COMPANY_NAME` | The company created on first install |
+| `INITIAL_ADMIN_EMAIL` | The first HQ admin; the password is generated as `INITIAL_ADMIN_PASSWORD` |
+| `LEGAL_OPERATOR_NAME`, `LEGAL_CONTACT_EMAIL` | Shown on `/privacy` and `/account/delete` |
+| `WHATSAPP_*` | WhatsApp Cloud API; sign-in codes use the `otp_code` template (`WHATSAPP_OTP_TEMPLATE`) |
+| `MAP_TILE_URL`, `MAP_TILE_URL_DARK` | Map tiles (OpenStreetMap by default) |
+
+Each deploy runs the migrations and `php artisan platform:install --if-configured`. That
+command creates the company and its first HQ admin once both are set, and does nothing
+after that. You can also run it yourself:
+
+```bash
+php artisan platform:install --company="Dhawq Group" --email=admin@example.com --timezone=Asia/Qatar --currency=QAR
+```
+
+## Documentation
+
+| Document | For |
+| --- | --- |
+| [Admin guide](docs/admin-guide.md) | HQ, brand and branch admins: every area of the admin panel |
+| [Branch onboarding](docs/runbooks/branch-onboarding.md) | A new branch live in 10 minutes |
+| [Driver onboarding](docs/runbooks/driver-onboarding.md) | Account, app, permissions, first shift, pay |
+| [Incident handling](docs/runbooks/incident-handling.md) | Alerts, outages, severity levels, rollback |
+| [Pilot plan](docs/pilot-plan.md) | 1 brand, 2 branches, 2 weeks: checklist, KPIs, go/no-go |
+| [API reference](docs/api.md) | Every endpoint by app (also [`docs/openapi.yaml`](docs/openapi.yaml)) |
+| [Store submission pack](docs/store/README.md) | Listings (EN/AR), privacy answers, permissions, build readiness |
+| [WhatsApp setup](docs/whatsapp.md) | Meta Cloud API, webhook, templates |
+
 ## 3. Run the Flutter apps
 
 ```bash

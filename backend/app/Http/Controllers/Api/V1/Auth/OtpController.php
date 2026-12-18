@@ -34,11 +34,10 @@ class OtpController extends Controller
 
         // Staff/driver apps: don't send codes to numbers that can't sign in,
         // but answer the same way so the endpoint can't be used to probe numbers.
+        // A decoy code is still recorded, so verify answers the same way too.
         $canSignIn = $app->allowsSignUp() || $this->findMember($request->phone(), $app->roles()) !== null;
 
-        $timing = $canSignIn
-            ? $this->otp->issue($request->phone(), $request->channel(), app()->getLocale(), $request->ip())
-            : ['expires_in' => (int) config('platform.otp.ttl_seconds'), 'resend_in' => (int) config('platform.otp.resend_after_seconds')];
+        $timing = $this->otp->issue($request->phone(), $request->channel(), app()->getLocale(), $request->ip(), deliver: $canSignIn);
 
         return response()->json(['data' => [
             'phone' => $request->phone(),
@@ -54,11 +53,12 @@ class OtpController extends Controller
 
         $result = $this->otp->verify($phone, $request->string('code')->toString());
         if ($result !== OtpResult::Valid) {
-            throw ValidationException::withMessages(['code' => __('otp.'.match ($result) {
-                OtpResult::Invalid => 'invalid',
-                OtpResult::Expired => 'expired',
-                OtpResult::TooManyAttempts => 'too_many_attempts',
-            })]);
+            throw ValidationException::withMessages(['code' => match ($result) {
+                OtpResult::Invalid => __('otp.invalid'),
+                OtpResult::Expired => __('otp.expired'),
+                OtpResult::TooManyAttempts => __('otp.too_many_attempts'),
+                OtpResult::Locked => __('otp.locked', ['minutes' => $this->otp->lockedFor($phone)]),
+            }]);
         }
 
         $user = $this->findMember($phone, $app->roles());

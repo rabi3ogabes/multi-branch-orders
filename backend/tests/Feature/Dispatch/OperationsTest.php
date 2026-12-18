@@ -51,7 +51,10 @@ it('runs the zero-click demo to a delivered order', function () {
         ->expectsOutputToContain('No manual dispatch steps.')
         ->assertSuccessful();
 
-    expect(Order::query()->where('notes', 'Dispatch demo')->sole()->status->value)->toBe('delivered');
+    // Order notes are encrypted at rest, so the demo order is found in PHP.
+    $demo = Order::query()->get()->filter(fn (Order $order) => $order->notes === 'Dispatch demo');
+    expect($demo)->toHaveCount(1)
+        ->and($demo->sole()->status->value)->toBe('delivered');
 });
 
 it('lets only the company\'s HQ admins watch dispatch alerts', function () {

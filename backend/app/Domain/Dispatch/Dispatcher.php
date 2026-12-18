@@ -17,6 +17,7 @@ use App\Domain\Orders\Enums\OrderStatus;
 use App\Domain\Orders\Enums\OrderType;
 use App\Domain\Orders\Models\Order;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -151,6 +152,8 @@ final class Dispatcher
             ->get()
             ->keyBy('id');
         $etaByBranch = [];
+        /** @var array<int, list<array{trip: Trip, orders: EloquentCollection<int, Order>}>> $openTrips */
+        $openTrips = [];
 
         foreach ($orders as $order) {
             $branch = $branches->get($order->branch_id);
@@ -165,7 +168,8 @@ final class Dispatcher
                 continue;
             }
 
-            $trip = $this->joinableTrip($order, $branch, $settings);
+            $openTrips[$branch->id] ??= $this->openTrips($branch);
+            $trip = $this->joinableTrip($order, $branch, $settings, $openTrips[$branch->id]);
             if ($trip === null) {
                 $trip = Trip::withoutGlobalScopes()->create([
                     'company_id' => $branch->company_id,
@@ -181,20 +185,43 @@ final class Dispatcher
             }
 
             $this->flow->addOrder($trip, $order, $now);
+            // The branch's trips changed: read them again for its next order.
+            unset($openTrips[$branch->id]);
             $tally['planned']++;
         }
     }
 
-    private function joinableTrip(Order $order, Branch $branch, DispatchSettings $settings): ?Trip
+    /**
+     * The branch's trips still taking orders, with their orders, in two
+     * queries whatever their number.
+     *
+     * @return list<array{trip: Trip, orders: EloquentCollection<int, Order>}>
+     */
+    private function openTrips(Branch $branch): array
     {
         $trips = Trip::withoutGlobalScopes()
             ->where('branch_id', $branch->id)
             ->whereIn('status', [TripStatus::Pending, TripStatus::Offering, TripStatus::Assigned])
             ->orderBy('id')
             ->get();
+        if ($trips->isEmpty()) {
+            return [];
+        }
 
-        foreach ($trips as $trip) {
-            $tripOrders = Order::withoutGlobalScopes()->where('trip_id', $trip->id)->get();
+        $orders = Order::withoutGlobalScopes()->whereIn('trip_id', $trips->modelKeys())->orderBy('id')->get()->groupBy('trip_id');
+
+        return array_values($trips->map(fn (Trip $trip) => [
+            'trip' => $trip,
+            'orders' => new EloquentCollection($orders->get($trip->id)?->all() ?? []),
+        ])->all());
+    }
+
+    /**
+     * @param  list<array{trip: Trip, orders: EloquentCollection<int, Order>}>  $openTrips
+     */
+    private function joinableTrip(Order $order, Branch $branch, DispatchSettings $settings, array $openTrips): ?Trip
+    {
+        foreach ($openTrips as ['trip' => $trip, 'orders' => $tripOrders]) {
             if ($this->batcher->canJoin($trip, $tripOrders, $order, $branch, $settings)) {
                 return $trip;
             }
@@ -240,10 +267,11 @@ final class Dispatcher
             ->whereIn('status', [TripStatus::Pending, TripStatus::Offering])
             ->whereNull('driver_id')
             ->whereNull('alerted_at')
+            ->with(['branch' => fn ($q) => $q->withoutGlobalScopes()])
             ->orderBy('id')
             ->get()
             ->each(function (Trip $trip) use ($now, &$tally) {
-                $branch = Branch::withoutGlobalScopes()->findOrFail($trip->branch_id);
+                $branch = $trip->branch ?? Branch::withoutGlobalScopes()->findOrFail($trip->branch_id);
                 $after = DispatchSettings::for($branch)->alertAfterMinutes;
                 if ($now->lessThan($trip->dispatch_at->addMinutes($after))) {
                     return;
@@ -265,10 +293,17 @@ final class Dispatcher
             ->whereNotNull('driver_id')
             ->orderBy('id')
             ->get();
+        if ($trips->isEmpty()) {
+            return;
+        }
+
+        // Drivers and branches of every trip in one query each.
+        $drivers = Driver::withoutGlobalScopes()->whereIn('id', $trips->pluck('driver_id')->unique()->values()->all())->get()->keyBy('id');
+        $branches = Branch::withoutGlobalScopes()->whereIn('id', $trips->pluck('branch_id')->unique()->values()->all())->get()->keyBy('id');
 
         foreach ($trips as $trip) {
-            $driver = Driver::withoutGlobalScopes()->find($trip->driver_id);
-            $branch = Branch::withoutGlobalScopes()->find($trip->branch_id);
+            $driver = $drivers->get($trip->driver_id);
+            $branch = $branches->get($trip->branch_id);
             if ($driver === null || $branch === null) {
                 continue;
             }

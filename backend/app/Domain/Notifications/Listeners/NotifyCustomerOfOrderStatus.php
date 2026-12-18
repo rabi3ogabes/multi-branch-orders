@@ -11,7 +11,9 @@ use App\Domain\Notifications\Router\NotificationRouter;
 use App\Domain\Notifications\Router\Recipient;
 use App\Domain\Orders\Events\OrderRerouted;
 use App\Domain\Orders\Events\OrderStatusChanged;
+use App\Domain\Shared\Queue\ReliableQueueWork;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Queue\InteractsWithQueue;
 
 /**
  * Tells the customer about the order updates they care about (see
@@ -20,6 +22,9 @@ use Illuminate\Contracts\Queue\ShouldQueue;
  */
 final class NotifyCustomerOfOrderStatus implements ShouldQueue
 {
+    use InteractsWithQueue;
+    use ReliableQueueWork;
+
     public int $tries = 3;
 
     /** @var list<int> */
@@ -43,7 +48,8 @@ final class NotifyCustomerOfOrderStatus implements ShouldQueue
             : $this->messages->forStatus($event->order, $event->to);
 
         if ($notification instanceof Notification) {
-            $this->notify($event->order->customer_id, $notification);
+            // A retry does not message the customer again if an earlier try did.
+            $this->deliverOnce(fn () => $this->notify($event->order->customer_id, $notification));
         }
     }
 

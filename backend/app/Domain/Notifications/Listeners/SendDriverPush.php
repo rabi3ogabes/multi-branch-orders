@@ -6,7 +6,10 @@ use App\Domain\Dispatch\Events\OfferMade;
 use App\Domain\Dispatch\Events\TripUpdated;
 use App\Domain\Dispatch\Events\TripWithdrawn;
 use App\Domain\Notifications\DriverPush;
+use App\Domain\Shared\Queue\DeliveryGuard;
+use App\Domain\Shared\Queue\ReliableQueueWork;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Queue\InteractsWithQueue;
 
 /**
  * Wakes the driver app: a new offer (with its countdown), a trip taken
@@ -15,6 +18,9 @@ use Illuminate\Contracts\Queue\ShouldQueue;
  */
 final class SendDriverPush implements ShouldQueue
 {
+    use InteractsWithQueue;
+    use ReliableQueueWork;
+
     public int $tries = 3;
 
     /** @var list<int> */
@@ -28,6 +34,12 @@ final class SendDriverPush implements ShouldQueue
     }
 
     public function handle(OfferMade|TripWithdrawn|TripUpdated $event): void
+    {
+        // A retried job does not push the same thing twice.
+        $this->deliverOnce(fn () => app(DeliveryGuard::class)->once('push', fn () => $this->push($event)));
+    }
+
+    private function push(OfferMade|TripWithdrawn|TripUpdated $event): void
     {
         match (true) {
             $event instanceof OfferMade => $this->push->send($event->userId, DriverPush::OFFER, [

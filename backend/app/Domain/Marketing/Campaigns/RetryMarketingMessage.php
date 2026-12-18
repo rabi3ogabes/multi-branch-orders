@@ -6,6 +6,7 @@ use App\Domain\Customers\Models\Customer;
 use App\Domain\Marketing\Broadcasts\BroadcastRunner;
 use App\Domain\Marketing\Broadcasts\BroadcastStatus;
 use App\Domain\Marketing\Models\Broadcast;
+use App\Domain\Shared\Queue\ReliableQueueWork;
 use Carbon\CarbonImmutable;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -24,8 +25,13 @@ final class RetryMarketingMessage implements ShouldQueue
     use Dispatchable;
     use InteractsWithQueue;
     use Queueable;
+    use ReliableQueueWork;
 
-    public int $tries = 3;
+    /** Quiet hours hand the job back with release(), which counts as a try. */
+    public int $tries = 5;
+
+    /** @var list<int> */
+    public array $backoff = [30, 120, 600];
 
     /**
      * @param  array{campaign: CampaignConfig, customer_id: int, dedupe_key: string, vars: array<string, string|int>, link: string|null, brand_id: int|null, branch_id: int|null, coupon_id: int|null, variant: string|null, push_type: string|null}  $message

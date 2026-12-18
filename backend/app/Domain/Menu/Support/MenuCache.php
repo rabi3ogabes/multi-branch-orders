@@ -18,6 +18,15 @@ final class MenuCache
         return "menu:{$brandId}:v{$this->version($brandId)}:branch:{$branchId}:{$locale}";
     }
 
+    /**
+     * The brand's average dish prep time (storefront and food court ETAs),
+     * rebuilt with the menu: products bump the same version.
+     */
+    public function typicalPrepKey(int $brandId): string
+    {
+        return "menu:{$brandId}:v{$this->version($brandId)}:typical-prep";
+    }
+
     public function version(int $brandId): int
     {
         return (int) $this->cache->get($this->versionKey($brandId), 1);

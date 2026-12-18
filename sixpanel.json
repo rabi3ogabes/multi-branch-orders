@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "kind": "php",
+  "runtime": { "php": "8.5" },
+  "root": "backend/public",
+  "databases": [
+    { "engine": "postgres", "name": "app", "env": "DB_URL", "extensions": ["postgis"], "settings": { "timezone": "UTC" } }
+  ],
+  "redis": { "env": "REDIS_URL" },
+  "keep": ["backend/.env", "backend/storage/", "backend/bootstrap/cache/"],
+  "hooks": {
+    "deploy": [
+      "php artisan migrate --force",
+      "php artisan platform:install --if-configured",
+      "php artisan storage:link --force",
+      "php artisan filament:optimize",
+      "php artisan queue:restart"
+    ]
+  },
+  "env": {
+    "generate": ["APP_KEY", "INITIAL_ADMIN_PASSWORD", "REVERB_APP_KEY", "REVERB_APP_SECRET"],
+    "required": ["INSTALL_COMPANY_NAME", "INITIAL_ADMIN_EMAIL"],
+    "optional": [
+      "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_BUSINESS_ACCOUNT_ID", "WHATSAPP_ACCESS_TOKEN", "WHATSAPP_APP_SECRET",
+      "WHATSAPP_VERIFY_TOKEN", "WHATSAPP_DISPLAY_NUMBER", "WHATSAPP_COMPANY_ID",
+      "FCM_PROJECT_ID", "FCM_CREDENTIALS", "SENTRY_LARAVEL_DSN", "MAIL_HOST", "MAIL_USERNAME", "MAIL_PASSWORD", "LEGAL_OPERATOR_NAME", "LEGAL_CONTACT_EMAIL"
+    ],
+    "defaults": {
+      "APP_NAME": "Multi-Brand Orders",
+      "APP_ENV": "production",
+      "APP_DEBUG": "false",
+      "APP_URL": "https://multi.athardesign.qa",
+      "APP_LOCALE": "ar",
+      "APP_FALLBACK_LOCALE": "en",
+      "LOG_CHANNEL": "stack",
+      "LOG_STACK": "daily",
+      "LOG_LEVEL": "warning",
+      "DB_CONNECTION": "pgsql",
+      "REDIS_CLIENT": "predis",
+      "CACHE_STORE": "redis",
+      "QUEUE_CONNECTION": "redis",
+      "SESSION_DRIVER": "redis",
+      "SESSION_ENCRYPT": "true",
+      "BROADCAST_CONNECTION": "reverb",
+      "REVERB_APP_ID": "multi",
+      "REVERB_HOST": "multi.athardesign.qa",
+      "REVERB_PORT": "443",
+      "REVERB_SCHEME": "https",
+      "REVERB_SERVER_HOST": "127.0.0.1",
+      "REVERB_SERVER_PORT": "8090",
+      "PLATFORM_CURRENCY": "QAR",
+      "PLATFORM_COUNTRY_CODE": "974",
+      "INSTALL_TIMEZONE": "Asia/Qatar",
+      "OTP_DRIVER": "whatsapp",
+      "WHATSAPP_DRIVER": "cloud",
+      "WHATSAPP_DEFAULT_LOCALE": "ar",
+      "WHATSAPP_RATE_CURRENCY": "QAR",
+      "PUSH_DRIVER": "log",
+      "PAYMENT_CARD_DRIVER": "sandbox",
+      "DISPATCH_LOCATOR": "redis",
+      "MAIL_MAILER": "log",
+      "MAIL_FROM_ADDRESS": "no-reply@multi.athardesign.qa",
+      "MAIL_FROM_NAME": "Multi-Brand Orders"
+    }
+  },
+  "cron": [
+    { "name": "scheduler", "schedule": "* * * * *", "command": "php artisan schedule:run" },
+    { "name": "queue", "schedule": "@always", "command": "php artisan queue:work redis --sleep=1 --tries=3 --max-time=3600" },
+    { "name": "reverb", "schedule": "@always", "command": "php artisan reverb:start --host=127.0.0.1 --port=8090" }
+  ],
+  "php": {
+    "settings": { "memory_limit": "512M", "max_execution_time": 60, "timezone": "UTC" },
+    "extensions": ["pgsql", "pdo_pgsql"],
+    "mail": false
+  },
+  "web": {
+    "blockPaths": ["/storage/logs", "/.env"]
+  }
+}

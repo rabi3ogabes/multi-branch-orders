@@ -283,7 +283,7 @@ final class TripFlow
             if ($photo === null) {
                 throw DispatchError::photo();
             }
-            $photoPath = $photo->storeAs('proofs/'.$order->company_id, $order->code.'.jpg', ['disk' => 'public']);
+            $photoPath = $photo->storeAs('proofs/'.$order->company_id, $order->code.'.jpg', ['disk' => 'local']);
         }
 
         DB::transaction(function () use ($driver, $order, $trip, $method, $photoPath, $cashCollected, $isCash, $now) {

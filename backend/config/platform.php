@@ -22,9 +22,47 @@ return [
     // Phone numbers without a country code are read as this country.
     'default_country_code' => env('PLATFORM_COUNTRY_CODE', '966'),
 
+    /*
+    | First install on a fresh production database (php artisan platform:install).
+    | The admin password is never in the repository: the host generates
+    | INITIAL_ADMIN_PASSWORD and the owner reads it on the host's Environment page.
+    */
+    'install' => [
+        'company_name' => env('INSTALL_COMPANY_NAME'),
+        'timezone' => env('INSTALL_TIMEZONE', 'Asia/Riyadh'),
+        'admin_name' => env('INITIAL_ADMIN_NAME', 'HQ Admin'),
+        'admin_email' => env('INITIAL_ADMIN_EMAIL'),
+        'admin_password' => env('INITIAL_ADMIN_PASSWORD'),
+    ],
+
+    /*
+    | Admin-panel maps (Leaflet). OpenStreetMap's own tiles need no key; set a
+    | provider of your own for heavy use (MAP_TILE_URL, with {z}/{x}/{y}). With
+    | no dark style, dark mode dims the light tiles instead.
+    */
+    /*
+    | Privacy: who runs the service (shown on /privacy and /account/delete) and
+    | how long personal data that is no longer needed is kept. privacy:prune
+    | removes it every night.
+    */
+    'privacy' => [
+        'operator' => env('LEGAL_OPERATOR_NAME'),
+        'contact_email' => env('LEGAL_CONTACT_EMAIL'),
+        'location_days' => (int) env('PRIVACY_LOCATION_DAYS', 30),
+        'proof_photo_days' => (int) env('PRIVACY_PROOF_PHOTO_DAYS', 90),
+        'updated' => '2026-12-17',
+    ],
+
+    'maps' => [
+        'tiles' => env('MAP_TILE_URL', 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'),
+        'tiles_dark' => env('MAP_TILE_URL_DARK'),
+        'attribution' => env('MAP_TILE_ATTRIBUTION', '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'),
+    ],
+
     'otp' => [
-        // log (dev: writes the code to the log) | sms | whatsapp (later phases).
+        // log (dev: writes the code to the log) | whatsapp (authentication template).
         'driver' => env('OTP_DRIVER', 'log'),
+        'whatsapp_template' => env('WHATSAPP_OTP_TEMPLATE', 'otp_code'),
         'length' => 6,
         'ttl_seconds' => 300,
         'max_attempts' => 5,
@@ -86,6 +124,25 @@ return [
     ],
 
     'defaults' => [
+
+        'security' => [
+            // Wrong sign-in codes for one number, across codes, before it is
+            // locked, and how long the lock lasts.
+            'otp_lock_failures' => 10,
+            'otp_lock_minutes' => 30,
+        ],
+
+        'ops' => [
+            // ops:watch alerts HQ when this many jobs fail within the window.
+            'failed_jobs_alert_threshold' => 10,
+            'failed_jobs_window_minutes' => 15,
+            // The same alert is not repeated within this time.
+            'alert_cooldown_minutes' => 60,
+            // The scheduler counts as stopped after this long without a beat.
+            'heartbeat_stale_minutes' => 5,
+            // Oldest waiting job before the queue counts as backed up.
+            'queue_backlog_seconds' => 300,
+        ],
 
         'order' => [
             // Orders are accepted automatically unless a branch turns this off.

@@ -1,6 +1,9 @@
 <?php
 
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+
+uses(RefreshDatabase::class);
 
 it('reports a healthy server', function () {
     $this->getJson('/api/v1/health')
@@ -8,7 +11,7 @@ it('reports a healthy server', function () {
         ->assertJsonPath('status', 'ok')
         ->assertJsonPath('checks.database', 'ok')
         ->assertJsonPath('checks.cache', 'ok')
-        ->assertJsonStructure(['status', 'version', 'checks', 'time']);
+        ->assertJsonStructure(['status', 'version', 'checks', 'ops', 'time']);
 });
 
 it('returns 503 when the database is down', function () {
@@ -16,7 +19,7 @@ it('returns 503 when the database is down', function () {
 
     $this->getJson('/api/v1/health')
         ->assertStatus(503)
-        ->assertJsonPath('status', 'degraded')
+        ->assertJsonPath('status', 'down')
         ->assertJsonPath('checks.database', 'fail');
 });
 

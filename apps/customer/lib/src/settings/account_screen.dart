@@ -61,11 +61,64 @@ class AccountScreen extends ConsumerWidget {
                 expand: true,
                 onPressed: () => unawaited(_signOut(context, ref)),
               ),
+              const SizedBox(height: AppSpace.sm),
+              Center(
+                child: TextButton.icon(
+                  style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
+                  icon: const Icon(Icons.person_remove_outlined),
+                  label: Text('customer.account.delete_account'.tr()),
+                  onPressed: () => unawaited(_deleteAccount(context, ref)),
+                ),
+              ),
             ],
           ),
         ),
       ],
     );
+  }
+
+  /// Asks once, then deletes the account (App Store and Google Play rule)
+  /// and signs out. An order still in progress is refused with a message.
+  static Future<void> _deleteAccount(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
+    final api = ref.read(customerApiProvider);
+    final session = ref.read(sessionControllerProvider.notifier);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        final colors = Theme.of(dialogContext).colorScheme;
+        return AlertDialog(
+          icon: Icon(Icons.person_remove_outlined, color: colors.error),
+          title: Text('customer.account.delete_account_title'.tr()),
+          content: Text('customer.account.delete_account_body'.tr()),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text('actions.cancel'.tr()),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: colors.error,
+                foregroundColor: colors.onError,
+              ),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text('customer.account.delete_account_confirm'.tr()),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed != true) return;
+    try {
+      await api.deleteAccount();
+    } on AppFailure catch (failure) {
+      messenger.showSnackBar(SnackBar(content: Text(failureText(failure))));
+      return;
+    }
+    await session.signOut();
+    messenger.showSnackBar(SnackBar(content: Text('customer.account.account_deleted'.tr())));
+    router.go(AppRoutes.foodCourt);
   }
 
   static Future<void> _signOut(BuildContext context, WidgetRef ref) async {

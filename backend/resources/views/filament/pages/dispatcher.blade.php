@@ -23,6 +23,8 @@
 
 <x-filament-panels::page>
     <style>
+        .map-tiles-muted .leaflet-tile-pane { filter: saturate(0.45) brightness(1.04) contrast(0.95); }
+        .map-tiles-dimmed .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.85) saturate(0.6); }
         .dsp { --dsp-card: #fff; --dsp-line: rgb(0 0 0 / .08); --dsp-muted: rgb(87 83 78); --dsp-soft: rgb(245 245 244); }
         .dark .dsp { --dsp-card: rgb(28 25 23); --dsp-line: rgb(255 255 255 / .09); --dsp-muted: rgb(168 162 158); --dsp-soft: rgb(41 37 36); }
         .dsp-stats { display: grid; gap: .75rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -104,11 +106,14 @@
                     this.render(this.data);
                 },
                 setTiles() {
+                    const tiles = @js(config('platform.maps'));
                     const dark = document.documentElement.classList.contains('dark');
-                    const url = `https://{s}.basemaps.cartocdn.com/${dark ? 'dark_all' : 'light_all'}/{z}/{x}/{y}{r}.png`;
+                    const url = dark && tiles.tiles_dark ? tiles.tiles_dark : tiles.tiles;
+                    state.map.getContainer().classList.toggle('map-tiles-dimmed', dark && ! tiles.tiles_dark);
+                    state.map.getContainer().classList.toggle('map-tiles-muted', ! dark && tiles.tiles.includes('tile.openstreetmap.org'));
                     if (state.tiles && state.tiles._url === url) return;
                     if (state.tiles) state.map.removeLayer(state.tiles);
-                    state.tiles = L.tileLayer(url, { attribution: '&copy; OpenStreetMap contributors &copy; CARTO', maxZoom: 19 }).addTo(state.map);
+                    state.tiles = L.tileLayer(url, { attribution: tiles.attribution, maxZoom: 19 }).addTo(state.map);
                 },
                 esc(v) {
                     return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

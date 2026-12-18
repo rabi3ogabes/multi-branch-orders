@@ -5,6 +5,7 @@ namespace App\Domain\Tracking;
 use App\Domain\Drivers\Models\Driver;
 use App\Domain\Orders\Enums\OrderStatus;
 use App\Domain\Orders\Models\Order;
+use Illuminate\Support\Collection;
 
 /**
  * Who is bringing the order, for the customer: shown from the moment a
@@ -12,6 +13,9 @@ use App\Domain\Orders\Models\Order;
  */
 final class DriverCard
 {
+    /** Where preload() leaves each order's driver profile. */
+    private const RELATION = 'driverCardProfile';
+
     /**
      * Statuses during which the customer sees the driver.
      *
@@ -31,6 +35,29 @@ final class DriverCard
     }
 
     /**
+     * Load the drivers of every order in a list in one query, so for() asks
+     * nothing per order (customer order list, "on its way" strip).
+     *
+     * @param  Collection<int, Order>  $orders
+     */
+    public static function preload(Collection $orders): void
+    {
+        $visible = $orders->filter(fn (Order $order) => self::visible($order));
+        if ($visible->isEmpty()) {
+            return;
+        }
+
+        $drivers = Driver::withoutGlobalScopes()->with('user')
+            ->whereIn('user_id', $visible->map(fn (Order $order) => (int) $order->driver_id)->unique()->values()->all())
+            ->get()
+            ->keyBy('user_id');
+
+        foreach ($visible as $order) {
+            $order->setRelation(self::RELATION, $drivers->get((int) $order->driver_id));
+        }
+    }
+
+    /**
      * @return array{name: string, phone: string|null, vehicle: string|null, rating?: float, location: array{lat: float, lng: float, updated_at: string|null}|null}|null
      */
     public static function for(Order $order, bool $withRating = true): ?array
@@ -39,8 +66,10 @@ final class DriverCard
             return null;
         }
 
-        $driver = Driver::withoutGlobalScopes()->with('user')->where('user_id', $order->driver_id)->first();
-        if ($driver === null) {
+        $driver = $order->relationLoaded(self::RELATION)
+            ? $order->getRelation(self::RELATION)
+            : Driver::withoutGlobalScopes()->with('user')->where('user_id', $order->driver_id)->first();
+        if (! $driver instanceof Driver) {
             return null;
         }
 

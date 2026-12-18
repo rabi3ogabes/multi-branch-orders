@@ -14,6 +14,8 @@ use App\Domain\Dispatch\Listeners\SyncTripWithOrder;
 use App\Domain\Dispatch\RedisDriverLocator;
 use App\Domain\Identity\Otp\LogOtpSender;
 use App\Domain\Identity\Otp\OtpSender;
+use App\Domain\Identity\Otp\PhoneNumber;
+use App\Domain\Identity\Otp\WhatsAppOtpSender;
 use App\Domain\Loyalty\Listeners\ApplyLoyaltyOnStatusChange;
 use App\Domain\Marketing\Attribution\AttributeOrderToCampaign;
 use App\Domain\Marketing\Broadcasts\CouponsRewardIssuer;
@@ -35,6 +37,7 @@ use App\Domain\Notifications\Push\FcmPushSender;
 use App\Domain\Notifications\Push\LogPushSender;
 use App\Domain\Notifications\Push\PushSender;
 use App\Domain\Notifications\Push\PushTopics;
+use App\Domain\Notifications\WhatsApp\WhatsAppGateway;
 use App\Domain\Orders\Events\OrderAcceptanceEscalated;
 use App\Domain\Orders\Events\OrderRerouted;
 use App\Domain\Orders\Events\OrderStatusChanged;
@@ -67,8 +70,9 @@ class AppServiceProvider extends ServiceProvider
         // Per request (and per Octane request): who may see which brands/branches.
         $this->app->scoped(TenantContext::class);
 
-        $this->app->bind(OtpSender::class, fn () => match (config('platform.otp.driver')) {
+        $this->app->bind(OtpSender::class, fn ($app) => match (config('platform.otp.driver')) {
             'log' => new LogOtpSender,
+            'whatsapp' => new WhatsAppOtpSender($app->make(WhatsAppGateway::class), (string) config('platform.otp.whatsapp_template')),
             default => throw new \InvalidArgumentException('Unknown OTP driver ['.config('platform.otp.driver').'].'),
         });
 
@@ -117,13 +121,24 @@ class AppServiceProvider extends ServiceProvider
         // Quotes are recalculated on every cart change: generous, per user or IP.
         RateLimiter::for('quote', fn (Request $request) => Limit::perMinute(60)->by($request->user('sanctum')?->getAuthIdentifier() ?: $request->ip()));
 
+        // The phone is normalised first, so "+966 50…" and "050…" share a bucket.
         RateLimiter::for('otp', function (Request $request) {
-            $phone = (string) $request->input('phone', '');
+            $phone = self::throttlePhone($request);
 
             return [
                 Limit::perMinute(1)->by('otp:phone:'.$phone),
                 Limit::perHour(5)->by('otp:phone-hour:'.$phone),
                 Limit::perHour(20)->by('otp:ip:'.$request->ip()),
+            ];
+        });
+
+        // Code checks: per IP (one device guessing many numbers) and per phone
+        // (many devices guessing one number). OtpService also locks a phone
+        // after too many wrong codes across codes.
+        RateLimiter::for('otp-verify', function (Request $request) {
+            return [
+                Limit::perMinute(10)->by('otp-verify:ip:'.$request->ip()),
+                Limit::perMinutes(10, 10)->by('otp-verify:phone:'.self::throttlePhone($request)),
             ];
         });
 
@@ -159,5 +174,16 @@ class AppServiceProvider extends ServiceProvider
 
         // Marketing: orders are credited to the campaign message that won them.
         Event::listen(OrderStatusChanged::class, AttributeOrderToCampaign::class);
+    }
+
+    /** The request's phone in E.164 when it parses, else as sent (for throttle keys). */
+    private static function throttlePhone(Request $request): string
+    {
+        $phone = $request->input('phone');
+        if (! is_string($phone)) {
+            return '';
+        }
+
+        return PhoneNumber::normalize($phone) ?? $phone;
     }
 }

@@ -5,6 +5,10 @@ return [
         'wrong_app' => 'This is only available in the customer app.',
     ],
 
+    'account' => [
+        'active_order' => 'You have an order in progress. You can delete your account once it is finished.',
+    ],
+
     'loyalty' => [
         'insufficient' => 'You don’t have enough points for this any more. Please check your points and try again.',
     ],

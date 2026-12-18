@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Web\CrawlerController;
+use App\Http\Controllers\Web\LegalController;
 use App\Http\Controllers\Web\ShellController;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -32,6 +33,10 @@ Route::withoutMiddleware([
     Route::get('/wallet', [ShellController::class, 'wallet'])->name('web.wallet');
     Route::get('/account', [ShellController::class, 'account'])->name('web.account');
     Route::get('/checkout', [ShellController::class, 'checkout'])->name('web.checkout');
+
+    // Legal pages the app stores link to (server-rendered, no app shell).
+    Route::get('/privacy', [LegalController::class, 'privacy'])->name('web.privacy');
+    Route::get('/account/delete', [LegalController::class, 'deleteAccount'])->name('web.account.delete');
 
     Route::get('/sitemap.xml', [CrawlerController::class, 'sitemap'])->name('web.sitemap');
     Route::get('/robots.txt', [CrawlerController::class, 'robots'])->name('web.robots');

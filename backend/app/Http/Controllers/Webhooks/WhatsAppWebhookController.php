@@ -7,14 +7,22 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Meta's WhatsApp webhook. GET answers the subscription handshake; POST accepts only
- * bodies signed with the app secret (X-Hub-Signature-256), queues the work and answers
- * 200 at once, so Meta does not retry while we process.
+ * bodies signed with the app secret (X-Hub-Signature-256, constant-time compare), queues
+ * the work and answers 200 at once, so Meta does not retry while we process.
+ *
+ * Replays: Meta signs the body only (no timestamp header), so a captured delivery stays
+ * validly signed. An identical body seen within REPLAY_WINDOW_HOURS is acknowledged but
+ * not queued again; beyond that, the job itself ignores message ids it already stored
+ * and status updates that would move backwards.
  */
 class WhatsAppWebhookController extends Controller
 {
+    public const REPLAY_WINDOW_HOURS = 24;
+
     public function verify(Request $request): Response
     {
         // PHP turns the dots of hub.mode etc. into underscores.
@@ -38,6 +46,10 @@ class WhatsAppWebhookController extends Controller
 
         $payload = json_decode($body, true);
         abort_unless(is_array($payload), 400);
+
+        if (! Cache::add('whatsapp-webhook:'.hash('sha256', $body), 1, now()->addHours(self::REPLAY_WINDOW_HOURS))) {
+            return response()->json(['received' => true, 'duplicate' => true]);
+        }
 
         /** @var array<string, mixed> $payload */
         ProcessWhatsAppWebhook::dispatch($payload);

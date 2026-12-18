@@ -87,6 +87,8 @@ return [
         'rejection_spike' => 'ارتفاع الرفض',
         'rating_drop' => 'هبوط التقييم',
         'driver_delays' => 'تأخر سائق',
+        'queue_failures' => 'تعثر المهام الخلفية',
+        'scheduler_stale' => 'توقف المجدول',
     ],
 
     'severity' => [
@@ -123,6 +125,14 @@ return [
         'driver_delays' => [
             'title' => ':driver يتأخر مرارًا',
             'body' => ':count تأخيرات في آخر :hours س: :late توصيلات متأخرة، :slow استلامات بطيئة.',
+        ],
+        'queue_failures' => [
+            'title' => 'فشلت :count مهمة خلفية خلال :minutes د',
+            'body' => 'قد لا تصل الإشعارات أو لا تعمل الأتمتة. راجع صفحة المهام الفاشلة في لوحة الإدارة.',
+        ],
+        'scheduler_stale' => [
+            'title' => 'المجدول لم يعمل منذ :minutes د',
+            'body' => 'تصعيد الطلبات والتوزيع والتنبيهات تعمل عبر المجدول. تحقق من مهمة cron على الخادم.',
         ],
     ],
 

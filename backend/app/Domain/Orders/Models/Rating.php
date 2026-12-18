@@ -38,6 +38,7 @@ class Rating extends Model
             'food_stars' => 'integer',
             'delivery_stars' => 'integer',
             'tags' => 'array',
+            'comment' => 'encrypted',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];

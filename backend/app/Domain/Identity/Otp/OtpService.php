@@ -12,7 +12,15 @@ use Illuminate\Support\Facades\DB;
  * - Only an HMAC of the code is stored (keyed with APP_KEY), never the code.
  * - A code expires after `ttl_seconds` and dies after `max_attempts` wrong tries.
  * - Issuing a new code retires the previous unused ones for that phone.
+ * - A phone gets at most one new code per `resend_after_seconds`: asking
+ *   sooner returns the live code's timing and sends nothing.
+ * - Wrong tries add up across codes: `security.otp_lock_failures` wrong codes
+ *   within `security.otp_lock_minutes` lock the phone (no code is sent or
+ *   accepted) until the oldest of those tries leaves the window.
  * - Comparison is constant-time.
+ * - `deliver: false` records a decoy code that is never sent (numbers that
+ *   may not sign in to a staff app), so verify answers exactly as it would
+ *   for a registered number and cannot be used to find out who is one.
  */
 final class OtpService
 {
@@ -21,25 +29,42 @@ final class OtpService
     /**
      * @return array{expires_in: int, resend_in: int}
      */
-    public function issue(string $phone, OtpChannel $channel, string $locale, ?string $ip = null): array
+    public function issue(string $phone, OtpChannel $channel, string $locale, ?string $ip = null, bool $deliver = true): array
     {
-        $code = $this->generate();
+        $now = CarbonImmutable::now();
         $ttl = (int) config('platform.otp.ttl_seconds', 300);
+        $cooldown = (int) config('platform.otp.resend_after_seconds', 60);
 
-        DB::transaction(function () use ($phone, $channel, $code, $ttl, $ip): void {
-            OtpCode::where('phone', $phone)->whereNull('consumed_at')->update(['consumed_at' => now()]);
+        if ($this->lockedFor($phone, $now) > 0) {
+            return ['expires_in' => $ttl, 'resend_in' => $cooldown];
+        }
+
+        $live = $this->latestLive($phone);
+        if ($live !== null && $live->created_at->addSeconds($cooldown)->isAfter($now)) {
+            return [
+                'expires_in' => max(0, (int) $now->diffInSeconds($live->expires_at)),
+                'resend_in' => max(1, (int) ceil($now->diffInSeconds($live->created_at->addSeconds($cooldown)))),
+            ];
+        }
+
+        $code = $this->generate();
+
+        DB::transaction(function () use ($phone, $channel, $code, $ttl, $ip, $now): void {
+            OtpCode::where('phone', $phone)->whereNull('consumed_at')->update(['consumed_at' => $now]);
             OtpCode::create([
                 'phone' => $phone,
                 'code_hash' => $this->hash($phone, $code),
                 'channel' => $channel->value,
-                'expires_at' => CarbonImmutable::now()->addSeconds($ttl),
+                'expires_at' => $now->addSeconds($ttl),
                 'ip' => $ip,
             ]);
         });
 
-        $this->sender->send($phone, $code, $channel, $locale);
+        if ($deliver) {
+            $this->sender->send($phone, $code, $channel, $locale);
+        }
 
-        return ['expires_in' => $ttl, 'resend_in' => (int) config('platform.otp.resend_after_seconds', 60)];
+        return ['expires_in' => $ttl, 'resend_in' => $cooldown];
     }
 
     /**
@@ -47,10 +72,11 @@ final class OtpService
      */
     public function verify(string $phone, string $code): OtpResult
     {
-        $otp = OtpCode::where('phone', $phone)
-            ->whereNull('consumed_at')
-            ->latest('id')
-            ->first();
+        if ($this->lockedFor($phone, CarbonImmutable::now()) > 0) {
+            return OtpResult::Locked;
+        }
+
+        $otp = $this->latestLive($phone);
 
         if ($otp === null || $otp->expires_at->isPast()) {
             return OtpResult::Expired;
@@ -64,6 +90,10 @@ final class OtpService
         if (! hash_equals($otp->code_hash, $this->hash($phone, $code))) {
             $otp->increment('attempts');
 
+            if ($this->lockedFor($phone, CarbonImmutable::now()) > 0) {
+                return OtpResult::Locked;
+            }
+
             return $otp->attempts >= $max ? OtpResult::TooManyAttempts : OtpResult::Invalid;
         }
 
@@ -71,6 +101,47 @@ final class OtpService
         $consumed = OtpCode::whereKey($otp->id)->whereNull('consumed_at')->update(['consumed_at' => now()]);
 
         return $consumed === 1 ? OtpResult::Valid : OtpResult::Expired;
+    }
+
+    /**
+     * Whole minutes until the phone may try again (0 = not locked). Counts the
+     * wrong tries on every code issued inside the lock window.
+     *
+     * @phpstan-impure reads the attempt counters, which verify() just changed
+     */
+    public function lockedFor(string $phone, ?CarbonImmutable $now = null): int
+    {
+        $now ??= CarbonImmutable::now();
+        $limit = max(1, (int) config('platform.defaults.security.otp_lock_failures', 10));
+        $window = max(1, (int) config('platform.defaults.security.otp_lock_minutes', 30));
+
+        $codes = OtpCode::query()
+            ->where('phone', $phone)
+            ->where('created_at', '>=', $now->subMinutes($window))
+            ->where('attempts', '>', 0)
+            ->orderByDesc('id')
+            ->get(['id', 'attempts', 'created_at']);
+
+        $failures = 0;
+        foreach ($codes as $otp) {
+            $failures += $otp->attempts;
+            if ($failures >= $limit) {
+                // Locked until the code that crossed the line leaves the window.
+                $until = $otp->created_at->addMinutes($window);
+
+                return max(1, (int) ceil($now->diffInSeconds($until) / 60));
+            }
+        }
+
+        return 0;
+    }
+
+    private function latestLive(string $phone): ?OtpCode
+    {
+        return OtpCode::where('phone', $phone)
+            ->whereNull('consumed_at')
+            ->latest('id')
+            ->first();
     }
 
     private function generate(): string

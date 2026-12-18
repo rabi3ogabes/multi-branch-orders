@@ -36,6 +36,7 @@ class OrderItem extends Model
             'quantity' => 'integer',
             'line_total' => 'integer',
             'prep_minutes' => 'integer',
+            'notes' => 'encrypted',
         ];
     }
 

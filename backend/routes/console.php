@@ -62,6 +62,9 @@ Artisan::command('notifications:prune-devices', function (DevicePruner $pruner) 
 
 Schedule::command('notifications:prune-devices')->dailyAt('03:15')->onOneServer();
 
+// Privacy: old driver location points and proof-of-delivery photos (see /privacy).
+Schedule::command('privacy:prune')->dailyAt('03:25')->withoutOverlapping()->onOneServer();
+
 Artisan::command('marketing:segments', function (SegmentBuilder $segments) {
     $this->info(sprintf('Profiled %d customer(s).', $segments->run()));
 })->purpose('Recompute customer RFM scores and segments from delivered orders');

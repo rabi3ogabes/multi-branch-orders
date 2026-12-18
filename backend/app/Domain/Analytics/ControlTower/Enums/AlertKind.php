@@ -19,6 +19,10 @@ enum AlertKind: string
     case RatingDrop = 'rating_drop';
     /** Anomaly: a driver ran late again and again in a short window. */
     case DriverDelays = 'driver_delays';
+    /** Ops: many queued jobs failed in a short window (company-wide, HQ only). */
+    case QueueFailures = 'queue_failures';
+    /** Ops: the scheduler's heartbeat went stale (company-wide, HQ only). */
+    case SchedulerStale = 'scheduler_stale';
 
     public function isAnomaly(): bool
     {
@@ -40,6 +44,8 @@ enum AlertKind: string
             self::RejectionSpike => 'heroicon-m-arrow-trending-up',
             self::RatingDrop => 'heroicon-m-arrow-trending-down',
             self::DriverDelays => 'heroicon-m-truck',
+            self::QueueFailures => 'heroicon-m-exclamation-triangle',
+            self::SchedulerStale => 'heroicon-m-clock',
         };
     }
 }

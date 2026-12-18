@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\User;
 use Illuminate\Support\Facades\Gate;
 use Laravel\Horizon\Horizon;
 use Laravel\Horizon\HorizonApplicationServiceProvider;
@@ -15,9 +16,12 @@ class HorizonServiceProvider extends HorizonApplicationServiceProvider
     {
         parent::boot();
 
-        // Horizon::routeSmsNotificationsTo('15556667777');
-        // Horizon::routeMailNotificationsTo('example@example.com');
-        // Horizon::routeSlackNotificationsTo('slack-webhook-url', '#channel');
+        // Long queue waits (horizon.waits) and failing supervisors are e-mailed
+        // here when set; HQ also gets ops alerts on the control tower.
+        $email = config('horizon.alert_email');
+        if (is_string($email) && $email !== '') {
+            Horizon::routeMailNotificationsTo($email);
+        }
     }
 
     /**
@@ -27,10 +31,7 @@ class HorizonServiceProvider extends HorizonApplicationServiceProvider
      */
     protected function gate(): void
     {
-        Gate::define('viewHorizon', function ($user = null) {
-            return in_array(optional($user)->email, [
-                //
-            ]);
-        });
+        // Active HQ admins, signed in to the admin panel (web session).
+        Gate::define('viewHorizon', fn ($user = null): bool => $user instanceof User && $user->is_active && $user->isHqAdmin());
     }
 }

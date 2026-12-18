@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Domain\Branches\Models\Branch;
 use App\Domain\Dispatch\DispatchError;
+use App\Domain\Dispatch\Enums\OfferStatus;
 use App\Domain\Dispatch\Enums\TripStatus;
 use App\Domain\Dispatch\Enums\WithdrawReason;
 use App\Domain\Dispatch\Geo;
@@ -47,6 +48,9 @@ class Dispatcher extends Page
 
     /** Cards per side-panel section. */
     private const SECTION_LIMIT = 25;
+
+    /** @var array<int, DriverOffer>|null trip id → open offer, filled by panel() for this render */
+    private ?array $pendingOffers = null;
 
     /** Status → marker colour (dot fill). */
     public const STATUS_COLORS = [
@@ -162,7 +166,7 @@ class Dispatcher extends Page
         $base = fn () => Trip::query()->with(['branch.brand', 'driver.user', 'orders']);
         $unassigned = [TripStatus::Pending->value, TripStatus::Offering->value];
 
-        return [
+        $panel = [
             'alerts' => $base()->whereIn('status', $unassigned)->whereNotNull('alerted_at')
                 ->orderBy('alerted_at')->limit(self::SECTION_LIMIT)->get(),
             'waiting' => $base()->whereIn('status', $unassigned)->whereNull('alerted_at')
@@ -170,6 +174,25 @@ class Dispatcher extends Page
             'on_road' => $base()->whereIn('status', [TripStatus::Assigned->value, TripStatus::AtBranch->value])
                 ->orderBy('assigned_at')->limit(self::SECTION_LIMIT)->get(),
         ];
+
+        // The open offers of every offering trip on screen, in one query
+        // (the page polls every 10 s).
+        $offering = $panel['alerts']->concat($panel['waiting'])
+            ->filter(fn (Trip $trip) => $trip->status === TripStatus::Offering)
+            ->map(fn (Trip $trip) => $trip->id)
+            ->values()
+            ->all();
+        $this->pendingOffers = $offering === [] ? [] : DriverOffer::query()
+            ->with('driver.user')
+            ->whereIn('trip_id', $offering)
+            ->where('status', OfferStatus::Pending)
+            ->orderByDesc('id')
+            ->get()
+            ->unique('trip_id')
+            ->keyBy('trip_id')
+            ->all();
+
+        return $panel;
     }
 
     /**
@@ -196,7 +219,14 @@ class Dispatcher extends Page
 
     public function pendingOffer(Trip $trip): ?DriverOffer
     {
-        return $trip->status === TripStatus::Offering ? $trip->pendingOffer()?->loadMissing('driver.user') : null;
+        if ($trip->status !== TripStatus::Offering) {
+            return null;
+        }
+        if ($this->pendingOffers !== null) {
+            return $this->pendingOffers[$trip->id] ?? null;
+        }
+
+        return $trip->pendingOffer()?->loadMissing('driver.user');
     }
 
     /**

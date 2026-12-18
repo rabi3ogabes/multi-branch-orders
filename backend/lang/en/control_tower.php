@@ -87,6 +87,8 @@ return [
         'rejection_spike' => 'Rejection spike',
         'rating_drop' => 'Rating drop',
         'driver_delays' => 'Driver delays',
+        'queue_failures' => 'Background jobs failing',
+        'scheduler_stale' => 'Scheduler stopped',
     ],
 
     'severity' => [
@@ -124,6 +126,14 @@ return [
         'driver_delays' => [
             'title' => ':driver keeps running late',
             'body' => ':count delays in the last :hours h: :late late deliveries, :slow slow pickups.',
+        ],
+        'queue_failures' => [
+            'title' => ':count background jobs failed in :minutes min',
+            'body' => 'Notifications or automations may not be going out. Check Failed jobs in the admin panel.',
+        ],
+        'scheduler_stale' => [
+            'title' => 'The scheduler has not run for :minutes min',
+            'body' => 'Order escalation, dispatch and alerts run on the scheduler. Check the server cron job.',
         ],
     ],
 

@@ -7,7 +7,10 @@ use App\Domain\Orders\Enums\OrderStatus;
 use App\Domain\Orders\Events\OrderAcceptanceEscalated;
 use App\Domain\Orders\Events\OrderRerouted;
 use App\Domain\Orders\Events\OrderStatusChanged;
+use App\Domain\Shared\Queue\DeliveryGuard;
+use App\Domain\Shared\Queue\ReliableQueueWork;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Queue\InteractsWithQueue;
 
 /**
  * Wakes the restaurant tablet: a new order (or one rerouted here), an
@@ -16,6 +19,9 @@ use Illuminate\Contracts\Queue\ShouldQueue;
  */
 final class SendBranchOrderPush implements ShouldQueue
 {
+    use InteractsWithQueue;
+    use ReliableQueueWork;
+
     public int $tries = 3;
 
     /** @var list<int> */
@@ -38,6 +44,12 @@ final class SendBranchOrderPush implements ShouldQueue
 
     public function handle(OrderStatusChanged|OrderAcceptanceEscalated|OrderRerouted $event): void
     {
+        // Each push of this job goes out once, even when the job is retried.
+        $this->deliverOnce(fn () => $this->dispatchPushes($event));
+    }
+
+    private function dispatchPushes(OrderStatusChanged|OrderAcceptanceEscalated|OrderRerouted $event): void
+    {
         $order = $event->order;
 
         match (true) {
@@ -54,7 +66,8 @@ final class SendBranchOrderPush implements ShouldQueue
     /** The old branch's alarm stops; the new branch rings. */
     private function rerouted(OrderRerouted $event): void
     {
-        $this->push->send($event->order, $event->fromBranchId, BranchOrderPush::CANCELLED);
-        $this->push->send($event->order, $event->order->branch_id, BranchOrderPush::NEW);
+        $guard = app(DeliveryGuard::class);
+        $guard->once('cancelled:'.$event->fromBranchId, fn () => $this->push->send($event->order, $event->fromBranchId, BranchOrderPush::CANCELLED));
+        $guard->once('new:'.$event->order->branch_id, fn () => $this->push->send($event->order, $event->order->branch_id, BranchOrderPush::NEW));
     }
 }
