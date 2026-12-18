@@ -388,6 +388,6 @@ class Dispatcher extends Page
     {
         $primary = $colors['primary'] ?? null;
 
-        return is_string($primary) && preg_match('/^#[0-9a-fA-F]{3,8}$/', $primary) === 1 ? $primary : '#D98A1F';
+        return is_string($primary) && preg_match('/^#[0-9a-fA-F]{3,8}$/', $primary) === 1 ? $primary : '#8A1538';
     }
 }

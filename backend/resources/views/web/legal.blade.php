@@ -11,7 +11,7 @@
 <link rel="alternate" hreflang="{{ $locale->other() }}" href="{{ url($path) }}?lang={{ $locale->other() }}">
 <meta name="theme-color" content="{{ $theme->primary }}">
 <meta name="color-scheme" content="light dark">
-<link rel="icon" type="image/png" href="/icons/Icon-192.png">
+<link rel="icon" type="image/svg+xml" href="/brand/sufra-symbol-color.svg">
 @include('web.partials.styles')
 <style>
 .legal{padding-block:8px 56px}

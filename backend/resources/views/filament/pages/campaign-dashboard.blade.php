@@ -16,7 +16,7 @@
 
 <x-filament-panels::page>
     <style>
-        .mkd { --mkd-card: #fff; --mkd-line: rgb(0 0 0 / .08); --mkd-muted: rgb(87 83 78); --mkd-soft: rgb(245 245 244); --mkd-accent: #D98A1F; }
+        .mkd { --mkd-card: #fff; --mkd-line: rgb(0 0 0 / .08); --mkd-muted: rgb(87 83 78); --mkd-soft: rgb(245 245 244); --mkd-accent: #8A1538; }
         .dark .mkd { --mkd-card: rgb(28 25 23); --mkd-line: rgb(255 255 255 / .09); --mkd-muted: rgb(168 162 158); --mkd-soft: rgb(41 37 36); }
         .mkd-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
         .mkd-periods { display: inline-flex; gap: .25rem; padding: .25rem; border-radius: 999px; background: var(--mkd-soft); border: 1px solid var(--mkd-line); }

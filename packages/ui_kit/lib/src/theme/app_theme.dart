@@ -12,8 +12,8 @@ class BrandColors {
 
   /// Company default, used before a brand is known.
   static const BrandColors company = BrandColors(
-    primary: AppPalette.saffron,
-    secondary: AppPalette.charcoal,
+    primary: AppPalette.maroon,
+    secondary: AppPalette.gold,
   );
 
   /// Parses `#RRGGBB` / `RRGGBB` hex strings from the API. Falls back to

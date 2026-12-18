@@ -218,7 +218,7 @@
                 <div class="dsp-live"><i></i>{{ __('dispatch_admin.dispatcher.live') }} · {{ __('dispatch_admin.dispatcher.updated', ['time' => now()->format('H:i:s')]) }}</div>
 
                 <div class="dsp-legend">
-                    <span><i class="dsp-dot" style="background:#D98A1F;border-radius:3px"></i>{{ __('dispatch_admin.dispatcher.legend.branch') }}</span>
+                    <span><i class="dsp-dot" style="background:#8A1538;border-radius:3px"></i>{{ __('dispatch_admin.dispatcher.legend.branch') }}</span>
                     @foreach (\App\Filament\Pages\Dispatcher::STATUS_COLORS as $status => $color)
                         <span><i class="dsp-dot" style="background:{{ $color }}"></i>{{ __('dispatch_admin.dispatcher.legend.'.$status) }}</span>
                     @endforeach
@@ -240,7 +240,7 @@
                             @php
                                 $offer = $this->pendingOffer($trip);
                                 $ar = app()->getLocale() === 'ar';
-                                $brandColor = $trip->branch->brand->colors['primary'] ?? '#D98A1F';
+                                $brandColor = $trip->branch->brand->colors['primary'] ?? '#8A1538';
                             @endphp
                             <article class="dsp-card dsp-card--{{ $section['tone'] }}" wire:key="trip-{{ $key }}-{{ $trip->id }}">
                                 <div class="dsp-row">

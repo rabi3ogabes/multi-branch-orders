@@ -29,11 +29,11 @@
                 attribution: @js(config('platform.maps.attribution')), maxZoom: 19,
             }).addTo(map);
             if (this.data.lat !== null) {
-                L.circleMarker(centre, { radius: 7, color: '#1B1B1B', fillColor: '#D98A1F', fillOpacity: 1, weight: 2 }).addTo(map);
+                L.circleMarker(centre, { radius: 7, color: '#1B1B1B', fillColor: '#8A1538', fillOpacity: 1, weight: 2 }).addTo(map);
             }
             if (this.data.zone) {
                 try {
-                    const layer = L.geoJSON(this.data.zone, { style: { color: '#D98A1F', weight: 2, fillOpacity: 0.12 } }).addTo(map);
+                    const layer = L.geoJSON(this.data.zone, { style: { color: '#8A1538', weight: 2, fillOpacity: 0.12 } }).addTo(map);
                     map.fitBounds(layer.getBounds(), { padding: [24, 24] });
                 } catch (e) {}
             }

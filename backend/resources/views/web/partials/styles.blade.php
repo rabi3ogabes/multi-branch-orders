@@ -9,7 +9,7 @@ a{color:inherit}
 img{display:block;max-width:100%}
 .wrap{max-width:760px;margin-inline:auto;padding-inline:20px}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:14px}
-.mark{font-weight:700;letter-spacing:-.01em;text-decoration:none}
+.mark{display:inline-flex;align-items:center;gap:8px;font-weight:700;letter-spacing:-.01em;text-decoration:none}
 .pill{font-size:14px;padding:6px 14px;border:1px solid var(--line);border-radius:999px;text-decoration:none;background:var(--card)}
 .hero{background:linear-gradient(180deg,var(--soft),var(--bg));padding-bottom:28px}
 .id{display:flex;gap:16px;align-items:center;margin-top:10px}
