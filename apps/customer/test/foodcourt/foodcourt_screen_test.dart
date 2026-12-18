@@ -61,6 +61,9 @@ void main() {
     await settle(tester, frames: 10);
 
     expect(find.byKey(FoodCourtKeys.brand('burger-house')), findsOneWidget);
+    // The chips scroll sideways on a phone; bring this one into view first.
+    await tester.ensureVisible(find.byKey(FoodCourtKeys.filter(HomeFilter.freeDelivery)));
+    await tester.pump();
     await tester.tap(find.byKey(FoodCourtKeys.filter(HomeFilter.freeDelivery)));
     await settle(tester);
     expect(find.byKey(FoodCourtKeys.noMatch), findsOneWidget);
