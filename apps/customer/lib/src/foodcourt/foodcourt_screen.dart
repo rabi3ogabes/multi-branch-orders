@@ -223,10 +223,7 @@ class _BrandsViewState extends ConsumerState<_BrandsView> {
   Widget build(BuildContext context) {
     final location = widget.location;
     final offers = ref.watch(storeOffersProvider).value ?? const <StoreOffer>[];
-    final offerSlugs = {
-      for (final o in offers)
-        if (o.brandSlug case final slug?) slug,
-    };
+    final offerSlugs = {for (final o in offers) ?o.brandSlug};
     final offerForAll = offers.any((o) => o.brandSlug == null);
     final theme = Theme.of(context);
     final tokens = AppTokens.of(context);
@@ -439,7 +436,7 @@ class _FilterChip extends StatelessWidget {
     final theme = Theme.of(context);
     final tokens = AppTokens.of(context);
     final primary = theme.colorScheme.primary;
-    final fg = selected ? theme.colorScheme.onPrimary : tokens.text;
+    final fg = selected ? theme.colorScheme.onPrimary : theme.colorScheme.onSurface;
     return Semantics(
       selected: selected,
       button: true,
