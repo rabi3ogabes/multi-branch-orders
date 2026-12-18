@@ -50,13 +50,13 @@ final class DemoMenus
             'menu' => [
                 'Signature burgers|برجر المميز' => [
                     ['en' => 'Classic Smash', 'ar' => 'سماش كلاسيك', 'desc_en' => 'Two smashed beef patties, American cheese, house sauce, pickles.', 'desc_ar' => 'قطعتا لحم مضغوطة، جبن أمريكي، صوص البيت، مخلل.', 'price' => 2900, 'prep' => 9, 'kcal' => 720, 'featured' => true, 'groups' => [$size, $extras, $remove]],
-                    ['en' => 'Truffle Mushroom', 'ar' => 'ترافل ماشروم', 'desc_en' => 'Beef patty, sautéed mushrooms, Swiss cheese, truffle mayo.', 'desc_ar' => 'لحم بقري، فطر مشوح، جبن سويسري، مايونيز الكمأة.', 'price' => 3600, 'prep' => 11, 'kcal' => 810, 'groups' => [$size, $extras, $remove]],
+                    ['en' => 'Truffle Mushroom', 'ar' => 'ترافل ماشروم', 'desc_en' => 'Beef patty, sautéed mushrooms, Swiss cheese, truffle mayo.', 'desc_ar' => 'لحم بقري، فطر مشوح، جبن سويسري، مايونيز الكمأة.', 'featured' => true, 'price' => 3600, 'prep' => 11, 'kcal' => 810, 'groups' => [$size, $extras, $remove]],
                     ['en' => 'Smoky BBQ', 'ar' => 'باربكيو مدخن', 'desc_en' => 'Beef patty, beef bacon, onion rings, smoky barbecue sauce.', 'desc_ar' => 'لحم بقري، بيكون لحم، حلقات بصل، صوص باربكيو مدخن.', 'price' => 3400, 'prep' => 11, 'kcal' => 880, 'groups' => [$size, $extras, $remove]],
                     ['en' => 'Crispy Chicken', 'ar' => 'دجاج مقرمش', 'desc_en' => 'Buttermilk fried chicken, slaw, spicy mayo.', 'desc_ar' => 'دجاج مقلي بالحليب، سلطة كرنب، مايونيز حار.', 'price' => 2700, 'prep' => 10, 'kcal' => 690, 'groups' => [$size, $remove]],
                 ],
                 'Sides|الأطباق الجانبية' => [
                     ['en' => 'Skin-on Fries', 'ar' => 'بطاطس بالقشر', 'price' => 900, 'prep' => 5, 'kcal' => 380],
-                    ['en' => 'Cheese Fries', 'ar' => 'بطاطس بالجبن', 'price' => 1400, 'prep' => 6, 'kcal' => 540],
+                    ['en' => 'Cheese Fries', 'ar' => 'بطاطس بالجبن', 'featured' => true, 'price' => 1400, 'prep' => 6, 'kcal' => 540],
                     ['en' => 'Onion Rings', 'ar' => 'حلقات البصل', 'price' => 1200, 'prep' => 6, 'kcal' => 420],
                 ],
                 'Drinks|المشروبات' => [
@@ -65,7 +65,7 @@ final class DemoMenus
                     ['en' => 'Water', 'ar' => 'مياه', 'price' => 300, 'prep' => 1],
                 ],
                 'Desserts|الحلويات' => [
-                    ['en' => 'Salted Caramel Shake', 'ar' => 'ميلك شيك كراميل مملح', 'price' => 1800, 'prep' => 4, 'kcal' => 610],
+                    ['en' => 'Salted Caramel Shake', 'ar' => 'ميلك شيك كراميل مملح', 'featured' => true, 'price' => 1800, 'prep' => 4, 'kcal' => 610],
                     ['en' => 'Warm Brownie', 'ar' => 'براوني دافئ', 'price' => 1500, 'prep' => 4, 'kcal' => 480],
                 ],
             ],
@@ -100,7 +100,7 @@ final class DemoMenus
             'menu' => [
                 'Wood-fired pizza|بيتزا فرن الحطب' => [
                     ['en' => 'Margherita', 'ar' => 'مارغريتا', 'desc_en' => 'San Marzano tomato, fior di latte, basil, olive oil.', 'desc_ar' => 'طماطم سان مارزانو، موزاريلا طازجة، ريحان، زيت زيتون.', 'price' => 3900, 'prep' => 12, 'kcal' => 820, 'featured' => true, 'groups' => [$size, $crust, $toppings]],
-                    ['en' => 'Pepperoni', 'ar' => 'بيبروني', 'desc_en' => 'Beef pepperoni, mozzarella, chilli honey.', 'desc_ar' => 'بيبروني لحم، موزاريلا، عسل بالفلفل الحار.', 'price' => 4600, 'prep' => 12, 'kcal' => 960, 'groups' => [$size, $crust, $toppings]],
+                    ['en' => 'Pepperoni', 'ar' => 'بيبروني', 'desc_en' => 'Beef pepperoni, mozzarella, chilli honey.', 'desc_ar' => 'بيبروني لحم، موزاريلا، عسل بالفلفل الحار.', 'featured' => true, 'price' => 4600, 'prep' => 12, 'kcal' => 960, 'groups' => [$size, $crust, $toppings]],
                     ['en' => 'Quattro Formaggi', 'ar' => 'أربعة أجبان', 'desc_en' => 'Mozzarella, gorgonzola, parmesan, ricotta.', 'desc_ar' => 'موزاريلا، غورغونزولا، بارميزان، ريكوتا.', 'price' => 4900, 'prep' => 13, 'kcal' => 1010, 'groups' => [$size, $crust, $toppings]],
                     ['en' => 'Vegetariana', 'ar' => 'خضار', 'desc_en' => 'Roasted peppers, aubergine, mushrooms, olives.', 'desc_ar' => 'فلفل مشوي، باذنجان، فطر، زيتون.', 'price' => 4200, 'prep' => 12, 'kcal' => 760, 'groups' => [$size, $crust, $toppings]],
                 ],
@@ -109,12 +109,12 @@ final class DemoMenus
                     ['en' => 'Fettuccine Alfredo', 'ar' => 'فيتوتشيني ألفريدو', 'price' => 3900, 'prep' => 11, 'kcal' => 890, 'groups' => [['en' => 'Add protein', 'ar' => 'أضف بروتين', 'min' => 0, 'max' => 1, 'options' => [['Grilled chicken', 'دجاج مشوي', 900], ['Shrimp', 'روبيان', 1400]]]]],
                 ],
                 'Starters|المقبلات' => [
-                    ['en' => 'Garlic Knots', 'ar' => 'عقد الثوم', 'price' => 1600, 'prep' => 7, 'kcal' => 420],
+                    ['en' => 'Garlic Knots', 'ar' => 'عقد الثوم', 'featured' => true, 'price' => 1600, 'prep' => 7, 'kcal' => 420],
                     ['en' => 'Burrata & Tomato', 'ar' => 'بوراتا وطماطم', 'price' => 3200, 'prep' => 5, 'kcal' => 380],
                     ['en' => 'Caesar Salad', 'ar' => 'سلطة سيزر', 'price' => 2600, 'prep' => 6, 'kcal' => 450],
                 ],
                 'Dolci|الحلويات' => [
-                    ['en' => 'Tiramisu', 'ar' => 'تيراميسو', 'price' => 2200, 'prep' => 2, 'kcal' => 520],
+                    ['en' => 'Tiramisu', 'ar' => 'تيراميسو', 'featured' => true, 'price' => 2200, 'prep' => 2, 'kcal' => 520],
                     ['en' => 'Pistachio Gelato', 'ar' => 'جيلاتو فستق', 'price' => 1800, 'prep' => 2, 'kcal' => 310],
                 ],
             ],
@@ -150,7 +150,7 @@ final class DemoMenus
             'menu' => [
                 'Signature rolls|اللفائف المميزة' => [
                     ['en' => 'Dragon Roll', 'ar' => 'دراغون رول', 'desc_en' => 'Tempura shrimp, avocado, eel sauce, sesame.', 'desc_ar' => 'روبيان تمبورا، أفوكادو، صوص الأنقليس، سمسم.', 'price' => 4800, 'prep' => 14, 'kcal' => 520, 'featured' => true, 'groups' => [$pieces, $sauce, $soy]],
-                    ['en' => 'Spicy Salmon Crunch', 'ar' => 'سلمون حار مقرمش', 'desc_en' => 'Salmon, spicy mayo, cucumber, tempura flakes.', 'desc_ar' => 'سلمون، مايونيز حار، خيار، رقائق تمبورا.', 'price' => 4400, 'prep' => 12, 'kcal' => 470, 'groups' => [$pieces, $sauce, $soy]],
+                    ['en' => 'Spicy Salmon Crunch', 'ar' => 'سلمون حار مقرمش', 'desc_en' => 'Salmon, spicy mayo, cucumber, tempura flakes.', 'desc_ar' => 'سلمون، مايونيز حار، خيار، رقائق تمبورا.', 'featured' => true, 'price' => 4400, 'prep' => 12, 'kcal' => 470, 'groups' => [$pieces, $sauce, $soy]],
                     ['en' => 'Rainbow Roll', 'ar' => 'رينبو رول', 'desc_en' => 'Crab, cucumber, topped with salmon, tuna and avocado.', 'desc_ar' => 'كابوريا، خيار، مغطاة بالسلمون والتونة والأفوكادو.', 'price' => 5200, 'prep' => 15, 'kcal' => 490, 'groups' => [$pieces, $sauce, $soy]],
                     ['en' => 'Veggie Garden Roll', 'ar' => 'رول الخضار', 'price' => 3200, 'prep' => 10, 'kcal' => 330, 'groups' => [$pieces, $soy]],
                 ],
@@ -160,11 +160,11 @@ final class DemoMenus
                 ],
                 'Hot kitchen|المطبخ الساخن' => [
                     ['en' => 'Chicken Katsu Curry', 'ar' => 'كاري دجاج كاتسو', 'price' => 3900, 'prep' => 13, 'kcal' => 780],
-                    ['en' => 'Edamame', 'ar' => 'إدامامي', 'price' => 1400, 'prep' => 4, 'kcal' => 190, 'groups' => [['en' => 'Seasoning', 'ar' => 'التتبيلة', 'min' => 1, 'max' => 1, 'options' => [['Sea salt', 'ملح البحر', 0], ['Spicy garlic', 'ثوم حار', 200]]]]],
+                    ['en' => 'Edamame', 'ar' => 'إدامامي', 'featured' => true, 'price' => 1400, 'prep' => 4, 'kcal' => 190, 'groups' => [['en' => 'Seasoning', 'ar' => 'التتبيلة', 'min' => 1, 'max' => 1, 'options' => [['Sea salt', 'ملح البحر', 0], ['Spicy garlic', 'ثوم حار', 200]]]]],
                     ['en' => 'Miso Soup', 'ar' => 'شوربة ميسو', 'price' => 1200, 'prep' => 4, 'kcal' => 90],
                 ],
                 'Drinks|المشروبات' => [
-                    ['en' => 'Iced Matcha Latte', 'ar' => 'ماتشا لاتيه مثلج', 'price' => 1900, 'prep' => 4],
+                    ['en' => 'Iced Matcha Latte', 'ar' => 'ماتشا لاتيه مثلج', 'featured' => true, 'price' => 1900, 'prep' => 4],
                     ['en' => 'Yuzu Sparkling', 'ar' => 'يوزو فوار', 'price' => 1500, 'prep' => 2],
                 ],
             ],
