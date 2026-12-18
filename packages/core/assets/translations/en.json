@@ -888,7 +888,19 @@
       "no_match_title": "Nothing matches these filters",
       "no_match_body": "Try fewer filters to see more kitchens.",
       "clear_filters": "Clear filters",
-      "offer_badge": "Offer"
+      "offer_badge": "Offer",
+      "search_hint": "Search restaurants",
+      "clear_search": "Clear search",
+      "order_again": "Order again",
+      "sort": "Sort",
+      "sort_by": "Sort by",
+      "sort_recommended": "Recommended",
+      "sort_fastest": "Fastest delivery",
+      "sort_topRated": "Top rated",
+      "sort_nearest": "Nearest",
+      "sort_lowestFee": "Lowest delivery fee",
+      "filter_rated": "Rating 4.0+",
+      "new_badge": "New"
     },
     "store": {
       "sold_out": "Sold out",
