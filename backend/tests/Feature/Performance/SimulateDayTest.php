@@ -44,13 +44,13 @@ it('simulates a day on which every automation fires, then rolls it all back', fu
 
 it('keeps the simulated day with --keep and restores the short-staffed kitchen', function () {
     $this->seed(DatabaseSeeder::class);
-    $capacities = Branch::withoutGlobalScopes()->pluck('max_parallel_orders', 'id')->all();
+    $capacities = Branch::withoutGlobalScopes()->orderBy('id')->pluck('max_parallel_orders', 'id')->all();
 
     $code = Artisan::call('simulate:day', ['--orders' => 10, '--seed' => 42, '--keep' => true]);
 
     expect($code)->toBe(0, Artisan::output())
         ->and(Order::query()->withoutGlobalScopes()->where('idempotency_key', 'like', 'sim-day-%')->count())->toBe(10)
-        ->and(Branch::withoutGlobalScopes()->pluck('max_parallel_orders', 'id')->all())->toBe($capacities);
+        ->and(Branch::withoutGlobalScopes()->orderBy('id')->pluck('max_parallel_orders', 'id')->all())->toBe($capacities);
 });
 
 it('never runs in production', function () {

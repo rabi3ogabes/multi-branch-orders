@@ -66,7 +66,7 @@ jobs:
       - name: Static analysis (Larastan)
         run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
       - name: Tests (Pest on PostgreSQL + PostGIS)
-        run: vendor/bin/pest --compact
+        run: vendor/bin/pest --compact --display-warnings
 
   flutter:
     name: Flutter (apps + packages)

@@ -76,7 +76,8 @@ it('reports the age of the oldest waiting job on a database queue', function () 
 });
 
 it('answers 503 "down" when the cache fails, without leaking the error', function () {
-    config(['cache.default' => 'redis', 'database.redis.default.port' => 1, 'database.redis.default.host' => '127.0.0.1']);
+    config(['cache.default' => 'redis', 'cache.stores.redis.connection' => 'cache', 'database.redis.cache.port' => 1, 'database.redis.cache.host' => '127.0.0.1', 'database.redis.cache.url' => null]);
+    app('redis')->purge('cache');
 
     $response = $this->getJson('/api/v1/health')
         ->assertStatus(503)
