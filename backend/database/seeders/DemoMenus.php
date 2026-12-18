@@ -3,7 +3,7 @@
 namespace Database\Seeders;
 
 /**
- * Demo brands, branches and menus. Prices are in halalas (2900 = SAR 29.00).
+ * Demo brands, branches and menus. Branches are in Doha and Lusail. Prices are in dirhams (2900 = QAR 29.00).
  */
 final class DemoMenus
 {
@@ -44,8 +44,8 @@ final class DemoMenus
                 'fri' => [['13:30', '02:00']],
             ],
             'branches' => [
-                ['slug' => 'burger-house-olaya', 'name_en' => 'Olaya', 'name_ar' => 'العليا', 'address_en' => 'Olaya St, Al Olaya, Riyadh', 'address_ar' => 'شارع العليا، حي العليا، الرياض', 'phone' => '+966112000101', 'lat' => 24.6952, 'lng' => 46.6852, 'radius_km' => 5.5, 'seed' => 1, 'auto_accept' => true, 'capacity' => 16],
-                ['slug' => 'burger-house-malqa', 'name_en' => 'Al Malqa', 'name_ar' => 'الملقا', 'address_en' => 'Anas Ibn Malik Rd, Al Malqa, Riyadh', 'address_ar' => 'طريق أنس بن مالك، حي الملقا، الرياض', 'phone' => '+966112000102', 'lat' => 24.8075, 'lng' => 46.6142, 'radius_km' => 6.0, 'seed' => 2, 'auto_accept' => false, 'capacity' => 12],
+                ['slug' => 'burger-house-west-bay', 'name_en' => 'West Bay', 'name_ar' => 'الخليج الغربي', 'address_en' => 'Diplomatic St, West Bay, Doha', 'address_ar' => 'شارع الدبلوماسي، الخليج الغربي، الدوحة', 'phone' => '+97444000101', 'lat' => 25.3215, 'lng' => 51.5280, 'radius_km' => 5.5, 'seed' => 1, 'auto_accept' => true, 'capacity' => 16],
+                ['slug' => 'burger-house-lusail', 'name_en' => 'Lusail', 'name_ar' => 'لوسيل', 'address_en' => 'Marina Promenade, Lusail', 'address_ar' => 'ممشى المارينا، لوسيل', 'phone' => '+97444000102', 'lat' => 25.4110, 'lng' => 51.5000, 'radius_km' => 6.0, 'seed' => 2, 'auto_accept' => false, 'capacity' => 12],
             ],
             'menu' => [
                 'Signature burgers|برجر المميز' => [
@@ -94,8 +94,8 @@ final class DemoMenus
             'colors' => ['primary' => '#1F7A3F', 'secondary' => '#F4EBD9'],
             'hours' => array_fill_keys(['sat', 'sun', 'mon', 'tue', 'wed', 'thu'], [['11:30', '00:00']]) + ['fri' => [['13:30', '00:30']]],
             'branches' => [
-                ['slug' => 'pizza-roma-nakheel', 'name_en' => 'Al Nakheel', 'name_ar' => 'النخيل', 'address_en' => 'Imam Saud Rd, Al Nakheel, Riyadh', 'address_ar' => 'طريق الإمام سعود، حي النخيل، الرياض', 'phone' => '+966112000201', 'lat' => 24.7480, 'lng' => 46.6370, 'radius_km' => 5.0, 'seed' => 3, 'auto_accept' => true, 'capacity' => 14],
-                ['slug' => 'pizza-roma-yasmin', 'name_en' => 'Al Yasmin', 'name_ar' => 'الياسمين', 'address_en' => 'Abu Bakr Al Siddiq Rd, Al Yasmin, Riyadh', 'address_ar' => 'طريق أبو بكر الصديق، حي الياسمين، الرياض', 'phone' => '+966112000202', 'lat' => 24.8262, 'lng' => 46.6440, 'radius_km' => 6.5, 'seed' => 4, 'auto_accept' => false, 'capacity' => 10],
+                ['slug' => 'pizza-roma-the-pearl', 'name_en' => 'The Pearl', 'name_ar' => 'اللؤلؤة', 'address_en' => 'Porto Arabia, The Pearl-Qatar', 'address_ar' => 'بورتو أرابيا، اللؤلؤة-قطر', 'phone' => '+97444000201', 'lat' => 25.3690, 'lng' => 51.5510, 'radius_km' => 5.0, 'seed' => 3, 'auto_accept' => true, 'capacity' => 14],
+                ['slug' => 'pizza-roma-al-sadd', 'name_en' => 'Al Sadd', 'name_ar' => 'السد', 'address_en' => 'Al Sadd St, Al Sadd, Doha', 'address_ar' => 'شارع السد، السد، الدوحة', 'phone' => '+97444000202', 'lat' => 25.2840, 'lng' => 51.5050, 'radius_km' => 6.5, 'seed' => 4, 'auto_accept' => false, 'capacity' => 10],
             ],
             'menu' => [
                 'Wood-fired pizza|بيتزا فرن الحطب' => [
@@ -144,8 +144,8 @@ final class DemoMenus
             // Split shift: lunch, then dinner past midnight.
             'hours' => array_fill_keys(['sat', 'sun', 'mon', 'tue', 'wed', 'thu'], [['13:00', '16:00'], ['18:30', '00:30']]) + ['fri' => [['18:30', '01:00']]],
             'branches' => [
-                ['slug' => 'sushi-kumo-hittin', 'name_en' => 'Hittin', 'name_ar' => 'حطين', 'address_en' => 'Prince Turki Bin Abdulaziz Rd, Hittin, Riyadh', 'address_ar' => 'طريق الأمير تركي بن عبدالعزيز، حي حطين، الرياض', 'phone' => '+966112000301', 'lat' => 24.7640, 'lng' => 46.6033, 'radius_km' => 5.5, 'seed' => 5, 'auto_accept' => false, 'capacity' => 8],
-                ['slug' => 'sushi-kumo-wurud', 'name_en' => 'Al Wurud', 'name_ar' => 'الورود', 'address_en' => 'King Abdulaziz Rd, Al Wurud, Riyadh', 'address_ar' => 'طريق الملك عبدالعزيز، حي الورود، الرياض', 'phone' => '+966112000302', 'lat' => 24.7240, 'lng' => 46.6720, 'radius_km' => 4.5, 'seed' => 6, 'auto_accept' => false, 'capacity' => 8],
+                ['slug' => 'sushi-kumo-msheireb', 'name_en' => 'Msheireb', 'name_ar' => 'مشيرب', 'address_en' => 'Msheireb Downtown, Doha', 'address_ar' => 'مشيرب قلب الدوحة، الدوحة', 'phone' => '+97444000301', 'lat' => 25.2865, 'lng' => 51.5260, 'radius_km' => 5.5, 'seed' => 5, 'auto_accept' => false, 'capacity' => 8],
+                ['slug' => 'sushi-kumo-al-waab', 'name_en' => 'Al Waab', 'name_ar' => 'الوعب', 'address_en' => 'Al Waab St, Al Waab, Doha', 'address_ar' => 'شارع الوعب، الوعب، الدوحة', 'phone' => '+97444000302', 'lat' => 25.2600, 'lng' => 51.4620, 'radius_km' => 4.5, 'seed' => 6, 'auto_accept' => false, 'capacity' => 8],
             ],
             'menu' => [
                 'Signature rolls|اللفائف المميزة' => [

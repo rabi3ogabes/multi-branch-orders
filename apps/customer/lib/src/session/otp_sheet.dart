@@ -138,6 +138,17 @@ class _OtpFormState extends ConsumerState<OtpForm> {
     }
   }
 
+  /// Demo sites: fills in the account's phone, asks for a code, fills in the
+  /// demo code and signs in, the same steps a person takes by hand.
+  Future<void> _demoSignIn(DemoAccount account, String code) async {
+    if (_busy) return;
+    _phone.text = account.phone;
+    await _sendCode();
+    if (!mounted || _challenge == null) return;
+    _code.text = code;
+    await _verify();
+  }
+
   void _changeNumber() {
     _resendTimer?.cancel();
     setState(() {
@@ -202,6 +213,12 @@ class _OtpFormState extends ConsumerState<OtpForm> {
             expand: true,
             onPressed: challenge == null ? _sendCode : _verify,
           ),
+          if (challenge == null)
+            DemoSignInPanel(
+              app: 'customer',
+              enabled: !_busy,
+              onPick: (account, code) => unawaited(_demoSignIn(account, code)),
+            ),
           if (challenge != null) ...[
             const SizedBox(height: AppSpace.sm),
             Wrap(

@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\V1\Customer\RatingController;
 use App\Http\Controllers\Api\V1\Customer\ReorderController;
 use App\Http\Controllers\Api\V1\Customer\StorefrontController;
 use App\Http\Controllers\Api\V1\Customer\TrackingController;
+use App\Http\Controllers\Api\V1\DemoAccountsController;
 use App\Http\Controllers\Api\V1\DeviceController;
 use App\Http\Controllers\Api\V1\Driver\DriverEarningsController;
 use App\Http\Controllers\Api\V1\Driver\DriverLocationController;
@@ -28,6 +29,7 @@ use App\Http\Controllers\Api\V1\Driver\DriverTripController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\Marketing\MarketingOpenController;
 use App\Http\Controllers\Api\V1\MenuController;
+use App\Http\Controllers\Api\V1\OfferController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\QuoteController;
 use App\Http\Controllers\Api\V1\StaffBranchController;
@@ -45,6 +47,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::get('health', HealthController::class)->name('health');
+    Route::get('demo/accounts', DemoAccountsController::class)->middleware('throttle:60,1')->name('demo.accounts');
 
     // Phone sign-in.
     Route::prefix('auth/otp')->name('auth.otp.')->group(function () {
@@ -54,6 +57,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
     // Public catalogue: browsing needs no account.
     Route::get('brands', [BrandController::class, 'index'])->name('brands.index');
+    Route::get('offers', OfferController::class)->name('offers.index');
     Route::get('brands/{brand:slug}', [BrandController::class, 'show'])->name('brands.show');
     Route::get('branches/{branch}', [BranchController::class, 'show'])->name('branches.show');
     Route::get('branches/{branch}/menu', MenuController::class)->name('branches.menu');

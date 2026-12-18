@@ -16,6 +16,7 @@ import '../shared/failure_text.dart';
 import '../shared/formatters.dart';
 import '../shell/app_routes.dart';
 import '../storefront/feature_kit.dart';
+import 'store_intro.dart';
 
 /// Completes once the saved point (if any) is restored, so the page never
 /// flashes the "where are you?" step to a returning customer.
@@ -164,6 +165,9 @@ class _LocationFirstState extends ConsumerState<_LocationFirst> {
                   style: theme.textTheme.bodyMedium?.copyWith(color: tokens.danger),
                 ),
               ],
+              const SizedBox(height: AppSpace.xxl),
+              const StoreIntro(),
+              const OffersStrip(),
             ],
           ),
         ),
@@ -216,6 +220,9 @@ class _BrandsView extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: AppSpace.lg),
+        const StoreIntro(),
+        const OffersStrip(),
+        const SizedBox(height: AppSpace.xl),
         Text('customer.foodcourt.title'.tr(), style: theme.textTheme.headlineMedium),
         const SizedBox(height: AppSpace.lg),
       ],
@@ -251,7 +258,9 @@ class _BrandsView extends ConsumerWidget {
 
     return RefreshIndicator(
       onRefresh: () async {
-        ref.invalidate(foodCourtProvider);
+        ref
+          ..invalidate(foodCourtProvider)
+          ..invalidate(storeOffersProvider);
         await ref.read(foodCourtProvider.future);
       },
       child: ListView(

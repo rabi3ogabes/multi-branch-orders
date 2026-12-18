@@ -119,6 +119,17 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     });
   }
 
+  /// Demo sites: fills in the account's phone, asks for a code, fills in the
+  /// demo code and signs in, the same steps a person takes by hand.
+  Future<void> _demoSignIn(DemoAccount account, String code) async {
+    if (_busy) return;
+    _phone.text = account.phone;
+    await _sendCode();
+    if (!mounted || _step != _Step.code) return;
+    _code.text = code;
+    await _verify();
+  }
+
   void _startResendCountdown(Duration wait) {
     _resendTimer?.cancel();
     setState(() => _resendIn = wait.inSeconds);
@@ -223,6 +234,12 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                 isLoading: _busy,
                 onPressed: onCode ? _verify : _sendCode,
               ),
+              if (!onCode)
+                DemoSignInPanel(
+                  app: 'driver',
+                  enabled: !_busy,
+                  onPick: (account, code) => unawaited(_demoSignIn(account, code)),
+                ),
               if (onCode) ...[
                 const SizedBox(height: AppSpace.md),
                 Row(

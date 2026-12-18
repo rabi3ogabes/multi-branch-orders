@@ -226,6 +226,14 @@ class FakeCustomerApi implements CustomerApi {
   /// The last body sent to `placeOrder` (named arguments).
   Map<Symbol, Object?>? lastPlace;
 
+  List<StoreOffer> offerList = const [];
+
+  @override
+  Future<List<StoreOffer>> offers() async {
+    calls.add('offers');
+    return offerList;
+  }
+
   @override
   Future<List<FoodCourtEntry>> foodCourt({required double lat, required double lng}) async {
     calls.add('foodCourt');

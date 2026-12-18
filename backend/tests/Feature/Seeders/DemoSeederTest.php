@@ -36,15 +36,15 @@ it('gives each demo user the right access', function () {
     expect(Brand::pluck('slug')->all())->toBe(['burger-house'])
         ->and(Branch::count())->toBe(2);
 
-    $this->actingAs(User::where('phone', '+966500000004')->sole());
-    expect(Branch::pluck('slug')->all())->toBe(['burger-house-olaya']);
+    $this->actingAs(User::where('phone', '+97455000004')->sole());
+    expect(Branch::pluck('slug')->all())->toBe(['burger-house-west-bay']);
 });
 
-it('serves a seeded menu over the API with the Olaya overrides', function () {
+it('serves a seeded menu over the API with the West Bay overrides', function () {
     $this->seed(DatabaseSeeder::class);
-    $olaya = Branch::where('slug', 'burger-house-olaya')->sole();
+    $westBay = Branch::where('slug', 'burger-house-west-bay')->sole();
 
-    $menu = $this->withHeader('Accept-Language', 'ar')->getJson("/api/v1/branches/{$olaya->id}/menu")->assertOk()->json('data');
+    $menu = $this->withHeader('Accept-Language', 'ar')->getJson("/api/v1/branches/{$westBay->id}/menu")->assertOk()->json('data');
     $products = collect($menu['categories'])->flatMap(fn ($c) => $c['products']);
 
     expect($menu['categories'][0]['name'])->toBe('برجر المميز')
@@ -52,10 +52,25 @@ it('serves a seeded menu over the API with the Olaya overrides', function () {
         ->and($products->firstWhere('price', 2700)['base_price'] ?? null)->toBe(2900);
 });
 
-it('routes an Olaya address to Burger House Olaya first', function () {
+it('routes a West Bay address to Burger House West Bay first', function () {
     $this->seed(DatabaseSeeder::class);
 
-    $this->getJson('/api/v1/zones/lookup?lat=24.6952&lng=46.6852&brand_id='.Brand::where('slug', 'burger-house')->value('id'))
+    $this->getJson('/api/v1/zones/lookup?lat=25.3215&lng=51.5280&brand_id='.Brand::where('slug', 'burger-house')->value('id'))
         ->assertOk()
-        ->assertJsonPath('data.0.slug', 'burger-house-olaya');
+        ->assertJsonPath('data.0.slug', 'burger-house-west-bay');
+});
+
+it('seeds a Qatar demo: Doha branches, +974 numbers, riyals and the store offers', function () {
+    $this->seed(DatabaseSeeder::class);
+
+    expect(Branch::pluck('timezone')->unique()->all())->toBe(['Asia/Qatar'])
+        ->and(User::pluck('phone')->every(fn (string $p) => str_starts_with($p, '+974')))->toBeTrue()
+        ->and(Branch::pluck('phone')->every(fn (string $p) => str_starts_with($p, '+974')))->toBeTrue();
+
+    $this->getJson('/api/v1/offers')
+        ->assertOk()
+        ->assertJsonCount(3, 'data')
+        ->assertJsonPath('data.0.headline', '20% off your first order')
+        ->assertJsonPath('data.0.code', 'WELCOME20')
+        ->assertJsonPath('data.1.brand.slug', 'pizza-roma');
 });
