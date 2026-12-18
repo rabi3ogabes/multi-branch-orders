@@ -15,6 +15,7 @@ on:
     paths:
       - apps/**
       - packages/**
+      - tool/android-desugar.sh
       - .github/workflows/apk.yml
 
 concurrency:
@@ -52,6 +53,10 @@ jobs:
 
       - name: Generate platform folders (only fills in what is missing)
         run: melos run platforms
+
+      - name: Core library desugaring (offer and order notifications)
+        if: matrix.app != 'customer'
+        run: sh tool/android-desugar.sh apps/${{ matrix.app }}
 
       - name: Customer app permissions
         # The customer Android folder is generated, and Flutter's template only
