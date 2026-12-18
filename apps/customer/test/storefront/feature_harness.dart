@@ -226,6 +226,14 @@ class FakeCustomerApi implements CustomerApi {
   /// The last body sent to `placeOrder` (named arguments).
   Map<Symbol, Object?>? lastPlace;
 
+  StoreTheme themeResult = const StoreTheme(key: 'default', primary: '#8A1538', accent: '#D4A24E');
+
+  @override
+  Future<StoreTheme> appTheme() async {
+    calls.add('appTheme');
+    return themeResult;
+  }
+
   List<StoreOffer> offerList = const [];
 
   @override

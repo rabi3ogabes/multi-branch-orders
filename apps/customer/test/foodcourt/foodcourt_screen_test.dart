@@ -1,5 +1,6 @@
 import 'package:customer/src/data/models.dart';
 import 'package:customer/src/foodcourt/foodcourt_screen.dart';
+import 'package:customer/src/foodcourt/store_intro.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../storefront/feature_harness.dart';
@@ -48,5 +49,39 @@ void main() {
     await settle(tester);
     expect(find.byKey(FoodCourtKeys.empty), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a live event shows its banner and offers on the home, even on a narrow phone', (tester) async {
+    final api = FakeCustomerApi()
+      ..themeResult = const StoreTheme(
+        key: 'national_day-1',
+        primary: '#8A1538',
+        accent: '#FFFFFF',
+        headline: 'Happy National Day, Qatar',
+        icon: 'national_day',
+      )
+      ..offerList = [
+        StoreOffer.fromJson({'code': 'WELCOME20', 'headline': '20% off your first order', 'type': 'percent', 'value': 20}),
+      ];
+    final container = featureContainer(api: api);
+    await tester.runAsync(() => placeCustomer(container));
+    await pumpFeature(tester, container, const FoodCourtScreen(), width: 360);
+    await settle(tester, frames: 10);
+
+    expect(find.byKey(StoreIntroKeys.event), findsOneWidget);
+    expect(find.text('Happy National Day, Qatar'), findsOneWidget);
+    expect(find.byKey(StoreIntroKeys.offer('WELCOME20')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('outside events there is no banner', (tester) async {
+    final api = FakeCustomerApi();
+    final container = featureContainer(api: api);
+    await tester.runAsync(() => placeCustomer(container));
+    await pumpFeature(tester, container, const FoodCourtScreen());
+    await settle(tester, frames: 10);
+
+    expect(find.byKey(StoreIntroKeys.intro), findsOneWidget);
+    expect(find.byKey(StoreIntroKeys.event), findsNothing);
   });
 }

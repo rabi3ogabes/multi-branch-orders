@@ -13,6 +13,7 @@ import '../shared/brand_theme.dart';
 import '../shared/formatters.dart';
 import '../shared/ltr.dart';
 import '../shell/app_routes.dart';
+import '../theme/store_theme_controller.dart';
 
 /// The offers on the store's home. An offer list that can't load is simply
 /// not shown: the brands below are what matters.
@@ -27,16 +28,18 @@ final storeOffersProvider = FutureProvider.autoDispose<List<StoreOffer>>((ref) a
 /// Stable keys for tests.
 abstract final class StoreIntroKeys {
   static const intro = ValueKey('store.intro');
+  static const event = ValueKey('store.event');
   static ValueKey<String> offer(String code) => ValueKey('store.offer.$code');
 }
 
 /// The welcome banner at the top of the store: what this is, in one line,
 /// and the three reasons to order here.
-class StoreIntro extends StatelessWidget {
+class StoreIntro extends ConsumerWidget {
   const StoreIntro({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final event = ref.watch(storeThemeProvider).value;
     final theme = Theme.of(context);
     final tokens = AppTokens.of(context);
     final scheme = theme.colorScheme;
@@ -57,6 +60,10 @@ class StoreIntro extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (event != null && event.isEvent && event.headline != null) ...[
+              _EventRibbon(headline: event.headline!, accent: brandColor(event.accent)),
+              const SizedBox(height: AppSpace.md),
+            ],
             Text('customer.intro.eyebrow'.tr().toUpperCase(),
                 style: theme.textTheme.labelMedium?.copyWith(color: scheme.primary, letterSpacing: 1.4)),
             const SizedBox(height: AppSpace.xs),
@@ -75,6 +82,44 @@ class StoreIntro extends StatelessWidget {
                 _Perk(icon: Icons.near_me_rounded, label: 'customer.intro.perk_live'.tr()),
                 _Perk(icon: Icons.stars_rounded, label: 'customer.intro.perk_points'.tr()),
               ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The live event's banner line (National Day, Ramadan, Eid…), set by HQ.
+class _EventRibbon extends StatelessWidget {
+  const _EventRibbon({required this.headline, required this.accent});
+
+  final String headline;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      key: StoreIntroKeys.event,
+      decoration: BoxDecoration(color: scheme.primary, borderRadius: AppRadius.pillAll),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
+              child: const SizedBox.square(dimension: 10),
+            ),
+            const SizedBox(width: AppSpace.sm),
+            Flexible(
+              child: Text(
+                headline,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(color: scheme.onPrimary),
+              ),
             ),
           ],
         ),

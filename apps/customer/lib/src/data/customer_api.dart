@@ -23,6 +23,15 @@ class CustomerApi {
     ),
   );
 
+  /// The store's look right now: an event theme or Sufra's own.
+  Future<StoreTheme> appTheme() => _run(
+    _client.get(
+      'app-theme',
+      auth: false,
+      decode: (body) => StoreTheme.fromJson(dataObject(body)),
+    ),
+  );
+
   /// The offers HQ shows on the store's home, each with its public code.
   Future<List<StoreOffer>> offers() => _run(
     _client.get(

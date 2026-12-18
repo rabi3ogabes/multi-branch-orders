@@ -6,11 +6,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'cart/cart_sync.dart';
+import 'data/models.dart';
 import 'push/web_push.dart';
 import 'settings/app_settings.dart';
 import 'shared/brand_theme.dart';
 import 'shared/web_bridge.dart';
 import 'shell/router.dart';
+import 'theme/store_theme_controller.dart';
 
 /// The customer web app: path URLs, AR/EN with RTL, light by default.
 class CustomerApp extends ConsumerStatefulWidget {
@@ -49,6 +51,12 @@ class _CustomerAppState extends ConsumerState<CustomerApp> {
     });
 
     final settings = ref.watch(settingsProvider);
+    final storeTheme = ref.watch(storeThemeProvider).value;
+    final colors = storeColors(storeTheme);
+    ref.listen<AsyncValue<StoreTheme?>>(storeThemeProvider, (_, next) {
+      final icon = next.value?.icon;
+      if (icon != null) unawaited(AppIconSwitcher.apply(icon));
+    });
     final router = ref.watch(routerProvider);
 
     return MaterialApp.router(
@@ -59,9 +67,9 @@ class _CustomerAppState extends ConsumerState<CustomerApp> {
       supportedLocales: context.supportedLocales,
       locale: locale,
       themeMode: settings.themeMode,
-      theme: brandThemeData(colors: customerColors, arabic: arabic),
+      theme: brandThemeData(colors: colors, arabic: arabic),
       darkTheme: brandThemeData(
-        colors: customerColors,
+        colors: colors,
         brightness: Brightness.dark,
         arabic: arabic,
       ),

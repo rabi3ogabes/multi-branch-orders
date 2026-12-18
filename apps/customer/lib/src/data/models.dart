@@ -13,5 +13,6 @@ export 'models/offer.dart';
 export 'models/order.dart';
 export 'models/quote.dart';
 export 'models/rating.dart';
+export 'models/store_theme.dart';
 export 'models/storefront.dart';
 export 'models/tracking.dart';

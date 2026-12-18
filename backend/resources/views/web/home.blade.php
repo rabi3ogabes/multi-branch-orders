@@ -6,6 +6,10 @@
 @include('web.partials.topbar')
 <h1>{{ __('web.home.heading', [], $locale->lang) }}</h1>
 <p class="lead">{{ __('web.home.lead', [], $locale->lang) }}</p>
+@if ($event)
+<p class="event" style="--accent:{{ $event['accent'] }}"><span aria-hidden="true"></span>{{ $event['headline'] }}</p>
+<style>.event{display:inline-flex;align-items:center;gap:10px;margin:16px 0 0;padding:8px 16px 8px 10px;border-radius:999px;background:var(--brand);color:var(--on-brand);font-weight:600;font-size:15px;box-shadow:0 10px 24px -16px var(--brand)}.event span{width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 35%,transparent)}</style>
+@endif
 </div>
 </header>
 <div class="wrap">
