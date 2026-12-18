@@ -27,6 +27,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $tagline_en
  * @property string|null $tagline_ar
  * @property string|null $logo_path
+ * @property string|null $cover_path
  * @property array{primary?: string, secondary?: string}|null $colors
  * @property bool $is_active
  * @property int $sort
@@ -43,7 +44,7 @@ class Brand extends Model implements TenantOwned
 
     protected $fillable = [
         'company_id', 'slug', 'name_en', 'name_ar', 'tagline_en', 'tagline_ar',
-        'logo_path', 'colors', 'is_active', 'sort',
+        'logo_path', 'cover_path', 'colors', 'is_active', 'sort',
     ];
 
     public static function tenantKey(): array

@@ -3,10 +3,13 @@
 use App\Domain\Branches\Models\Branch;
 use App\Domain\Branches\Models\Brand;
 use App\Domain\Branches\Support\GeoJsonPolygon;
+use App\Domain\Customers\Storefronts;
 use App\Domain\Menu\Models\Product;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\DemoPhotos;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
 
@@ -73,4 +76,22 @@ it('seeds a Qatar demo: Doha branches, +974 numbers, riyals and the store offers
         ->assertJsonPath('data.0.headline', '20% off your first order')
         ->assertJsonPath('data.0.code', 'WELCOME20')
         ->assertJsonPath('data.1.brand.slug', 'pizza-roma');
+});
+
+it('dresses the demo with brand covers and signature dish photos, keeping uploaded ones', function () {
+    Storage::fake('public');
+    $this->seed(DatabaseSeeder::class);
+
+    $burger = Brand::where('slug', 'burger-house')->sole();
+    expect($burger->cover_path)->toBe('demo/cover-burger-house.jpg');
+    Storage::disk('public')->assertExists('demo/cover-burger-house.jpg');
+    expect(Product::whereNotNull('image_path')->count())->toBe(6)
+        ->and(Product::where('name_en', 'Classic Smash')->sole()->image_path)->toBe('demo/classic-smash.jpg');
+
+    $card = Storefronts::brand($burger);
+    expect($card['cover_url'])->toEndWith('/storage/demo/cover-burger-house.jpg');
+
+    $burger->update(['cover_path' => 'brands/covers/mine.jpg']);
+    $this->seed(DemoPhotos::class);
+    expect($burger->fresh()?->cover_path)->toBe('brands/covers/mine.jpg');
 });

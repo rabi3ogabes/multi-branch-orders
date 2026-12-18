@@ -69,6 +69,7 @@ class BrandResource extends Resource
                 ->columns(3)
                 ->schema([
                     FileUpload::make('logo_path')->label('Logo')->image()->imageEditor()->disk('public')->directory('brands')->maxSize(2048),
+                    FileUpload::make('cover_path')->label('Cover photo')->helperText('Wide food photo (16:9) shown on the brand card and at the top of its store.')->image()->imageEditor()->imageAspectRatio('16:9')->disk('public')->directory('brands/covers')->maxSize(4096)->columnSpan(2),
                     Grid::make(1)->schema([
                         ColorPicker::make('colors.primary')->label('Primary colour')->required()->default('#D98A1F'),
                         ColorPicker::make('colors.secondary')->label('Secondary colour')->default('#1B1B1B'),

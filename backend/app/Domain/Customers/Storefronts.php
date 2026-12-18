@@ -164,7 +164,7 @@ final class Storefronts
     /**
      * The brand card shared by the food court and the storefront.
      *
-     * @return array{id: int, slug: string, name: string, tagline: string|null, logo_url: string|null, cover_url: null, colors: array<string, string>|object}
+     * @return array{id: int, slug: string, name: string, tagline: string|null, logo_url: string|null, cover_url: string|null, colors: array<string, string>|object}
      */
     public static function brand(Brand $brand): array
     {
@@ -174,8 +174,8 @@ final class Storefronts
             'name' => $brand->localized('name'),
             'tagline' => $brand->localized('tagline') ?: null,
             'logo_url' => $brand->logo_path ? asset('storage/'.$brand->logo_path) : null,
-            // Brands have no cover image (yet); the app falls back to its colours.
-            'cover_url' => null,
+            // Without a cover the app falls back to the brand's colours.
+            'cover_url' => $brand->cover_path ? asset('storage/'.$brand->cover_path) : null,
             'colors' => $brand->colors ?? (object) [],
         ];
     }
