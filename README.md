@@ -322,7 +322,7 @@ php artisan platform:install --company="Dhawq Group" --email=admin@example.com -
 ```bash
 flutter pub get                 # resolves the whole workspace (pub workspaces)
 melos run platforms             # creates android/ios/web folders (only what's missing)
-sh tool/android-desugar.sh apps/restaurant && sh tool/android-desugar.sh apps/driver   # notifications need it
+for app in restaurant driver customer; do sh tool/android-desugar.sh apps/$app; done   # plugins need it
 melos run test                  # all package + app tests
 melos run analyze
 
