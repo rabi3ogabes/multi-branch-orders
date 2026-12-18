@@ -25,6 +25,14 @@ void main() {
       expect(find.byKey(StorefrontKeys.quickAdd(12)), findsNothing);
       expect(find.byKey(StorefrontKeys.quickAdd(10)), findsNothing);
       expect(find.byKey(StorefrontKeys.cartBar), findsNothing);
+      // A dish without a photo shows its initial in place of one.
+      expect(
+        find.descendant(of: find.byKey(StorefrontKeys.product(10)), matching: find.text('C')),
+        findsOneWidget,
+      );
+      // Delivery time, fee and minimum sit side by side under the name.
+      expect(find.text('Fee'), findsOneWidget);
+      expect(find.text('Minimum'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

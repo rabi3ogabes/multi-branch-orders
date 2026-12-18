@@ -906,7 +906,15 @@
       "view_cart": "View cart",
       "not_found": "Restaurant not found",
       "not_found_body": "This link may be old. Browse the restaurants near you instead.",
-      "error": "Couldn't load the menu"
+      "error": "Couldn't load the menu",
+      "fact_time": "Delivery",
+      "fact_fee": "Fee",
+      "fact_min": "Minimum",
+      "items": {
+        "one": "{} item",
+        "other": "{} items"
+      },
+      "free": "Free"
     },
     "item": {
       "prep": "{} min prep",

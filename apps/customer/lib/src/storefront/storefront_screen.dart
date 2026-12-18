@@ -285,14 +285,16 @@ class _StoreHeader extends ConsumerWidget {
     final tokens = AppTokens.of(context);
     final primary = theme.colorScheme.primary;
     final deep = Color.lerp(primary, Colors.black, 0.45) ?? primary;
-    final onBand = AppTheme.onColor(deep);
     final brand = store.brand;
     final branch = store.branch;
+    final delivery = store.delivery;
     final hasPoint = ref.watch(locationControllerProvider.select((l) => l != null));
     final cover = brand.coverUrl;
     final wide = isWideLayout(context);
-    final logoSize = wide ? 88.0 : 72.0;
+    final logoSize = wide ? 88.0 : 76.0;
+    final coverHeight = wide ? 280.0 : 210.0;
 
+    // The secondary facts: open state, pickup and distance.
     final chips = <Widget>[
       StatusChip(
         tone: branch.isOpen ? StatusTone.success : StatusTone.warning,
@@ -303,26 +305,6 @@ class _StoreHeader extends ConsumerWidget {
                   ? 'customer.store.closed'.tr()
                   : 'customer.store.opens_at'.tr(args: [clockTime(branch.opensAt!)])),
       ),
-      if (store.delivery.available) ...[
-        if (store.delivery.etaMin != null)
-          StatusChip(
-            icon: Icons.schedule_rounded,
-            label: 'customer.common.minutes'.tr(args: ['${store.delivery.etaMin}']),
-          ),
-        StatusChip(
-          icon: Icons.delivery_dining_rounded,
-          label: store.delivery.deliveryFee == 0
-              ? 'customer.store.free_delivery'.tr()
-              : moneyLabel(context, store.delivery.deliveryFee, store.currency),
-        ),
-        if (store.delivery.minOrder > 0)
-          StatusChip(
-            icon: Icons.shopping_basket_outlined,
-            label: 'customer.store.min_order'.tr(
-              args: [moneyLabel(context, store.delivery.minOrder, store.currency)],
-            ),
-          ),
-      ],
       if (store.pickup.available)
         StatusChip(
           icon: Icons.storefront_rounded,
@@ -344,39 +326,60 @@ class _StoreHeader extends ConsumerWidget {
         Stack(
           clipBehavior: Clip.none,
           children: [
-            Container(
-              height: wide ? 200 : 148,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: AlignmentDirectional.topStart,
-                  end: AlignmentDirectional.bottomEnd,
-                  colors: [primary, deep],
-                ),
-                image: cover == null
-                    ? null
-                    : DecorationImage(
-                        image: NetworkImage(cover),
-                        fit: BoxFit.cover,
-                        colorFilter: ColorFilter.mode(
-                          deep.withValues(alpha: 0.45),
-                          BlendMode.darken,
-                        ),
-                        onError: (_, _) {},
+            SizedBox(
+              height: coverHeight,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: AlignmentDirectional.topStart,
+                        end: AlignmentDirectional.bottomEnd,
+                        colors: [primary, deep],
                       ),
-              ),
-              child: ContentFrame(
-                child: Align(
-                  alignment: AlignmentDirectional.topStart,
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: AppSpace.md),
-                    child: IconButton(
-                      tooltip: 'customer.store.all_brands'.tr(),
-                      color: onBand,
-                      onPressed: () => goBackOr(context, AppRoutes.foodCourt),
-                      icon: const Icon(Icons.arrow_back_rounded),
                     ),
                   ),
-                ),
+                  if (cover != null)
+                    Image.network(
+                      cover,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    ),
+                  // A shade at the top for the back button and one at the
+                  // foot for the logo; the photo stays bright between them.
+                  const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        stops: [0, 0.3, 0.65, 1],
+                        colors: [
+                          Color(0x66000000),
+                          Color(0x00000000),
+                          Color(0x00000000),
+                          Color(0x4D000000),
+                        ],
+                      ),
+                    ),
+                  ),
+                  ContentFrame(
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: Align(
+                        alignment: AlignmentDirectional.topStart,
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: AppSpace.md),
+                          child: _GlassButton(
+                            tooltip: 'customer.store.all_brands'.tr(),
+                            icon: Icons.arrow_back_rounded,
+                            onPressed: () => goBackOr(context, AppRoutes.foodCourt),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
             PositionedDirectional(
@@ -384,19 +387,22 @@ class _StoreHeader extends ConsumerWidget {
               end: 0,
               bottom: -logoSize / 2,
               child: ContentFrame(
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(logoSize * 0.3),
-                      border: Border.all(color: tokens.surfaceRaised, width: 4),
-                      boxShadow: AppShadows.md,
-                    ),
-                    child: BrandMark(
-                      name: brand.name,
-                      logoUrl: brand.logoUrl,
-                      color: primary,
-                      size: logoSize,
+                child: SizedBox(
+                  width: double.infinity,
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(logoSize * 0.3),
+                        border: Border.all(color: tokens.surfaceRaised, width: 4),
+                        boxShadow: AppShadows.lg,
+                      ),
+                      child: BrandMark(
+                        name: brand.name,
+                        logoUrl: brand.logoUrl,
+                        color: primary,
+                        size: logoSize,
+                      ),
                     ),
                   ),
                 ),
@@ -406,33 +412,170 @@ class _StoreHeader extends ConsumerWidget {
         ),
         SizedBox(height: logoSize / 2 + AppSpace.md),
         ContentFrame(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(brand.name, style: theme.textTheme.headlineMedium),
-              if (brand.tagline != null) ...[
-                const SizedBox(height: AppSpace.xs),
+          child: SizedBox(
+            width: double.infinity,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 Text(
-                  brand.tagline!,
-                  style: theme.textTheme.bodyLarge?.copyWith(color: tokens.textMuted),
+                  brand.name,
+                  style: theme.textTheme.headlineMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.6,
+                  ),
                 ),
+                if (brand.tagline != null) ...[
+                  const SizedBox(height: AppSpace.xxs),
+                  Text(
+                    brand.tagline!,
+                    style: theme.textTheme.bodyLarge?.copyWith(color: tokens.textMuted),
+                  ),
+                ],
+                const SizedBox(height: AppSpace.xs),
+                Row(
+                  children: [
+                    Icon(Icons.place_outlined, size: 16, color: tokens.textMuted),
+                    const SizedBox(width: AppSpace.xxs),
+                    Flexible(
+                      child: Text(
+                        'customer.store.branch'.tr(args: [branch.name]),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(color: tokens.textMuted),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpace.lg),
+                if (delivery.available) ...[
+                  _FactStrip(
+                    facts: [
+                      if (delivery.etaMin != null)
+                        (
+                          Icons.schedule_rounded,
+                          'customer.store.fact_time'.tr(),
+                          'customer.common.minutes'.tr(args: ['${delivery.etaMin}']),
+                          false,
+                        ),
+                      (
+                        Icons.delivery_dining_rounded,
+                        'customer.store.fact_fee'.tr(),
+                        delivery.deliveryFee == 0
+                            ? 'customer.store.free'.tr()
+                            : moneyLabel(context, delivery.deliveryFee, store.currency),
+                        delivery.deliveryFee == 0,
+                      ),
+                      if (delivery.minOrder > 0)
+                        (
+                          Icons.shopping_basket_outlined,
+                          'customer.store.fact_min'.tr(),
+                          moneyLabel(context, delivery.minOrder, store.currency),
+                          false,
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpace.md),
+                ],
+                Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: chips),
+                if (!delivery.available) ...[
+                  const SizedBox(height: AppSpace.md),
+                  _DeliveryHint(hasPoint: hasPoint),
+                ],
+                const SizedBox(height: AppSpace.lg),
               ],
-              const SizedBox(height: AppSpace.xs),
-              Text(
-                'customer.store.branch'.tr(args: [branch.name]),
-                style: theme.textTheme.bodySmall?.copyWith(color: tokens.textMuted),
-              ),
-              const SizedBox(height: AppSpace.md),
-              Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: chips),
-              if (!store.delivery.available) ...[
-                const SizedBox(height: AppSpace.md),
-                _DeliveryHint(hasPoint: hasPoint),
-              ],
-              const SizedBox(height: AppSpace.md),
-            ],
+            ),
           ),
         ),
       ],
+    );
+  }
+}
+
+/// A round, frosted button that reads on any photo.
+class _GlassButton extends StatelessWidget {
+  const _GlassButton({required this.tooltip, required this.icon, required this.onPressed});
+
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = AppTokens.of(context);
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: tokens.surfaceRaised.withValues(alpha: 0.92),
+        shape: const CircleBorder(),
+        elevation: 2,
+        shadowColor: Colors.black26,
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onPressed,
+          child: SizedBox.square(
+            dimension: 44,
+            child: Icon(icon, size: 22, color: Theme.of(context).colorScheme.onSurface),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The three numbers people decide on (delivery time, fee, minimum), side
+/// by side in one calm card instead of a cloud of chips.
+class _FactStrip extends StatelessWidget {
+  const _FactStrip({required this.facts});
+
+  /// (icon, label, value, good news).
+  final List<(IconData, String, String, bool)> facts;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tokens = AppTokens.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: tokens.surfaceRaised,
+        borderRadius: AppRadius.lgAll,
+        border: Border.all(color: tokens.border.withValues(alpha: 0.6)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
+        child: IntrinsicHeight(
+          child: Row(
+            children: [
+              for (final (i, (icon, label, value, good)) in facts.indexed) ...[
+                if (i > 0) VerticalDivider(width: 1, color: tokens.border.withValues(alpha: 0.7)),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(icon, size: 18, color: good ? tokens.success : tokens.textMuted),
+                      const SizedBox(height: AppSpace.xs),
+                      Text(
+                        value,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: good ? tokens.success : null,
+                        ),
+                      ),
+                      Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(color: tokens.textMuted),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -706,7 +849,24 @@ class _SectionBlock extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(section.category.name, style: theme.textTheme.titleLarge),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Expanded(
+                child: Text(
+                  section.category.name,
+                  style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                ),
+              ),
+              Text(
+                'customer.store.items'.plural(products.length),
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: AppTokens.of(context).textMuted,
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: AppSpace.md),
           for (final row in rows)
             Padding(
@@ -787,7 +947,7 @@ class _ProductTile extends StatelessWidget {
                       product.name,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall,
+                      style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                     ),
                     if (product.description != null) ...[
                       const SizedBox(height: AppSpace.xs),
@@ -807,7 +967,10 @@ class _ProductTile extends StatelessWidget {
                         MoneyText(
                           product.price,
                           currency: currency,
-                          style: theme.textTheme.titleSmall?.copyWith(color: primary),
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: primary,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                         if (!available)
                           StatusChip(label: 'customer.store.sold_out'.tr())
@@ -828,38 +991,37 @@ class _ProductTile extends StatelessWidget {
                   ],
                 ),
               ),
-              if (image != null || onQuickAdd != null) ...[
-                const SizedBox(width: AppSpace.md),
-                SizedBox(
-                  width: 96,
-                  height: 96,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      if (image != null)
-                        Positioned.fill(
-                          child: ClipRRect(
-                            borderRadius: AppRadius.mdAll,
-                            child: Image.network(
-                              image,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => ColoredBox(color: tokens.surfaceSunken),
-                            ),
-                          ),
+              const SizedBox(width: AppSpace.md),
+              SizedBox(
+                width: 108,
+                height: 108,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned.fill(
+                      child: ClipRRect(
+                        borderRadius: AppRadius.mdAll,
+                        child: image == null
+                            ? _DishMonogram(name: product.name)
+                            : Image.network(
+                                image,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => _DishMonogram(name: product.name),
+                              ),
+                      ),
+                    ),
+                    if (onQuickAdd != null && available)
+                      PositionedDirectional(
+                        end: -6,
+                        bottom: -6,
+                        child: _QuickAddButton(
+                          key: StorefrontKeys.quickAdd(product.id),
+                          onPressed: onQuickAdd!,
                         ),
-                      if (onQuickAdd != null && available)
-                        PositionedDirectional(
-                          end: -4,
-                          bottom: -4,
-                          child: _QuickAddButton(
-                            key: StorefrontKeys.quickAdd(product.id),
-                            onPressed: onQuickAdd!,
-                          ),
-                        ),
-                    ],
-                  ),
+                      ),
+                  ],
                 ),
-              ],
+              ),
             ],
           ),
         ),
@@ -892,10 +1054,12 @@ class _QuickAddButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final tokens = AppTokens.of(context);
     return Material(
-      color: scheme.primary,
-      shape: const CircleBorder(),
+      color: tokens.surfaceRaised,
+      shape: CircleBorder(side: BorderSide(color: tokens.border.withValues(alpha: 0.6))),
       elevation: 3,
+      shadowColor: Colors.black38,
       child: InkWell(
         customBorder: const CircleBorder(),
         onTap: onPressed,
@@ -903,7 +1067,43 @@ class _QuickAddButton extends StatelessWidget {
           dimension: 44,
           child: Tooltip(
             message: 'customer.store.quick_add'.tr(),
-            child: Icon(Icons.add_rounded, color: scheme.onPrimary),
+            child: Icon(Icons.add_rounded, color: scheme.primary, size: 26),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Stands in for a dish photo: the dish's first letter, large and quiet,
+/// on a soft wash of the brand's colour.
+class _DishMonogram extends StatelessWidget {
+  const _DishMonogram({required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final primary = theme.colorScheme.primary;
+    final trimmed = name.trim();
+    final letter = trimmed.isEmpty ? '' : String.fromCharCode(trimmed.runes.first).toUpperCase();
+    return ExcludeSemantics(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: AlignmentDirectional.topStart,
+            end: AlignmentDirectional.bottomEnd,
+            colors: [primary.withValues(alpha: 0.16), primary.withValues(alpha: 0.05)],
+          ),
+        ),
+        child: Center(
+          child: Text(
+            letter,
+            style: theme.textTheme.displaySmall?.copyWith(
+              color: primary.withValues(alpha: 0.55),
+              fontWeight: FontWeight.w800,
+            ),
           ),
         ),
       ),
