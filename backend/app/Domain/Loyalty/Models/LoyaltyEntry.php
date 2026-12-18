@@ -17,6 +17,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $customer_id
  * @property int $company_id
  * @property int|null $order_id
+ * @property int|null $partner_id
+ * @property string|null $external_ref the partner's own order reference
  * @property LedgerType $type
  * @property int $points signed
  * @property int $balance_after
@@ -24,6 +26,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable|null $created_at
  * @property-read Customer $customer
  * @property-read Order|null $order
+ * @property-read LoyaltyPartner|null $partner
  */
 class LoyaltyEntry extends Model
 {
@@ -47,6 +50,12 @@ class LoyaltyEntry extends Model
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    /** @return BelongsTo<LoyaltyPartner, $this> */
+    public function partner(): BelongsTo
+    {
+        return $this->belongsTo(LoyaltyPartner::class);
     }
 
     /** @return BelongsTo<Order, $this> */

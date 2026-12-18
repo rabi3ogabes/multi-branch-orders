@@ -125,7 +125,10 @@ final class LoyaltyService
      * a transaction). A debit larger than the balance is cut to the balance;
      * nothing is written when nothing moves.
      */
-    public function append(Customer $customer, int $companyId, ?int $orderId, LedgerType $type, int $points, ?string $note): ?LoyaltyEntry
+    /**
+     * @param  array<string, mixed>  $extra  more columns for the row (a partner's id and reference)
+     */
+    public function append(Customer $customer, int $companyId, ?int $orderId, LedgerType $type, int $points, ?string $note, array $extra = []): ?LoyaltyEntry
     {
         $balance = max(0, $customer->points + $points);
         $moved = $balance - $customer->points;
@@ -144,6 +147,7 @@ final class LoyaltyService
             'balance_after' => $balance,
             'note' => $note,
             'created_at' => CarbonImmutable::now(),
+            ...$extra,
         ]);
     }
 

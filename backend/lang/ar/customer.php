@@ -34,5 +34,7 @@ return [
         'adjustment' => 'تعديل',
         'birthday_bonus' => 'هدية عيد الميلاد',
         'expire' => 'نقاط منتهية الصلاحية',
+        'partner_earn' => 'نقاط من :partner',
+        'partner_redeem' => 'نقاط مستخدمة في :partner',
     ],
 ];

@@ -31,8 +31,17 @@ enum LedgerType: string
     /** Earned points that reached their expiry date unspent (negative, oldest first). */
     case Expire = 'expire';
 
-    public function label(?string $locale = null): string
+    /** Points for an order at a loyalty partner (the drive-thru). */
+    case PartnerEarn = 'partner_earn';
+
+    /** Points spent at a loyalty partner's checkout (negative). */
+    case PartnerRedeem = 'partner_redeem';
+
+    /**
+     * @param  array<string, string>  $replace  e.g. the partner's name for partner rows
+     */
+    public function label(?string $locale = null, array $replace = []): string
     {
-        return __('customer.ledger.'.$this->value, [], $locale);
+        return __('customer.ledger.'.$this->value, $replace, $locale);
     }
 }
