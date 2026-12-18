@@ -81,15 +81,6 @@ class StoreIntro extends ConsumerWidget {
                     const SizedBox(height: AppSpace.lg),
                   ],
                   Text(
-                    'customer.intro.eyebrow'.tr().toUpperCase(),
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: accent,
-                      letterSpacing: 1.4,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpace.xs),
-                  Text(
                     'customer.intro.title'.tr(),
                     style: theme.textTheme.headlineSmall?.copyWith(
                       color: onHero,
