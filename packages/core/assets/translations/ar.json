@@ -880,7 +880,15 @@
       "greet_afternoon": "نهارك سعيد",
       "greet_evening": "مساء الخير",
       "near_you": "مطاعم قريبة منك",
-      "open_count": "{} مفتوح الآن"
+      "open_count": "{} مفتوح الآن",
+      "filter_open": "مفتوح الآن",
+      "filter_free": "توصيل مجاني",
+      "filter_offers": "عروض",
+      "filter_fast": "أقل من 30 دقيقة",
+      "no_match_title": "لا شيء يطابق هذه الفلاتر",
+      "no_match_body": "جرّب فلاتر أقل لترى مطابخ أكثر.",
+      "clear_filters": "مسح الفلاتر",
+      "offer_badge": "عرض"
     },
     "store": {
       "sold_out": "نفدت الكمية",
@@ -919,7 +927,8 @@
         "many": "{} صنفًا",
         "other": "{} صنف"
       },
-      "free": "مجاني"
+      "free": "مجاني",
+      "popular_title": "الأكثر طلبًا"
     },
     "item": {
       "prep": "تحضير {} د",
@@ -937,7 +946,11 @@
         "pick_between": "اختر من {} إلى {}",
         "up_to": "حتى {}",
         "any": "اختر ما يناسبك"
-      }
+      },
+      "pairings_title": "يُطلب معه عادةً",
+      "pairings_body": "نقرة واحدة تضيفه إلى سلتك.",
+      "pairing_add": "أضف {}",
+      "pairing_added": "أُضيف إلى سلتك"
     },
     "cart_drawer": {
       "title": "سلتك",

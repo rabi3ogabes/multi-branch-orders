@@ -15,6 +15,8 @@ import 'item_rules.dart';
 abstract final class ItemSheetKeys {
   static const add = ValueKey('item.add');
   static const notes = ValueKey('item.notes');
+  static const pairings = ValueKey('item.pairings');
+  static ValueKey<String> pairing(int productId) => ValueKey('item.pairing.$productId');
   static ValueKey<String> option(int id) => ValueKey('item.option.$id');
   static ValueKey<String> group(int id) => ValueKey('item.group.$id');
 }
@@ -252,6 +254,7 @@ class _ItemSheetState extends ConsumerState<ItemSheet> {
                           limitHit: _limitGroupId == group.id,
                           onTap: (option) => _toggle(group, option),
                         ),
+                      _Pairings(store: widget.store, product: _product),
                       const SizedBox(height: AppSpace.xl),
                       TextField(
                         key: ItemSheetKeys.notes,
@@ -280,6 +283,170 @@ class _ItemSheetState extends ConsumerState<ItemSheet> {
             busy: _adding,
             onQuantity: (q) => setState(() => _quantity = clampQuantity(q)),
             onAdd: () => unawaited(_add()),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Goes well with": dishes from the menu's other sections that go into
+/// the cart with one tap, each turning into a tick once added. Hidden when
+/// the menu has nothing to suggest.
+class _Pairings extends ConsumerStatefulWidget {
+  const _Pairings({required this.store, required this.product});
+
+  final Storefront store;
+  final MenuProduct product;
+
+  @override
+  ConsumerState<_Pairings> createState() => _PairingsState();
+}
+
+class _PairingsState extends ConsumerState<_Pairings> {
+  late final List<MenuProduct> _picks = pairingsFor(widget.store.menu, widget.product);
+  final Set<int> _added = {};
+
+  Future<void> _add(MenuProduct pick) async {
+    if (_added.contains(pick.id)) return;
+    final added = await ref
+        .read(cartControllerProvider.notifier)
+        .add(pick, 1, const [], null, store: widget.store);
+    if (!mounted || !added) return;
+    unawaited(AppHaptics.success());
+    setState(() => _added.add(pick.id));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_picks.isEmpty) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    final tokens = AppTokens.of(context);
+    return Padding(
+      key: ItemSheetKeys.pairings,
+      padding: const EdgeInsets.only(top: AppSpace.xl),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'customer.item.pairings_title'.tr(),
+            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          Text(
+            'customer.item.pairings_body'.tr(),
+            style: theme.textTheme.bodySmall?.copyWith(color: tokens.textMuted),
+          ),
+          const SizedBox(height: AppSpace.md),
+          SizedBox(
+            height: 182,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
+              itemCount: _picks.length,
+              separatorBuilder: (_, _) => const SizedBox(width: AppSpace.md),
+              itemBuilder: (context, i) {
+                final pick = _picks[i];
+                return _PairingCard(
+                  key: ItemSheetKeys.pairing(pick.id),
+                  product: pick,
+                  currency: widget.store.currency,
+                  added: _added.contains(pick.id),
+                  onAdd: () => unawaited(_add(pick)),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PairingCard extends StatelessWidget {
+  const _PairingCard({
+    super.key,
+    required this.product,
+    required this.currency,
+    required this.added,
+    required this.onAdd,
+  });
+
+  final MenuProduct product;
+  final String currency;
+  final bool added;
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tokens = AppTokens.of(context);
+    final primary = theme.colorScheme.primary;
+    return SizedBox(
+      width: 124,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            height: 104,
+            width: 124,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned.fill(
+                  child: ClipRRect(
+                    borderRadius: AppRadius.mdAll,
+                    child: DishImage(name: product.name, url: product.imageUrl),
+                  ),
+                ),
+                PositionedDirectional(
+                  end: -4,
+                  bottom: -4,
+                  child: Tooltip(
+                    message: added
+                        ? 'customer.item.pairing_added'.tr()
+                        : 'customer.item.pairing_add'.tr(args: [product.name]),
+                    child: Material(
+                      color: added ? tokens.success : tokens.surfaceRaised,
+                      shape: CircleBorder(
+                        side: BorderSide(color: tokens.border.withValues(alpha: 0.6)),
+                      ),
+                      elevation: 2,
+                      shadowColor: Colors.black38,
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: added ? null : onAdd,
+                        child: SizedBox.square(
+                          dimension: 40,
+                          child: AnimatedSwitcher(
+                            duration: AppMotion.base,
+                            transitionBuilder: (child, animation) =>
+                                ScaleTransition(scale: animation, child: child),
+                            child: Icon(
+                              added ? Icons.check_rounded : Icons.add_rounded,
+                              key: ValueKey(added),
+                              size: 24,
+                              color: added ? Colors.white : primary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpace.sm),
+          Text(
+            product.name,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          MoneyText(
+            product.price,
+            currency: currency,
+            style: theme.textTheme.labelMedium?.copyWith(color: tokens.textMuted),
           ),
         ],
       ),

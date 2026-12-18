@@ -10,6 +10,7 @@ import 'package:ui_kit/ui_kit.dart';
 
 import '../cart/cart_controller.dart';
 import '../data/models.dart';
+import '../foodcourt/store_intro.dart';
 import '../location/location_controller.dart';
 import '../location/location_picker_sheet.dart';
 import '../shared/brand_theme.dart';
@@ -31,6 +32,8 @@ abstract final class StorefrontKeys {
   static ValueKey<String> tab(int categoryId) => ValueKey('store.tab.$categoryId');
   static ValueKey<String> product(int productId) => ValueKey('store.product.$productId');
   static ValueKey<String> quickAdd(int productId) => ValueKey('store.quick_add.$productId');
+  static const popular = ValueKey('store.popular');
+  static ValueKey<String> popularItem(int productId) => ValueKey('store.popular.$productId');
 }
 
 /// `/b/:slug`: a brand's own storefront, themed in its colours.
@@ -233,7 +236,17 @@ class _StorefrontScreenState extends ConsumerState<StorefrontScreen> {
                   ),
                 ),
               )
-            else
+            else ...[
+              if (view.query.trim().isEmpty)
+                SliverToBoxAdapter(
+                  child: _PopularRow(
+                    store: store,
+                    cart: cart,
+                    onOpen: (product) =>
+                        unawaited(showItemSheet(context, store: store, product: product)),
+                    onQuickAdd: (product) => unawaited(_quickAdd(store, product)),
+                  ),
+                ),
               for (final section in sections)
                 SliverToBoxAdapter(
                   child: ContentFrame(
@@ -249,6 +262,7 @@ class _StorefrontScreenState extends ConsumerState<StorefrontScreen> {
                     ),
                   ),
                 ),
+            ],
             SliverToBoxAdapter(child: SizedBox(height: ownCart ? 120 : AppSpace.xxl)),
           ],
         ),
@@ -477,6 +491,7 @@ class _StoreHeader extends ConsumerWidget {
                   const SizedBox(height: AppSpace.md),
                 ],
                 Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: chips),
+                OffersStrip(brandSlug: brand.slug),
                 if (!delivery.available) ...[
                   const SizedBox(height: AppSpace.md),
                   _DeliveryHint(hasPoint: hasPoint),
@@ -813,6 +828,153 @@ class _CategoryTabsState extends State<_CategoryTabs> {
           ),
         );
       },
+    );
+  }
+}
+
+/// "Most loved": the brand's popular dishes as large photo cards above the
+/// menu, the first thing to order. Shown when at least two are marked
+/// popular and nothing is being searched.
+class _PopularRow extends StatelessWidget {
+  const _PopularRow({
+    required this.store,
+    required this.cart,
+    required this.onOpen,
+    required this.onQuickAdd,
+  });
+
+  final Storefront store;
+  final CartState cart;
+  final ValueChanged<MenuProduct> onOpen;
+  final ValueChanged<MenuProduct> onQuickAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final popular = [
+      for (final p in store.menu.products)
+        if (p.isFeatured && p.available) p,
+    ];
+    if (popular.length < 2) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    final tokens = AppTokens.of(context);
+    final gutter = ContentFrame.gutterFor(MediaQuery.sizeOf(context).width);
+    final ownCart = cart.brandId == store.brand.id;
+    return Padding(
+      key: StorefrontKeys.popular,
+      padding: const EdgeInsets.only(top: AppSpace.xl),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ContentFrame(
+            child: Row(
+              children: [
+                const Icon(Icons.local_fire_department_rounded, color: AppPalette.gold, size: 22),
+                const SizedBox(width: AppSpace.xs),
+                Text(
+                  'customer.store.popular_title'.tr(),
+                  style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpace.md),
+          SizedBox(
+            height: 232,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: kContentMaxWidth),
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: EdgeInsets.symmetric(horizontal: gutter),
+                  itemCount: popular.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: AppSpace.md),
+                  itemBuilder: (context, i) {
+                    final product = popular[i];
+                    final inCart = ownCart ? cart.quantityOf(product.id) : 0;
+                    return SizedBox(
+                      width: 176,
+                      child: Material(
+                        color: tokens.surfaceRaised,
+                        clipBehavior: Clip.antiAlias,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: AppRadius.lgAll,
+                          side: BorderSide(
+                            color: inCart > 0
+                                ? theme.colorScheme.primary.withValues(alpha: 0.6)
+                                : tokens.border.withValues(alpha: 0.6),
+                          ),
+                        ),
+                        child: InkWell(
+                          key: StorefrontKeys.popularItem(product.id),
+                          onTap: () => onOpen(product),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              SizedBox(
+                                height: 132,
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    DishImage(name: product.name, url: product.imageUrl),
+                                    if (inCart > 0)
+                                      PositionedDirectional(
+                                        top: AppSpace.sm,
+                                        start: AppSpace.sm,
+                                        child: StatusChip(
+                                          tone: StatusTone.brand,
+                                          icon: Icons.shopping_bag_outlined,
+                                          label: '× $inCart',
+                                        ),
+                                      ),
+                                    if (!product.hasOptions)
+                                      PositionedDirectional(
+                                        end: AppSpace.sm,
+                                        bottom: AppSpace.sm,
+                                        child: _QuickAddButton(
+                                          onPressed: () => onQuickAdd(product),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.all(AppSpace.md),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      product.name,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.titleSmall?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                        height: 1.2,
+                                      ),
+                                    ),
+                                    const SizedBox(height: AppSpace.xs),
+                                    MoneyText(
+                                      product.price,
+                                      currency: store.currency,
+                                      style: theme.textTheme.titleSmall?.copyWith(
+                                        color: theme.colorScheme.primary,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

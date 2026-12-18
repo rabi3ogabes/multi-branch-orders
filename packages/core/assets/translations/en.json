@@ -880,7 +880,15 @@
       "greet_afternoon": "Good afternoon",
       "greet_evening": "Good evening",
       "near_you": "Restaurants near you",
-      "open_count": "{} open now"
+      "open_count": "{} open now",
+      "filter_open": "Open now",
+      "filter_free": "Free delivery",
+      "filter_offers": "Offers",
+      "filter_fast": "Under 30 min",
+      "no_match_title": "Nothing matches these filters",
+      "no_match_body": "Try fewer filters to see more kitchens.",
+      "clear_filters": "Clear filters",
+      "offer_badge": "Offer"
     },
     "store": {
       "sold_out": "Sold out",
@@ -915,7 +923,8 @@
         "one": "{} item",
         "other": "{} items"
       },
-      "free": "Free"
+      "free": "Free",
+      "popular_title": "Most loved"
     },
     "item": {
       "prep": "{} min prep",
@@ -933,7 +942,11 @@
         "pick_between": "Choose {} to {}",
         "up_to": "Up to {}",
         "any": "Choose any"
-      }
+      },
+      "pairings_title": "Goes well with",
+      "pairings_body": "One tap adds it to your cart.",
+      "pairing_add": "Add {}",
+      "pairing_added": "Added to your cart"
     },
     "cart_drawer": {
       "title": "Your cart",

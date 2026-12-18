@@ -34,7 +34,69 @@ Menu _arabicMenu() => Menu.fromJson({
   ],
 });
 
+Menu _pairingMenu() => Menu.fromJson({
+  'currency': 'QAR',
+  'categories': [
+    {
+      'id': 1,
+      'name': 'Burgers',
+      'products': [
+        {'id': 1, 'name': 'Classic', 'price': 2700, 'is_available': true},
+        {'id': 2, 'name': 'Truffle', 'price': 3600, 'is_available': true},
+      ],
+    },
+    {
+      'id': 2,
+      'name': 'Sides',
+      'products': [
+        {'id': 3, 'name': 'Fries', 'price': 900, 'is_available': true},
+        {'id': 4, 'name': 'Onion rings', 'price': 1100, 'is_available': false},
+        {
+          'id': 5,
+          'name': 'Loaded fries',
+          'price': 1500,
+          'is_available': true,
+          'option_groups': [
+            {
+              'id': 9,
+              'name': 'Sauce',
+              'min_select': 1,
+              'max_select': 1,
+              'options': [
+                {'id': 90, 'name': 'Cheese', 'price_delta': 0, 'is_available': true},
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      'id': 3,
+      'name': 'Drinks',
+      'products': [
+        {'id': 6, 'name': 'Cola', 'price': 500, 'is_available': true},
+        {'id': 7, 'name': 'Karak', 'price': 400, 'is_available': true, 'is_featured': true},
+      ],
+    },
+  ],
+});
+
 void main() {
+  group('pairings', () {
+    test('suggests in-stock, one-tap dishes from other sections, popular first', () {
+      final menu = _pairingMenu();
+      final picks = pairingsFor(menu, menu.productById(1)!);
+      // Not the other burger, not the sold-out rings, not the fries that need
+      // a sauce; Karak is popular so it leads.
+      expect(picks.map((p) => p.id), [7, 3, 6]);
+    });
+
+    test('caps the list', () {
+      final menu = _pairingMenu();
+      expect(pairingsFor(menu, menu.productById(3)!, max: 2), hasLength(2));
+    });
+  });
+
   group('search normalisation', () {
     test('splits on whitespace after normalising', () {
       expect(searchWords('  Double   BEEF '), ['double', 'beef']);
