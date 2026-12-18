@@ -216,6 +216,13 @@ class CustomerApi {
     ),
   );
 
+  /// DELETE /me: deletes the signed-in customer's account. A 409 means an
+  /// order is still in progress (the message says so).
+  Future<void> deleteAccount() async {
+    final result = await _client.delete<Object?>('me', decode: (_) => null);
+    if (result case Failure(:final failure)) throw failure;
+  }
+
   Future<void> deleteAddress(int id) async {
     final result = await _client.delete<Object?>('me/addresses/$id', decode: (_) => null);
     if (result case Failure(:final failure)) throw failure;
