@@ -15,6 +15,7 @@ on:
     paths:
       - apps/**
       - packages/**
+      - tool/android-desugar.sh
       - .github/workflows/apk.yml
 
 concurrency:
@@ -37,7 +38,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       - uses: subosito/flutter-action@v2
         with:
@@ -52,6 +53,9 @@ jobs:
 
       - name: Generate platform folders (only fills in what is missing)
         run: melos run platforms
+
+      - name: Android build settings the plugins need (desugaring, compileSdk 37)
+        run: sh tool/android-desugar.sh apps/${{ matrix.app }}
 
       - name: Customer app permissions
         # The customer Android folder is generated, and Flutter's template only
