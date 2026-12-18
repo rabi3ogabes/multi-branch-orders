@@ -114,6 +114,7 @@ class DemoSeeder extends Seeder
             $this->seedCustomerHistory($company);
             $this->seedOffers($company, $brands);
             AppTheme::planYear();
+            $this->call(DemoPhotos::class);
         });
     }
 
