@@ -744,7 +744,8 @@
       "verify": "Verify and continue",
       "change_number": "Change number",
       "resend": "Resend code",
-      "resend_in": "Resend in {}s"
+      "resend_in": "Resend in {}s",
+      "phone_hint": "5512 3456"
     },
     "location": {
       "choose": "Set your location",

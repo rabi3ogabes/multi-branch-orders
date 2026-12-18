@@ -258,7 +258,7 @@ class _OtpFormState extends ConsumerState<OtpForm> {
     onSubmitted: (_) => unawaited(_sendCode()),
     decoration: InputDecoration(
       labelText: 'customer.auth.phone_label'.tr(),
-      hintText: '05x xxx xxxx',
+      hintText: 'customer.auth.phone_hint'.tr(),
       prefixIcon: const Icon(Icons.phone_iphone_rounded),
       errorText: _phoneError,
     ),
