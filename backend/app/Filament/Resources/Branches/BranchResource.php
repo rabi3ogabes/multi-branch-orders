@@ -99,7 +99,7 @@ class BranchResource extends Resource
                     TextInput::make('max_parallel_orders')->label('Kitchen capacity')->numeric()->minValue(1)->maxValue(200)->default(12)
                         ->helperText('Orders in preparation at once before ETAs stretch.'),
                     Select::make('timezone')->options(fn () => array_combine(timezone_identifiers_list(), timezone_identifiers_list()))
-                        ->searchable()->required()->default('Asia/Riyadh'),
+                        ->searchable()->required()->default('Asia/Qatar'),
                 ]),
 
                 Tab::make('Opening hours')->icon(Heroicon::OutlinedClock)->schema([

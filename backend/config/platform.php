@@ -29,7 +29,7 @@ return [
     */
     'install' => [
         'company_name' => env('INSTALL_COMPANY_NAME'),
-        'timezone' => env('INSTALL_TIMEZONE', 'Asia/Riyadh'),
+        'timezone' => env('INSTALL_TIMEZONE', 'Asia/Qatar'),
         'admin_name' => env('INITIAL_ADMIN_NAME', 'HQ Admin'),
         'admin_email' => env('INITIAL_ADMIN_EMAIL'),
         'admin_password' => env('INITIAL_ADMIN_PASSWORD'),

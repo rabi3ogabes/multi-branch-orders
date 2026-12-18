@@ -47,7 +47,7 @@ class PlatformInstall extends Command
         $company = $this->string('company', 'company_name');
         $email = $this->string('email', 'admin_email');
         $name = $this->string('name', 'admin_name') ?? 'HQ Admin';
-        $timezone = $this->string('timezone', 'timezone') ?? 'Asia/Riyadh';
+        $timezone = $this->string('timezone', 'timezone') ?? 'Asia/Qatar';
         $currency = strtoupper($this->string('currency', null) ?? (string) config('platform.currency'));
         $password = config('platform.install.admin_password');
 

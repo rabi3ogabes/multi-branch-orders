@@ -11,6 +11,12 @@ void main() {
       expect(MoneyText.format(12345, currency: 'KWD', locale: 'en'), contains('12.345'));
     });
 
+    test('writes Gulf currencies the way customers do', () {
+      expect(MoneyText.format(1000, currency: 'QAR', locale: 'en'), 'QAR\u00A010.00');
+      expect(MoneyText.format(1000, currency: 'QAR', locale: 'ar'), contains('ر.ق'));
+      expect(MoneyText.format(12345, currency: 'KWD', locale: 'en'), 'KWD\u00A012.345');
+    });
+
     test('converts Arabic-Indic digits to Western digits', () {
       expect(MoneyText.toWesternDigits('١٢٣٫٤٥'), '123.45');
       expect(MoneyText.toWesternDigits('۱۲۳'), '123');
