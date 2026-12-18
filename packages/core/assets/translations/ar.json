@@ -1,8 +1,8 @@
 {
   "app": {
-    "restaurant": "المطعم",
-    "driver": "السائق",
-    "customer": "اطلب"
+    "restaurant": "مطبخ سفرة",
+    "driver": "سفرة للسائقين",
+    "customer": "سفرة"
   },
   "actions": {
     "retry": "إعادة المحاولة",

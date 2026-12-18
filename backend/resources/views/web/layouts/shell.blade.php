@@ -36,8 +36,9 @@
 <meta name="twitter:description" content="{{ $meta['description'] }}">
 <meta name="twitter:image" content="{{ $meta['image'] }}">
 <link rel="manifest" href="/manifest.json">
-<link rel="icon" type="image/png" href="/icons/Icon-192.png">
-<link rel="apple-touch-icon" href="/icons/Icon-192.png">
+<link rel="icon" type="image/svg+xml" href="/brand/sufra-symbol-color.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="/brand/sufra-icon-192.png">
+<link rel="apple-touch-icon" href="/brand/sufra-icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="{{ $siteName }}">
 @if ($appBuilt)

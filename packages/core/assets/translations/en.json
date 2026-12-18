@@ -1,8 +1,8 @@
 {
   "app": {
-    "restaurant": "Restaurant",
-    "driver": "Driver",
-    "customer": "Order"
+    "restaurant": "Sufra Kitchen",
+    "driver": "Sufra Driver",
+    "customer": "Sufra"
   },
   "actions": {
     "retry": "Try again",

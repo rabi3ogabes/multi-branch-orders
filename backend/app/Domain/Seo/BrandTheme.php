@@ -9,7 +9,7 @@ namespace App\Domain\Seo;
 final readonly class BrandTheme
 {
     /** The platform's own accent, for pages that aren't one brand's. */
-    public const DEFAULT = '#B8461B';
+    public const DEFAULT = '#8A1538';
 
     public string $primary;
 

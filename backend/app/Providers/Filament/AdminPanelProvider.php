@@ -28,11 +28,15 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login(Login::class)
-            ->brandName('Multi-Brand HQ')
+            ->brandName('Sufra HQ')
+            ->brandLogo(asset('brand/sufra-horizontal.svg'))
+            ->darkModeBrandLogo(asset('brand/sufra-horizontal-reversed.svg'))
+            ->brandLogoHeight('2.5rem')
+            ->favicon(asset('brand/sufra-icon-192.png'))
             ->font('Manrope')
             ->colors([
-                // Company saffron. Brands keep their own colours in the apps.
-                'primary' => Color::hex('#D98A1F'),
+                // Sufra maroon. Brands keep their own colours in the apps.
+                'primary' => Color::hex('#8A1538'),
                 'gray' => Color::Stone,
             ])
             ->sidebarCollapsibleOnDesktop()

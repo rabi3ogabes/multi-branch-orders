@@ -18,7 +18,14 @@ abstract final class AppPalette {
   static const Color ink50 = Color(0xFFF8F6F3);
   static const Color paper = Color(0xFFFFFFFF);
 
-  // Default company accent: a deep saffron. Brands override it.
+  // Sufra: Qatar maroon with a saffron-gold accent. Brands override the
+  // primary inside their own storefront.
+  static const Color maroon = Color(0xFF8A1538);
+  static const Color maroonDeep = Color(0xFF5C0F26);
+  static const Color gold = Color(0xFFD4A24E);
+  static const Color cream = Color(0xFFF8F2E9);
+
+  /// The earlier default accent, kept for brands that chose it.
   static const Color saffron = Color(0xFFD98A1F);
   static const Color charcoal = Color(0xFF2B2A28);
 

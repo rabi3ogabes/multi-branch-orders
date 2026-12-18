@@ -144,7 +144,7 @@ it('falls back to the platform colour when the brand colour is unsafe', function
 
     $html = (string) $this->get('/b/burger-house?lang=en')->getContent();
 
-    expect($html)->toContain('<meta name="theme-color" content="#B8461B">')
+    expect($html)->toContain('<meta name="theme-color" content="#8A1538">')
         ->not->toContain('</style><script>');
 });
 
