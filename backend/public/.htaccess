@@ -23,3 +23,13 @@
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
 </IfModule>
+
+# The customer web app (Flutter) keeps the same file names from one build to
+# the next, so browsers must check for a newer copy on every visit instead of
+# keeping the old app for a month. Unchanged files still answer with a quick
+# 304 (Last-Modified / ETag).
+<IfModule mod_headers.c>
+    <FilesMatch "^(main\.dart\.(js|mjs|wasm)|flutter(_bootstrap|_service_worker)?\.js|version\.json|manifest\.json|build-commit\.txt|(Asset|Font)Manifest.*\.(json|bin(\.json)?))$">
+        Header set Cache-Control "public, max-age=0, must-revalidate"
+    </FilesMatch>
+</IfModule>
