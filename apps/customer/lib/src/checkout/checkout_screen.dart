@@ -99,9 +99,15 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           final summary = _SummaryCard(
             cart: cart,
             state: state,
+            showPlace: wide,
             onPlace: () => unawaited(_place()),
           );
           return Scaffold(
+            // On phones the button rides at the foot of the screen with the
+            // total, so ordering never needs a scroll to the end.
+            bottomNavigationBar: wide
+                ? null
+                : _PlaceBar(state: state, onPlace: () => unawaited(_place())),
             body: ListView(
               padding: const EdgeInsets.only(top: AppSpace.lg, bottom: AppSpace.xxxl),
               children: [
@@ -701,22 +707,50 @@ class _PointsToggle extends StatelessWidget {
     final usable = loyalty.canRedeem;
     final points = state.usePoints ? loyalty.appliedPoints : loyalty.maxPoints;
     final value = state.usePoints ? loyalty.discount : loyalty.maxDiscount;
+    final theme = Theme.of(context);
+    final tokens = AppTokens.of(context);
+    final on = state.usePoints && usable;
     return Padding(
       padding: const EdgeInsets.only(top: AppSpace.md),
-      child: SwitchListTile.adaptive(
-        key: CheckoutKeys.points,
-        contentPadding: EdgeInsets.zero,
-        value: state.usePoints && usable,
-        onChanged: usable ? onChanged : null,
-        secondary: Icon(Icons.auto_awesome_rounded, color: Theme.of(context).colorScheme.primary),
-        title: Text(
-          usable
-              ? 'customer.checkout.use_points'.tr(
-                  args: ['$points', moneyLabel(context, value, currency)],
-                )
-              : 'customer.checkout.points_too_few'.tr(),
+      child: AnimatedContainer(
+        duration: AppMotion.base,
+        curve: AppMotion.standard,
+        decoration: BoxDecoration(
+          color: on ? AppPalette.gold.withValues(alpha: 0.12) : tokens.surfaceSunken,
+          borderRadius: AppRadius.lgAll,
+          border: Border.all(
+            color: on ? AppPalette.gold.withValues(alpha: 0.7) : Colors.transparent,
+          ),
         ),
-        subtitle: Text('customer.checkout.points_balance'.tr(args: ['${loyalty.balance}'])),
+        child: SwitchListTile.adaptive(
+          key: CheckoutKeys.points,
+          contentPadding: const EdgeInsetsDirectional.only(start: AppSpace.md, end: AppSpace.sm),
+          shape: const RoundedRectangleBorder(borderRadius: AppRadius.lgAll),
+          value: on,
+          onChanged: usable ? onChanged : null,
+          secondary: DecoratedBox(
+            decoration: BoxDecoration(
+              color: AppPalette.gold.withValues(alpha: 0.18),
+              shape: BoxShape.circle,
+            ),
+            child: const Padding(
+              padding: EdgeInsets.all(AppSpace.sm),
+              child: Icon(Icons.stars_rounded, color: AppPalette.gold, size: 22),
+            ),
+          ),
+          title: Text(
+            usable
+                ? 'customer.checkout.use_points'.tr(
+                    args: ['$points', moneyLabel(context, value, currency)],
+                  )
+                : 'customer.checkout.points_too_few'.tr(),
+            style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          subtitle: Text(
+            'customer.checkout.points_balance'.tr(args: ['${loyalty.balance}']),
+            style: theme.textTheme.bodySmall?.copyWith(color: tokens.textMuted),
+          ),
+        ),
       ),
     );
   }
@@ -795,10 +829,18 @@ class _PlainFieldState extends State<_PlainField> {
 }
 
 class _SummaryCard extends ConsumerWidget {
-  const _SummaryCard({required this.cart, required this.state, required this.onPlace});
+  const _SummaryCard({
+    required this.cart,
+    required this.state,
+    this.showPlace = true,
+    required this.onPlace,
+  });
 
   final CartState cart;
   final CheckoutState state;
+
+  /// False on phones, where [_PlaceBar] carries the button instead.
+  final bool showPlace;
   final VoidCallback onPlace;
 
   String _issueText(CheckoutIssue issue, BuildContext context, Storefront? store) =>
@@ -971,21 +1013,11 @@ class _SummaryCard extends ConsumerWidget {
               style: theme.textTheme.bodyMedium?.copyWith(color: tokens.danger),
             ),
           ],
-          const SizedBox(height: AppSpace.lg),
-          AppButton(
-            key: CheckoutKeys.place,
-            label: quote == null
-                ? 'customer.checkout.place'.tr()
-                : 'customer.checkout.place_total'.tr(
-                    args: [moneyLabel(context, quote.total, quote.currency)],
-                  ),
-            icon: Icons.check_rounded,
-            size: AppButtonSize.large,
-            expand: true,
-            isLoading: state.placing,
-            onPressed: onPlace,
-          ),
-          const SizedBox(height: AppSpace.sm),
+          if (showPlace) ...[
+            const SizedBox(height: AppSpace.lg),
+            _PlaceButton(state: state, onPlace: onPlace),
+          ],
+          const SizedBox(height: AppSpace.md),
           Text(
             'customer.checkout.terms'.tr(),
             textAlign: TextAlign.center,
@@ -997,6 +1029,64 @@ class _SummaryCard extends ConsumerWidget {
   }
 }
 
+
+/// "Place order · QAR 34.00".
+class _PlaceButton extends StatelessWidget {
+  const _PlaceButton({required this.state, required this.onPlace});
+
+  final CheckoutState state;
+  final VoidCallback onPlace;
+
+  @override
+  Widget build(BuildContext context) {
+    final quote = state.quote;
+    return AppButton(
+      key: CheckoutKeys.place,
+      label: quote == null
+          ? 'customer.checkout.place'.tr()
+          : 'customer.checkout.place_total'.tr(
+              args: [moneyLabel(context, quote.total, quote.currency)],
+            ),
+      icon: Icons.check_rounded,
+      size: AppButtonSize.large,
+      expand: true,
+      isLoading: state.placing,
+      onPressed: onPlace,
+    );
+  }
+}
+
+/// The place-order button pinned to the foot of the screen on phones, on a
+/// raised sheet so it reads apart from the form scrolling under it.
+class _PlaceBar extends StatelessWidget {
+  const _PlaceBar({required this.state, required this.onPlace});
+
+  final CheckoutState state;
+  final VoidCallback onPlace;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = AppTokens.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: tokens.surfaceRaised,
+        border: Border(top: BorderSide(color: tokens.border.withValues(alpha: 0.6))),
+        boxShadow: const [
+          BoxShadow(color: Color(0x14000000), blurRadius: 16, offset: Offset(0, -4)),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: ContentFrame(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
+            child: _PlaceButton(state: state, onPlace: onPlace),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 /// The coupon field's note once the server accepted the code: what the code
 /// does when that is more than money off.

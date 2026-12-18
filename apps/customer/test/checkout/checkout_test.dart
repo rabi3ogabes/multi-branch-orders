@@ -245,6 +245,12 @@ void main() {
 
         expect(find.byKey(CheckoutKeys.summary), findsOneWidget);
         expect(find.byKey(CheckoutKeys.place), findsOneWidget);
+        // On phones the place button is pinned to the foot of the screen.
+        if (width < 600) {
+          final place = tester.getRect(find.byKey(CheckoutKeys.place));
+          final screen = tester.view.physicalSize.height / tester.view.devicePixelRatio;
+          expect(screen - place.bottom, lessThan(40));
+        }
         expect(find.byKey(CheckoutKeys.delivery), findsOneWidget);
         expect(find.textContaining('Classic Burger'), findsWidgets);
         expect(tester.takeException(), isNull);
