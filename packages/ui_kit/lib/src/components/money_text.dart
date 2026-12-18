@@ -35,12 +35,31 @@ class MoneyText extends StatelessWidget {
     required String locale,
     bool westernDigits = true,
   }) {
-    final formatter = NumberFormat.simpleCurrency(locale: locale, name: currency);
+    final symbol = _gulfSymbols[currency.toUpperCase()];
+    final formatter = symbol == null
+        ? NumberFormat.simpleCurrency(locale: locale, name: currency)
+        : NumberFormat.currency(
+            locale: locale,
+            name: currency,
+            symbol: locale.startsWith('ar') ? symbol.ar : symbol.en,
+            decimalDigits: symbol.digits,
+          );
     final digits = formatter.decimalDigits ?? 2;
     final value = amountMinor / math.pow(10, digits);
     final text = formatter.format(value);
     return westernDigits ? toWesternDigits(text) : text;
   }
+
+  /// How Gulf customers write their own currency. Intl's short symbols are
+  /// ambiguous here (it prints "Riyal" for QAR), so these are fixed.
+  static const Map<String, ({String en, String ar, int digits})> _gulfSymbols = {
+    'QAR': (en: 'QAR\u00A0', ar: 'ر.ق\u00A0', digits: 2),
+    'SAR': (en: 'SAR\u00A0', ar: 'ر.س\u00A0', digits: 2),
+    'AED': (en: 'AED\u00A0', ar: 'د.إ\u00A0', digits: 2),
+    'KWD': (en: 'KWD\u00A0', ar: 'د.ك\u00A0', digits: 3),
+    'BHD': (en: 'BHD\u00A0', ar: 'د.ب\u00A0', digits: 3),
+    'OMR': (en: 'OMR\u00A0', ar: 'ر.ع\u00A0', digits: 3),
+  };
 
   /// Converts Arabic-Indic and Eastern Arabic-Indic digits and separators to
   /// their Western forms.

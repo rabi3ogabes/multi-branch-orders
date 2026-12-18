@@ -51,7 +51,7 @@ enum ThemePreset: string
     public function look(): array
     {
         return match ($this) {
-            self::NationalDay => ['name_en' => 'Qatar National Day', 'name_ar' => 'اليوم الوطني', 'headline_en' => 'Happy National Day, Qatar 🇶🇦', 'headline_ar' => 'كل عام وقطر بخير 🇶🇦', 'primary_color' => '#8A1538', 'accent_color' => '#FFFFFF', 'icon' => AppIcon::NationalDay->value],
+            self::NationalDay => ['name_en' => 'Qatar National Day', 'name_ar' => 'اليوم الوطني', 'headline_en' => 'Happy National Day, Qatar', 'headline_ar' => 'كل عام وقطر بخير', 'primary_color' => '#8A1538', 'accent_color' => '#FFFFFF', 'icon' => AppIcon::NationalDay->value],
             self::SportDay => ['name_en' => 'National Sport Day', 'name_ar' => 'اليوم الرياضي', 'headline_en' => 'Move today, feast tonight', 'headline_ar' => 'تحرّك اليوم، واستمتع الليلة', 'primary_color' => '#0E7C66', 'accent_color' => '#F2B705', 'icon' => AppIcon::Default->value],
             self::Ramadan => ['name_en' => 'Ramadan', 'name_ar' => 'رمضان', 'headline_en' => 'Ramadan Kareem: iftar and suhoor, delivered', 'headline_ar' => 'رمضان كريم: الإفطار والسحور حتى بابك', 'primary_color' => '#1E2A55', 'accent_color' => '#D4A24E', 'icon' => AppIcon::Ramadan->value],
             self::Garangao => ['name_en' => 'Garangao', 'name_ar' => 'القرنقعوه', 'headline_en' => 'Happy Garangao! Sweets for the little ones', 'headline_ar' => 'قرنقعوه قرقاعوه! حلاوة للصغار', 'primary_color' => '#6B2FA3', 'accent_color' => '#F2B705', 'icon' => AppIcon::Ramadan->value],

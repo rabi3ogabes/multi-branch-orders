@@ -13,6 +13,7 @@ export 'src/components/order_card.dart';
 export 'src/components/skeleton.dart';
 export 'src/components/state_views.dart';
 export 'src/components/status_chip.dart';
+export 'src/components/sufra_mark.dart';
 export 'src/components/swipe_to_confirm.dart';
 export 'src/theme/app_theme.dart';
 export 'src/theme/app_tokens.dart';

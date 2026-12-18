@@ -91,14 +91,14 @@ class DemoSeeder extends Seeder
                         'is_active' => true,
                     ]);
 
-                    // Qatar National Day (18 Dec): closed. National Sport Day
-                    // (second Tuesday of February): evening only.
+                    // Qatar National Day (18 Dec): open late for the celebrations.
+                    // National Sport Day (second Tuesday of February): evening only.
                     $now = CarbonImmutable::now('Asia/Qatar');
                     $nationalDay = $now->setDate($now->year, 12, 18);
                     $nationalDay = $nationalDay->isBefore($now->startOfDay()) ? $nationalDay->addYear() : $nationalDay;
                     $sportDay = CarbonImmutable::parse('second tuesday of february '.($now->year + 1), 'Asia/Qatar');
                     BranchHourException::updateOrCreate(['branch_id' => $branch->id, 'date' => $sportDay->toDateString()], ['is_closed' => false, 'hours' => [['17:00', '02:00']], 'note' => 'National Sport Day']);
-                    BranchHourException::updateOrCreate(['branch_id' => $branch->id, 'date' => $nationalDay->toDateString()], ['is_closed' => true, 'hours' => null, 'note' => 'Qatar National Day']);
+                    BranchHourException::updateOrCreate(['branch_id' => $branch->id, 'date' => $nationalDay->toDateString()], ['is_closed' => false, 'hours' => [['12:00', '02:00']], 'note' => 'Qatar National Day: open late']);
                 }
 
                 $this->seedMenu($brand, $data['menu']);

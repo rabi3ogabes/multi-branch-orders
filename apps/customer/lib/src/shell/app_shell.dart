@@ -84,7 +84,7 @@ class AppTopBar extends ConsumerWidget {
                   padding: EdgeInsets.symmetric(horizontal: compact ? AppSpace.sm : AppSpace.lg),
                   child: Row(
                     children: [
-                      _HomeMark(compact: compact),
+                      const _HomeMark(),
                       const SizedBox(width: AppSpace.sm),
                       Expanded(
                         child: AppRoutes.showsLocation(location)
@@ -109,9 +109,7 @@ class AppTopBar extends ConsumerWidget {
 }
 
 class _HomeMark extends StatelessWidget {
-  const _HomeMark({required this.compact});
-
-  final bool compact;
+  const _HomeMark();
 
   @override
   Widget build(BuildContext context) {
@@ -130,17 +128,16 @@ class _HomeMark extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                DecoratedBox(
-                  decoration: BoxDecoration(color: scheme.primary, shape: BoxShape.circle),
-                  child: SizedBox.square(
-                    dimension: 32,
-                    child: Icon(Icons.restaurant_rounded, size: 18, color: scheme.onPrimary),
+                // Wears the event's colour during event themes.
+                SufraMark(size: 32, plate: scheme.primary, semanticLabel: null),
+                const SizedBox(width: AppSpace.sm),
+                Text(
+                  'app.customer'.tr(),
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.3,
                   ),
                 ),
-                if (!compact) ...[
-                  const SizedBox(width: AppSpace.sm),
-                  Text('app.customer'.tr(), style: theme.textTheme.titleMedium),
-                ],
               ],
             ),
           ),

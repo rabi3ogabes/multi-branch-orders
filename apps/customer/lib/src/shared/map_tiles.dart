@@ -6,9 +6,9 @@ import 'package:ui_kit/ui_kit.dart';
 /// Off in widget tests: map tiles need the network.
 final mapTilesEnabledProvider = Provider<bool>((ref) => true);
 
-/// Riyadh, the default centre before the customer has a point.
-const double defaultMapLat = 24.7136;
-const double defaultMapLng = 46.6753;
+/// Doha (the Corniche), the default centre before the customer has a point.
+const double defaultMapLat = 25.2950;
+const double defaultMapLng = 51.5320;
 
 /// OpenStreetMap tiles (no key), shared by the pin picker and tracking.
 TileLayer appTileLayer() => TileLayer(

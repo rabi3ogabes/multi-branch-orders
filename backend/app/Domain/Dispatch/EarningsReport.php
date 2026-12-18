@@ -29,7 +29,7 @@ final class EarningsReport
     {
         $now ??= CarbonImmutable::now();
         $driver->loadMissing('company');
-        $timezone = $driver->company->timezone ?: 'Asia/Riyadh';
+        $timezone = $driver->company->timezone ?: 'Asia/Qatar';
         $local = $now->setTimezone($timezone);
 
         [$from, $to] = $period === self::WEEK
