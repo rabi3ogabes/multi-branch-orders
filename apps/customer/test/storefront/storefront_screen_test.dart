@@ -4,12 +4,63 @@ import 'package:customer/src/storefront/cart_drawer.dart';
 import 'package:customer/src/storefront/item_sheet.dart';
 import 'package:customer/src/storefront/storefront_controller.dart';
 import 'package:customer/src/storefront/storefront_screen.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import 'feature_harness.dart';
 
+/// The fixture store plus a drinks section with two popular, one-tap dishes.
+Storefront _storeWithDrinks() {
+  final json = storefrontJson();
+  final menu = Map<String, Object?>.of(json['menu']! as Map<String, Object?>);
+  menu['categories'] = [
+    ...(menu['categories']! as List<Object?>),
+    {
+      'id': 20,
+      'name': 'Drinks',
+      'products': [
+        {'id': 21, 'name': 'Karak', 'price': 400, 'is_featured': true, 'is_available': true},
+        {'id': 22, 'name': 'Mint Lemonade', 'price': 1200, 'is_featured': true, 'is_available': true},
+      ],
+    },
+  ];
+  return Storefront.fromJson({...json, 'menu': menu});
+}
+
 void main() {
+  testWidgets('popular dishes lead the menu, and the dish sheet suggests what goes with it', (tester) async {
+    final api = FakeCustomerApi()..storefronts = {'burger-house': _storeWithDrinks()};
+    final container = featureContainer(api: api);
+    await pumpFeature(tester, container, const StorefrontScreen(slug: 'burger-house'));
+    await settle(tester);
+
+    expect(find.byKey(StorefrontKeys.popular), findsOneWidget);
+    expect(find.text('Most loved'), findsOneWidget);
+    expect(find.byKey(StorefrontKeys.popularItem(10)), findsOneWidget);
+
+    await tester.tap(find.byKey(StorefrontKeys.popularItem(10)));
+    await settle(tester);
+    await tester.ensureVisible(find.byKey(ItemSheetKeys.pairings));
+    await tester.pump();
+    expect(find.text('Goes well with'), findsOneWidget);
+    // Only dishes from other sections: drinks, not another burger.
+    expect(find.byKey(ItemSheetKeys.pairing(21)), findsOneWidget);
+    expect(find.byKey(ItemSheetKeys.pairing(10)), findsNothing);
+
+    await tester.tap(
+      find.descendant(of: find.byKey(ItemSheetKeys.pairing(21)), matching: find.byIcon(Icons.add_rounded)),
+    );
+    await settle(tester);
+    final cart = container.read(cartControllerProvider);
+    expect(cart.lines.map((l) => l.product.id), [21]);
+    expect(
+      find.descendant(of: find.byKey(ItemSheetKeys.pairing(21)), matching: find.byIcon(Icons.check_rounded)),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   for (final width in [360.0, 1280.0]) {
     testWidgets('renders header, tabs and products at $width', (tester) async {
       final container = featureContainer(api: FakeCustomerApi());

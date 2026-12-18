@@ -41,6 +41,37 @@ void main() {
     });
   }
 
+  test('quick filters keep only the restaurants that pass all of them', () {
+    final open = FoodCourtEntry.fromJson(foodCourtEntryJson());
+    final closed = FoodCourtEntry.fromJson(foodCourtEntryJson(slug: 'pizza-lab', open: false));
+    final all = [open, closed];
+    expect(filterEntries(all, {}), all);
+    expect(filterEntries(all, {HomeFilter.open}), [open]);
+    expect(filterEntries(all, {HomeFilter.fast}), all); // 28 min each
+    expect(filterEntries(all, {HomeFilter.freeDelivery}), isEmpty); // QAR 9 fee
+    expect(filterEntries(all, {HomeFilter.offers}, offerSlugs: {'pizza-lab'}), [closed]);
+    expect(filterEntries(all, {HomeFilter.offers, HomeFilter.open}, offerForAll: true), [open]);
+  });
+
+  testWidgets('a filter with no match offers to clear it', (tester) async {
+    final api = FakeCustomerApi();
+    final container = featureContainer(api: api);
+    await tester.runAsync(() => placeCustomer(container));
+    await pumpFeature(tester, container, const FoodCourtScreen(), width: 360);
+    await settle(tester, frames: 10);
+
+    expect(find.byKey(FoodCourtKeys.brand('burger-house')), findsOneWidget);
+    await tester.tap(find.byKey(FoodCourtKeys.filter(HomeFilter.freeDelivery)));
+    await settle(tester);
+    expect(find.byKey(FoodCourtKeys.noMatch), findsOneWidget);
+    expect(find.byKey(FoodCourtKeys.brand('burger-house')), findsNothing);
+
+    await tester.tap(find.text('Clear filters'));
+    await settle(tester);
+    expect(find.byKey(FoodCourtKeys.brand('burger-house')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('an uncovered point shows the empty state', (tester) async {
     final api = FakeCustomerApi()..foodCourtEntries = const [];
     final container = featureContainer(api: api);

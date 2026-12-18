@@ -220,11 +220,18 @@ class _Perk extends StatelessWidget {
 /// code copies it; a tap on a brand's card opens that brand. Takes no space
 /// when there are no offers.
 class OffersStrip extends ConsumerWidget {
-  const OffersStrip({super.key});
+  const OffersStrip({super.key, this.brandSlug});
+
+  /// On a brand's page: only that brand's offers and those for every brand.
+  final String? brandSlug;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final offers = ref.watch(storeOffersProvider).value ?? const <StoreOffer>[];
+    final all = ref.watch(storeOffersProvider).value ?? const <StoreOffer>[];
+    final slug = brandSlug;
+    final offers = slug == null
+        ? all
+        : [for (final o in all) if (o.brandSlug == null || o.brandSlug == slug) o];
     if (offers.isEmpty) return const SizedBox.shrink();
 
     final theme = Theme.of(context);

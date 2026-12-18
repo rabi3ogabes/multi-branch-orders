@@ -41,7 +41,33 @@ abstract final class FoodCourtKeys {
   static const change = ValueKey('foodcourt.change');
   static const empty = ValueKey('foodcourt.empty');
   static ValueKey<String> brand(String slug) => ValueKey('foodcourt.brand.$slug');
+  static ValueKey<String> filter(HomeFilter f) => ValueKey('foodcourt.filter.${f.name}');
+  static const noMatch = ValueKey('foodcourt.no_match');
 }
+
+/// The quick filters above the restaurant list.
+enum HomeFilter { open, freeDelivery, offers, fast }
+
+/// The restaurants that pass every filter in [filters]. [offerSlugs] are the
+/// brands with an offer of their own; an offer for every brand counts for
+/// all of them.
+List<FoodCourtEntry> filterEntries(
+  List<FoodCourtEntry> entries,
+  Set<HomeFilter> filters, {
+  Set<String> offerSlugs = const {},
+  bool offerForAll = false,
+}) => [
+  for (final e in entries)
+    if (filters.every(
+      (f) => switch (f) {
+        HomeFilter.open => e.open,
+        HomeFilter.freeDelivery => e.deliveryFee == 0,
+        HomeFilter.offers => offerForAll || offerSlugs.contains(e.brand.slug),
+        HomeFilter.fast => (e.etaMin ?? 999) <= 30,
+      },
+    ))
+      e,
+];
 
 /// `/`: location first, then every brand that delivers there, with ETA,
 /// fee and minimum order. Closed brands are dimmed with their opening time.
@@ -176,13 +202,32 @@ class _LocationFirstState extends ConsumerState<_LocationFirst> {
   }
 }
 
-class _BrandsView extends ConsumerWidget {
+class _BrandsView extends ConsumerStatefulWidget {
   const _BrandsView({required this.location});
 
   final PickedLocation location;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_BrandsView> createState() => _BrandsViewState();
+}
+
+class _BrandsViewState extends ConsumerState<_BrandsView> {
+  final Set<HomeFilter> _filters = {};
+
+  void _toggle(HomeFilter f) {
+    unawaited(AppHaptics.tap());
+    setState(() => _filters.contains(f) ? _filters.remove(f) : _filters.add(f));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final location = widget.location;
+    final offers = ref.watch(storeOffersProvider).value ?? const <StoreOffer>[];
+    final offerSlugs = {
+      for (final o in offers)
+        if (o.brandSlug case final slug?) slug,
+    };
+    final offerForAll = offers.any((o) => o.brandSlug == null);
     final theme = Theme.of(context);
     final tokens = AppTokens.of(context);
     final brands = ref.watch(foodCourtProvider);
@@ -253,6 +298,12 @@ class _BrandsView extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: AppSpace.md),
+        _FilterBar(
+          selected: _filters,
+          showOffers: offers.isNotEmpty,
+          onToggle: _toggle,
+        ),
+        const SizedBox(height: AppSpace.lg),
       ],
     );
 
@@ -268,10 +319,29 @@ class _BrandsView extends ConsumerWidget {
           onAction: () => unawaited(showLocationPicker(context)),
         ),
       ),
-      AsyncData(value: final List<FoodCourtEntry> value) => _BrandGrid(
-        entries: value,
-        columns: columns,
-      ),
+      AsyncData(value: final List<FoodCourtEntry> value) => switch (filterEntries(
+        value,
+        _filters,
+        offerSlugs: offerSlugs,
+        offerForAll: offerForAll,
+      )) {
+        final shown when shown.isEmpty => Padding(
+          key: FoodCourtKeys.noMatch,
+          padding: const EdgeInsets.symmetric(vertical: AppSpace.xxl),
+          child: EmptyState(
+            icon: Icons.filter_alt_off_rounded,
+            title: 'customer.foodcourt.no_match_title'.tr(),
+            message: 'customer.foodcourt.no_match_body'.tr(),
+            actionLabel: 'customer.foodcourt.clear_filters'.tr(),
+            onAction: () => setState(_filters.clear),
+          ),
+        ),
+        final shown => _BrandGrid(
+          entries: shown,
+          columns: columns,
+          offerSlugs: offerForAll ? null : offerSlugs,
+        ),
+      },
       AsyncError(:final error) => Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSpace.xxl),
         child: ErrorState(
@@ -313,11 +383,112 @@ String _greeting(DateTime now) => switch (now.hour) {
   _ => 'customer.foodcourt.greet_evening'.tr(),
 };
 
+/// One row of quick filters that scrolls sideways on phones.
+class _FilterBar extends StatelessWidget {
+  const _FilterBar({required this.selected, required this.showOffers, required this.onToggle});
+
+  final Set<HomeFilter> selected;
+  final bool showOffers;
+  final ValueChanged<HomeFilter> onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final filters = [
+      (HomeFilter.open, Icons.storefront_rounded, 'customer.foodcourt.filter_open'),
+      (HomeFilter.fast, Icons.bolt_rounded, 'customer.foodcourt.filter_fast'),
+      (HomeFilter.freeDelivery, Icons.delivery_dining_rounded, 'customer.foodcourt.filter_free'),
+      if (showOffers) (HomeFilter.offers, Icons.local_offer_rounded, 'customer.foodcourt.filter_offers'),
+    ];
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
+      child: Row(
+        children: [
+          for (final (i, (filter, icon, label)) in filters.indexed) ...[
+            if (i > 0) const SizedBox(width: AppSpace.sm),
+            _FilterChip(
+              key: FoodCourtKeys.filter(filter),
+              icon: icon,
+              label: label.tr(),
+              selected: selected.contains(filter),
+              onTap: () => onToggle(filter),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _FilterChip extends StatelessWidget {
+  const _FilterChip({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tokens = AppTokens.of(context);
+    final primary = theme.colorScheme.primary;
+    final fg = selected ? theme.colorScheme.onPrimary : tokens.text;
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: AnimatedContainer(
+        duration: AppMotion.fast,
+        curve: AppMotion.standard,
+        decoration: BoxDecoration(
+          color: selected ? primary : tokens.surfaceRaised,
+          borderRadius: AppRadius.pillAll,
+          border: Border.all(color: selected ? primary : tokens.border),
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: AppRadius.pillAll,
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(selected ? Icons.check_rounded : icon, size: 18, color: selected ? fg : primary),
+                  const SizedBox(width: AppSpace.xs),
+                  Text(
+                    label,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: fg,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _BrandGrid extends StatelessWidget {
-  const _BrandGrid({required this.entries, required this.columns});
+  const _BrandGrid({required this.entries, required this.columns, this.offerSlugs});
 
   final List<FoodCourtEntry> entries;
   final int columns;
+
+  /// Brands to badge with "Offer"; null when an offer covers every brand
+  /// (then the badge says nothing).
+  final Set<String>? offerSlugs;
 
   @override
   Widget build(BuildContext context) {
@@ -340,7 +511,10 @@ class _BrandGrid extends StatelessWidget {
                       child: i < row.length
                           ? _Appear(
                               delay: Duration(milliseconds: 40 * (rowIndex * columns + i)),
-                              child: _BrandCard(entry: row[i]),
+                              child: _BrandCard(
+                                entry: row[i],
+                                hasOffer: offerSlugs?.contains(row[i].brand.slug) ?? false,
+                              ),
                             )
                           : const SizedBox.shrink(),
                     ),
@@ -382,9 +556,10 @@ class _Appear extends StatelessWidget {
 }
 
 class _BrandCard extends StatelessWidget {
-  const _BrandCard({required this.entry});
+  const _BrandCard({required this.entry, this.hasOffer = false});
 
   final FoodCourtEntry entry;
+  final bool hasOffer;
 
   @override
   Widget build(BuildContext context) {
@@ -463,6 +638,16 @@ class _BrandCard extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (hasOffer)
+                      PositionedDirectional(
+                        top: AppSpace.md,
+                        start: AppSpace.md,
+                        child: _PhotoPill(
+                          icon: Icons.local_offer_rounded,
+                          label: 'customer.foodcourt.offer_badge'.tr(),
+                          accent: AppPalette.gold,
+                        ),
+                      ),
                     PositionedDirectional(
                       top: AppSpace.md,
                       end: AppSpace.md,
@@ -555,10 +740,11 @@ class _BrandCard extends StatelessWidget {
 
 /// A small frosted label on a brand's photo (the delivery time).
 class _PhotoPill extends StatelessWidget {
-  const _PhotoPill({required this.icon, required this.label});
+  const _PhotoPill({required this.icon, required this.label, this.accent});
 
   final IconData icon;
   final String label;
+  final Color? accent;
 
   @override
   Widget build(BuildContext context) {
@@ -575,7 +761,7 @@ class _PhotoPill extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 15, color: theme.colorScheme.primary),
+            Icon(icon, size: 15, color: accent ?? theme.colorScheme.primary),
             const SizedBox(width: AppSpace.xs),
             Text(
               label,

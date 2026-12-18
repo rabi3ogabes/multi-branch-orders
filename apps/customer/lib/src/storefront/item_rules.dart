@@ -160,3 +160,25 @@ enum GroupRule { pickOne, pickExactly, pickAtLeast, pickBetween, upTo, any }
 /// The allowed quantity range of one cart line.
 int clampQuantity(int quantity, {int max = 50}) =>
     quantity < 1 ? 1 : (quantity > max ? max : quantity);
+
+/// "Goes well with": up to [max] dishes from [menu] to suggest beside
+/// [product]. Only dishes from the menu's other sections (a burger suggests
+/// sides and drinks, not another burger), in stock and addable with one tap
+/// (no required choices). Popular ones come first; otherwise menu order.
+List<MenuProduct> pairingsFor(Menu menu, MenuProduct product, {int max = 8}) {
+  final own = menu.categories.where((c) => c.products.any((p) => p.id == product.id));
+  final ownIds = {for (final c in own) c.id};
+  final picks = [
+    for (final category in menu.categories)
+      if (!ownIds.contains(category.id))
+        for (final p in category.products)
+          if (p.id != product.id && p.available && !p.optionGroups.any((g) => g.required)) p,
+  ];
+  // A stable sort: popular first, the rest keep their menu order.
+  final indexed = picks.indexed.toList()
+    ..sort((a, b) {
+      final featured = (b.$2.isFeatured ? 1 : 0) - (a.$2.isFeatured ? 1 : 0);
+      return featured != 0 ? featured : a.$1 - b.$1;
+    });
+  return [for (final (_, p) in indexed.take(max)) p];
+}
