@@ -10,11 +10,11 @@
   "keep": ["backend/.env", "backend/storage/", "backend/bootstrap/cache/"],
   "hooks": {
     "deploy": [
-      "php artisan migrate --force",
-      "php artisan platform:install --if-configured",
-      "php artisan storage:link --force",
-      "php artisan filament:optimize",
-      "php artisan queue:restart"
+      "php backend/artisan migrate --force",
+      "php backend/artisan platform:install --if-configured",
+      "php backend/artisan storage:link --force",
+      "php backend/artisan filament:optimize",
+      "php backend/artisan queue:restart"
     ]
   },
   "env": {
@@ -64,9 +64,9 @@
     }
   },
   "cron": [
-    { "name": "scheduler", "schedule": "* * * * *", "command": "php artisan schedule:run" },
-    { "name": "queue", "schedule": "@always", "command": "php artisan queue:work redis --sleep=1 --tries=3 --max-time=3600" },
-    { "name": "reverb", "schedule": "@always", "command": "php artisan reverb:start --host=127.0.0.1 --port=8090" }
+    { "name": "scheduler", "schedule": "* * * * *", "command": "php backend/artisan schedule:run" },
+    { "name": "queue", "schedule": "@always", "command": "php backend/artisan queue:work redis --sleep=1 --tries=3 --max-time=3600" },
+    { "name": "reverb", "schedule": "@always", "command": "php backend/artisan reverb:start --host=127.0.0.1 --port=8090" }
   ],
   "php": {
     "settings": { "memory_limit": "512M", "max_execution_time": 60, "timezone": "UTC" },
