@@ -97,7 +97,14 @@ class _Perk extends StatelessWidget {
       children: [
         Icon(icon, size: 18, color: theme.colorScheme.primary),
         const SizedBox(width: AppSpace.xs),
-        Text(label, style: theme.textTheme.labelLarge),
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelLarge,
+          ),
+        ),
       ],
     );
   }
