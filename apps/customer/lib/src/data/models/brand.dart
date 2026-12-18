@@ -75,6 +75,8 @@ class FoodCourtEntry {
     this.distanceKm,
     this.etaMin,
     this.opensAt,
+    this.ratingAverage,
+    this.ratingCount = 0,
   });
 
   factory FoodCourtEntry.fromJson(Json json) {
@@ -90,6 +92,8 @@ class FoodCourtEntry {
       currency: stringOr(json['currency'], 'SAR'),
       open: boolOr(json['open'], true),
       opensAt: optDateTime(json['opens_at']),
+      ratingAverage: optDouble(jsonObjectOrNull(json['rating'])?['average']),
+      ratingCount: intOr(jsonObjectOrNull(json['rating'])?['count']),
     );
   }
 
@@ -111,4 +115,10 @@ class FoodCourtEntry {
 
   /// When a closed brand opens again (UTC).
   final DateTime? opensAt;
+
+  /// Average food stars (1–5, one decimal); null until someone rates it.
+  final double? ratingAverage;
+
+  /// How many ratings [ratingAverage] is over.
+  final int ratingCount;
 }

@@ -9,6 +9,7 @@ use App\Domain\Branches\ZoneService;
 use App\Domain\Menu\MenuBuilder;
 use App\Domain\Menu\Models\Product;
 use App\Domain\Menu\Support\MenuCache;
+use App\Domain\Orders\Models\Rating;
 use App\Domain\Orders\Pricing\DeliveryFee;
 use App\Domain\Orders\Support\BranchLoad;
 use App\Domain\Orders\Support\PrepTimePredictor;
@@ -88,7 +89,40 @@ final class Storefronts
         usort($open, fn (array $a, array $b) => [$a['eta_min'], $a['branch']['distance_km'], $a['brand']['id']] <=> [$b['eta_min'], $b['branch']['distance_km'], $b['brand']['id']]);
         usort($closed, fn (array $a, array $b) => [$a['opens_at'] ?? "\u{FFFF}", $a['brand']['id']] <=> [$b['opens_at'] ?? "\u{FFFF}", $b['brand']['id']]);
 
-        return ['data' => [...$open, ...$closed], 'meta' => ['covered' => $byBrand->isNotEmpty()]];
+        $entries = [...$open, ...$closed];
+        $ratings = $this->brandRatings(array_map(fn (array $e) => (int) $e['brand']['id'], $entries));
+        foreach ($entries as $i => $entry) {
+            $entries[$i]['rating'] = $ratings[(int) $entry['brand']['id']] ?? null;
+        }
+
+        return ['data' => $entries, 'meta' => ['covered' => $byBrand->isNotEmpty()]];
+    }
+
+    /**
+     * Each brand's food rating over all its branches: the average of the
+     * stars customers gave (one decimal) and how many ratings that is.
+     * Brands nobody has rated yet are left out (the app shows them as new).
+     *
+     * @param  list<int>  $brandIds
+     * @return array<int, array{average: float, count: int}>
+     */
+    private function brandRatings(array $brandIds): array
+    {
+        if ($brandIds === []) {
+            return [];
+        }
+
+        return Rating::query()
+            ->join('branches', 'branches.id', '=', 'ratings.branch_id')
+            ->whereIn('branches.brand_id', $brandIds)
+            ->groupBy('branches.brand_id')
+            ->selectRaw('branches.brand_id as brand_id, avg(ratings.food_stars) as average, count(*) as total')
+            ->get()
+            ->mapWithKeys(fn ($row) => [(int) $row->getAttribute('brand_id') => [
+                'average' => round((float) $row->getAttribute('average'), 1),
+                'count' => (int) $row->getAttribute('total'),
+            ]])
+            ->all();
     }
 
     /**

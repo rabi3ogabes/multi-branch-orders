@@ -3,8 +3,10 @@
 use App\Domain\Branches\Enums\BranchStatus;
 use App\Domain\Branches\Models\Branch;
 use App\Domain\Branches\Models\Brand;
+use App\Domain\Customers\Models\Customer;
 use App\Domain\Menu\Models\Category;
 use App\Domain\Menu\Models\Product;
+use App\Domain\Orders\Models\Rating;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\OrderKit;
@@ -125,4 +127,21 @@ it('answers 404 for an unknown or inactive brand', function () {
 
     $this->slow->update(['is_active' => false]);
     $this->getJson('/api/v1/brands/slow-grill/storefront')->assertNotFound();
+});
+
+it('gives each brand its food rating, and none to a brand nobody has rated', function () {
+    $customer = Customer::for($this->kit->customer);
+    foreach ([5, 4, 4] as $stars) {
+        $order = $this->kit->order($this->kit->north, ['type' => 'pickup', 'delivered_at' => $this->now->subHour()]);
+        Rating::query()->create([
+            'order_id' => $order->id, 'customer_id' => $customer->id, 'company_id' => $this->kit->company->id,
+            'branch_id' => $this->kit->north->id, 'food_stars' => $stars,
+        ]);
+    }
+
+    $response = $this->getJson('/api/v1/foodcourt?lat='.OrderKit::HOME['lat'].'&lng='.OrderKit::HOME['lng'])->assertOk();
+    $bySlug = collect($response->json('data'))->keyBy('brand.slug');
+
+    expect($bySlug['burger-house']['rating'])->toBe(['average' => 4.3, 'count' => 3])
+        ->and($bySlug['slow-grill']['rating'])->toBeNull();
 });

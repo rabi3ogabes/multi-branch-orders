@@ -53,6 +53,79 @@ void main() {
     expect(filterEntries(all, {HomeFilter.offers, HomeFilter.open}, offerForAll: true), [open]);
   });
 
+  group('sorting and search', () {
+    FoodCourtEntry entry(String slug, {int eta = 28, int fee = 900, double km = 2.4, double? stars, int count = 0, bool open = true}) =>
+        FoodCourtEntry.fromJson(
+          foodCourtEntryJson(
+            slug: slug,
+            name: slug,
+            eta: eta,
+            fee: fee,
+            distance: km,
+            open: open,
+            rating: stars == null ? null : {'average': stars, 'count': count},
+          ),
+        );
+    final quick = entry('quick', eta: 15, fee: 900, km: 5, stars: 4.2, count: 40);
+    final cheap = entry('cheap', eta: 40, fee: 0, km: 1, stars: 4.8, count: 3);
+    final fresh = entry('fresh', eta: 25, fee: 500, km: 3);
+    final shut = entry('shut', eta: 5, fee: 0, km: 0.5, stars: 5, count: 900, open: false);
+    final all = [quick, cheap, fresh, shut];
+
+    test('each sort keeps closed restaurants last', () {
+      List<String> slugs(HomeSort s) => [for (final e in sortEntries(all, s)) e.brand.slug];
+      expect(slugs(HomeSort.recommended), ['quick', 'cheap', 'fresh', 'shut']);
+      expect(slugs(HomeSort.fastest), ['quick', 'fresh', 'cheap', 'shut']);
+      expect(slugs(HomeSort.topRated), ['cheap', 'quick', 'fresh', 'shut']);
+      expect(slugs(HomeSort.nearest), ['cheap', 'fresh', 'quick', 'shut']);
+      expect(slugs(HomeSort.lowestFee), ['cheap', 'fresh', 'quick', 'shut']);
+    });
+
+    test('Rating 4.0+ leaves out new restaurants', () {
+      expect(filterEntries(all, {HomeFilter.rated}).map((e) => e.brand.slug), ['quick', 'cheap', 'shut']);
+    });
+
+    test('search matches the name, every word', () {
+      expect(searchEntries(all, '  '), all);
+      expect(searchEntries(all, 'QUICK').map((e) => e.brand.slug), ['quick']);
+      expect(searchEntries(all, 'quick cheap'), isEmpty);
+    });
+
+    test('rating counts round the way delivery apps do', () {
+      expect(ratingCountLabel(12), '12');
+      expect(ratingCountLabel(1500), '1k+');
+      expect(ratingCountLabel(12000), '12k+');
+    });
+  });
+
+  testWidgets('rows show the rating, or New, and the sort sheet reorders them', (tester) async {
+    final api = FakeCustomerApi()
+      ..foodCourtEntries = [
+        FoodCourtEntry.fromJson(foodCourtEntryJson()),
+        FoodCourtEntry.fromJson(
+          foodCourtEntryJson(slug: 'pizza-lab', name: 'Pizza Lab', eta: 40, rating: {'average': 4.7, 'count': 1200}),
+        ),
+      ];
+    final container = featureContainer(api: api);
+    await tester.runAsync(() => placeCustomer(container));
+    await pumpFeature(tester, container, const FoodCourtScreen(), width: 360);
+    await settle(tester, frames: 10);
+
+    expect(find.text('4.7'), findsOneWidget);
+    expect(find.text(' (1k+)'), findsOneWidget);
+    expect(find.text('New'), findsOneWidget);
+    double top(String slug) => tester.getTopLeft(find.byKey(FoodCourtKeys.brand(slug))).dy;
+    expect(top('burger-house'), lessThan(top('pizza-lab')));
+
+    await tester.tap(find.byKey(FoodCourtKeys.sort));
+    await settle(tester);
+    await tester.tap(find.byKey(FoodCourtKeys.sortOption(HomeSort.topRated)));
+    await settle(tester);
+    expect(top('pizza-lab'), lessThan(top('burger-house')));
+    expect(find.text('Top rated'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a filter with no match offers to clear it', (tester) async {
     final api = FakeCustomerApi();
     final container = featureContainer(api: api);

@@ -888,7 +888,19 @@
       "no_match_title": "لا شيء يطابق هذه الفلاتر",
       "no_match_body": "جرّب فلاتر أقل لترى مطابخ أكثر.",
       "clear_filters": "مسح الفلاتر",
-      "offer_badge": "عرض"
+      "offer_badge": "عرض",
+      "search_hint": "ابحث عن مطعم",
+      "clear_search": "مسح البحث",
+      "order_again": "اطلب مجددًا",
+      "sort": "ترتيب",
+      "sort_by": "ترتيب حسب",
+      "sort_recommended": "المقترح",
+      "sort_fastest": "الأسرع توصيلًا",
+      "sort_topRated": "الأعلى تقييمًا",
+      "sort_nearest": "الأقرب",
+      "sort_lowestFee": "أقل رسوم توصيل",
+      "filter_rated": "تقييم 4.0+",
+      "new_badge": "جديد"
     },
     "store": {
       "sold_out": "نفدت الكمية",
