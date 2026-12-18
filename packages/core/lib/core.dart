@@ -5,6 +5,7 @@ export 'src/auth/token_storage.dart';
 export 'src/bootstrap/bootstrap.dart';
 export 'src/bootstrap/core_providers.dart';
 export 'src/config/app_env.dart';
+export 'src/demo/demo_accounts.dart';
 export 'src/errors/app_failure.dart';
 export 'src/errors/error_mapper.dart';
 export 'src/health/health_api.dart';

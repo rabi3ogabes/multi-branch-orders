@@ -33,15 +33,15 @@ it('runs a dispatch tick from the console', function () {
         ->assertSuccessful();
 });
 
-it('seeds the two demo drivers near Olaya', function () {
+it('seeds the two demo drivers near West Bay', function () {
     $this->seed(DatabaseSeeder::class);
     $this->seed(DatabaseSeeder::class);
 
     $drivers = Driver::query()->with(['user', 'company'])->get();
     expect($drivers)->toHaveCount(2)
-        ->and($drivers->pluck('user.phone')->sort()->values()->all())->toBe(['+966500000005', '+966500000006'])
+        ->and($drivers->pluck('user.phone')->sort()->values()->all())->toBe(['+97455000005', '+97455000006'])
         ->and($drivers->every(fn (Driver $d) => $d->status->value === 'offline' && $d->company->slug === 'saffron-table'))->toBeTrue()
-        ->and($drivers->every(fn (Driver $d) => abs((float) $d->last_lat - 24.6952) < 0.01))->toBeTrue();
+        ->and($drivers->every(fn (Driver $d) => abs((float) $d->last_lat - 25.3215) < 0.01))->toBeTrue();
 });
 
 it('runs the zero-click demo to a delivered order', function () {

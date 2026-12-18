@@ -157,6 +157,15 @@ class CouponResource extends Resource
                 Toggle::make('is_active')->label('Active')->default(true)->inline(false),
             ]),
 
+            Section::make('On the store')->columns(2)->schema([
+                Toggle::make('is_featured')->label('Show on the store as an offer')->live()->inline(false)
+                    ->helperText('Customers see it on the home page and in the apps, with its code.'),
+                TextInput::make('headline_en')->label('Headline (English)')->maxLength(80)
+                    ->required(fn (Get $get): bool => (bool) $get('is_featured')),
+                TextInput::make('headline_ar')->label('Headline (Arabic)')->maxLength(80)
+                    ->required(fn (Get $get): bool => (bool) $get('is_featured')),
+            ]),
+
             Section::make('Where it works')->columns(2)->schema([
                 Select::make('brand_id')->label('Brand')
                     ->options(fn () => self::brandOptions())

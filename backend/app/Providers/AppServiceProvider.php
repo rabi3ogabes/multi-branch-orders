@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Domain\Branches\Models\Branch;
 use App\Domain\Branches\Models\Brand;
+use App\Domain\Demo\DemoAccounts;
 use App\Domain\Dispatch\DatabaseDriverLocator;
 use App\Domain\Dispatch\DriverLocator;
 use App\Domain\Dispatch\Events\DriverLocationUpdated;
@@ -124,6 +125,12 @@ class AppServiceProvider extends ServiceProvider
         // The phone is normalised first, so "+966 50…" and "050…" share a bucket.
         RateLimiter::for('otp', function (Request $request) {
             $phone = self::throttlePhone($request);
+
+            // Demo sites: the seeded accounts sign in and out all day, and no
+            // code is ever sent, so their numbers are not limited.
+            if (DemoAccounts::enabled() && DemoAccounts::isDemoPhone($phone)) {
+                return Limit::none();
+            }
 
             return [
                 Limit::perMinute(1)->by('otp:phone:'.$phone),

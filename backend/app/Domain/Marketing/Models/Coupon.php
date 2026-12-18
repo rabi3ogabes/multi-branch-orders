@@ -7,6 +7,7 @@ use App\Domain\Branches\Models\Brand;
 use App\Domain\Customers\Models\Customer;
 use App\Domain\Orders\Enums\CouponType;
 use App\Domain\Orders\Pricing\PricedLine;
+use App\Domain\Shared\Concerns\HasLocalizedFields;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -41,6 +42,9 @@ use Illuminate\Support\Str;
  * @property CarbonImmutable|null $starts_at
  * @property CarbonImmutable|null $expires_at
  * @property bool $is_active
+ * @property bool $is_featured shown on the store's home as an offer
+ * @property string|null $headline_en
+ * @property string|null $headline_ar
  * @property CarbonImmutable|null $created_at
  * @property-read Brand|null $brand
  * @property-read Branch|null $branch
@@ -48,10 +52,13 @@ use Illuminate\Support\Str;
  */
 class Coupon extends Model
 {
+    use HasLocalizedFields;
+
     protected $guarded = ['id'];
 
     protected $attributes = [
         'first_order_only' => false,
+        'is_featured' => false,
     ];
 
     protected function casts(): array
@@ -70,6 +77,7 @@ class Coupon extends Model
             'starts_at' => 'immutable_datetime',
             'expires_at' => 'immutable_datetime',
             'is_active' => 'boolean',
+            'is_featured' => 'boolean',
             'created_at' => 'immutable_datetime',
         ];
     }

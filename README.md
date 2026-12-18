@@ -157,7 +157,7 @@ The driver app endpoints are `GET /driver/me`, `POST /driver/status`, `POST /dri
 `POST /driver/orders/{code}/arrived|deliver|fail`, `GET /driver/earnings|shifts|cash`. Shapes:
 `docs/phase4-driver-contract.md` and `docs/openapi.yaml`. All need a driver-app token and a
 driver account (`403` otherwise); another driver's trip or order answers `404`. The demo
-drivers (`+966500000005`, `+966500000006`) start offline near Burger House Olaya.
+drivers (`+97455000005`, `+97455000006`) start offline near Burger House West Bay.
 
 ### Customer web app (Phase 5)
 

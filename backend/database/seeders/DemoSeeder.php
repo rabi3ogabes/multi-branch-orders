@@ -16,12 +16,14 @@ use App\Domain\Identity\Enums\UserType;
 use App\Domain\Loyalty\Enums\LedgerType;
 use App\Domain\Loyalty\LoyaltyService;
 use App\Domain\Loyalty\Models\LoyaltyEntry;
+use App\Domain\Marketing\Models\Coupon;
 use App\Domain\Menu\Models\BranchProduct;
 use App\Domain\Menu\Models\Category;
 use App\Domain\Menu\Models\Option;
 use App\Domain\Menu\Models\OptionGroup;
 use App\Domain\Menu\Models\Product;
 use App\Domain\Orders\Enums\ActorType;
+use App\Domain\Orders\Enums\CouponType;
 use App\Domain\Orders\Enums\OrderStatus;
 use App\Domain\Orders\Models\Order;
 use App\Domain\Orders\Models\OrderEvent;
@@ -32,7 +34,7 @@ use Illuminate\Database\Seeder;
 use RuntimeException;
 
 /**
- * One company, three brands, six Riyadh branches with realistic delivery
+ * One company, three brands, six Doha and Lusail branches with realistic delivery
  * zones, full bilingual menus and one demo user per role.
  * Idempotent: run it again to reset the demo data to this state.
  * Credentials: database/seeders/README.md.
@@ -50,8 +52,8 @@ class DemoSeeder extends Seeder
         app(TenantContext::class)->bypass(function (): void {
             $company = Company::updateOrCreate(['slug' => 'saffron-table'], [
                 'name' => 'Saffron Table Group',
-                'currency' => 'SAR',
-                'timezone' => 'Asia/Riyadh',
+                'currency' => 'QAR',
+                'timezone' => 'Asia/Qatar',
             ]);
 
             $brands = [];
@@ -78,7 +80,7 @@ class DemoSeeder extends Seeder
                         'lat' => $b['lat'],
                         'lng' => $b['lng'],
                         'delivery_zone' => self::zone($b['lat'], $b['lng'], $b['radius_km'], $b['seed']),
-                        'timezone' => 'Asia/Riyadh',
+                        'timezone' => 'Asia/Qatar',
                         'opening_hours' => $data['hours'],
                         'status' => BranchStatus::Open,
                         'busy_extra_minutes' => 15,
@@ -88,23 +90,28 @@ class DemoSeeder extends Seeder
                         'is_active' => true,
                     ]);
 
-                    // National Day (23 Sep): closed. Founding Day (22 Feb): evening only.
-                    $year = CarbonImmutable::now('Asia/Riyadh')->year;
-                    BranchHourException::updateOrCreate(['branch_id' => $branch->id, 'date' => ($year + 1).'-02-22'], ['is_closed' => false, 'hours' => [['17:00', '02:00']], 'note' => 'Founding Day']);
-                    BranchHourException::updateOrCreate(['branch_id' => $branch->id, 'date' => $year.'-09-23'], ['is_closed' => true, 'hours' => null, 'note' => 'National Day']);
+                    // Qatar National Day (18 Dec): closed. National Sport Day
+                    // (second Tuesday of February): evening only.
+                    $now = CarbonImmutable::now('Asia/Qatar');
+                    $nationalDay = $now->setDate($now->year, 12, 18);
+                    $nationalDay = $nationalDay->isBefore($now->startOfDay()) ? $nationalDay->addYear() : $nationalDay;
+                    $sportDay = CarbonImmutable::parse('second tuesday of february '.($now->year + 1), 'Asia/Qatar');
+                    BranchHourException::updateOrCreate(['branch_id' => $branch->id, 'date' => $sportDay->toDateString()], ['is_closed' => false, 'hours' => [['17:00', '02:00']], 'note' => 'National Sport Day']);
+                    BranchHourException::updateOrCreate(['branch_id' => $branch->id, 'date' => $nationalDay->toDateString()], ['is_closed' => true, 'hours' => null, 'note' => 'Qatar National Day']);
                 }
 
                 $this->seedMenu($brand, $data['menu']);
             }
 
             // A realistic touch: one branch has a sold-out item and its own price.
-            $olaya = Branch::where('slug', 'burger-house-olaya')->sole();
+            $westBay = Branch::where('slug', 'burger-house-west-bay')->sole();
             $products = Product::where('brand_id', $brands['burger-house']->id)->orderBy('id')->get();
-            BranchProduct::updateOrCreate(['branch_id' => $olaya->id, 'product_id' => $products[1]->id], ['out_of_stock_until' => now()->addHours(3), 'is_available' => true]);
-            BranchProduct::updateOrCreate(['branch_id' => $olaya->id, 'product_id' => $products[0]->id], ['price_override' => $products[0]->base_price - 200, 'is_available' => true]);
+            BranchProduct::updateOrCreate(['branch_id' => $westBay->id, 'product_id' => $products[1]->id], ['out_of_stock_until' => now()->addHours(3), 'is_available' => true]);
+            BranchProduct::updateOrCreate(['branch_id' => $westBay->id, 'product_id' => $products[0]->id], ['price_override' => $products[0]->base_price - 200, 'is_available' => true]);
 
             $this->seedUsers($company, $brands);
             $this->seedCustomerHistory($company);
+            $this->seedOffers($company, $brands);
         });
     }
 
@@ -164,23 +171,23 @@ class DemoSeeder extends Seeder
      */
     private function seedUsers(Company $company, array $brands): void
     {
-        $olaya = Branch::where('slug', 'burger-house-olaya')->sole();
+        $westBay = Branch::where('slug', 'burger-house-west-bay')->sole();
 
-        // Demo drivers start offline a few streets from Olaya; going online in
+        // Demo drivers start offline a few streets from West Bay; going online in
         // the driver app opens their shift.
         $drivers = [
-            '+966500000005' => ['lat' => 24.6981, 'lng' => 46.6874, 'vehicle' => Vehicle::Motorbike, 'rating' => 4.9],
-            '+966500000006' => ['lat' => 24.6915, 'lng' => 46.6830, 'vehicle' => Vehicle::Car, 'rating' => 4.7],
+            '+97455000005' => ['lat' => 25.3240, 'lng' => 51.5305, 'vehicle' => Vehicle::Motorbike, 'rating' => 4.9],
+            '+97455000006' => ['lat' => 25.3185, 'lng' => 51.5245, 'vehicle' => Vehicle::Car, 'rating' => 4.7],
         ];
 
         $people = [
-            ['+966500000001', 'Nora Al-Harbi', 'hq@demo.test', Role::HqAdmin],
-            ['+966500000002', 'Khalid Al-Otaibi', 'burger.manager@demo.test', Role::BrandManager],
-            ['+966500000003', 'Faisal Al-Qahtani', 'olaya.manager@demo.test', Role::BranchManager],
-            ['+966500000004', 'Huda Al-Shehri', null, Role::BranchStaff],
-            ['+966500000005', 'Yousef Al-Dosari', null, Role::Driver],
-            ['+966500000006', 'Majed Al-Ghamdi', null, Role::Driver],
-            ['+966500000007', 'Sara Al-Mutairi', null, Role::Customer],
+            ['+97455000001', 'Noora Al-Kuwari', 'hq@demo.test', Role::HqAdmin],
+            ['+97455000002', 'Khalid Al-Marri', 'burger.manager@demo.test', Role::BrandManager],
+            ['+97455000003', 'Faisal Al-Sulaiti', 'westbay.manager@demo.test', Role::BranchManager],
+            ['+97455000004', 'Hessa Al-Mannai', null, Role::BranchStaff],
+            ['+97455000005', 'Yousef Al-Naimi', null, Role::Driver],
+            ['+97455000006', 'Majed Al-Mohannadi', null, Role::Driver],
+            ['+97455000007', 'Sara Al-Emadi', null, Role::Customer],
         ];
 
         foreach ($people as [$phone, $name, $email, $role]) {
@@ -202,7 +209,7 @@ class DemoSeeder extends Seeder
 
             match ($role) {
                 Role::BrandManager => $user->managedBrands()->sync([$brands['burger-house']->id]),
-                Role::BranchManager, Role::BranchStaff => $user->branches()->sync([$olaya->id => ['role' => $role->value]]),
+                Role::BranchManager, Role::BranchStaff => $user->branches()->sync([$westBay->id => ['role' => $role->value]]),
                 default => null,
             };
 
@@ -230,13 +237,13 @@ class DemoSeeder extends Seeder
      */
     private function seedCustomerHistory(Company $company): void
     {
-        $sara = User::where('phone', '+966500000007')->sole();
+        $sara = User::where('phone', '+97455000007')->sole();
         $customer = Customer::for($sara);
         $customer->forceFill(['company_id' => $company->id])->save();
 
-        $olaya = Branch::where('slug', 'burger-house-olaya')->sole();
-        $driver = User::where('phone', '+966500000005')->sole();
-        $products = Product::where('brand_id', $olaya->brand_id)->orderBy('id')->take(2)->get();
+        $westBay = Branch::where('slug', 'burger-house-west-bay')->sole();
+        $driver = User::where('phone', '+97455000005')->sole();
+        $products = Product::where('brand_id', $westBay->brand_id)->orderBy('id')->take(2)->get();
         $lines = [[$products[0], 2], [$products[1], 1]];
         $subtotal = array_sum(array_map(fn (array $l) => $l[0]->base_price * $l[1], $lines));
 
@@ -248,9 +255,9 @@ class DemoSeeder extends Seeder
             'code' => $order->code ?? 'BH7K2Q',
             'tracking_token' => $order->tracking_token ?? Order::newTrackingToken(),
             'company_id' => $company->id,
-            'brand_id' => $olaya->brand_id,
-            'branch_id' => $olaya->id,
-            'original_branch_id' => $olaya->id,
+            'brand_id' => $westBay->brand_id,
+            'branch_id' => $westBay->id,
+            'original_branch_id' => $westBay->id,
             'driver_id' => $driver->id,
             'channel' => 'app',
             'type' => 'delivery',
@@ -259,12 +266,12 @@ class DemoSeeder extends Seeder
             'delivery_fee' => 700,
             'discount' => 0,
             'total' => $subtotal + 700,
-            'currency' => 'SAR',
+            'currency' => 'QAR',
             'payment_method' => 'cash',
             'payment_status' => 'paid',
-            'delivery_lat' => 24.7005,
-            'delivery_lng' => 46.6801,
-            'delivery_address' => ['label' => 'Home', 'street' => 'Al Urubah Rd', 'building' => '14', 'floor' => '2', 'apartment' => '5', 'directions' => 'Blue gate'],
+            'delivery_lat' => 25.3262,
+            'delivery_lng' => 51.5318,
+            'delivery_address' => ['label' => 'Home', 'street' => 'Majlis Al Taawon St', 'building' => '14', 'floor' => '2', 'apartment' => '5', 'directions' => 'Blue gate'],
             'distance_km' => 1.4,
             'delivery_otp' => '4821',
             'cash_collected' => $subtotal + 700,
@@ -318,13 +325,54 @@ class DemoSeeder extends Seeder
             ]);
         }
 
-        // Points: a starter balance and what the order earned (1 per SAR).
+        // Points: a starter balance and what the order earned (1 per QAR).
         LoyaltyEntry::query()->where('customer_id', $customer->id)->delete();
         $customer->forceFill(['points' => 0, 'orders_count' => Order::withoutGlobalScopes()->where('customer_id', $customer->id)->count(), 'last_order_at' => $placedAt])->save();
         $earned = intdiv($subtotal, 100);
         $loyalty = app(LoyaltyService::class);
         $loyalty->append($customer->refresh(), $company->id, null, LedgerType::Adjustment, 1240 - $earned, 'Demo starter points');
         $loyalty->append($customer->refresh(), $company->id, $order->id, LedgerType::Earn, $earned, null);
+    }
+
+    /**
+     * The offers on the store's home: shown with their codes in the apps and
+     * on the website, and ready to use at checkout.
+     *
+     * @param  array<string, Brand>  $brands
+     */
+    private function seedOffers(Company $company, array $brands): void
+    {
+        $offers = [
+            ['code' => 'WELCOME20', 'brand' => null, 'type' => CouponType::Percent, 'value' => 20, 'max_discount' => 2500, 'min_subtotal' => 3000, 'first' => true,
+                'en' => '20% off your first order', 'ar' => 'خصم 20٪ على طلبك الأول'],
+            ['code' => 'ROMAFREE', 'brand' => 'pizza-roma', 'type' => CouponType::FreeDelivery, 'value' => 0, 'max_discount' => null, 'min_subtotal' => 4000, 'first' => false,
+                'en' => 'Free delivery on Pizza Roma', 'ar' => 'توصيل مجاني من بيتزا روما'],
+            ['code' => 'KUMO2FOR1', 'brand' => 'sushi-kumo', 'type' => CouponType::Bogo, 'value' => 0, 'max_discount' => 4500, 'min_subtotal' => 0, 'first' => false,
+                'en' => 'Buy one, get one free at Sushi Kumo', 'ar' => 'اشترِ واحدًا واحصل على الثاني مجانًا من سوشي كومو'],
+        ];
+
+        foreach ($offers as $offer) {
+            Coupon::updateOrCreate(['code' => $offer['code']], [
+                'company_id' => $company->id,
+                'brand_id' => $offer['brand'] === null ? null : $brands[$offer['brand']]->id,
+                'branch_id' => null,
+                'customer_id' => null,
+                'type' => $offer['type'],
+                'value' => $offer['value'],
+                'max_discount' => $offer['max_discount'],
+                'min_subtotal' => $offer['min_subtotal'],
+                'max_uses' => null,
+                'max_uses_per_customer' => $offer['first'] ? 1 : 5,
+                'first_order_only' => $offer['first'],
+                'reason' => 'campaign',
+                'starts_at' => null,
+                'expires_at' => CarbonImmutable::now()->addMonths(3)->endOfDay(),
+                'is_active' => true,
+                'is_featured' => true,
+                'headline_en' => $offer['en'],
+                'headline_ar' => $offer['ar'],
+            ]);
+        }
     }
 
     /**

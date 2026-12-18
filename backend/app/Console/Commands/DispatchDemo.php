@@ -74,9 +74,9 @@ class DispatchDemo extends Command
         }
 
         $company = $this->demoCompany();
-        $branch = Branch::withoutGlobalScopes()->with('brand')->where('slug', 'burger-house-olaya')->first();
-        $customer = User::query()->where('phone', '+966500000007')->first();
-        $staff = User::query()->where('phone', '+966500000004')->first();
+        $branch = Branch::withoutGlobalScopes()->with('brand')->where('slug', 'burger-house-west-bay')->first();
+        $customer = User::query()->where('phone', '+97455000007')->first();
+        $staff = User::query()->where('phone', '+97455000004')->first();
         if ($company === null || $branch === null || $customer === null || $staff === null) {
             $this->error('The demo data is incomplete. Run: php artisan migrate:fresh --seed');
 

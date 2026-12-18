@@ -12,7 +12,7 @@ it('seeds the demo customer with a delivered, trackable order and a wallet, idem
     $this->seed(DatabaseSeeder::class);
     $this->seed(DatabaseSeeder::class);
 
-    $sara = User::where('phone', '+966500000007')->sole();
+    $sara = User::where('phone', '+97455000007')->sole();
     $order = Order::query()->where('code', 'BH7K2Q')->sole();
 
     expect(Order::query()->count())->toBe(1)

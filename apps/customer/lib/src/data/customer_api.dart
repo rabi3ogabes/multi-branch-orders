@@ -23,6 +23,15 @@ class CustomerApi {
     ),
   );
 
+  /// The offers HQ shows on the store's home, each with its public code.
+  Future<List<StoreOffer>> offers() => _run(
+    _client.get(
+      'offers',
+      auth: false,
+      decode: (body) => [for (final offer in dataList(body)) StoreOffer.fromJson(offer)],
+    ),
+  );
+
   /// C2: brand theme, serving branch and full menu in one call. Without a
   /// point, delivery is unavailable and the branch is the pickup one.
   Future<Storefront> storefront(String slug, {double? lat, double? lng}) => _run(

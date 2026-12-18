@@ -9,6 +9,7 @@ export 'models/loyalty.dart';
 export 'models/me.dart';
 export 'models/menu.dart';
 export 'models/notification_preferences.dart';
+export 'models/offer.dart';
 export 'models/order.dart';
 export 'models/quote.dart';
 export 'models/rating.dart';

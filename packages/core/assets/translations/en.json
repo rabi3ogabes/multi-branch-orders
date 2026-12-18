@@ -100,7 +100,7 @@
       "title": "Sign in to your branch",
       "subtitle": "Enter the phone number your manager registered for you. We'll text you a code.",
       "phone_label": "Phone number",
-      "phone_hint": "+966 5X XXX XXXX",
+      "phone_hint": "+974 XXXX XXXX",
       "phone_required": "Enter your phone number.",
       "send_code": "Send code",
       "code_title": "Enter the code",
@@ -470,7 +470,7 @@
       "title": "Sign in to drive",
       "subtitle": "Enter the phone number HQ registered for you. We'll text you a code.",
       "phone_label": "Phone number",
-      "phone_hint": "+966 5X XXX XXXX",
+      "phone_hint": "+974 XXXX XXXX",
       "phone_required": "Enter your phone number.",
       "send_code": "Send code",
       "code_title": "Enter the code",
@@ -1139,6 +1139,32 @@
         "reversal": "Reversed",
         "adjustment": "Adjustment"
       }
+    },
+    "intro": {
+      "eyebrow": "Delivering across Qatar",
+      "title": "Your favourite kitchens, one order away",
+      "body": "Every brand in one place. Track each order live and earn points as you go.",
+      "perk_fast": "Fast delivery",
+      "perk_live": "Live tracking",
+      "perk_points": "Points on every order",
+      "offers_title": "Offers for you",
+      "every_brand": "Every brand",
+      "first_order": "First order",
+      "until": "Until {}",
+      "copy": "Copy the code",
+      "copied": "{} copied. Paste it at checkout."
+    }
+  },
+  "demo": {
+    "title": "Demo accounts",
+    "hint": "This is a demo. Tap an account to sign in as it.",
+    "roles": {
+      "hq_admin": "HQ admin",
+      "brand_manager": "Brand manager",
+      "branch_manager": "Branch manager",
+      "branch_staff": "Branch staff",
+      "driver": "Driver",
+      "customer": "Customer"
     }
   }
 }
