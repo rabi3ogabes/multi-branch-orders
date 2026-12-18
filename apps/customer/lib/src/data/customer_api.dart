@@ -32,6 +32,15 @@ class CustomerApi {
     ),
   );
 
+  /// Every active brand, for the landing page before a location is set.
+  Future<List<BrandSummary>> brands() => _run(
+    _client.get(
+      'brands',
+      auth: false,
+      decode: (body) => [for (final brand in dataList(body)) BrandSummary.fromJson(brand)],
+    ),
+  );
+
   /// The offers HQ shows on the store's home, each with its public code.
   Future<List<StoreOffer>> offers() => _run(
     _client.get(

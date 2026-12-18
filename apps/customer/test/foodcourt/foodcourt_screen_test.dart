@@ -19,6 +19,29 @@ void main() {
   });
 
   for (final width in [360.0, 1280.0]) {
+    testWidgets('the landing shows every restaurant and how it works at $width', (tester) async {
+      final api = FakeCustomerApi()
+        ..brandList = [
+          BrandSummary.fromJson(brandJson()),
+          BrandSummary.fromJson(brandJson(slug: 'pizza-lab', name: 'Pizza Lab')),
+        ];
+      final container = featureContainer(api: api);
+      await pumpFeature(tester, container, const FoodCourtScreen(), width: width);
+      await settle(tester, frames: 10);
+
+      expect(find.text("Doha's favourite kitchens, delivered"), findsOneWidget);
+      expect(find.byKey(FoodCourtKeys.detect), findsOneWidget);
+      expect(find.byKey(FoodCourtKeys.landingBrand('burger-house')), findsOneWidget);
+      expect(find.byKey(FoodCourtKeys.landingBrand('pizza-lab')), findsOneWidget);
+      expect(find.text('2 restaurants'), findsOneWidget);
+      expect(find.byKey(FoodCourtKeys.howItWorks), findsOneWidget);
+      expect(find.text('Track it to your door'), findsOneWidget);
+      expect(api.calls, isNot(contains('foodCourt')));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final width in [360.0, 1280.0]) {
     testWidgets('lists brands for the saved point at $width', (tester) async {
       final api = FakeCustomerApi()
         ..foodCourtEntries = [
