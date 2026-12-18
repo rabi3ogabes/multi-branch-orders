@@ -23,8 +23,8 @@
 | Branch manager | olaya.manager@demo.test | Burger House Olaya |
 
 **Apps**: phone number + one-time code. With `OTP_DRIVER=log` the code is written to
-`storage/logs/laravel.log`. Set `OTP_FIXED_CODE=123456` in `.env` (local and testing
-only, ignored in production) to skip reading the log.
+`storage/logs/laravel.log`. Set `OTP_FIXED_CODE=123456` in `.env` (local, testing
+and `APP_ENV=demo` only, ignored in production) to skip reading the log.
 
 | Role | Phone | App |
 | --- | --- | --- |

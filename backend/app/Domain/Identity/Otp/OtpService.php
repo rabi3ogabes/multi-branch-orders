@@ -147,7 +147,7 @@ final class OtpService
     private function generate(): string
     {
         $fixed = config('platform.otp.fixed_code');
-        if (is_string($fixed) && $fixed !== '' && app()->environment(['local', 'testing'])) {
+        if (is_string($fixed) && $fixed !== '' && app()->environment(['local', 'testing', 'demo'])) {
             return $fixed;
         }
 

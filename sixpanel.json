@@ -65,7 +65,7 @@
   },
   "cron": [
     { "name": "scheduler", "schedule": "* * * * *", "command": "php backend/artisan schedule:run" },
-    { "name": "queue", "schedule": "@always", "command": "php backend/artisan queue:work redis --sleep=1 --tries=3 --max-time=3600" },
+    { "name": "queue", "schedule": "@always", "command": "php backend/artisan queue:work --sleep=1 --tries=3 --max-time=3600" },
     { "name": "reverb", "schedule": "@always", "command": "php backend/artisan reverb:start --host=127.0.0.1 --port=8090" }
   ],
   "php": {
