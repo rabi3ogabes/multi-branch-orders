@@ -400,7 +400,7 @@ class _BrandCard extends StatelessWidget {
     final free = entry.deliveryFee == 0;
 
     final card = DecoratedBox(
-      decoration: BoxDecoration(borderRadius: AppRadius.lgAll, boxShadow: AppShadows.sm),
+      decoration: const BoxDecoration(borderRadius: AppRadius.lgAll, boxShadow: AppShadows.sm),
       child: Material(
         color: tokens.surfaceRaised,
         clipBehavior: Clip.antiAlias,
