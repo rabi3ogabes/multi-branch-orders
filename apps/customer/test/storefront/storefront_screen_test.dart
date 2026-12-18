@@ -75,6 +75,12 @@ void main() {
     expect(cart.lines.single.options.map((o) => o.id), [5]);
     expect(cart.subtotal, 3000);
     expect(find.byKey(StorefrontKeys.cartBar), findsOneWidget);
+    // The cart bar sits at the foot of the screen and the menu stays in view
+    // (the bar once grew to fill the screen and pushed the menu away).
+    final bar = tester.getRect(find.byKey(StorefrontKeys.cartBar));
+    expect(bar.bottom, closeTo(tester.view.physicalSize.height / tester.view.devicePixelRatio, 1));
+    expect(bar.height, lessThan(160));
+    expect(find.byKey(StorefrontKeys.header).hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -105,6 +111,9 @@ void main() {
     expect(find.textContaining('Garden Salad'), findsOneWidget);
     // 25.00 against a 30.00 minimum.
     expect(find.byKey(CartDrawerKeys.gap), findsOneWidget);
+    // 25.00 plus the 9.00 delivery fee.
+    expect(find.byKey(CartDrawerKeys.total), findsOneWidget);
+    expect(find.text('Delivery fee'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

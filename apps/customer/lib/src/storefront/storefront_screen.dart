@@ -1001,13 +1001,7 @@ class _ProductTile extends StatelessWidget {
                     Positioned.fill(
                       child: ClipRRect(
                         borderRadius: AppRadius.mdAll,
-                        child: image == null
-                            ? _DishMonogram(name: product.name)
-                            : Image.network(
-                                image,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) => _DishMonogram(name: product.name),
-                              ),
+                        child: DishImage(name: product.name, url: image),
                       ),
                     ),
                     if (onQuickAdd != null && available)
@@ -1068,42 +1062,6 @@ class _QuickAddButton extends StatelessWidget {
           child: Tooltip(
             message: 'customer.store.quick_add'.tr(),
             child: Icon(Icons.add_rounded, color: scheme.primary, size: 26),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Stands in for a dish photo: the dish's first letter, large and quiet,
-/// on a soft wash of the brand's colour.
-class _DishMonogram extends StatelessWidget {
-  const _DishMonogram({required this.name});
-
-  final String name;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final primary = theme.colorScheme.primary;
-    final trimmed = name.trim();
-    final letter = trimmed.isEmpty ? '' : String.fromCharCode(trimmed.runes.first).toUpperCase();
-    return ExcludeSemantics(
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: AlignmentDirectional.topStart,
-            end: AlignmentDirectional.bottomEnd,
-            colors: [primary.withValues(alpha: 0.16), primary.withValues(alpha: 0.05)],
-          ),
-        ),
-        child: Center(
-          child: Text(
-            letter,
-            style: theme.textTheme.displaySmall?.copyWith(
-              color: primary.withValues(alpha: 0.55),
-              fontWeight: FontWeight.w800,
-            ),
           ),
         ),
       ),

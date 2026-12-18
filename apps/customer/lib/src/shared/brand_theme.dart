@@ -87,8 +87,12 @@ class ContentFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
+    // heightFactor 1: the frame is as tall as its content. Without it the
+    // Align fills any height it is offered, and in a Scaffold's bottom bar
+    // that is the whole screen (the cart bar pushed the menu away).
     return Align(
       alignment: Alignment.topCenter,
+      heightFactor: 1,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: maxWidth),
         child: Padding(
