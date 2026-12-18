@@ -22,6 +22,7 @@ class BrandResource extends JsonResource
             'name' => $this->localized('name'),
             'tagline' => $this->localized('tagline') ?: null,
             'logo_url' => $this->logo_path ? asset('storage/'.$this->logo_path) : null,
+            'cover_url' => $this->cover_path ? asset('storage/'.$this->cover_path) : null,
             'colors' => $this->colors ?? (object) [],
             'branches' => BranchResource::collection($this->whenLoaded('branches')),
         ];

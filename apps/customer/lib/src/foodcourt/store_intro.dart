@@ -36,7 +36,14 @@ abstract final class StoreIntroKeys {
 /// three reasons to order here, on the store's deep colour. During an event
 /// (National Day, Ramadan, Eid…) it wears that event's colours and banner.
 class StoreIntro extends ConsumerWidget {
-  const StoreIntro({super.key});
+  const StoreIntro({super.key, this.title, this.body, this.action});
+
+  /// Replace the usual line and its body (the landing page says more).
+  final String? title;
+  final String? body;
+
+  /// Shown under the perks, inside the hero: the landing page's location step.
+  final Widget? action;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -81,7 +88,7 @@ class StoreIntro extends ConsumerWidget {
                     const SizedBox(height: AppSpace.lg),
                   ],
                   Text(
-                    'customer.intro.title'.tr(),
+                    title ?? 'customer.intro.title'.tr(),
                     style: theme.textTheme.headlineSmall?.copyWith(
                       color: onHero,
                       fontWeight: FontWeight.w800,
@@ -91,7 +98,7 @@ class StoreIntro extends ConsumerWidget {
                   ),
                   const SizedBox(height: AppSpace.sm),
                   Text(
-                    'customer.intro.body'.tr(),
+                    body ?? 'customer.intro.body'.tr(),
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: onHero.withValues(alpha: 0.78),
                     ),
@@ -118,6 +125,10 @@ class StoreIntro extends ConsumerWidget {
                       ),
                     ],
                   ),
+                  if (action case final action?) ...[
+                    const SizedBox(height: AppSpace.xl),
+                    action,
+                  ],
                 ],
               ),
             ),

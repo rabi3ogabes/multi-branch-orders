@@ -1194,6 +1194,25 @@
       "until": "Until {}",
       "copy": "Copy the code",
       "copied": "{} copied. Paste it at checkout."
+    },
+    "landing": {
+      "brand": "Sufra",
+      "title": "Doha's favourite kitchens, delivered",
+      "body": "Every Sufra restaurant in one app. Order in a few taps, follow your rider live and earn points on every order.",
+      "restaurants": "Our restaurants",
+      "restaurant_count": {
+        "one": "{} restaurant",
+        "other": "{} restaurants"
+      },
+      "how_title": "How it works",
+      "step1_title": "Tell us where",
+      "step1_body": "Share your location or drop a pin. We'll show the kitchens that deliver to you.",
+      "step2_title": "Choose your dishes",
+      "step2_body": "Browse every menu, add the sides that go with them and pay by card or cash.",
+      "step3_title": "Track it to your door",
+      "step3_body": "Follow your order live from the kitchen to your door, and collect points for the next one.",
+      "footer_line": "Food delivery in Doha, Qatar",
+      "copyright": "© {} Sufra. All rights reserved."
     }
   },
   "demo": {

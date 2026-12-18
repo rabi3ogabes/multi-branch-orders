@@ -28,6 +28,16 @@ final foodCourtLocationReadyProvider = FutureProvider.autoDispose<void>((ref) {
 });
 
 /// C1 at the customer's point; null until there is a point.
+/// Every restaurant, for the landing page. One that can't load leaves the
+/// section out: the location step is what matters there.
+final allBrandsProvider = FutureProvider.autoDispose<List<BrandSummary>>((ref) async {
+  try {
+    return await ref.watch(customerApiProvider).brands();
+  } on Object {
+    return const [];
+  }
+}, retry: (_, _) => null);
+
 final foodCourtProvider = FutureProvider.autoDispose<List<FoodCourtEntry>?>((ref) async {
   final point = ref.watch(
     locationControllerProvider.select((l) => l == null ? null : (l.lat, l.lng)),
@@ -49,6 +59,9 @@ abstract final class FoodCourtKeys {
   static const sort = ValueKey('foodcourt.sort');
   static ValueKey<String> sortOption(HomeSort s) => ValueKey('foodcourt.sort.${s.name}');
   static const orderAgain = ValueKey('foodcourt.order_again');
+  static const landingBrands = ValueKey('foodcourt.landing.brands');
+  static ValueKey<String> landingBrand(String slug) => ValueKey('foodcourt.landing.brand.$slug');
+  static const howItWorks = ValueKey('foodcourt.landing.how');
 }
 
 /// The quick filters above the restaurant list.
@@ -174,74 +187,451 @@ class _LocationFirstState extends ConsumerState<_LocationFirst> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final tokens = AppTokens.of(context);
-    final primary = theme.colorScheme.primary;
     final issue = _issue;
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(vertical: AppSpace.xxl),
-        child: ContentFrame(
-          maxWidth: 520,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [primary.withValues(alpha: 0.22), primary.withValues(alpha: 0.04)],
+    final brands = ref.watch(allBrandsProvider).value ?? const <BrandSummary>[];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final columns = width >= 900 ? 3 : (width >= 560 ? 2 : 1);
+        return CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: SafeArea(
+                bottom: false,
+                child: ContentFrame(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: AppSpace.lg),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const _LandingBar(),
+                        const SizedBox(height: AppSpace.lg),
+                        StoreIntro(
+                          title: 'customer.landing.title'.tr(),
+                          body: 'customer.landing.body'.tr(),
+                          action: _LocationCard(
+                            detecting: _detecting,
+                            issue: issue,
+                            onDetect: () => unawaited(_detect()),
+                          ),
+                        ),
+                        const OffersStrip(),
+                        if (brands.isNotEmpty) ...[
+                          const SizedBox(height: AppSpace.xxl),
+                          _SectionTitle(
+                            title: 'customer.landing.restaurants'.tr(),
+                            trailing: Text(
+                              'customer.landing.restaurant_count'.plural(brands.length),
+                              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                                color: AppTokens.of(context).textMuted,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: AppSpace.md),
+                          _LandingBrands(brands: brands, columns: columns),
+                        ],
+                        const SizedBox(height: AppSpace.xxl),
+                        _SectionTitle(title: 'customer.landing.how_title'.tr()),
+                        const SizedBox(height: AppSpace.md),
+                        _HowItWorks(columns: columns == 1 ? 1 : 3),
+                        const SizedBox(height: AppSpace.xxl),
+                      ],
+                    ),
                   ),
                 ),
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpace.xxl),
-                  child: Icon(Icons.place_rounded, size: 56, color: primary),
-                ),
               ),
-              const SizedBox(height: AppSpace.xl),
-              Text(
-                'customer.foodcourt.ask_title'.tr(),
-                textAlign: TextAlign.center,
-                style: theme.textTheme.headlineMedium,
-              ),
-              const SizedBox(height: AppSpace.sm),
-              Text(
-                'customer.foodcourt.ask_body'.tr(),
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyLarge?.copyWith(color: tokens.textMuted),
-              ),
-              const SizedBox(height: AppSpace.xl),
-              AppButton(
-                key: FoodCourtKeys.detect,
-                label: 'customer.location.use_mine'.tr(),
-                icon: Icons.my_location_rounded,
-                size: AppButtonSize.large,
-                expand: true,
-                isLoading: _detecting,
-                onPressed: () => unawaited(_detect()),
-              ),
-              const SizedBox(height: AppSpace.md),
-              AppButton(
-                key: FoodCourtKeys.pick,
-                label: 'customer.foodcourt.pick_on_map'.tr(),
-                icon: Icons.map_outlined,
-                variant: AppButtonVariant.secondary,
-                size: AppButtonSize.large,
-                expand: true,
-                onPressed: () => unawaited(showLocationPicker(context)),
-              ),
-              if (issue != null) ...[
-                const SizedBox(height: AppSpace.lg),
-                Text(
-                  issue,
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium?.copyWith(color: tokens.danger),
+            ),
+            SliverToBoxAdapter(child: _LandingFooter(brands: brands)),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// The landing page's top line: the Sufra plate and name, like a site header.
+class _LandingBar extends StatelessWidget {
+  const _LandingBar();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        SufraMark(size: 36, plate: theme.colorScheme.primary, rim: AppPalette.gold, semanticLabel: null),
+        const SizedBox(width: AppSpace.sm),
+        Text(
+          'customer.landing.brand'.tr(),
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.3,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Inside the hero: where to deliver, and the two ways to say it.
+class _LocationCard extends StatelessWidget {
+  const _LocationCard({required this.detecting, required this.issue, required this.onDetect});
+
+  final bool detecting;
+  final String? issue;
+  final VoidCallback onDetect;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tokens = AppTokens.of(context);
+    final issue = this.issue;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: tokens.surfaceRaised,
+        borderRadius: AppRadius.lgAll,
+        boxShadow: AppShadows.md,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpace.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.place_rounded, color: theme.colorScheme.primary),
+                const SizedBox(width: AppSpace.sm),
+                Expanded(
+                  child: Text(
+                    'customer.foodcourt.ask_title'.tr(),
+                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                  ),
                 ),
               ],
-              const SizedBox(height: AppSpace.xxl),
-              const StoreIntro(),
-              const OffersStrip(),
+            ),
+            const SizedBox(height: AppSpace.xs),
+            Text(
+              'customer.foodcourt.ask_body'.tr(),
+              style: theme.textTheme.bodyMedium?.copyWith(color: tokens.textMuted),
+            ),
+            const SizedBox(height: AppSpace.lg),
+            Wrap(
+              spacing: AppSpace.md,
+              runSpacing: AppSpace.md,
+              children: [
+                AppButton(
+                  key: FoodCourtKeys.detect,
+                  label: 'customer.location.use_mine'.tr(),
+                  icon: Icons.my_location_rounded,
+                  size: AppButtonSize.large,
+                  isLoading: detecting,
+                  onPressed: onDetect,
+                ),
+                AppButton(
+                  key: FoodCourtKeys.pick,
+                  label: 'customer.foodcourt.pick_on_map'.tr(),
+                  icon: Icons.map_outlined,
+                  variant: AppButtonVariant.secondary,
+                  size: AppButtonSize.large,
+                  onPressed: () => unawaited(showLocationPicker(context)),
+                ),
+              ],
+            ),
+            if (issue != null) ...[
+              const SizedBox(height: AppSpace.md),
+              Text(issue, style: theme.textTheme.bodyMedium?.copyWith(color: tokens.danger)),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Every restaurant as a photo card; a tap opens its menu, so a visitor can
+/// browse before saying where they are.
+class _LandingBrands extends StatelessWidget {
+  const _LandingBrands({required this.brands, required this.columns});
+
+  final List<BrandSummary> brands;
+  final int columns;
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = <List<BrandSummary>>[
+      for (var i = 0; i < brands.length; i += columns)
+        brands.sublist(i, math.min(i + columns, brands.length)),
+    ];
+    return Column(
+      key: FoodCourtKeys.landingBrands,
+      children: [
+        for (final (r, row) in rows.indexed) ...[
+          if (r > 0) const SizedBox(height: AppSpace.lg),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var i = 0; i < columns; i++) ...[
+                if (i > 0) const SizedBox(width: AppSpace.lg),
+                Expanded(
+                  child: i < row.length ? _LandingBrandCard(brand: row[i]) : const SizedBox.shrink(),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _LandingBrandCard extends StatelessWidget {
+  const _LandingBrandCard({required this.brand});
+
+  final BrandSummary brand;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tokens = AppTokens.of(context);
+    final color = brandColor(brand.primaryColor);
+    final deep = Color.lerp(color, Colors.black, 0.4) ?? color;
+    final cover = brand.coverUrl;
+    return Material(
+      color: tokens.surfaceRaised,
+      borderRadius: AppRadius.lgAll,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: FoodCourtKeys.landingBrand(brand.slug),
+        onTap: () => context.go(AppRoutes.storefrontPath(brand.slug)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AspectRatio(
+              aspectRatio: 16 / 9,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: AlignmentDirectional.topStart,
+                        end: AlignmentDirectional.bottomEnd,
+                        colors: [color, deep],
+                      ),
+                    ),
+                  ),
+                  if (cover != null)
+                    Image.network(cover, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+                  if (cover == null)
+                    Center(child: BrandMark(name: brand.name, logoUrl: brand.logoUrl, color: color, size: 64)),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(AppSpace.md),
+              child: Row(
+                children: [
+                  if (cover != null) ...[
+                    BrandMark(name: brand.name, logoUrl: brand.logoUrl, color: color, size: 40),
+                    const SizedBox(width: AppSpace.md),
+                  ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          brand.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                        ),
+                        if (brand.tagline case final tagline?)
+                          Text(
+                            tagline,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(color: tokens.textMuted),
+                          ),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.arrow_forward_rounded, size: 20, color: theme.colorScheme.primary),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Three steps, from a pin to the door, each with a gold numeral.
+class _HowItWorks extends StatelessWidget {
+  const _HowItWorks({required this.columns});
+
+  final int columns;
+
+  @override
+  Widget build(BuildContext context) {
+    final steps = [
+      (Icons.place_outlined, 'customer.landing.step1_title', 'customer.landing.step1_body'),
+      (Icons.restaurant_menu_rounded, 'customer.landing.step2_title', 'customer.landing.step2_body'),
+      (Icons.near_me_outlined, 'customer.landing.step3_title', 'customer.landing.step3_body'),
+    ];
+    final cards = [
+      for (final (i, (icon, title, body)) in steps.indexed)
+        _Step(number: i + 1, icon: icon, title: title.tr(), body: body.tr()),
+    ];
+    if (columns == 1) {
+      return Column(
+        key: FoodCourtKeys.howItWorks,
+        children: [
+          for (final (i, card) in cards.indexed) ...[
+            if (i > 0) const SizedBox(height: AppSpace.md),
+            card,
+          ],
+        ],
+      );
+    }
+    return IntrinsicHeight(
+      key: FoodCourtKeys.howItWorks,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, card) in cards.indexed) ...[
+            if (i > 0) const SizedBox(width: AppSpace.lg),
+            Expanded(child: card),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Step extends StatelessWidget {
+  const _Step({required this.number, required this.icon, required this.title, required this.body});
+
+  final int number;
+  final IconData icon;
+  final String title;
+  final String body;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tokens = AppTokens.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: tokens.surfaceRaised,
+        borderRadius: AppRadius.lgAll,
+        border: Border.all(color: tokens.border),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpace.lg),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '$number',
+              style: theme.textTheme.displaySmall?.copyWith(
+                color: AppPalette.gold,
+                fontWeight: FontWeight.w800,
+                height: 1,
+              ),
+            ),
+            const SizedBox(width: AppSpace.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(icon, size: 18, color: theme.colorScheme.primary),
+                      const SizedBox(width: AppSpace.xs),
+                      Expanded(
+                        child: Text(
+                          title,
+                          style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpace.xs),
+                  Text(body, style: theme.textTheme.bodySmall?.copyWith(color: tokens.textMuted)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The deep maroon foot of the page: the name, where we are, and every
+/// restaurant as a link.
+class _LandingFooter extends StatelessWidget {
+  const _LandingFooter({required this.brands});
+
+  final List<BrandSummary> brands;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final primary = theme.colorScheme.primary;
+    final deep = Color.lerp(primary, Colors.black, 0.55) ?? primary;
+    const onDeep = Colors.white;
+    final soft = onDeep.withValues(alpha: 0.7);
+    return ColoredBox(
+      color: deep,
+      child: SafeArea(
+        top: false,
+        child: ContentFrame(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpace.xxl),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const SufraMark(size: 32, plate: onDeep, rim: AppPalette.gold, semanticLabel: null),
+                    const SizedBox(width: AppSpace.sm),
+                    Text(
+                      'customer.landing.brand'.tr(),
+                      style: theme.textTheme.titleMedium?.copyWith(color: onDeep, fontWeight: FontWeight.w800),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpace.sm),
+                Text('customer.landing.footer_line'.tr(), style: theme.textTheme.bodySmall?.copyWith(color: soft)),
+                if (brands.isNotEmpty) ...[
+                  const SizedBox(height: AppSpace.xl),
+                  Text(
+                    'customer.landing.restaurants'.tr(),
+                    style: theme.textTheme.labelLarge?.copyWith(color: AppPalette.gold, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: AppSpace.sm),
+                  Wrap(
+                    spacing: AppSpace.xl,
+                    runSpacing: AppSpace.sm,
+                    children: [
+                      for (final brand in brands)
+                        InkWell(
+                          onTap: () => context.go(AppRoutes.storefrontPath(brand.slug)),
+                          child: Text(brand.name, style: theme.textTheme.bodyMedium?.copyWith(color: onDeep)),
+                        ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: AppSpace.xl),
+                Divider(color: onDeep.withValues(alpha: 0.14), height: 1),
+                const SizedBox(height: AppSpace.lg),
+                Text(
+                  'customer.landing.copyright'.tr(args: ['${DateTime.now().year}']),
+                  style: theme.textTheme.labelSmall?.copyWith(color: soft),
+                ),
+              ],
+            ),
           ),
         ),
       ),

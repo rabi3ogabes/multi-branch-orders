@@ -240,6 +240,13 @@ class FakeCustomerApi implements CustomerApi {
   }
 
   List<StoreOffer> offerList = const [];
+  List<BrandSummary> brandList = const [];
+
+  @override
+  Future<List<BrandSummary>> brands() async {
+    calls.add('brands');
+    return brandList;
+  }
 
   @override
   Future<List<StoreOffer>> offers() async {
