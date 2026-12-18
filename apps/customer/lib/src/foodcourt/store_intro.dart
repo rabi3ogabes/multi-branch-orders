@@ -32,8 +32,9 @@ abstract final class StoreIntroKeys {
   static ValueKey<String> offer(String code) => ValueKey('store.offer.$code');
 }
 
-/// The welcome banner at the top of the store: what this is, in one line,
-/// and the three reasons to order here.
+/// The hero at the top of the store: what Sufra is, in one line, and the
+/// three reasons to order here, on the store's deep colour. During an event
+/// (National Day, Ramadan, Eid…) it wears that event's colours and banner.
 class StoreIntro extends ConsumerWidget {
   const StoreIntro({super.key});
 
@@ -41,47 +42,93 @@ class StoreIntro extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final event = ref.watch(storeThemeProvider).value;
     final theme = Theme.of(context);
-    final tokens = AppTokens.of(context);
-    final scheme = theme.colorScheme;
+    final primary = theme.colorScheme.primary;
+    final deep = Color.lerp(primary, Colors.black, 0.45) ?? primary;
+    final live = (event != null && event.isEvent) ? event : null;
+    final accent = live == null ? AppPalette.gold : brandColor(live.accent);
+    final headline = live?.headline;
+    const onHero = Colors.white;
 
-    return DecoratedBox(
+    return ClipRRect(
       key: StoreIntroKeys.intro,
-      decoration: BoxDecoration(
-        borderRadius: AppRadius.xlAll,
-        gradient: LinearGradient(
-          begin: AlignmentDirectional.topStart,
-          end: AlignmentDirectional.bottomEnd,
-          colors: [scheme.primary.withValues(alpha: 0.18), tokens.surfaceRaised],
+      borderRadius: AppRadius.xlAll,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: AlignmentDirectional.topStart,
+            end: AlignmentDirectional.bottomEnd,
+            colors: [primary, deep],
+          ),
         ),
-        border: Border.all(color: tokens.border.withValues(alpha: 0.6)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpace.xl),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Stack(
           children: [
-            if (event != null && event.isEvent && event.headline != null) ...[
-              _EventRibbon(headline: event.headline!, accent: brandColor(event.accent)),
-              const SizedBox(height: AppSpace.md),
-            ],
-            Text('customer.intro.eyebrow'.tr().toUpperCase(),
-                style: theme.textTheme.labelMedium?.copyWith(color: scheme.primary, letterSpacing: 1.4)),
-            const SizedBox(height: AppSpace.xs),
-            Text('customer.intro.title'.tr(), style: theme.textTheme.headlineSmall),
-            const SizedBox(height: AppSpace.xs),
-            Text(
-              'customer.intro.body'.tr(),
-              style: theme.textTheme.bodyMedium?.copyWith(color: tokens.textMuted),
+            // The Sufra plate, large and quiet, in the corner.
+            PositionedDirectional(
+              end: -48,
+              bottom: -56,
+              child: Opacity(
+                opacity: 0.16,
+                child: SufraMark(size: 210, plate: onHero, rim: accent, semanticLabel: null),
+              ),
             ),
-            const SizedBox(height: AppSpace.md),
-            Wrap(
-              spacing: AppSpace.lg,
-              runSpacing: AppSpace.xs,
-              children: [
-                _Perk(icon: Icons.bolt_rounded, label: 'customer.intro.perk_fast'.tr()),
-                _Perk(icon: Icons.near_me_rounded, label: 'customer.intro.perk_live'.tr()),
-                _Perk(icon: Icons.stars_rounded, label: 'customer.intro.perk_points'.tr()),
-              ],
+            Padding(
+              padding: const EdgeInsets.all(AppSpace.xl),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (headline != null) ...[
+                    _EventRibbon(headline: headline, accent: accent),
+                    const SizedBox(height: AppSpace.lg),
+                  ],
+                  Text(
+                    'customer.intro.eyebrow'.tr().toUpperCase(),
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: accent,
+                      letterSpacing: 1.4,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpace.xs),
+                  Text(
+                    'customer.intro.title'.tr(),
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      color: onHero,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.4,
+                      height: 1.15,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpace.sm),
+                  Text(
+                    'customer.intro.body'.tr(),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: onHero.withValues(alpha: 0.78),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpace.lg),
+                  Wrap(
+                    spacing: AppSpace.sm,
+                    runSpacing: AppSpace.sm,
+                    children: [
+                      _Perk(
+                        icon: Icons.bolt_rounded,
+                        label: 'customer.intro.perk_fast'.tr(),
+                        accent: accent,
+                      ),
+                      _Perk(
+                        icon: Icons.near_me_rounded,
+                        label: 'customer.intro.perk_live'.tr(),
+                        accent: accent,
+                      ),
+                      _Perk(
+                        icon: Icons.stars_rounded,
+                        label: 'customer.intro.perk_points'.tr(),
+                        accent: accent,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -99,26 +146,29 @@ class _EventRibbon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return DecoratedBox(
       key: StoreIntroKeys.event,
-      decoration: BoxDecoration(color: scheme.primary, borderRadius: AppRadius.pillAll),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.12),
+        borderRadius: AppRadius.pillAll,
+        border: Border.all(color: accent.withValues(alpha: 0.7)),
+      ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            DecoratedBox(
-              decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
-              child: const SizedBox.square(dimension: 10),
-            ),
+            Icon(Icons.celebration_rounded, size: 16, color: accent),
             const SizedBox(width: AppSpace.sm),
             Flexible(
               child: Text(
                 headline,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(color: scheme.onPrimary),
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ],
@@ -128,29 +178,40 @@ class _EventRibbon extends StatelessWidget {
   }
 }
 
+/// One reason to order here, as a soft chip on the hero.
 class _Perk extends StatelessWidget {
-  const _Perk({required this.icon, required this.label});
+  const _Perk({required this.icon, required this.label, required this.accent});
 
   final IconData icon;
   final String label;
+  final Color accent;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 18, color: theme.colorScheme.primary),
-        const SizedBox(width: AppSpace.xs),
-        Flexible(
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.labelLarge,
-          ),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.1),
+        borderRadius: AppRadius.pillAll,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs + 2),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16, color: accent),
+            const SizedBox(width: AppSpace.xs),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelLarge?.copyWith(color: Colors.white),
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }
