@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AddressController;
+use App\Http\Controllers\Api\V1\AppThemeController;
 use App\Http\Controllers\Api\V1\Auth\OtpController;
 use App\Http\Controllers\Api\V1\Auth\SessionController;
 use App\Http\Controllers\Api\V1\BranchControlController;
@@ -58,6 +59,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     // Public catalogue: browsing needs no account.
     Route::get('brands', [BrandController::class, 'index'])->name('brands.index');
     Route::get('offers', OfferController::class)->name('offers.index');
+    Route::get('app-theme', AppThemeController::class)->name('app-theme');
     Route::get('brands/{brand:slug}', [BrandController::class, 'show'])->name('brands.show');
     Route::get('branches/{branch}', [BranchController::class, 'show'])->name('branches.show');
     Route::get('branches/{branch}/menu', MenuController::class)->name('branches.menu');

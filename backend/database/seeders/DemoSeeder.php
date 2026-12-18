@@ -7,6 +7,7 @@ use App\Domain\Branches\Models\Branch;
 use App\Domain\Branches\Models\BranchHourException;
 use App\Domain\Branches\Models\Brand;
 use App\Domain\Branches\Models\Company;
+use App\Domain\Branding\AppTheme;
 use App\Domain\Customers\Models\Customer;
 use App\Domain\Drivers\Enums\DriverStatus;
 use App\Domain\Drivers\Enums\Vehicle;
@@ -112,6 +113,7 @@ class DemoSeeder extends Seeder
             $this->seedUsers($company, $brands);
             $this->seedCustomerHistory($company);
             $this->seedOffers($company, $brands);
+            AppTheme::planYear();
         });
     }
 
