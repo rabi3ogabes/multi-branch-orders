@@ -17,6 +17,7 @@ abstract final class CartDrawerKeys {
   static const panel = ValueKey('cart.panel');
   static const checkout = ValueKey('cart.checkout');
   static const gap = ValueKey('cart.gap');
+  static const total = ValueKey('cart.total');
   static const unavailable = ValueKey('cart.unavailable');
   static ValueKey<String> line(String key) => ValueKey('cart.line.$key');
 }
@@ -98,6 +99,11 @@ class CartPanel extends ConsumerWidget {
         : (slug == null ? null : ref.watch(storefrontProvider(slug)).value);
     final minOrder = cart.type == OrderType.delivery ? (resolved?.delivery.minOrder ?? 0) : 0;
     final gap = minimumOrderGap(subtotal: cart.subtotal, minOrder: minOrder);
+    // The delivery fee to the customer's point, when the store knows it.
+    final delivery = resolved?.delivery;
+    final fee = cart.type == OrderType.delivery && delivery != null && delivery.available
+        ? delivery.deliveryFee
+        : null;
     final currency = cart.currency;
     final controller = ref.read(cartControllerProvider.notifier);
 
@@ -176,12 +182,29 @@ class CartPanel extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SummaryRow(
-                    label: 'customer.cart_drawer.subtotal'.tr(),
-                    amount: cart.subtotal,
-                    currency: currency,
-                    emphasis: true,
-                  ),
+                  if (fee == null)
+                    SummaryRow(
+                      label: 'customer.cart_drawer.subtotal'.tr(),
+                      amount: cart.subtotal,
+                      currency: currency,
+                      emphasis: true,
+                    )
+                  else ...[
+                    SummaryRow(
+                      label: 'customer.cart_drawer.subtotal'.tr(),
+                      amount: cart.subtotal,
+                      currency: currency,
+                    ),
+                    _FeeRow(fee: fee, currency: currency),
+                    const Divider(height: AppSpace.lg),
+                    SummaryRow(
+                      key: CartDrawerKeys.total,
+                      label: 'customer.cart_drawer.estimated_total'.tr(),
+                      amount: cart.subtotal + fee,
+                      currency: currency,
+                      emphasis: true,
+                    ),
+                  ],
                   if (minOrder > 0) ...[
                     const SizedBox(height: AppSpace.sm),
                     MinimumOrderMeter(
@@ -283,6 +306,44 @@ class MinimumOrderMeter extends StatelessWidget {
   }
 }
 
+/// "Delivery fee", or "Free" in green when there is none.
+class _FeeRow extends StatelessWidget {
+  const _FeeRow({required this.fee, required this.currency});
+
+  final int fee;
+  final String currency;
+
+  @override
+  Widget build(BuildContext context) {
+    if (fee > 0) {
+      return SummaryRow(
+        label: 'customer.cart_drawer.delivery_fee'.tr(),
+        amount: fee,
+        currency: currency,
+      );
+    }
+    final theme = Theme.of(context);
+    final success = AppTokens.of(context).success;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              'customer.cart_drawer.delivery_fee'.tr(),
+              style: theme.textTheme.bodyLarge,
+            ),
+          ),
+          Text(
+            'customer.cart_drawer.free'.tr(),
+            style: theme.textTheme.bodyLarge?.copyWith(color: success, fontWeight: FontWeight.w700),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _LineRow extends StatelessWidget {
   const _LineRow({
     super.key,
@@ -307,11 +368,24 @@ class _LineRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
       child: Row(
         children: [
+          SizedBox.square(
+            dimension: 56,
+            child: ClipRRect(
+              borderRadius: AppRadius.mdAll,
+              child: DishImage(name: line.product.name, url: line.product.imageUrl),
+            ),
+          ),
+          const SizedBox(width: AppSpace.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(line.product.name, style: theme.textTheme.titleSmall),
+                Text(
+                  line.product.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                ),
                 for (final detail in details)
                   Text(
                     detail,
@@ -320,7 +394,14 @@ class _LineRow extends StatelessWidget {
                     style: theme.textTheme.bodySmall?.copyWith(color: tokens.textMuted),
                   ),
                 const SizedBox(height: AppSpace.xs),
-                MoneyText(line.lineTotal, currency: currency, style: theme.textTheme.bodyMedium),
+                MoneyText(
+                  line.lineTotal,
+                  currency: currency,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.primary,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
               ],
             ),
           ),

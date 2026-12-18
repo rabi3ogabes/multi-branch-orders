@@ -162,10 +162,16 @@ class _ItemSheetState extends ConsumerState<ItemSheet> {
                   SliverToBoxAdapter(
                     child: AspectRatio(
                       aspectRatio: 16 / 9,
-                      child: Image.network(
-                        image,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => ColoredBox(color: tokens.surfaceSunken),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          DishImage(name: _product.name, url: image),
+                          PositionedDirectional(
+                            top: AppSpace.md,
+                            end: AppSpace.md,
+                            child: _CloseDisc(onPressed: () => Navigator.of(context).pop(false)),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -182,13 +188,20 @@ class _ItemSheetState extends ConsumerState<ItemSheet> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Expanded(
-                            child: Text(_product.name, style: theme.textTheme.headlineSmall),
+                            child: Text(
+                              _product.name,
+                              style: theme.textTheme.headlineSmall?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.4,
+                              ),
+                            ),
                           ),
-                          IconButton(
-                            tooltip: 'customer.common.close'.tr(),
-                            onPressed: () => Navigator.of(context).pop(false),
-                            icon: const Icon(Icons.close_rounded),
-                          ),
+                          if (image == null)
+                            IconButton(
+                              tooltip: 'customer.common.close'.tr(),
+                              onPressed: () => Navigator.of(context).pop(false),
+                              icon: const Icon(Icons.close_rounded),
+                            ),
                         ],
                       ),
                       if (_product.description != null) ...[
@@ -209,6 +222,7 @@ class _ItemSheetState extends ConsumerState<ItemSheet> {
                             currency: currency,
                             style: theme.textTheme.titleMedium?.copyWith(
                               color: theme.colorScheme.primary,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
                           if (_product.prepMinutes != null)
@@ -495,6 +509,39 @@ class _AddBar extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A round, frosted close button that reads on any photo.
+class _CloseDisc extends StatelessWidget {
+  const _CloseDisc({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = AppTokens.of(context);
+    return Tooltip(
+      message: 'customer.common.close'.tr(),
+      child: Material(
+        color: tokens.surfaceRaised.withValues(alpha: 0.92),
+        shape: const CircleBorder(),
+        elevation: 2,
+        shadowColor: Colors.black26,
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onPressed,
+          child: SizedBox.square(
+            dimension: 40,
+            child: Icon(
+              Icons.close_rounded,
+              size: 22,
+              color: Theme.of(context).colorScheme.onSurface,
+            ),
           ),
         ),
       ),

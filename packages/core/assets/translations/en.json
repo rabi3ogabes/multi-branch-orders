@@ -942,7 +942,10 @@
       "checkout": "Go to checkout",
       "pickup_hint": "You can switch to pickup at checkout.",
       "min_reached": "Minimum order reached",
-      "min_gap": "Add {} more to reach the minimum"
+      "min_gap": "Add {} more to reach the minimum",
+      "estimated_total": "Estimated total",
+      "delivery_fee": "Delivery fee",
+      "free": "Free"
     },
     "reorder": {
       "unavailable_title": "Some items couldn't come back",

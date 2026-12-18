@@ -256,3 +256,63 @@ class SummaryRow extends StatelessWidget {
     );
   }
 }
+
+/// A dish's photo, or, when it has none (or it fails to load), the dish's
+/// first letter, large and quiet, on a soft wash of the brand's colour, so
+/// rows with and without photos line up. Fills the space it is given.
+class DishImage extends StatelessWidget {
+  const DishImage({super.key, required this.name, this.url});
+
+  final String name;
+  final String? url;
+
+  @override
+  Widget build(BuildContext context) {
+    final src = url;
+    if (src == null) return _DishMonogram(name: name);
+    return Image.network(
+      src,
+      fit: BoxFit.cover,
+      errorBuilder: (_, _, _) => _DishMonogram(name: name),
+    );
+  }
+}
+
+class _DishMonogram extends StatelessWidget {
+  const _DishMonogram({required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final primary = theme.colorScheme.primary;
+    final trimmed = name.trim();
+    final letter = trimmed.isEmpty ? '' : String.fromCharCode(trimmed.runes.first).toUpperCase();
+    return ExcludeSemantics(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: AlignmentDirectional.topStart,
+            end: AlignmentDirectional.bottomEnd,
+            colors: [primary.withValues(alpha: 0.16), primary.withValues(alpha: 0.05)],
+          ),
+        ),
+        child: Center(
+          child: FittedBox(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpace.sm),
+              child: Text(
+                letter,
+                style: theme.textTheme.displaySmall?.copyWith(
+                  color: primary.withValues(alpha: 0.55),
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
