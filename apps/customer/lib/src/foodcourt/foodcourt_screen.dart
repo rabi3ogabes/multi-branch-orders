@@ -190,30 +190,42 @@ class _BrandsView extends ConsumerWidget {
     final columns = math.max(1, math.min(3, (math.min(width, kContentMaxWidth) / 340).floor()));
     final place = location.label.isEmpty ? 'customer.location.current'.tr() : location.label;
 
+    final openCount = brands.value?.where((e) => e.open).length;
     final header = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: AppSpace.xl),
         Text(
-          'customer.foodcourt.delivering_to'.tr(),
-          style: theme.textTheme.labelLarge?.copyWith(color: tokens.textMuted),
+          _greeting(DateTime.now()),
+          style: theme.textTheme.titleSmall?.copyWith(color: tokens.textMuted),
+        ),
+        const SizedBox(height: AppSpace.xxs),
+        Text(
+          'customer.foodcourt.title'.tr(),
+          style: theme.textTheme.headlineMedium?.copyWith(
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.6,
+          ),
         ),
         const SizedBox(height: AppSpace.xs),
         Row(
           children: [
-            Icon(Icons.place_rounded, color: theme.colorScheme.primary),
+            Icon(Icons.place_rounded, size: 18, color: theme.colorScheme.primary),
             const SizedBox(width: AppSpace.xs),
             Flexible(
               child: Text(
-                place,
+                '${'customer.foodcourt.delivering_to'.tr()} $place',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleLarge,
+                style: theme.textTheme.bodyMedium?.copyWith(color: tokens.textMuted),
               ),
             ),
-            const SizedBox(width: AppSpace.xs),
             TextButton(
               key: FoodCourtKeys.change,
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
+              ),
               onPressed: () => unawaited(showLocationPicker(context)),
               child: Text('customer.foodcourt.change'.tr()),
             ),
@@ -222,9 +234,25 @@ class _BrandsView extends ConsumerWidget {
         const SizedBox(height: AppSpace.lg),
         const StoreIntro(),
         const OffersStrip(),
-        const SizedBox(height: AppSpace.xl),
-        Text('customer.foodcourt.title'.tr(), style: theme.textTheme.headlineMedium),
-        const SizedBox(height: AppSpace.lg),
+        const SizedBox(height: AppSpace.xxl),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Expanded(
+              child: Text(
+                'customer.foodcourt.near_you'.tr(),
+                style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+              ),
+            ),
+            if (openCount != null && openCount > 0)
+              Text(
+                'customer.foodcourt.open_count'.tr(args: ['$openCount']),
+                style: theme.textTheme.labelLarge?.copyWith(color: tokens.success),
+              ),
+          ],
+        ),
+        const SizedBox(height: AppSpace.md),
       ],
     );
 
@@ -277,6 +305,13 @@ class _BrandsView extends ConsumerWidget {
     );
   }
 }
+
+/// "Good morning / afternoon / evening", by the phone's clock.
+String _greeting(DateTime now) => switch (now.hour) {
+  >= 5 && < 12 => 'customer.foodcourt.greet_morning'.tr(),
+  >= 12 && < 17 => 'customer.foodcourt.greet_afternoon'.tr(),
+  _ => 'customer.foodcourt.greet_evening'.tr(),
+};
 
 class _BrandGrid extends StatelessWidget {
   const _BrandGrid({required this.entries, required this.columns});
@@ -361,119 +396,148 @@ class _BrandCard extends StatelessWidget {
     final cover = brand.coverUrl;
     final open = entry.open;
     final opensAt = entry.opensAt;
+    final eta = entry.etaMin;
+    final free = entry.deliveryFee == 0;
 
-    final card = Material(
-      color: tokens.surfaceRaised,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: AppRadius.lgAll,
-        side: BorderSide(color: tokens.border.withValues(alpha: 0.7)),
-      ),
-      child: InkWell(
-        key: FoodCourtKeys.brand(brand.slug),
-        onTap: () => context.go(AppRoutes.storefrontPath(brand.slug)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(
-              height: 112,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: AlignmentDirectional.topStart,
-                        end: AlignmentDirectional.bottomEnd,
-                        colors: [color, deep],
-                      ),
-                    ),
-                  ),
-                  if (cover != null)
-                    Image.network(
-                      cover,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                    ),
-                  PositionedDirectional(
-                    start: AppSpace.lg,
-                    bottom: AppSpace.md,
-                    child: DecoratedBox(
+    final card = DecoratedBox(
+      decoration: const BoxDecoration(borderRadius: AppRadius.lgAll, boxShadow: AppShadows.sm),
+      child: Material(
+        color: tokens.surfaceRaised,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadius.lgAll,
+          side: BorderSide(color: tokens.border.withValues(alpha: 0.5)),
+        ),
+        child: InkWell(
+          key: FoodCourtKeys.brand(brand.slug),
+          onTap: () => context.go(AppRoutes.storefrontPath(brand.slug)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                height: 168,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    DecoratedBox(
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: tokens.surfaceRaised, width: 3),
-                        boxShadow: AppShadows.sm,
-                      ),
-                      child: BrandMark(
-                        name: brand.name,
-                        logoUrl: brand.logoUrl,
-                        color: color,
-                        size: 56,
+                        gradient: LinearGradient(
+                          begin: AlignmentDirectional.topStart,
+                          end: AlignmentDirectional.bottomEnd,
+                          colors: [color, deep],
+                        ),
                       ),
                     ),
-                  ),
-                  if (!open)
+                    if (cover != null)
+                      Image.network(
+                        cover,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      ),
+                    // A soft shade at the foot of the photo, so the logo
+                    // always sits on something calm.
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          stops: [0.5, 1],
+                          colors: [Color(0x00000000), Color(0x59000000)],
+                        ),
+                      ),
+                    ),
+                    PositionedDirectional(
+                      start: AppSpace.lg,
+                      bottom: AppSpace.md,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: tokens.surfaceRaised, width: 3),
+                          boxShadow: AppShadows.md,
+                        ),
+                        child: BrandMark(
+                          name: brand.name,
+                          logoUrl: brand.logoUrl,
+                          color: color,
+                          size: 56,
+                        ),
+                      ),
+                    ),
                     PositionedDirectional(
                       top: AppSpace.md,
                       end: AppSpace.md,
-                      child: StatusChip(
-                        tone: StatusTone.warning,
-                        icon: Icons.nightlight_round,
-                        label: opensAt == null
-                            ? 'customer.store.closed'.tr()
-                            : 'customer.store.opens_at'.tr(args: [clockTime(opensAt)]),
-                      ),
+                      child: open
+                          ? (eta == null
+                                ? const SizedBox.shrink()
+                                : _PhotoPill(
+                                    icon: Icons.schedule_rounded,
+                                    label: 'customer.common.minutes'.tr(args: ['$eta']),
+                                  ))
+                          : StatusChip(
+                              tone: StatusTone.warning,
+                              icon: Icons.nightlight_round,
+                              label: opensAt == null
+                                  ? 'customer.store.closed'.tr()
+                                  : 'customer.store.opens_at'.tr(args: [clockTime(opensAt)]),
+                            ),
                     ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(AppSpace.lg),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    brand.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium,
-                  ),
-                  if (brand.tagline != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpace.lg,
+                  AppSpace.md,
+                  AppSpace.lg,
+                  AppSpace.lg,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      brand.tagline!,
+                      brand.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(color: tokens.textMuted),
-                    ),
-                  const SizedBox(height: AppSpace.md),
-                  Wrap(
-                    spacing: AppSpace.md,
-                    runSpacing: AppSpace.xs,
-                    children: [
-                      if (entry.etaMin != null)
-                        _Fact(
-                          icon: Icons.schedule_rounded,
-                          text: 'customer.common.minutes'.tr(args: ['${entry.etaMin}']),
-                        ),
-                      _Fact(
-                        icon: Icons.delivery_dining_rounded,
-                        text: entry.deliveryFee == 0
-                            ? 'customer.store.free_delivery'.tr()
-                            : moneyLabel(context, entry.deliveryFee, entry.currency),
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.2,
                       ),
-                      if (entry.minOrder > 0)
-                        _Fact(
-                          icon: Icons.shopping_basket_outlined,
-                          text: 'customer.store.min_order'.tr(
-                            args: [moneyLabel(context, entry.minOrder, entry.currency)],
-                          ),
-                        ),
+                    ),
+                    if (brand.tagline != null) ...[
+                      const SizedBox(height: AppSpace.xxs),
+                      Text(
+                        brand.tagline!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(color: tokens.textMuted),
+                      ),
                     ],
-                  ),
-                ],
+                    const SizedBox(height: AppSpace.md),
+                    Wrap(
+                      spacing: AppSpace.md,
+                      runSpacing: AppSpace.xs,
+                      children: [
+                        _Fact(
+                          icon: Icons.delivery_dining_rounded,
+                          text: free
+                              ? 'customer.store.free_delivery'.tr()
+                              : moneyLabel(context, entry.deliveryFee, entry.currency),
+                          color: free ? tokens.success : null,
+                        ),
+                        if (entry.minOrder > 0)
+                          _Fact(
+                            icon: Icons.shopping_basket_outlined,
+                            text: 'customer.store.min_order'.tr(
+                              args: [moneyLabel(context, entry.minOrder, entry.currency)],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -482,29 +546,73 @@ class _BrandCard extends StatelessWidget {
       label: open ? null : 'customer.store.closed'.tr(),
       child: AnimatedOpacity(
         duration: AppMotion.base,
-        opacity: open ? 1 : 0.55,
+        opacity: open ? 1 : 0.6,
         child: card,
       ),
     );
   }
 }
 
-class _Fact extends StatelessWidget {
-  const _Fact({required this.icon, required this.text});
+/// A small frosted label on a brand's photo (the delivery time).
+class _PhotoPill extends StatelessWidget {
+  const _PhotoPill({required this.icon, required this.label});
 
   final IconData icon;
-  final String text;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final muted = AppTokens.of(context).textMuted;
+    final tokens = AppTokens.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: tokens.surfaceRaised.withValues(alpha: 0.94),
+        borderRadius: AppRadius.pillAll,
+        boxShadow: AppShadows.sm,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs + 1),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 15, color: theme.colorScheme.primary),
+            const SizedBox(width: AppSpace.xs),
+            Text(
+              label,
+              style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Fact extends StatelessWidget {
+  const _Fact({required this.icon, required this.text, this.color});
+
+  final IconData icon;
+  final String text;
+
+  /// Highlights good news (free delivery); muted otherwise.
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tone = color ?? AppTokens.of(context).textMuted;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 16, color: muted),
+        Icon(icon, size: 16, color: tone),
         const SizedBox(width: AppSpace.xs),
-        Text(text, style: theme.textTheme.bodySmall?.copyWith(color: muted)),
+        Text(
+          text,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: tone,
+            fontWeight: color == null ? null : FontWeight.w700,
+          ),
+        ),
       ],
     );
   }
@@ -527,7 +635,7 @@ class _BrandGridSkeleton extends StatelessWidget {
                 children: [
                   for (var i = 0; i < columns; i++) ...[
                     if (i > 0) const SizedBox(width: AppSpace.lg),
-                    const Expanded(child: Skeleton(height: 210, radius: AppRadius.lg)),
+                    const Expanded(child: Skeleton(height: 260, radius: AppRadius.lg)),
                   ],
                 ],
               ),

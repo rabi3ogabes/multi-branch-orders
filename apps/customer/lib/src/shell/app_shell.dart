@@ -84,7 +84,7 @@ class AppTopBar extends ConsumerWidget {
                   padding: EdgeInsets.symmetric(horizontal: compact ? AppSpace.sm : AppSpace.lg),
                   child: Row(
                     children: [
-                      const _HomeMark(),
+                      _HomeMark(compact: compact),
                       const SizedBox(width: AppSpace.sm),
                       Expanded(
                         child: AppRoutes.showsLocation(location)
@@ -109,7 +109,10 @@ class AppTopBar extends ConsumerWidget {
 }
 
 class _HomeMark extends StatelessWidget {
-  const _HomeMark();
+  const _HomeMark({required this.compact});
+
+  /// On phones the mark stands alone, so the location chip has room.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -130,14 +133,16 @@ class _HomeMark extends StatelessWidget {
               children: [
                 // Wears the event's colour during event themes.
                 SufraMark(size: 32, plate: scheme.primary, semanticLabel: null),
-                const SizedBox(width: AppSpace.sm),
-                Text(
-                  'app.customer'.tr(),
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.3,
+                if (!compact) ...[
+                  const SizedBox(width: AppSpace.sm),
+                  Text(
+                    'app.customer'.tr(),
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.3,
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),

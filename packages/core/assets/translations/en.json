@@ -874,7 +874,12 @@
       "title": "What are you craving?",
       "empty_title": "We don't deliver here yet",
       "empty_body": "Try a nearby point, or choose pickup from a branch.",
-      "error": "Couldn't load the restaurants"
+      "error": "Couldn't load the restaurants",
+      "greet_morning": "Good morning",
+      "greet_afternoon": "Good afternoon",
+      "greet_evening": "Good evening",
+      "near_you": "Restaurants near you",
+      "open_count": "{} open now"
     },
     "store": {
       "sold_out": "Sold out",
