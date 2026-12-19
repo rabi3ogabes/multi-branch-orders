@@ -17,6 +17,7 @@ import '../shared/ltr.dart';
 import '../shared/soft_section.dart';
 import '../shared/web_bridge.dart';
 import '../storefront/feature_kit.dart';
+import 'badges_section.dart';
 import 'rewards_section.dart';
 import 'stamps_section.dart';
 
@@ -70,7 +71,8 @@ class WalletScreen extends ConsumerWidget {
           ref
             ..invalidate(loyaltyProvider)
             ..invalidate(rewardsProvider)
-            ..invalidate(stampsProvider);
+            ..invalidate(stampsProvider)
+            ..invalidate(badgesProvider);
           await ref.read(loyaltyProvider.future);
         },
         child: switch (loyalty) {
@@ -119,6 +121,7 @@ class _WalletBody extends StatelessWidget {
       ],
       RewardsSection(onClaimed: onRewardClaimed),
       const StampsSection(),
+      const BadgesSection(),
       const SizedBox(height: AppSpace.lg),
       _ReferralCard(loyalty: loyalty),
     ];
@@ -720,6 +723,7 @@ class _LedgerRow extends StatelessWidget {
     'referral_bonus' || 'welcome_bonus' => Icons.card_giftcard_rounded,
     'reversal' => Icons.undo_rounded,
     'reward_claim' => Icons.redeem_rounded,
+    'badge_bonus' => Icons.emoji_events_rounded,
     _ => Icons.tune_rounded,
   };
 

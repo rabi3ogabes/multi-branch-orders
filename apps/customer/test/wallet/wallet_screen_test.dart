@@ -1,4 +1,5 @@
 import 'package:customer/src/data/models.dart';
+import 'package:customer/src/wallet/badges_section.dart';
 import 'package:customer/src/wallet/rewards_section.dart';
 import 'package:customer/src/wallet/stamps_section.dart';
 import 'package:customer/src/wallet/wallet_screen.dart';
@@ -146,6 +147,71 @@ void main() {
     }
     expect(find.byKey(StampKeys.use(9)), findsOneWidget);
     expect(find.text('STAMP-ABC123'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('shows badges, earned first, and opens the details', (tester) async {
+    final api = FakeCustomerApi()
+      ..badgesResult = BadgeBoard.fromJson(const {
+        'earned': 1,
+        'currency': 'QAR',
+        'badges': [
+          {
+            'id': 2,
+            'name': 'Explorer',
+            'description': 'Tried three of our kitchens',
+            'icon': 'explore',
+            'rule': 'brands_tried',
+            'threshold': 3,
+            'progress': 2,
+            'bonus_points': 150,
+            'earned': false,
+          },
+          {
+            'id': 1,
+            'name': 'First bite',
+            'icon': 'restaurant',
+            'rule': 'orders',
+            'threshold': 1,
+            'progress': 1,
+            'bonus_points': 50,
+            'earned': true,
+            'earned_at': '2026-12-01T10:00:00Z',
+          },
+        ],
+      });
+    final container = featureContainer(api: api, session: signedInSession(ordersCount: 3));
+    await pumpFeature(tester, container, const WalletScreen());
+    await settle(tester, frames: 20);
+
+    expect(api.calls, contains('badges'));
+    await tester.ensureVisible(find.byKey(BadgeKeys.section));
+    expect(find.text('1 of 2 earned'), findsOneWidget);
+    expect(find.byKey(BadgeKeys.badge(1)), findsOneWidget);
+    expect(find.text('+50 pts'), findsOneWidget);
+    expect(find.text('2 / 3'), findsOneWidget);
+    // Earned first.
+    expect(
+      tester.getTopLeft(find.byKey(BadgeKeys.badge(1))).dx,
+      lessThan(tester.getTopLeft(find.byKey(BadgeKeys.badge(2))).dx),
+    );
+
+    await tester.ensureVisible(find.byKey(BadgeKeys.badge(2)));
+    await tester.tap(find.byKey(BadgeKeys.badge(2)));
+    await settle(tester, frames: 20);
+    expect(find.byKey(BadgeKeys.sheet), findsOneWidget);
+    expect(find.text('Tried three of our kitchens'), findsOneWidget);
+    expect(find.text('1 to go'), findsOneWidget);
+    expect(find.text('Unlocking it adds 150 points to your wallet.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('hides badges when the company runs none', (tester) async {
+    final api = FakeCustomerApi();
+    final container = featureContainer(api: api, session: signedInSession(ordersCount: 3));
+    await pumpFeature(tester, container, const WalletScreen());
+    await settle(tester, frames: 12);
+    expect(find.byKey(BadgeKeys.section), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

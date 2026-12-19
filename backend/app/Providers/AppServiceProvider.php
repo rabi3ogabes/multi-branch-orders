@@ -18,6 +18,7 @@ use App\Domain\Identity\Otp\OtpSender;
 use App\Domain\Identity\Otp\PhoneNumber;
 use App\Domain\Identity\Otp\WhatsAppOtpSender;
 use App\Domain\Loyalty\Listeners\ApplyLoyaltyOnStatusChange;
+use App\Domain\Loyalty\Listeners\AwardBadgesOnDelivery;
 use App\Domain\Loyalty\Listeners\StampOnDelivery;
 use App\Domain\Marketing\Attribution\AttributeOrderToCampaign;
 use App\Domain\Marketing\Broadcasts\CouponsRewardIssuer;
@@ -171,6 +172,7 @@ class AppServiceProvider extends ServiceProvider
         // page follows the order and its driver.
         Event::listen(OrderStatusChanged::class, ApplyLoyaltyOnStatusChange::class);
         Event::listen(OrderStatusChanged::class, StampOnDelivery::class);
+        Event::listen(OrderStatusChanged::class, AwardBadgesOnDelivery::class);
         Event::listen([OrderStatusChanged::class, OrderRerouted::class], BroadcastTrackingUpdate::class);
         Event::listen(DriverLocationUpdated::class, BroadcastDriverPosition::class);
 

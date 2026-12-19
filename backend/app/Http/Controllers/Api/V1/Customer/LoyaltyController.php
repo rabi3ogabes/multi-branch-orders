@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Customer;
 
 use App\Domain\Customers\Models\Customer;
+use App\Domain\Loyalty\Badges\Badge;
 use App\Domain\Loyalty\Enums\LedgerType;
 use App\Domain\Loyalty\LoyaltySettings;
 use App\Domain\Loyalty\LoyaltyTiers;
@@ -52,6 +53,9 @@ class LoyaltyController extends Controller
         $rewardIds = $ledger->where('type', LedgerType::RewardClaim)
             ->map(fn (LoyaltyEntry $e) => (int) str_replace('reward:', '', (string) $e->note))->unique()->values();
         $rewards = $rewardIds->isEmpty() ? collect() : LoyaltyReward::query()->whereIn('id', $rewardIds)->get()->keyBy('id');
+        $badgeIds = $ledger->where('type', LedgerType::BadgeBonus)
+            ->map(fn (LoyaltyEntry $e) => (int) str_replace('badge:', '', (string) $e->note))->unique()->values();
+        $badges = $badgeIds->isEmpty() ? collect() : Badge::query()->whereIn('id', $badgeIds)->get()->keyBy('id');
 
         return response()->json(['data' => [
             'balance' => $customer->points,
@@ -81,6 +85,7 @@ class LoyaltyController extends Controller
                 'label' => $e->type->label(null, [
                     'partner' => $e->partner->name ?? '',
                     'reward' => $rewards->get((int) str_replace('reward:', '', (string) $e->note))?->localized('name') ?? '',
+                    'badge' => $badges->get((int) str_replace('badge:', '', (string) $e->note))?->localized('name') ?? '',
                 ]),
                 'points' => $e->points,
                 'balance_after' => $e->balance_after,

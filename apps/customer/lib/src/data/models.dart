@@ -2,6 +2,7 @@
 library;
 
 export 'models/address.dart';
+export 'models/badges.dart';
 export 'models/brand.dart';
 export 'models/cart_line.dart';
 export 'models/coupon.dart';
