@@ -9,6 +9,8 @@ use App\Domain\Dispatch\Dispatcher;
 use App\Domain\Dispatch\Enums\OfferStatus;
 use App\Domain\Drivers\Models\DriverOffer;
 use App\Domain\Identity\Enums\Role;
+use App\Domain\Loyalty\Rewards\LoyaltyReward;
+use App\Domain\Loyalty\Rewards\RewardKind;
 use App\Domain\Orders\Models\Order;
 use App\Http\Middleware\EnsureClientApp;
 use App\Models\User;
@@ -48,6 +50,11 @@ beforeEach(function () {
     $otherBranch = Branch::factory()->for(Brand::factory()->for($otherCompany))->create();
     $this->foreignStaff = User::factory()->staff(Role::BranchManager, $otherCompany->id)->create()->refresh();
     $this->foreignStaff->branches()->attach($otherBranch, ['role' => Role::BranchManager->value]);
+    // A reward of another company: no customer of this one may claim it.
+    $this->reward = LoyaltyReward::query()->create([
+        'company_id' => $otherCompany->id, 'kind' => RewardKind::Amount, 'value' => 1000,
+        'name_en' => 'QAR 10 off', 'name_ar' => 'خصم 10 ريال', 'points' => 1,
+    ]);
     $this->otherDriver = $kit->driver(24.7020, 46.7000);
     freshRequest();
 });
@@ -97,6 +104,7 @@ it('answers 403 or 404 to everyone outside the record\'s tenant', function () {
         'address' => (string) $this->address->id,
         'offer' => (string) $this->offer->id,
         'trip' => (string) $this->trip['id'],
+        'reward' => (string) $this->reward->id,
     ];
     $outsiders = [
         'restaurant' => ['another branch' => $this->kit->southStaff, 'another company' => $this->foreignStaff],
@@ -114,7 +122,7 @@ it('answers 403 or 404 to everyone outside the record\'s tenant', function () {
 
         return $uri;
     };
-    $missing = ['branch' => '999999', 'order' => 'ZZZZZZ', 'code' => 'ZZZZZZ', 'address' => '999999', 'offer' => '999999', 'trip' => '999999'];
+    $missing = ['branch' => '999999', 'order' => 'ZZZZZZ', 'code' => 'ZZZZZZ', 'address' => '999999', 'offer' => '999999', 'trip' => '999999', 'reward' => '999999'];
 
     foreach (tenantRoutes() as $route) {
         $uri = $fill($route, $values);
