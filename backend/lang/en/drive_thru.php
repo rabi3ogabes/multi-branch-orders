@@ -1,0 +1,53 @@
+<?php
+
+return [
+    'window' => [
+        'nav' => 'Drive-thru window',
+        'title' => 'Drive-thru window',
+        'subheading' => 'The cars at the window first, then the ones close by and on their way. Keep it open at the window.',
+        'branch' => 'Branch',
+        'no_branch' => 'No branch you work with offers drive-thru yet.',
+        'no_branch_body' => 'Turn it on under Branches → Operations → Drive-thru.',
+        'live' => 'Live',
+        'sound_on' => 'Chime on',
+        'sound_off' => 'Turn on the chime',
+        'sections' => [
+            'window' => 'At the window',
+            'close' => 'Close by',
+            'coming' => 'On the way',
+            'ordered' => 'Ordered',
+        ],
+        'empty' => [
+            'window' => 'No car at the window.',
+            'close' => 'No car close by.',
+            'coming' => 'Nobody has set off yet.',
+            'ordered' => 'No other drive-thru orders.',
+        ],
+        'status' => [
+            'new' => 'New',
+            'accepted' => 'Accepted',
+            'preparing' => 'Preparing',
+            'ready' => 'Bag ready',
+            'other' => 'Open',
+        ],
+        'lane' => 'Lane',
+        'no_lane' => 'Lane not picked yet',
+        'away' => ':distance away',
+        'waiting' => 'Waiting :time',
+        'placed' => 'Ordered :time ago',
+        'm' => ':value m',
+        'km' => ':value km',
+        'min' => ':value min',
+        'just_now' => 'under a minute',
+        'bag_ready' => 'Bag ready',
+        'hand_to_car' => 'Hand to car',
+        'ready_done' => 'Order #:code is ready for the car.',
+        'handed_done' => 'Handed to :plate.',
+        'gone' => 'That order is no longer open here.',
+        'failed' => 'That did not go through. Try again.',
+    ],
+    'colors' => [
+        'white' => 'White', 'black' => 'Black', 'silver' => 'Silver', 'grey' => 'Grey', 'gray' => 'Grey',
+        'red' => 'Red', 'blue' => 'Blue', 'green' => 'Green', 'beige' => 'Beige', 'brown' => 'Brown', 'gold' => 'Gold',
+    ],
+];
