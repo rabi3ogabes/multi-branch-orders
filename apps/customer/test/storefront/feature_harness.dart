@@ -121,7 +121,9 @@ CustomerOrder order({String code = 'A1B2C3', bool isFinal = true, bool canRate =
 /// A drive-thru order's `drive_thru` block. [distanceM] is the distance
 /// from the last shared location; the branch is "close" within 1.5 km and
 /// checks the car in within 120 m. [held]: a "When I set off" order the
-/// kitchen is still waiting on.
+/// kitchen is still waiting on. [scheduled]: an "At a time I choose" order
+/// for [pickupAt] the kitchen has not started yet (it starts at
+/// [kitchenStartAt], set once accepted).
 Map<String, Object?> driveThruJson({
   List<String> lanes = const ['Lane 1'],
   int? lane,
@@ -130,10 +132,16 @@ Map<String, Object?> driveThruJson({
   int? distanceM,
   bool startOnWay = false,
   bool held = false,
+  String? pickupAt,
+  String? kitchenStartAt,
+  bool scheduled = false,
 }) => {
   'vehicle': {'plate': '123456', 'color': 'White', 'make': 'Land Cruiser'},
   'start_on_way': startOnWay || held,
   'held': held,
+  'pickup_at': pickupAt,
+  'kitchen_start_at': kitchenStartAt,
+  'scheduled': scheduled,
   'lane': lane,
   'lane_name': lane == null ? null : lanes[lane - 1],
   'lanes': lanes,
@@ -156,6 +164,9 @@ CustomerOrder driveThruOrder({
   int? distanceM,
   bool startOnWay = false,
   bool held = false,
+  String? pickupAt,
+  String? kitchenStartAt,
+  bool scheduled = false,
 }) => CustomerOrder.fromJson({
   ...orderJson(code: code, status: status, isFinal: false),
   'type': 'drive_thru',
@@ -168,6 +179,9 @@ CustomerOrder driveThruOrder({
     distanceM: distanceM,
     startOnWay: startOnWay,
     held: held,
+    pickupAt: pickupAt,
+    kitchenStartAt: kitchenStartAt,
+    scheduled: scheduled,
   ),
 });
 
@@ -312,6 +326,15 @@ class FakeCustomerApi implements CustomerApi {
   /// The last body sent to `placeOrder` (named arguments).
   Map<Symbol, Object?>? lastPlace;
 
+  /// What `placeOrder` throws instead of answering, e.g. a 422.
+  Object? placeError;
+
+  /// The drive-thru pickup times a branch offers.
+  PickupTimes pickupTimesResult = const PickupTimes(times: []);
+
+  /// When set, `pickupTimes` waits for it (to show the loading state).
+  Completer<void>? pickupTimesGate;
+
   /// The customer's saved cars (`/me/vehicles`).
   List<Vehicle> vehicleList = const [];
 
@@ -401,7 +424,8 @@ class FakeCustomerApi implements CustomerApi {
     int? vehicleId,
     CarDetails? vehicle,
     bool saveVehicle = false,
-    bool startOnWay = false,
+    DriveThruStart start = DriveThruStart.now,
+    DateTime? pickupAt,
     required String idempotencyKey,
   }) async {
     calls.add('placeOrder');
@@ -417,9 +441,19 @@ class FakeCustomerApi implements CustomerApi {
       #vehicleId: vehicleId,
       #vehicle: vehicle,
       #saveVehicle: saveVehicle,
-      #startOnWay: startOnWay,
+      #start: start,
+      #pickupAt: pickupAt,
     };
+    final error = placeError;
+    if (error != null) throw error;
     return placed;
+  }
+
+  @override
+  Future<PickupTimes> pickupTimes(int branchId) async {
+    calls.add('pickupTimes:$branchId');
+    await pickupTimesGate?.future;
+    return pickupTimesResult;
   }
 
   @override

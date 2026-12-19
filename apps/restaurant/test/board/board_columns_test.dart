@@ -238,6 +238,84 @@ void main() {
     });
   });
 
+  group('drive-thru orders for a pickup time ("at a time I choose")', () {
+    Order heldCar(String code, {required int placed}) => testOrder(
+      code,
+      status: OrderStatus.accepted,
+      type: OrderType.driveThru,
+      placedAt: t0.add(Duration(minutes: placed)),
+      driveThru: testDriveThru(startOnWay: true, held: true),
+    );
+
+    test('wait with the held orders, last in Preparing, earliest kitchen start first', () {
+      final orders = [
+        heldCar('CAR', placed: 0),
+        testPickupTimeOrder(
+          'LATE',
+          placedAt: t0.add(const Duration(minutes: 1)),
+          pickupAt: t0.add(const Duration(hours: 3)),
+        ),
+        testOrder(
+          'COOK',
+          status: OrderStatus.preparing,
+          placedAt: t0.add(const Duration(minutes: 8)),
+        ),
+        testPickupTimeOrder(
+          'SOON',
+          placedAt: t0.add(const Duration(minutes: 5)),
+          pickupAt: t0.add(const Duration(minutes: 45)),
+        ),
+        testOrder(
+          'NEW',
+          status: OrderStatus.accepted,
+          placedAt: t0.add(const Duration(minutes: 9)),
+        ),
+      ];
+      final columns = groupByColumn<Order>(orders, (o) => o);
+
+      expect(columns[BoardColumn.preparing]!.map((o) => o.code), [
+        'COOK',
+        'NEW',
+        'SOON',
+        'LATE',
+        'CAR',
+      ]);
+    });
+
+    test('the same kitchen start: oldest first, so the order is stable', () {
+      final start = t0.add(const Duration(minutes: 40));
+      final first = testPickupTimeOrder('B', placedAt: t0, kitchenStartAt: start);
+      final second = testPickupTimeOrder(
+        'A',
+        placedAt: t0.add(const Duration(minutes: 2)),
+        kitchenStartAt: start,
+      );
+      expect(compareInColumn(BoardColumn.preparing, first, second), lessThan(0));
+    });
+
+    test('once its kitchen start came, it takes its place in the queue again', () {
+      final started = testPickupTimeOrder('GO', placedAt: t0, scheduled: false);
+      final later = testOrder(
+        'LATER',
+        status: OrderStatus.preparing,
+        placedAt: t0.add(const Duration(minutes: 3)),
+      );
+      expect(compareInColumn(BoardColumn.preparing, started, later), lessThan(0));
+    });
+
+    test('never moves in the New column: it still needs accepting', () {
+      final waiting = testOrder('WAIT', placedAt: t0.add(const Duration(minutes: 3)));
+      final pending = testPickupTimeOrder(
+        'PICK',
+        status: OrderStatus.pendingAcceptance,
+        placedAt: t0,
+        planned: false,
+      );
+      expect(pending.isWaitingForPickupTime, isTrue);
+      expect(compareInColumn(BoardColumn.incoming, pending, waiting), lessThan(0));
+    });
+  });
+
   group('nextKitchenStatus', () {
     test('accepted → preparing → ready', () {
       final accepted = testOrder('A', status: OrderStatus.accepted);

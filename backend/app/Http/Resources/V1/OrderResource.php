@@ -202,6 +202,11 @@ class OrderResource extends JsonResource
             // "Start when I set off": held = the kitchen is still waiting for them.
             'start_on_way' => (bool) $this->start_on_way,
             'held' => $this->resource->isHeldForCustomer(),
+            // "At a time I choose": the pickup time, when the kitchen starts
+            // (once accepted) and whether it is still waiting to.
+            'pickup_at' => $this->pickup_at?->toIso8601ZuluString(),
+            'kitchen_start_at' => $this->kitchen_start_at?->toIso8601ZuluString(),
+            'scheduled' => $this->resource->isWaitingForPickupTime(),
             'lane' => $this->lane,
             'lane_name' => $this->lane !== null ? ($lanes[$this->lane - 1] ?? __('orders.drive_thru.lane', ['number' => $this->lane])) : null,
             'lanes' => $lanes,

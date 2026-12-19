@@ -21,7 +21,8 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
  *
  * An order the kitchen holds until the customer sets off ("start when I set
  * off") is released by the first of these: its ready time starts then, and
- * the board is told to start it.
+ * the board is told to start it. An order for a pickup time starts when
+ * its kitchen start comes (KitchenStarts), or when the car arrives first.
  */
 final class CheckIns
 {
@@ -94,6 +95,7 @@ final class CheckIns
             }
 
             $held = $locked->isHeldForCustomer();
+            $scheduled = $locked->isWaitingForPickupTime();
             $before = $locked->customer_distance_m;
             $locked->customer_distance_m = $metres;
             $locked->customer_located_at = $now;
@@ -117,6 +119,9 @@ final class CheckIns
             }
 
             $released = $held && $this->release($locked, $now);
+            if ($scheduled && $kind === CustomerCheckedIn::ARRIVED) {
+                $released = KitchenStarts::startForArrival($locked, $now) || $released;
+            }
             $locked->save();
             if ($kind !== null) {
                 CustomerCheckedIn::dispatch($locked, $kind, $released);
@@ -161,8 +166,14 @@ final class CheckIns
                 throw new ConflictHttpException(__('orders.drive_thru.order_closed'));
             }
             $held = $locked->isHeldForCustomer();
+            $scheduled = $locked->isWaitingForPickupTime();
             if ($change($locked)) {
-                $released = $held && $this->release($locked, CarbonImmutable::now());
+                $now = CarbonImmutable::now();
+                $released = $held && $this->release($locked, $now);
+                // A car here before its pickup time's kitchen start: start it now.
+                if ($scheduled && $kind === CustomerCheckedIn::ARRIVED) {
+                    $released = KitchenStarts::startForArrival($locked, $now) || $released;
+                }
                 $locked->save();
                 CustomerCheckedIn::dispatch($locked, $kind, $released);
             }

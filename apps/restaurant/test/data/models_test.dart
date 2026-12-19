@@ -342,6 +342,93 @@ void main() {
         expect(const DriveThru().startOnWay, isFalse);
       });
     });
+
+    group('"at a time I choose"', () {
+      Order decode(Map<String, Object?> schedule, {String status = 'accepted'}) => Order.fromJson({
+        'id': 13,
+        'code': 'DT46KQ',
+        'type': 'drive_thru',
+        'status': status,
+        'drive_thru': {
+          'vehicle': {'plate': '445566', 'color': 'Black'},
+          'start_on_way': false,
+          'held': false,
+          'on_the_way_at': null,
+          'arrived_at': null,
+          ...schedule,
+        },
+      });
+
+      test('reads the pickup time and the planned kitchen start (UTC)', () {
+        final order = decode({
+          'pickup_at': '2026-12-16T16:30:00Z',
+          'kitchen_start_at': '2026-12-16T19:15:00+03:00',
+          'scheduled': true,
+        });
+        final driveThru = order.driveThru!;
+        expect(driveThru.pickupAt, DateTime.utc(2026, 12, 16, 16, 30));
+        expect(driveThru.kitchenStartAt, DateTime.utc(2026, 12, 16, 16, 15));
+        expect(driveThru.scheduled, isTrue);
+        expect(driveThru.hasPickupTime, isTrue);
+        expect(driveThru.isReleased, isFalse);
+        expect(driveThru.held, isFalse, reason: '"held" stays for "when the car sets off"');
+      });
+
+      test('waiting for its kitchen start: accepted, but nothing to cook yet', () {
+        final order = decode({
+          'pickup_at': '2026-12-16T16:30:00Z',
+          'kitchen_start_at': '2026-12-16T16:15:00Z',
+          'scheduled': true,
+        });
+        expect(order.isWaitingForPickupTime, isTrue);
+        expect(order.isOnHold, isTrue);
+        expect(order.isHeldForCar, isFalse);
+        expect(order.startsNow, isFalse);
+
+        // Before accepting, the kitchen start isn't planned yet.
+        final pending = decode({
+          'pickup_at': '2026-12-16T16:30:00Z',
+          'kitchen_start_at': null,
+          'scheduled': true,
+        }, status: 'pending_acceptance');
+        expect(pending.driveThru!.kitchenStartAt, isNull);
+        expect(pending.isWaitingForPickupTime, isTrue);
+        expect(pending.isOnHold, isTrue);
+      });
+
+      test('its kitchen start came: start it now, until it is cooking', () {
+        final order = decode({
+          'pickup_at': '2026-12-16T16:30:00Z',
+          'kitchen_start_at': '2026-12-16T16:15:00Z',
+          'scheduled': false,
+        });
+        expect(order.driveThru!.isReleased, isTrue);
+        expect(order.isWaitingForPickupTime, isFalse);
+        expect(order.isOnHold, isFalse);
+        expect(order.startsNow, isTrue);
+        expect(order.withStatus(OrderStatus.preparing).startsNow, isFalse);
+      });
+
+      test('an optimistic "start preparing" or a closed order ends the wait', () {
+        final order = decode({'pickup_at': '2026-12-16T16:30:00Z', 'scheduled': true});
+        expect(order.withStatus(OrderStatus.preparing).isWaitingForPickupTime, isFalse);
+        expect(order.withStatus(OrderStatus.preparing).isOnHold, isFalse);
+        expect(order.withStatus(OrderStatus.cancelledByBranch).isWaitingForPickupTime, isFalse);
+      });
+
+      test('older backends and other orders have no pickup time', () {
+        final old = decode(const {});
+        expect(old.driveThru!.pickupAt, isNull);
+        expect(old.driveThru!.kitchenStartAt, isNull);
+        expect(old.driveThru!.scheduled, isFalse);
+        expect(old.driveThru!.hasPickupTime, isFalse);
+        expect(old.isWaitingForPickupTime, isFalse);
+        expect(old.isOnHold, isFalse);
+        expect(old.startsNow, isFalse);
+        expect(const DriveThru().scheduled, isFalse);
+        expect(const DriveThru().pickupAt, isNull);
+      });
+    });
   });
 
   group('OrderStatus', () {

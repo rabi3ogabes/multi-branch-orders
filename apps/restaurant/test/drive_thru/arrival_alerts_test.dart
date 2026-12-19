@@ -112,6 +112,37 @@ void main() {
     expect(chime.plays, 1);
   });
 
+  test('a pickup-time order\'s kitchen start chimes once: start it, never as a car', () async {
+    await send(const CustomerCheckedIn(code: 'DT46KQ', kind: CheckInKind.start, released: true));
+
+    expect(notices, hasLength(1));
+    expect(notices.single.isRelease, isTrue);
+    expect(notices.single.scheduled, isTrue);
+    expect(notices.single.isClose, isFalse);
+    expect(notices.single.kind, isNot(ArrivalKind.arrived));
+    expect(notices.single.orderCode, 'DT46KQ');
+    expect(notices.single.distanceM, isNull);
+    expect(chime.plays, 1);
+
+    // The same start again (the socket and the push): told once.
+    await send(const CustomerCheckedIn(code: 'DT46KQ', kind: CheckInKind.start, released: true));
+    expect(notices, hasLength(1));
+    expect(chime.plays, 1);
+
+    // Its car arriving later still chimes as an arrival.
+    await send(const CustomerCheckedIn(code: 'DT46KQ', kind: CheckInKind.arrived, lane: 2));
+    expect(notices, hasLength(2));
+    expect(notices.last.isRelease, isFalse);
+    expect(notices.last.lane, 2);
+    expect(chime.plays, 2);
+  });
+
+  test('a car released by setting off is not a pickup-time start', () async {
+    await send(const CustomerCheckedIn(code: 'DT42KQ', kind: CheckInKind.onTheWay, released: true));
+    expect(notices.single.isRelease, isTrue);
+    expect(notices.single.scheduled, isFalse);
+  });
+
   test('a check-in that releases nothing stays quiet', () async {
     await send(const CustomerCheckedIn(code: 'DT42KQ', kind: CheckInKind.onTheWay));
     expect(notices, isEmpty);

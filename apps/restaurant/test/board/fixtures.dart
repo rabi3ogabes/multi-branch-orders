@@ -72,7 +72,8 @@ Order testOrder(
 /// branch with two lanes. [arrivedAt] and [onTheWayAt] are the check-ins;
 /// [distanceM] is the shared location's distance (the branch counts a car
 /// within 1500 m as close, and checks it in within 120 m). [startOnWay]
-/// and [held] are "start when I set off".
+/// and [held] are "start when I set off"; [pickupAt], [kitchenStartAt]
+/// and [scheduled] are "at a time I choose".
 DriveThru testDriveThru({
   DateTime? onTheWayAt,
   DateTime? arrivedAt,
@@ -80,10 +81,16 @@ DriveThru testDriveThru({
   int? distanceM,
   bool startOnWay = false,
   bool held = false,
+  DateTime? pickupAt,
+  DateTime? kitchenStartAt,
+  bool scheduled = false,
 }) => DriveThru(
   vehicle: const DriveThruVehicle(plate: '123456', color: 'White', make: 'Land Cruiser'),
   startOnWay: startOnWay,
   held: held,
+  pickupAt: pickupAt,
+  kitchenStartAt: kitchenStartAt,
+  scheduled: scheduled,
   lane: lane,
   laneName: lane == null ? null : 'Lane $lane',
   lanes: const ['Lane 1', 'Lane 2'],
@@ -94,3 +101,37 @@ DriveThru testDriveThru({
   approachM: 1500,
   arrivalM: 120,
 );
+
+/// A drive-thru order for a pickup time ("at a time I choose"), accepted,
+/// with a 15 min prediction. [pickupAt] is t0 + 60 min unless given; the
+/// kitchen starts 15 min before it. [scheduled] while the kitchen waits for
+/// that start.
+Order testPickupTimeOrder(
+  String code, {
+  OrderStatus status = OrderStatus.accepted,
+  DateTime? placedAt,
+  DateTime? pickupAt,
+  DateTime? kitchenStartAt,
+  bool planned = true,
+  bool scheduled = true,
+  DateTime? arrivedAt,
+}) {
+  final pickup = pickupAt ?? t0.add(const Duration(minutes: 60));
+  return testOrder(
+    code,
+    status: status,
+    type: OrderType.driveThru,
+    placedAt: placedAt,
+    acceptedAt: status == OrderStatus.pendingAcceptance ? null : placedAt ?? t0,
+    readyAt: pickup,
+    predictedPrepMin: 15,
+    driveThru: testDriveThru(
+      arrivedAt: arrivedAt,
+      pickupAt: pickup,
+      kitchenStartAt: planned
+          ? kitchenStartAt ?? pickup.subtract(const Duration(minutes: 15))
+          : null,
+      scheduled: scheduled,
+    ),
+  );
+}

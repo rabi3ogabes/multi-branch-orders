@@ -59,12 +59,27 @@ int compareOldestFirst(Order a, Order b) {
 /// cars already at the window come first (the one waiting longest on top):
 /// someone has to walk that bag out now. Cars close to the branch come
 /// next, nearest first: their bag should be on its way to the window.
-/// Everything else is oldest first, except orders held until their car
-/// sets off ("start when I set off"): nothing to cook yet, so they go last.
+/// Everything else is oldest first, except orders the kitchen holds, until
+/// their car sets off ("start when I set off") or until their pickup time's
+/// kitchen start ("at a time I choose"): nothing to cook yet, so they go
+/// last. Among them, the earliest kitchen start comes first; orders whose
+/// start isn't known yet (waiting for a car) follow, oldest first.
 int compareInColumn(BoardColumn column, Order a, Order b) {
   if (column == BoardColumn.preparing || column == BoardColumn.ready) {
-    final aHeld = a.isHeldForCar;
-    if (aHeld != b.isHeldForCar) return aHeld ? 1 : -1;
+    final aHeld = a.isOnHold;
+    final bHeld = b.isOnHold;
+    if (aHeld != bHeld) return aHeld ? 1 : -1;
+    if (aHeld && bHeld) {
+      final aStart = _kitchenStart(a);
+      final bStart = _kitchenStart(b);
+      if (aStart != null && bStart == null) return -1;
+      if (aStart == null && bStart != null) return 1;
+      if (aStart != null && bStart != null) {
+        final byStart = aStart.compareTo(bStart);
+        if (byStart != 0) return byStart;
+      }
+      return compareOldestFirst(a, b);
+    }
     final aArrived = a.isCarAtWindow ? a.driveThru?.arrivedAt : null;
     final bArrived = b.isCarAtWindow ? b.driveThru?.arrivedAt : null;
     if (aArrived != null && bArrived == null) return -1;
@@ -85,6 +100,11 @@ int compareInColumn(BoardColumn column, Order a, Order b) {
   }
   return compareOldestFirst(a, b);
 }
+
+/// When the kitchen should start a pickup-time order that is waiting for
+/// it, else null.
+DateTime? _kitchenStart(Order order) =>
+    order.isWaitingForPickupTime ? order.driveThru?.kitchenStartAt : null;
 
 /// Metres to the branch of a drive-thru car that is close, else null.
 int? _closeDistance(Order order) {

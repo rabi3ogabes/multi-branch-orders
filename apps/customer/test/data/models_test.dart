@@ -691,6 +691,68 @@ void main() {
       expect(bare.held, isFalse);
     });
 
+    test('"At a time I choose" orders carry the pickup time and the kitchen start', () {
+      final pending = DriveThruInfo.fromJson({
+        'pickup_at': '2026-12-20T16:30:00Z',
+        'kitchen_start_at': null,
+        'scheduled': true,
+        'held': false,
+      });
+      expect(pending.pickupAt, DateTime.utc(2026, 12, 20, 16, 30));
+      expect(pending.pickupAt!.isUtc, isTrue);
+      expect(pending.kitchenStartAt, isNull);
+      expect(pending.scheduled, isTrue);
+      expect(pending.isWaiting, isTrue);
+
+      final accepted = DriveThruInfo.fromJson({
+        'pickup_at': '2026-12-20T19:30:00+03:00',
+        'kitchen_start_at': '2026-12-20T16:15:00Z',
+        'scheduled': true,
+      });
+      expect(accepted.pickupAt, DateTime.utc(2026, 12, 20, 16, 30));
+      expect(accepted.kitchenStartAt, DateTime.utc(2026, 12, 20, 16, 15));
+
+      final started = DriveThruInfo.fromJson({
+        'pickup_at': '2026-12-20T16:30:00Z',
+        'kitchen_start_at': '2026-12-20T16:15:00Z',
+        'scheduled': false,
+      });
+      expect(started.scheduled, isFalse);
+      expect(started.isWaiting, isFalse);
+
+      final bare = DriveThruInfo.fromJson(const {});
+      expect(bare.pickupAt, isNull);
+      expect(bare.kitchenStartAt, isNull);
+      expect(bare.scheduled, isFalse);
+      expect(bare.isWaiting, isFalse);
+      expect(DriveThruInfo.fromJson(const {'held': true}).isWaiting, isTrue);
+    });
+
+    test('pickup times parse as UTC, earliest first; none is empty', () {
+      final times = PickupTimes.fromJson({
+        'timezone': 'Asia/Qatar',
+        'step_minutes': 15,
+        'times': ['2026-12-20T12:45:00Z', '2026-12-20T12:30:00Z', 'soon', null],
+      });
+      expect(times.timezone, 'Asia/Qatar');
+      expect(times.stepMinutes, 15);
+      expect(times.times, [
+        DateTime.utc(2026, 12, 20, 12, 30),
+        DateTime.utc(2026, 12, 20, 12, 45),
+      ]);
+      expect(times.isEmpty, isFalse);
+
+      final none = PickupTimes.fromJson(const {'timezone': 'Asia/Qatar', 'times': []});
+      expect(none.isEmpty, isTrue);
+      expect(none.stepMinutes, 15);
+    });
+
+    test('"Start cooking" goes out as the API names it', () {
+      expect(DriveThruStart.now.apiValue, 'now');
+      expect(DriveThruStart.onTheWay.apiValue, 'on_the_way');
+      expect(DriveThruStart.scheduled.apiValue, 'scheduled');
+    });
+
     test('other orders have no drive-thru block', () {
       expect(CustomerOrder.fromJson({'code': 'X', 'drive_thru': null}).driveThru, isNull);
       expect(CustomerOrder.fromJson({'code': 'X'}).driveThru, isNull);

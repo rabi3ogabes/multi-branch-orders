@@ -93,6 +93,14 @@ DateTime? optDateTime(Object? value) {
   return DateTime.tryParse(value)?.toUtc();
 }
 
+/// [time] in UTC to the second, as the API writes it:
+/// `2026-12-20T12:30:00Z`.
+String isoUtc(DateTime time) {
+  final utc = time.toUtc();
+  String two(int value) => value.toString().padLeft(2, '0');
+  return '${formatApiDate(utc)}T${two(utc.hour)}:${two(utc.minute)}:${two(utc.second)}Z';
+}
+
 /// `YYYY-MM-DD` for date query parameters.
 String formatApiDate(DateTime date) {
   final y = date.year.toString().padLeft(4, '0');

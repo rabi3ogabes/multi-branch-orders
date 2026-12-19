@@ -477,7 +477,10 @@
       "close_alert": "Car close · #{}",
       "held": "Starts when the car sets off",
       "start_now": "Start now · car on its way",
-      "start_alert": "Start #{} · the car set off"
+      "start_alert": "Start #{} · the car set off",
+      "scheduled": "Pickup {} · start {}",
+      "scheduled_short": "Pickup {}",
+      "start_scheduled_alert": "Start #{} · pickup at {}"
     }
   },
   "driver": {
@@ -1407,7 +1410,21 @@
       "start_on_way_hint": "Hot when you pull up: we start when you tap “I'm on my way” or share your location",
       "held_title": "Waiting for you to set off",
       "held_body": "The kitchen starts your order when you tap “I'm on my way” or share your location.",
-      "started": "The kitchen has started your order"
+      "started": "The kitchen has started your order",
+      "start_scheduled": "At a time I choose",
+      "start_scheduled_hint": "Pick a pickup time and it’s ready right then",
+      "pickup_title": "Pickup time",
+      "pickup_choose": "Choose a time",
+      "pickup_change": "Change",
+      "pickup_today": "Today",
+      "pickup_tomorrow": "Tomorrow",
+      "pickup_none": "No pickup times left today or tomorrow.",
+      "pickup_required": "Choose a pickup time",
+      "pickup_at": "Pickup: {}",
+      "pickup_day_at": "{} · {}",
+      "scheduled_title": "Pickup: {}",
+      "scheduled_body": "The kitchen starts at {} so it’s fresh when you pull up.",
+      "scheduled_body_pending": "The kitchen starts in time for your pickup."
     }
   },
   "demo": {

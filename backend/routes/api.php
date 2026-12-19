@@ -69,6 +69,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::get('brands/{brand:slug}', [BrandController::class, 'show'])->name('brands.show');
     Route::get('branches/{branch}', [BranchController::class, 'show'])->name('branches.show');
     Route::get('branches/{branch}/menu', MenuController::class)->name('branches.menu');
+    Route::get('branches/{branch}/pickup-times', [BranchController::class, 'pickupTimes'])->name('branches.pickup-times');
     Route::get('zones/lookup', ZoneController::class)->name('zones.lookup');
 
     // Customer web app: food court, storefront and the public tracking link.

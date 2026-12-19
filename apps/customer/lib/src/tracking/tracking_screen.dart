@@ -230,7 +230,11 @@ class _TrackingPanel extends ConsumerWidget {
         // Drive-thru: the car and the two check-ins, first thing under the
         // status. The card spaces itself and stays empty until it can act.
         if (tracking.type == OrderType.driveThru && signedIn && !tracking.isFinal && !failed)
-          DriveThruCheckInCard(code: tracking.code, arrived: tracking.customerArrived),
+          DriveThruCheckInCard(
+            code: tracking.code,
+            arrived: tracking.customerArrived,
+            tracking: trackingKey,
+          ),
         if (driver != null && !tracking.isFinal) ...[gap, _CourierCard(driver: driver)],
         if (!delivery || driver == null) ...[gap, _BranchCard(tracking: tracking)],
         if (!failed) ...[

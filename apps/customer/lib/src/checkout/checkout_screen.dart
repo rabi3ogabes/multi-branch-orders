@@ -11,6 +11,7 @@ import '../cart/cart_controller.dart';
 import '../data/data_providers.dart';
 import '../data/models.dart';
 import '../drive_thru/car_parts.dart';
+import '../drive_thru/pickup_time_sheet.dart';
 import '../location/location_controller.dart';
 import '../location/location_picker_sheet.dart';
 import '../push/web_push.dart';
@@ -36,6 +37,10 @@ abstract final class CheckoutKeys {
   static const newCar = ValueKey('checkout.car.new');
   static const startNow = ValueKey('checkout.start.now');
   static const startOnWay = ValueKey('checkout.start.on_the_way');
+  static const startScheduled = ValueKey('checkout.start.scheduled');
+
+  /// "Choose a time" / "Change" under "At a time I choose".
+  static const pickupTime = ValueKey('checkout.pickup_time');
   static ValueKey<String> vehicle(int id) => ValueKey('checkout.car.$id');
   static const coupon = ValueKey('checkout.coupon');
   static const couponApply = ValueKey('checkout.coupon.apply');
@@ -245,7 +250,10 @@ class _Sections extends ConsumerWidget {
           gap,
           _CarSection(state: state, signedIn: signedIn),
           gap,
-          _StartSection(onWay: state.startOnWay, onChanged: controller.setStartOnWay),
+          _StartSection(
+            state: state,
+            branchId: cart.branchId ?? state.quote?.branchId ?? store?.branch.id,
+          ),
         ] else
           _PickupSection(store: store),
         gap,
@@ -927,16 +935,40 @@ class _CarChoice extends StatelessWidget {
   }
 }
 
-/// Drive-thru "Start cooking": right away, or held until the customer sets
-/// off so the food is hot when they pull up.
-class _StartSection extends StatelessWidget {
-  const _StartSection({required this.onWay, required this.onChanged});
+/// Drive-thru "Start cooking": right away, held until the customer sets off
+/// so the food is hot when they pull up, or ready at a pickup time they
+/// choose. Picking "At a time I choose" opens the branch's times; the time
+/// chosen shows on the option, with "Change".
+class _StartSection extends ConsumerWidget {
+  const _StartSection({required this.state, required this.branchId});
 
-  final bool onWay;
-  final ValueChanged<bool> onChanged;
+  final CheckoutState state;
+
+  /// The branch whose pickup times are offered.
+  final int? branchId;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final tokens = AppTokens.of(context);
+    final still = MediaQuery.disableAnimationsOf(context);
+    final controller = ref.read(checkoutControllerProvider.notifier);
+    final start = state.start;
+    final pickupAt = state.pickupAt;
+    final scheduled = start == DriveThruStart.scheduled;
+    // The server's word wins: a time it no longer offers (422 on pickup_at).
+    final error = _fieldError(state.placeError, 'pickup_at') ??
+        (state.showErrors && state.pickupTimeMissing
+            ? 'customer.drive_thru.pickup_required'.tr()
+            : null);
+
+    Future<void> chooseTime() async {
+      final branch = branchId;
+      if (branch == null) return;
+      final picked = await showPickupTimeSheet(context, branchId: branch, selected: pickupAt);
+      if (picked != null) controller.setPickupAt(picked);
+    }
+
     return SoftSection(
       title: 'customer.drive_thru.start_title'.tr(),
       icon: Icons.local_fire_department_outlined,
@@ -948,8 +980,8 @@ class _StartSection extends StatelessWidget {
             icon: Icons.bolt_rounded,
             title: 'customer.drive_thru.start_now'.tr(),
             subtitle: 'customer.drive_thru.start_now_hint'.tr(),
-            selected: !onWay,
-            onTap: () => onChanged(false),
+            selected: start == DriveThruStart.now,
+            onTap: () => controller.setStart(DriveThruStart.now),
           ),
           const SizedBox(height: AppSpace.md),
           _ChoiceTile(
@@ -957,8 +989,63 @@ class _StartSection extends StatelessWidget {
             icon: Icons.near_me_rounded,
             title: 'customer.drive_thru.start_on_way'.tr(),
             subtitle: 'customer.drive_thru.start_on_way_hint'.tr(),
-            selected: onWay,
-            onTap: () => onChanged(true),
+            selected: start == DriveThruStart.onTheWay,
+            onTap: () => controller.setStart(DriveThruStart.onTheWay),
+          ),
+          const SizedBox(height: AppSpace.md),
+          _ChoiceTile(
+            key: CheckoutKeys.startScheduled,
+            icon: Icons.schedule_rounded,
+            title: 'customer.drive_thru.start_scheduled'.tr(),
+            subtitle: scheduled && pickupAt != null
+                ? 'customer.drive_thru.pickup_at'.tr(args: [pickupTimeLabel(pickupAt)])
+                : 'customer.drive_thru.start_scheduled_hint'.tr(),
+            selected: scheduled,
+            onTap: () {
+              controller.setStart(DriveThruStart.scheduled);
+              // Back to a time already chosen: keep it. Otherwise pick one.
+              if (scheduled || pickupAt == null) unawaited(chooseTime());
+            },
+          ),
+          AnimatedSize(
+            duration: still ? Duration.zero : AppMotion.base,
+            curve: AppMotion.standard,
+            alignment: AlignmentDirectional.topStart,
+            child: scheduled
+                ? Padding(
+                    padding: const EdgeInsets.only(top: AppSpace.sm),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: TextButton.icon(
+                            key: CheckoutKeys.pickupTime,
+                            onPressed: () => unawaited(chooseTime()),
+                            icon: Icon(
+                              pickupAt == null
+                                  ? Icons.schedule_rounded
+                                  : Icons.edit_calendar_rounded,
+                            ),
+                            label: Text(
+                              pickupAt == null
+                                  ? 'customer.drive_thru.pickup_choose'.tr()
+                                  : 'customer.drive_thru.pickup_change'.tr(),
+                            ),
+                          ),
+                        ),
+                        if (error != null)
+                          Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              error,
+                              style: theme.textTheme.bodySmall?.copyWith(color: tokens.danger),
+                            ),
+                          ),
+                      ],
+                    ),
+                  )
+                : const SizedBox(width: double.infinity),
           ),
         ],
       ),
@@ -1249,6 +1336,7 @@ class _SummaryCard extends ConsumerWidget {
         CheckoutIssue.pickupUnavailable => 'customer.checkout.issue.pickup_unavailable'.tr(),
         CheckoutIssue.driveThruUnavailable => 'customer.drive_thru.unavailable'.tr(),
         CheckoutIssue.carMissing => 'customer.drive_thru.car_missing'.tr(),
+        CheckoutIssue.pickupTimeMissing => 'customer.drive_thru.pickup_required'.tr(),
         CheckoutIssue.unavailableItems => 'customer.checkout.issue.unavailable_items'.tr(),
         CheckoutIssue.belowMinimum => 'customer.cart_drawer.min_gap'.tr(
           args: [

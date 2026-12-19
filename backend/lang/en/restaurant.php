@@ -7,6 +7,7 @@ return [
         'cancelled_title' => 'Order #:code was cancelled',
         'arrived_title' => 'Car at the window · #:code',
         'start_title' => 'Start #:code · the car set off',
+        'start_scheduled_title' => 'Start #:code · pickup at :time',
         'body' => '{1} :count item · :total|[2,*] :count items · :total',
     ],
 

@@ -26,7 +26,7 @@ it('simulates a day on which every automation fires, then rolls it all back', fu
     $code = Artisan::call('simulate:day', ['--orders' => 12, '--seed' => 7]);
     $output = Artisan::output();
 
-    expect($code)->toBe(0)
+    expect($code)->toBe(0, $output)
         ->and($output)->not->toContain('FAIL')
         ->and($output)->toContain('Every automation fired.')
         ->and($output)->toContain('Accepted without a human tap')

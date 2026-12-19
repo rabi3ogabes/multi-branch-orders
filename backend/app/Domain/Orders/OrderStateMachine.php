@@ -5,6 +5,7 @@ namespace App\Domain\Orders;
 use App\Domain\Analytics\PrepTime\PrepEstimate;
 use App\Domain\Branches\Models\Branch;
 use App\Domain\Marketing\Coupons;
+use App\Domain\Orders\DriveThru\KitchenStarts;
 use App\Domain\Orders\Enums\OrderStatus;
 use App\Domain\Orders\Enums\PaymentStatus;
 use App\Domain\Orders\Events\OrderAcceptanceEscalated;
@@ -179,6 +180,8 @@ final class OrderStateMachine
                 if ($order->isHeldForCustomer()) {
                     $order->ready_at = null;
                 }
+                // A pickup time: ready then; the kitchen starts prep minutes before.
+                KitchenStarts::plan($order, $prep, $now);
                 break;
 
             case OrderStatus::Ready:

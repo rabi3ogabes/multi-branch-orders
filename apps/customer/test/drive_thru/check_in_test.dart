@@ -2,6 +2,7 @@ import 'package:customer/src/data/models.dart';
 import 'package:customer/src/drive_thru/check_in_card.dart';
 import 'package:customer/src/drive_thru/location_share.dart';
 import 'package:customer/src/location/location_controller.dart';
+import 'package:customer/src/shared/formatters.dart';
 import 'package:customer/src/tracking/tracking_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -9,6 +10,20 @@ import '../storefront/feature_harness.dart';
 import '../support/translations.dart';
 
 const _arrivedAt = '2026-12-17T12:20:00Z';
+
+/// Late tonight on the phone's clock (still "today" whenever the test runs).
+DateTime _tonight() {
+  final now = DateTime.now();
+  return DateTime(now.year, now.month, now.day, 23, 45);
+}
+
+/// Tomorrow at lunch on the phone's clock.
+DateTime _tomorrowLunch() {
+  final now = DateTime.now();
+  return DateTime(now.year, now.month, now.day + 1, 12, 30);
+}
+
+String _iso(DateTime time) => time.toUtc().toIso8601String();
 
 /// The tracking page of an open drive-thru order, for its signed-in owner.
 /// Returns the feed so the test can close the order at the end.
@@ -193,6 +208,103 @@ void main() {
 
       expect(find.byKey(CheckInKeys.held), findsNothing);
       expect(find.text('The kitchen has started your order'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await _close(tester, feed);
+    });
+
+    testWidgets('a pickup-time order says when; "I\'m here" early starts it at once', (
+      tester,
+    ) async {
+      final pickupAt = _tonight();
+      final api = FakeCustomerApi()
+        ..history = [driveThruOrder(status: 'placed', scheduled: true, pickupAt: _iso(pickupAt))]
+        ..checkInResult = driveThruOrder(lane: 1, arrivedAt: _arrivedAt, pickupAt: _iso(pickupAt));
+      final feed = await _pumpTracking(tester, api);
+
+      expect(find.byKey(CheckInKeys.scheduled), findsOneWidget);
+      expect(find.byKey(CheckInKeys.held), findsNothing);
+      expect(find.text('Pickup: ${clockTime(pickupAt)}'), findsOneWidget);
+      // Not accepted yet: no kitchen start to name.
+      expect(find.text('The kitchen starts in time for your pickup.'), findsOneWidget);
+      expect(find.byKey(CheckInKeys.here), findsOneWidget);
+      expect(find.byKey(CheckInKeys.onTheWay), findsOneWidget);
+      expect(find.text('The kitchen has started your order'), findsNothing);
+
+      await tester.tap(find.byKey(CheckInKeys.here));
+      await settle(tester);
+
+      expect(api.calls, contains('arrived:A1B2C3'));
+      expect(find.byKey(CheckInKeys.scheduled), findsNothing);
+      expect(find.byKey(CheckInKeys.hereDone), findsOneWidget);
+      expect(find.text('The kitchen has started your order'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await _close(tester, feed);
+    });
+
+    testWidgets('the kitchen start of a pickup time shows live, said once', (tester) async {
+      final pickupAt = _tonight();
+      // Due already: the server starts it, and the page hears of it.
+      final startAt = DateTime.now().subtract(const Duration(minutes: 1));
+      final api = FakeCustomerApi()
+        ..history = [
+          driveThruOrder(
+            status: 'accepted',
+            scheduled: true,
+            pickupAt: _iso(pickupAt),
+            kitchenStartAt: _iso(startAt),
+          ),
+        ];
+      final feed = await _pumpTracking(tester, api);
+
+      expect(find.byKey(CheckInKeys.scheduled), findsOneWidget);
+      expect(
+        find.text('The kitchen starts at ${clockTime(startAt)} so it’s fresh when you pull up.'),
+        findsOneWidget,
+      );
+      expect(find.text('The kitchen has started your order'), findsNothing);
+
+      api.history = [
+        driveThruOrder(pickupAt: _iso(pickupAt), kitchenStartAt: _iso(startAt)),
+      ];
+      feed.emit('track.tok123', 'tracking.updated', {'status': 'preparing'});
+      await settle(tester);
+
+      expect(find.byKey(CheckInKeys.scheduled), findsNothing);
+      expect(find.text('The kitchen has started your order'), findsOneWidget);
+      expect(find.byKey(CheckInKeys.here), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await _close(tester, feed);
+    });
+
+    testWidgets('a pickup time tomorrow names the day; nothing is re-read before its start', (
+      tester,
+    ) async {
+      final pickupAt = _tomorrowLunch();
+      final startAt = pickupAt.subtract(const Duration(minutes: 15));
+      final api = FakeCustomerApi()
+        ..history = [
+          driveThruOrder(
+            status: 'accepted',
+            scheduled: true,
+            pickupAt: _iso(pickupAt),
+            kitchenStartAt: _iso(startAt),
+          ),
+        ];
+      final feed = await _pumpTracking(tester, api);
+
+      expect(find.text('Pickup: Tomorrow · ${clockTime(pickupAt)}'), findsOneWidget);
+      expect(
+        find.text('The kitchen starts at ${clockTime(startAt)} so it’s fresh when you pull up.'),
+        findsOneWidget,
+      );
+      int reads() => api.calls.where((c) => c == 'order:A1B2C3').length;
+      final before = reads();
+
+      feed.emit('track.tok123', 'tracking.updated', {'status': 'preparing'});
+      await settle(tester);
+
+      expect(reads(), before);
+      expect(find.byKey(CheckInKeys.scheduled), findsOneWidget);
       expect(tester.takeException(), isNull);
       await _close(tester, feed);
     });

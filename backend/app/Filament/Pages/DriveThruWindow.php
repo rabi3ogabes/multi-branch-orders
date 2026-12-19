@@ -228,6 +228,12 @@ class DriveThruWindow extends Page
             : __('drive_thru.window.min_sec', ['min' => intdiv($seconds, 60), 'sec' => $rest]);
     }
 
+    /** The branch's clock, for pickup times. */
+    private function timezone(): string
+    {
+        return $this->branch()->timezone ?? (string) config('app.timezone');
+    }
+
     /** Minutes a car may wait at the window before the managers hear. */
     private function waitLimit(Branch $branch): int
     {
@@ -313,14 +319,19 @@ class DriveThruWindow extends Page
             'id' => $order->id,
             'code' => $order->code,
             'status' => $order->status->value,
-            'held' => $order->isHeldForCustomer(),
-            'status_label' => __('drive_thru.window.status.'.($order->isHeldForCustomer() ? 'held' : match ($order->status) {
-                OrderStatus::Placed, OrderStatus::PendingAcceptance => 'new',
-                OrderStatus::Accepted => 'accepted',
-                OrderStatus::Preparing => 'preparing',
-                OrderStatus::Ready => 'ready',
-                default => 'other',
-            })),
+            'held' => $order->isOnHold(),
+            'status_label' => $order->isWaitingForPickupTime()
+                ? __('drive_thru.window.status.scheduled', [
+                    'time' => $order->pickup_at?->setTimezone($this->timezone())->format('H:i'),
+                    'start' => $order->kitchen_start_at?->setTimezone($this->timezone())->format('H:i') ?? '—',
+                ])
+                : __('drive_thru.window.status.'.($order->isHeldForCustomer() ? 'held' : match ($order->status) {
+                    OrderStatus::Placed, OrderStatus::PendingAcceptance => 'new',
+                    OrderStatus::Accepted => 'accepted',
+                    OrderStatus::Preparing => 'preparing',
+                    OrderStatus::Ready => 'ready',
+                    default => 'other',
+                })),
             'can_ready' => $order->status === OrderStatus::Preparing,
             'can_hand' => $order->status === OrderStatus::Ready,
             'plate' => (string) ($vehicle['plate'] ?? ''),

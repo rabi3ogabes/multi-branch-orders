@@ -24,6 +24,7 @@ enum CheckoutIssue {
   pickupUnavailable,
   driveThruUnavailable,
   carMissing,
+  pickupTimeMissing,
   unavailableItems,
   belowMinimum,
   noQuote,
@@ -96,6 +97,7 @@ List<CheckoutIssue> checkoutIssues({
   Storefront? store,
   Quote? quote,
   bool hasCar = false,
+  bool hasPickupTime = true,
 }) {
   if (cart.isEmpty) return const [CheckoutIssue.emptyCart];
   final issues = <CheckoutIssue>[];
@@ -113,6 +115,7 @@ List<CheckoutIssue> checkoutIssues({
     issues.add(CheckoutIssue.driveThruUnavailable);
   }
   if (driveThru && !hasCar) issues.add(CheckoutIssue.carMissing);
+  if (driveThru && !hasPickupTime) issues.add(CheckoutIssue.pickupTimeMissing);
   if (invalidCartLines(cart.lines, store?.menu).isNotEmpty) {
     issues.add(CheckoutIssue.unavailableItems);
   }
@@ -135,7 +138,8 @@ class CheckoutState {
     this.vehicleId,
     this.newCar,
     this.saveCar = true,
-    this.startOnWay = false,
+    this.start = DriveThruStart.now,
+    this.pickupAt,
     this.quote,
     this.quoting = false,
     this.quoteError,
@@ -164,9 +168,17 @@ class CheckoutState {
   /// Keep [newCar] in "My cars" for next time.
   final bool saveCar;
 
-  /// Drive-thru "Start cooking": false for right away, true to have the
-  /// kitchen hold the order until the customer sets off.
-  final bool startOnWay;
+  /// Drive-thru "Start cooking": right away, held until the customer sets
+  /// off, or in time for [pickupAt].
+  final DriveThruStart start;
+
+  /// Drive-thru "At a time I choose": the pickup time picked from the
+  /// branch's offered times (UTC); kept when another start is picked, so
+  /// coming back to it keeps the choice.
+  final DateTime? pickupAt;
+
+  /// "At a time I choose" is picked but no time yet.
+  bool get pickupTimeMissing => start == DriveThruStart.scheduled && pickupAt == null;
 
   /// The live quote (C3), null until the first answer.
   final Quote? quote;
@@ -190,7 +202,8 @@ class CheckoutState {
     CarDetails? newCar,
     bool clearNewCar = false,
     bool? saveCar,
-    bool? startOnWay,
+    DriveThruStart? start,
+    DateTime? pickupAt,
     Quote? quote,
     bool? quoting,
     Object? quoteError,
@@ -209,7 +222,8 @@ class CheckoutState {
     vehicleId: clearVehicle ? null : (vehicleId ?? this.vehicleId),
     newCar: clearNewCar ? null : (newCar ?? this.newCar),
     saveCar: saveCar ?? this.saveCar,
-    startOnWay: startOnWay ?? this.startOnWay,
+    start: start ?? this.start,
+    pickupAt: pickupAt ?? this.pickupAt,
     quote: quote ?? this.quote,
     quoting: quoting ?? this.quoting,
     quoteError: clearQuoteError ? null : (quoteError ?? this.quoteError),
@@ -336,12 +350,21 @@ class CheckoutController extends Notifier<CheckoutState> {
     state = state.copyWith(saveCar: save);
   }
 
-  /// Drive-thru: start cooking right away (false) or when the customer
-  /// sets off (true).
-  void setStartOnWay(bool onWay) {
-    if (onWay == state.startOnWay) return;
+  /// Drive-thru "Start cooking": right away, when the customer sets off, or
+  /// at a pickup time (picked with [setPickupAt]).
+  void setStart(DriveThruStart start) {
+    if (start == state.start) return;
     _renewAttempt();
-    state = state.copyWith(startOnWay: onWay);
+    state = state.copyWith(start: start);
+  }
+
+  /// Drive-thru "At a time I choose": pick up at [at], one of the branch's
+  /// offered times. Picks that start too.
+  void setPickupAt(DateTime at) {
+    final utc = at.toUtc();
+    if (utc == state.pickupAt && state.start == DriveThruStart.scheduled) return;
+    _renewAttempt();
+    state = state.copyWith(start: DriveThruStart.scheduled, pickupAt: utc);
   }
 
   /// The car this drive-thru order goes with, from the saved cars loaded so
@@ -365,6 +388,7 @@ class CheckoutController extends Notifier<CheckoutState> {
       store: store,
       quote: state.quote,
       hasCar: cart.type == OrderType.driveThru && car() != null,
+      hasPickupTime: !state.pickupTimeMissing,
     );
   }
 
@@ -390,6 +414,7 @@ class CheckoutController extends Notifier<CheckoutState> {
     final coupon = quote.couponError == null ? cart.couponCode : null;
     final chosen = cart.type == OrderType.driveThru ? car() : null;
     final saveCar = chosen?.typed != null && state.saveCar;
+    final start = cart.type == OrderType.driveThru ? state.start : DriveThruStart.now;
 
     state = state.copyWith(placing: true, clearPlaceError: true, showErrors: true);
     try {
@@ -412,7 +437,8 @@ class CheckoutController extends Notifier<CheckoutState> {
             vehicleId: chosen?.saved?.id,
             vehicle: chosen?.typed,
             saveVehicle: saveCar,
-            startOnWay: cart.type == OrderType.driveThru && state.startOnWay,
+            start: start,
+            pickupAt: start == DriveThruStart.scheduled ? state.pickupAt : null,
             idempotencyKey: state.idempotencyKey,
           );
       if (!ref.mounted) return order;
@@ -468,7 +494,8 @@ class CheckoutController extends Notifier<CheckoutState> {
         vehicleId: state.vehicleId,
         newCar: state.newCar,
         saveCar: state.saveCar,
-        startOnWay: state.startOnWay,
+        start: state.start,
+        pickupAt: state.pickupAt,
         showErrors: state.showErrors,
       );
       return;
