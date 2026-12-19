@@ -93,7 +93,7 @@ class AppTheme extends Model
                 'key' => 'default',
                 'name' => null,
                 'headline' => null,
-                'colors' => ['primary' => self::DEFAULT_PRIMARY, 'accent' => self::DEFAULT_ACCENT],
+                'colors' => app(EverydayLook::class)->colors(),
                 'icon' => AppIcon::Default->value,
                 'ends_at' => null,
             ];
