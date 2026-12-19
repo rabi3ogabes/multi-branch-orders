@@ -19,10 +19,11 @@ final storeThemeProvider = FutureProvider<StoreTheme?>((ref) async {
   }
 }, retry: (_, _) => null);
 
-/// The platform colours for the current event (food court, account,
-/// wallet); Sufra's own outside events. Brand pages keep their brand colour.
+/// The platform colours (food court, account, wallet): the live event's,
+/// else the everyday look HQ picked in the admin (Sufra's maroon and gold
+/// by default). Brand pages keep their brand colour.
 BrandColors storeColors(StoreTheme? theme) {
-  if (theme == null || !theme.isEvent) return customerColors;
+  if (theme == null) return customerColors;
   return BrandColors.fromHex(primary: theme.primary, secondary: theme.accent);
 }
 

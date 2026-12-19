@@ -3,7 +3,8 @@ import 'package:flutter/foundation.dart';
 import '../json.dart';
 
 /// The look the store wears right now (`GET /app-theme`): an event's
-/// colours, banner and launcher icon, or Sufra's own when no event is on.
+/// colours, banner and launcher icon, or the everyday look HQ picked when no
+/// event is on.
 @immutable
 class StoreTheme {
   const StoreTheme({

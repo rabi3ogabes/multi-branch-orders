@@ -2,6 +2,7 @@
 
 use App\Domain\Branding\AppIcon;
 use App\Domain\Branding\AppTheme;
+use App\Domain\Branding\EverydayLook;
 use App\Domain\Branding\ThemePreset;
 use App\Domain\Identity\Enums\Role;
 use App\Filament\Resources\AppThemes\Pages\CreateAppTheme;
@@ -113,4 +114,37 @@ it('dresses the website home in the live event', function () {
 
     CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-20 12:00', 'Asia/Qatar'));
     $this->get('/?lang=en')->assertOk()->assertDontSee('Happy National Day, Qatar');
+});
+
+it('lets HQ set the everyday look, which the app and website wear outside events', function () {
+    Livewire::actingAs($this->hq)->test(ListAppThemes::class)
+        ->mountAction('everydayLook')
+        ->assertSchemaStateSet(['palette' => 'maroon_gold', 'primary' => '#8A1538', 'accent' => '#D4A24E'], 'mountedActionSchema0')
+        ->setActionData(['palette' => 'pearl_teal', 'primary' => '#0F6E6E', 'accent' => '#E3B04B'])
+        ->callMountedAction()
+        ->assertHasNoActionErrors();
+
+    expect(app(EverydayLook::class)->palette())->toBe('pearl_teal');
+    $this->getJson('/api/v1/app-theme')->assertOk()
+        ->assertJsonPath('data.key', 'default')
+        ->assertJsonPath('data.colors', ['primary' => '#0F6E6E', 'accent' => '#E3B04B']);
+    expect((string) $this->get('/?lang=en')->getContent())->toContain('--brand:#0F6E6E');
+
+    // A live event still takes over inside its dates.
+    CarbonImmutable::setTestNow(CarbonImmutable::parse('2027-12-18 12:00', 'Asia/Qatar'));
+    ($this->theme)(ThemePreset::NationalDay, '2027-12-17', '2027-12-19');
+    $this->getJson('/api/v1/app-theme')->assertJsonPath('data.colors.primary', ThemePreset::NationalDay->look()['primary_color']);
+});
+
+it('refuses a main colour too light for white text, and resets to maroon and gold', function () {
+    Livewire::actingAs($this->hq)->test(ListAppThemes::class)
+        ->callAction('everydayLook', ['palette' => 'custom', 'primary' => '#F5E6A3', 'accent' => '#D4A24E'])
+        ->assertHasActionErrors(['primary']);
+    expect(app(EverydayLook::class)->palette())->toBe('maroon_gold');
+
+    app(EverydayLook::class)->save('#26304A', '#D9A441');
+    Livewire::actingAs($this->hq)->test(ListAppThemes::class)
+        ->mountAction('everydayLook')
+        ->callMountedAction(['reset' => true]);
+    expect(app(EverydayLook::class)->colors())->toBe(['primary' => '#8A1538', 'accent' => '#D4A24E']);
 });

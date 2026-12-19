@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Web;
 
 use App\Domain\Branches\Models\Brand;
 use App\Domain\Branding\AppTheme;
+use App\Domain\Branding\EverydayLook;
 use App\Domain\Marketing\Models\Coupon;
 use App\Domain\Menu\Support\MenuCache;
 use App\Domain\Seo\AppShell;
@@ -49,7 +50,8 @@ class ShellController extends Controller
         $fingerprint = md5(
             $brands->map(fn (Brand $b) => $b->id.'@'.$b->updated_at?->getTimestamp())->implode(',')
             .'|'.$offers->map(fn (Coupon $c) => $c->id.'@'.$c->updated_at?->getTimestamp())->implode(',')
-            .'|'.($event === null ? '-' : $event->id.'@'.$event->updated_at?->getTimestamp()),
+            .'|'.($event === null ? '-' : $event->id.'@'.$event->updated_at?->getTimestamp())
+            .'|'.app(EverydayLook::class)->version(),
         );
 
         $html = $this->shell->remember(['home', $lang, (int) $locale->explicit, $fingerprint], function () use ($brands, $offers, $event, $locale, $lang, $site) {
@@ -70,7 +72,7 @@ class ShellController extends Controller
                     'image' => $this->urls->defaultImage(),
                     'robots' => 'index, follow, max-image-preview:large',
                 ],
-                'theme' => new BrandTheme($event === null ? null : ['primary' => $event->primary_color]),
+                'theme' => new BrandTheme(['primary' => $event === null ? app(EverydayLook::class)->colors()['primary'] : $event->primary_color]),
                 'event' => $event === null ? null : ['headline' => $event->localized('headline', $lang) ?: $event->localized('name', $lang), 'accent' => $event->accent_color],
                 'jsonLd' => [
                     '@context' => 'https://schema.org',
