@@ -84,7 +84,10 @@ enum DriveThruHold {
 /// "Start now · car on its way". Null when nothing is held.
 String? driveThruHoldLabel(DriveThruHold hold, DriveThru driveThru) {
   final pickup = driveThruPickupText(driveThru);
-  final pickupLabel = pickup == null ? null : pickup.key.tr(args: pickup.args);
+  final pickupLabel = switch (pickup) {
+    null => null,
+    final p => p.key.tr(args: p.args),
+  };
   return switch (hold) {
     DriveThruHold.held => 'restaurant.drive_thru.held'.tr(),
     DriveThruHold.scheduled => pickupLabel,
