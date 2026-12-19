@@ -1238,6 +1238,28 @@
       "filled": "Filled ×{}",
       "progress_label": "{} of {} stamps"
     },
+    "badges": {
+      "title": "Badges",
+      "subtitle": "Milestones you unlock by ordering. Each one is yours to keep.",
+      "earned_count": "{} of {} earned",
+      "earned": "Earned",
+      "bonus": "+{} pts",
+      "progress": "{} / {}",
+      "earned_on": "Earned on {}",
+      "to_go": "{} to go",
+      "bonus_line": "Unlocking it adds {} points to your wallet.",
+      "bonus_got": "It added {} points to your wallet.",
+      "at_brand": "At {}",
+      "locked": "Locked",
+      "close": "Close",
+      "rule": {
+        "orders": "Delivered orders",
+        "brands_tried": "Different restaurants tried",
+        "spend": "Spent on food",
+        "late_night": "Orders after 10 pm",
+        "referrals": "Friends who joined and ordered"
+      }
+    },
     "wallet": {
       "title": "Wallet",
       "signed_out_title": "Sign in to see your points",

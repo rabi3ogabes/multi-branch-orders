@@ -393,6 +393,14 @@ class FakeCustomerApi implements CustomerApi {
   }
 
   /// Stamp cards; empty by default, so the section stays hidden.
+  BadgeBoard badgesResult = BadgeBoard.fromJson(const {'badges': [], 'earned': 0});
+
+  @override
+  Future<BadgeBoard> badges() async {
+    calls.add('badges');
+    return badgesResult;
+  }
+
   StampWallet stampsResult = StampWallet.fromJson(const {'cards': [], 'codes': []});
 
   @override
