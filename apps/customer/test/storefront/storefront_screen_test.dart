@@ -1,5 +1,6 @@
 import 'package:customer/src/cart/cart_controller.dart';
 import 'package:customer/src/data/models.dart';
+import 'package:customer/src/foodcourt/brand_ratings.dart';
 import 'package:customer/src/storefront/cart_drawer.dart';
 import 'package:customer/src/storefront/item_sheet.dart';
 import 'package:customer/src/storefront/storefront_controller.dart';
@@ -228,6 +229,88 @@ void main() {
     await settle(tester);
     expect(container.read(cartControllerProvider).couponCode, isNull);
     expect(find.byKey(CartDrawerKeys.coupon), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Menu and Info tabs switch pages; Info lists what the app knows', (tester) async {
+    final container = featureContainer(api: FakeCustomerApi());
+    await pumpFeature(tester, container, const StorefrontScreen(slug: 'burger-house'));
+    await settle(tester);
+
+    expect(find.byKey(StorefrontKeys.menuTab), findsOneWidget);
+    expect(find.byKey(StorefrontKeys.infoTab), findsOneWidget);
+    expect(find.byKey(StorefrontKeys.product(10)), findsOneWidget);
+    expect(find.byKey(StorefrontKeys.info), findsNothing);
+
+    await tester.tap(find.byKey(StorefrontKeys.infoTab));
+    await settle(tester);
+    final info = find.byKey(StorefrontKeys.info);
+    expect(info, findsOneWidget);
+    expect(find.byKey(StorefrontKeys.product(10)), findsNothing);
+    Finder inInfo(String text) => find.descendant(of: info, matching: find.textContaining(text));
+    expect(inInfo('Olaya'), findsOneWidget);
+    expect(inInfo('2.4 km away'), findsOneWidget);
+    expect(inInfo('Open now'), findsOneWidget);
+    expect(inInfo('+966110000000'), findsOneWidget);
+    expect(inInfo('28 min'), findsOneWidget);
+    expect(inInfo('Minimum order'), findsOneWidget);
+    expect(inInfo('Pickup in 15 min'), findsOneWidget);
+    // Only facts the storefront carries: no reviews are made up.
+    expect(find.textContaining('Reviews'), findsNothing);
+
+    await tester.tap(find.byKey(StorefrontKeys.menuTab));
+    await settle(tester);
+    expect(find.byKey(StorefrontKeys.product(10)), findsOneWidget);
+    expect(find.byKey(StorefrontKeys.info), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('out of range, the delivery notice is one compact line with Change', (tester) async {
+    final json = storefrontJson();
+    final api = FakeCustomerApi()
+      ..storefronts = {
+        'burger-house': Storefront.fromJson({
+          ...json,
+          'delivery': {'available': false, 'eta_min': null, 'delivery_fee': 0, 'min_order': 0},
+        }),
+      };
+    final container = featureContainer(api: api);
+    await tester.runAsync(() => placeCustomer(container));
+    await pumpFeature(tester, container, const StorefrontScreen(slug: 'burger-house'));
+    await settle(tester);
+
+    final notice = find.byKey(StorefrontKeys.notice);
+    expect(notice, findsOneWidget);
+    expect(find.byKey(StorefrontKeys.fee), findsNothing);
+    expect(find.descendant(of: notice, matching: find.text('No delivery to your location · pickup only')), findsOneWidget);
+    expect(find.descendant(of: notice, matching: find.text('Change')), findsOneWidget);
+    expect(tester.getSize(notice).height, lessThan(60));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the name has a verified seal, and the rating the food court had', (tester) async {
+    final container = featureContainer(api: FakeCustomerApi());
+    container.read(brandRatingsProvider.notifier).remember([
+      FoodCourtEntry.fromJson(foodCourtEntryJson(rating: {'average': 4.8, 'count': 120})),
+    ]);
+    await pumpFeature(tester, container, const StorefrontScreen(slug: 'burger-house'));
+    await settle(tester);
+
+    expect(find.byKey(StorefrontKeys.verified), findsOneWidget);
+    final line = find.byKey(StorefrontKeys.rating);
+    expect(find.descendant(of: line, matching: find.textContaining('4.8 (120)')), findsOneWidget);
+    expect(find.descendant(of: line, matching: find.textContaining('28 min')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('without a rating the line shows time and distance', (tester) async {
+    final container = featureContainer(api: FakeCustomerApi());
+    await pumpFeature(tester, container, const StorefrontScreen(slug: 'burger-house'));
+    await settle(tester);
+
+    final line = find.byKey(StorefrontKeys.rating);
+    expect(find.descendant(of: line, matching: find.textContaining('28 min  ·  2.4 km')), findsOneWidget);
+    expect(find.descendant(of: line, matching: find.textContaining('(')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

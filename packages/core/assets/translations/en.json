@@ -909,7 +909,10 @@
       "popular_title": "Popular near you",
       "fee_line": "{} delivery",
       "open_brand": "Open {}",
-      "sort_filter": "Sort and filter"
+      "sort_filter": "Sort and filter",
+      "subtitle": "Every kitchen you love, one tap away",
+      "all": "All",
+      "see_all": "See all"
     },
     "store": {
       "sold_out": "Sold out",
@@ -949,7 +952,23 @@
       "delivery_fee_line": "Delivery {}",
       "add_item": "Add {}",
       "share_title": "{} on Sufra",
-      "link_copied": "Link copied"
+      "link_copied": "Link copied",
+      "tab_menu": "Menu",
+      "tab_info": "Info",
+      "verified": "Verified kitchen",
+      "out_of_range_short": "No delivery to your location · pickup only",
+      "set_location_short": "Set your location to see delivery",
+      "change": "Change",
+      "set": "Set",
+      "info_branch": "Branch",
+      "info_hours": "Today",
+      "info_phone": "Phone",
+      "info_delivery": "Delivery",
+      "info_min": "Minimum order",
+      "info_pickup": "Pickup",
+      "km_away": "{} km away",
+      "delivery_unavailable": "Not available to your location",
+      "call": "Call {}"
     },
     "item": {
       "prep": "{} min prep",

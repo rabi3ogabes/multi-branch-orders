@@ -69,7 +69,13 @@ void main() {
         dir: dir,
       ));
       expect(find.bySemanticsLabel('Checkout QAR 48.00'), findsOneWidget);
-      expect(find.byIcon(dir == TextDirection.rtl ? Icons.arrow_back_rounded : Icons.arrow_forward_rounded), findsOneWidget);
+      // Always the forward arrow: Material mirrors it in right-to-left text,
+      // so a back arrow there would point the wrong way.
+      final arrow = find.byIcon(Icons.arrow_forward_rounded);
+      expect(arrow, findsOneWidget);
+      expect(find.byIcon(Icons.arrow_back_rounded), findsNothing);
+      expect(Icons.arrow_forward_rounded.matchTextDirection, isTrue);
+      expect(Directionality.of(tester.element(arrow)), dir);
       expect(tester.takeException(), isNull);
     }
   });

@@ -1,6 +1,9 @@
 import 'package:customer/src/data/models.dart';
+import 'package:customer/src/foodcourt/brand_ratings.dart';
 import 'package:customer/src/foodcourt/foodcourt_screen.dart';
 import 'package:customer/src/foodcourt/store_intro.dart';
+import 'package:customer/src/shell/app_shell.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../storefront/feature_harness.dart';
@@ -134,9 +137,12 @@ void main() {
     await pumpFeature(tester, container, const FoodCourtScreen(), width: 360);
     await settle(tester, frames: 10);
 
-    expect(find.text('4.7'), findsOneWidget);
-    expect(find.text(' (1k+)'), findsOneWidget);
-    expect(find.text('New'), findsOneWidget);
+    // The list's cards (the popular row above shows the same chips).
+    Finder inCard(String slug, String text) =>
+        find.descendant(of: find.byKey(FoodCourtKeys.brand(slug)), matching: find.text(text));
+    expect(inCard('pizza-lab', '4.7'), findsOneWidget);
+    expect(inCard('pizza-lab', ' (1k+)'), findsOneWidget);
+    expect(inCard('burger-house', 'New'), findsOneWidget);
     double top(String slug) => tester.getTopLeft(find.byKey(FoodCourtKeys.brand(slug))).dy;
     expect(top('burger-house'), lessThan(top('pizza-lab')));
 
@@ -204,18 +210,21 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('outside events there is no banner', (tester) async {
+  testWidgets('with a location the promo card is gone, and outside events there is no banner', (tester) async {
     final api = FakeCustomerApi();
     final container = featureContainer(api: api);
     await tester.runAsync(() => placeCustomer(container));
     await pumpFeature(tester, container, const FoodCourtScreen());
     await settle(tester, frames: 10);
 
-    expect(find.byKey(StoreIntroKeys.intro), findsOneWidget);
+    // The big intro card stays on the guest landing page only.
+    expect(find.byKey(StoreIntroKeys.intro), findsNothing);
     expect(find.byKey(StoreIntroKeys.event), findsNothing);
+    expect(find.byKey(FoodCourtKeys.brand('burger-house')), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
-  test('popular near you keeps open, well-rated restaurants, best first', () {
+  test('popular near you lists open restaurants first, then the best rated', () {
     FoodCourtEntry entry(String slug, {double? stars, int count = 0, bool open = true}) => FoodCourtEntry.fromJson(
       foodCourtEntryJson(
         slug: slug,
@@ -232,8 +241,143 @@ void main() {
       entry('new'),
       entry('shut', stars: 5, count: 900, open: false),
     ];
-    expect([for (final e in popularEntries(entries)) e.brand.slug], ['loved', 'best', 'fine']);
+    expect(
+      [for (final e in popularEntries(entries)) e.brand.slug],
+      ['loved', 'best', 'fine', 'meh', 'new', 'shut'],
+    );
     expect(popularEntries(entries, limit: 1), hasLength(1));
+  });
+
+  test('a brand tile keeps only its restaurant; none keeps them all', () {
+    final burger = FoodCourtEntry.fromJson(foodCourtEntryJson());
+    final pizza = FoodCourtEntry.fromJson(foodCourtEntryJson(slug: 'pizza-lab', name: 'Pizza Lab'));
+    expect(brandEntries([burger, pizza], null), [burger, pizza]);
+    expect(brandEntries([burger, pizza], 'pizza-lab'), [pizza]);
+    expect(brandEntries([burger, pizza], 'gone'), isEmpty);
+  });
+
+  test('the photo by the greeting is the best open restaurant\'s cover, if any', () {
+    FoodCourtEntry entry(String slug, {String? cover, double? stars, bool open = true}) => FoodCourtEntry.fromJson({
+      ...foodCourtEntryJson(
+        slug: slug,
+        open: open,
+        rating: stars == null ? null : {'average': stars, 'count': 10},
+      ),
+      'brand': {...brandJson(slug: slug), 'cover_url': cover},
+    });
+    expect(homeHeroPhoto([entry('a'), entry('b')]), isNull);
+    expect(
+      homeHeroPhoto([
+        entry('shut', cover: 'https://cdn.test/shut.jpg', stars: 5, open: false),
+        entry('fine', cover: 'https://cdn.test/fine.jpg', stars: 4.1),
+        entry('best', stars: 4.9),
+      ]),
+      'https://cdn.test/fine.jpg',
+    );
+  });
+
+  test('the food court remembers each rating for the storefront', () async {
+    final api = FakeCustomerApi()
+      ..foodCourtEntries = [
+        FoodCourtEntry.fromJson(foodCourtEntryJson(rating: {'average': 4.8, 'count': 120})),
+        FoodCourtEntry.fromJson(foodCourtEntryJson(slug: 'pizza-lab')),
+      ];
+    final container = featureContainer(api: api);
+    await placeCustomer(container);
+    final sub = container.listen(foodCourtProvider, (_, _) {});
+    addTearDown(sub.close);
+    await container.read(foodCourtProvider.future);
+    final ratings = container.read(brandRatingsProvider);
+    expect(ratings['burger-house'], (average: 4.8, count: 120));
+    expect(ratings.containsKey('pizza-lab'), isFalse);
+  });
+
+  testWidgets('the phone header has the wordmark, basket, account and location pill', (tester) async {
+    final container = featureContainer(api: FakeCustomerApi());
+    await tester.runAsync(() => placeCustomer(container));
+    await pumpFeature(tester, container, const FoodCourtScreen(), width: 360);
+    await settle(tester, frames: 12);
+
+    expect(find.byKey(FoodCourtKeys.wordmark), findsOneWidget);
+    expect(find.text('Sufra'), findsOneWidget);
+    expect(find.byType(CartButton), findsOneWidget);
+    expect(find.byKey(FoodCourtKeys.avatar), findsOneWidget);
+    expect(find.text('Every kitchen you love, one tap away'), findsOneWidget);
+    // The location pill replaces the old "Delivering to" line.
+    expect(find.descendant(of: find.byKey(FoodCourtKeys.change), matching: find.byType(LocationChip)), findsOneWidget);
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.textContaining('Delivering to'), findsNothing);
+    // No restaurant has a cover photo, so there is no dish photo.
+    expect(find.byKey(FoodCourtKeys.dish), findsNothing);
+    // The header sits above the search, which sits above the tiles.
+    double top(Finder f) => tester.getTopLeft(f).dy;
+    expect(top(find.byKey(FoodCourtKeys.wordmark)), lessThan(top(find.byKey(FoodCourtKeys.search))));
+    expect(top(find.byKey(FoodCourtKeys.search)), lessThan(top(find.byKey(FoodCourtKeys.tiles))));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('wide screens leave the header row to the shell top bar', (tester) async {
+    final container = featureContainer(api: FakeCustomerApi());
+    await tester.runAsync(() => placeCustomer(container));
+    await pumpFeature(tester, container, const FoodCourtScreen(), width: 1280);
+    await settle(tester, frames: 12);
+
+    expect(find.byKey(FoodCourtKeys.wordmark), findsNothing);
+    expect(find.byType(CartButton), findsNothing);
+    expect(find.byKey(FoodCourtKeys.change), findsOneWidget);
+    expect(find.byKey(FoodCourtKeys.tiles), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a brand tile filters the list and All brings everything back', (tester) async {
+    final api = FakeCustomerApi()
+      ..foodCourtEntries = [
+        FoodCourtEntry.fromJson(foodCourtEntryJson()),
+        FoodCourtEntry.fromJson(foodCourtEntryJson(slug: 'pizza-lab', name: 'Pizza Lab')),
+      ];
+    final container = featureContainer(api: api);
+    await tester.runAsync(() => placeCustomer(container));
+    await pumpFeature(tester, container, const FoodCourtScreen(), width: 360);
+    await settle(tester, frames: 12);
+
+    expect(find.byKey(FoodCourtKeys.allTile), findsOneWidget);
+    expect(find.byKey(FoodCourtKeys.tile('burger-house')), findsOneWidget);
+    expect(find.byKey(FoodCourtKeys.tile('pizza-lab')), findsOneWidget);
+    expect(find.byKey(FoodCourtKeys.brand('burger-house')), findsOneWidget);
+
+    await tester.tap(find.byKey(FoodCourtKeys.tile('pizza-lab')));
+    await settle(tester);
+    expect(find.byKey(FoodCourtKeys.brand('pizza-lab')), findsOneWidget);
+    expect(find.byKey(FoodCourtKeys.brand('burger-house')), findsNothing);
+    // The selected tile floods with the brand colour.
+    final tile = find.byKey(FoodCourtKeys.tile('pizza-lab'));
+    final fill = tester.widget<AnimatedContainer>(find.descendant(of: tile, matching: find.byType(AnimatedContainer)));
+    expect((fill.decoration! as BoxDecoration).color, Theme.of(tester.element(tile)).colorScheme.primary);
+
+    await tester.tap(find.byKey(FoodCourtKeys.allTile));
+    await settle(tester);
+    expect(find.byKey(FoodCourtKeys.brand('pizza-lab')), findsOneWidget);
+    expect(find.byKey(FoodCourtKeys.brand('burger-house')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('popular near you shows with a single new restaurant', (tester) async {
+    // The default fake lists one restaurant with no ratings yet.
+    final container = featureContainer(api: FakeCustomerApi());
+    await tester.runAsync(() => placeCustomer(container));
+    final router = await pumpFeature(tester, container, const FoodCourtScreen(), width: 360);
+    await settle(tester, frames: 12);
+
+    expect(find.byKey(FoodCourtKeys.popularRow), findsOneWidget);
+    final card = find.byKey(FoodCourtKeys.popular('burger-house'));
+    expect(card, findsOneWidget);
+    expect(find.descendant(of: card, matching: find.text('New')), findsOneWidget);
+    expect(find.text('See all'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(card);
+    await settle(tester);
+    expect(locationOf(router), '/b/burger-house');
   });
 
   testWidgets('the home greets a guest with a sign-in button and shows popular kitchens', (tester) async {

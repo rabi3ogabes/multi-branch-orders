@@ -104,6 +104,82 @@ class BrandMark extends StatelessWidget {
   }
 }
 
+/// A network photo (a restaurant's cover) laid over whatever sits beneath
+/// it, which is only ever a placeholder. It fades in once its first frame is
+/// decoded, keeps that frame across rebuilds, and retries a failed load
+/// twice (dropping the failed copy from the image cache first), so one lost
+/// request never leaves the placeholder showing for good.
+class CoverImage extends StatefulWidget {
+  const CoverImage({super.key, required this.url, this.fit = BoxFit.cover, this.fallback});
+
+  final String url;
+  final BoxFit fit;
+
+  /// Shown once every attempt has failed; nothing (the placeholder shows
+  /// through) when null.
+  final Widget? fallback;
+
+  @override
+  State<CoverImage> createState() => _CoverImageState();
+}
+
+class _CoverImageState extends State<CoverImage> {
+  static const int _maxRetries = 2;
+
+  int _attempt = 0;
+  Timer? _retry;
+
+  @override
+  void didUpdateWidget(CoverImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.url != widget.url) {
+      _retry?.cancel();
+      _attempt = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _retry?.cancel();
+    super.dispose();
+  }
+
+  void _scheduleRetry() {
+    if (_attempt >= _maxRetries || (_retry?.isActive ?? false)) return;
+    _retry = Timer(Duration(milliseconds: 700 * (_attempt + 1)), () {
+      if (!mounted) return;
+      unawaited(NetworkImage(widget.url).evict());
+      setState(() => _attempt++);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    return Image.network(
+      widget.url,
+      // A new attempt is a new image element, so it loads afresh.
+      key: ValueKey('${widget.url}#$_attempt'),
+      fit: widget.fit,
+      gaplessPlayback: true,
+      filterQuality: FilterQuality.medium,
+      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+        if (wasSynchronouslyLoaded) return child;
+        return AnimatedOpacity(
+          opacity: frame == null ? 0 : 1,
+          duration: still ? Duration.zero : const Duration(milliseconds: 280),
+          curve: Curves.easeOut,
+          child: child,
+        );
+      },
+      errorBuilder: (context, error, stackTrace) {
+        _scheduleRetry();
+        return widget.fallback ?? const SizedBox.shrink();
+      },
+    );
+  }
+}
+
 /// A lifted surface with an optional title row: the section container of
 /// checkout, tracking and the wallet. No border, a soft shadow and 20 pt
 /// corners, like every card in the fresh look.
