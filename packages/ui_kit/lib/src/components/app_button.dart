@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../theme/app_tokens.dart';
+import '../theme/fresh_style.dart';
 import '../tokens/app_dimens.dart';
 import '../utils/app_haptics.dart';
 
@@ -127,7 +128,10 @@ class AppButton extends StatelessWidget {
               padding: EdgeInsets.symmetric(
                 horizontal: size == AppButtonSize.regular ? AppSpace.lg : AppSpace.xl,
               ),
-              shape: const RoundedRectangleBorder(borderRadius: AppRadius.mdAll),
+              // The customer app's fresh look uses pill buttons.
+              shape: FreshStyle.maybeOf(context) != null
+                  ? const StadiumBorder()
+                  : const RoundedRectangleBorder(borderRadius: AppRadius.mdAll),
               textStyle: textStyle,
               animationDuration: AppMotion.fast,
             ),
