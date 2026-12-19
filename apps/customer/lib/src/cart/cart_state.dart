@@ -38,7 +38,7 @@ class CartState {
   final int? brandId;
   final String? brandSlug;
 
-  /// The branch the storefront showed (pickup orders go there).
+  /// The branch the storefront showed (pickup and drive-thru orders go there).
   final int? branchId;
   final List<CartLine> lines;
   final OrderType type;

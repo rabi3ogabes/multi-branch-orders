@@ -6,6 +6,7 @@ import 'package:ui_kit/ui_kit.dart';
 
 import '../alarm/alarm_providers.dart';
 import '../board/board_controller.dart';
+import '../board/order_summary.dart';
 import '../data/models.dart';
 import '../offline/action_runner.dart';
 import '../printing/printing.dart';
@@ -120,6 +121,7 @@ class OrderActions {
       order,
       brandName: branch?.brand.name ?? '',
       branchName: branch?.name ?? '',
+      colorName: vehicleColorLabel,
     );
   }
 }

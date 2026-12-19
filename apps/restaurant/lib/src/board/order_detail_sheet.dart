@@ -12,10 +12,11 @@ import '../data/data_providers.dart';
 import '../data/models.dart';
 import '../shared/failure_text.dart';
 import 'board_order_card.dart';
+import 'drive_thru_line.dart';
 import 'order_summary.dart';
 
-/// Opens the full order: items with options and notes, totals, customer,
-/// timeline, and reprint buttons.
+/// Opens the full order: the car for drive-thru, items with options and
+/// notes, totals, customer, timeline, and reprint buttons.
 Future<void> showOrderDetailSheet(BuildContext context, Order order) {
   return showAppSheet<void>(context, builder: (_) => OrderDetailSheet(order: order));
 }
@@ -115,6 +116,10 @@ class _OrderDetailSheetState extends ConsumerState<OrderDetailSheet> {
             ),
           ],
         ),
+        if (order.driveThru case final driveThru?) ...[
+          const SizedBox(height: AppSpace.md),
+          DriveThruLine(driveThru: driveThru, large: true),
+        ],
         const SizedBox(height: AppSpace.lg),
         Flexible(
           child: SingleChildScrollView(

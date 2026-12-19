@@ -279,7 +279,8 @@ class BoardController extends Notifier<BoardState> {
         // The first connection follows the initial load; reconnects may
         // have missed events.
         if (isReconnect) scheduleRefresh();
-      case OrderStatusChanged() || OrderEscalated() || OrderRerouted():
+      case OrderStatusChanged() || OrderEscalated() || OrderRerouted() || CustomerCheckedIn():
+        // A check-in changes the card (car on the way, at the window, lane).
         scheduleRefresh();
       case BranchStatusChanged() || MenuStockChanged() || UnknownBranchEvent():
         break;

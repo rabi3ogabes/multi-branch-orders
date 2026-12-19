@@ -8,8 +8,10 @@ import 'package:ui_kit/ui_kit.dart';
 
 import '../alarm/alarm_overlay.dart';
 import '../alarm/alarm_providers.dart';
+import '../board/board_controller.dart';
 import '../controls/branch_controls_sheet.dart';
 import '../data/models.dart';
+import '../drive_thru/arrival_alerts.dart';
 import '../manager/order_detail_sheet.dart' show showOrderDetailSheet;
 import '../offline/action_queue.dart';
 import '../offline/offline_providers.dart';
@@ -28,9 +30,9 @@ const double kRailBreakpoint = 840;
 /// a top bar (branch, status, sync state) and the connection banner.
 ///
 /// It also keeps the branch feed alive, applies `branch.status_changed` to
-/// the session, surfaces offline actions the server refused, and opens
-/// manager pushes (`manager.alert` → the order, `manager.summary` → the
-/// manager view).
+/// the session, surfaces offline actions the server refused, opens manager
+/// pushes (`manager.alert` → the order, `manager.summary` → the manager
+/// view), and announces drive-thru cars at the window.
 class HomeShell extends ConsumerWidget {
   const HomeShell({super.key, required this.location, required this.child});
 
@@ -58,6 +60,9 @@ class HomeShell extends ConsumerWidget {
     });
     ref.listen<ManagerPushNotice?>(managerPushInboxProvider, (_, next) {
       if (next != null) _onManagerPush(context, ref, next);
+    });
+    ref.listen<ArrivalNotice?>(arrivalAlertsProvider, (_, next) {
+      if (next != null) _onArrival(context, ref, next, location: location);
     });
 
     final destinations = visibleDestinations(isManager: isManager);
@@ -155,6 +160,40 @@ class HomeShell extends ConsumerWidget {
               if (context.mounted) openManagerPush(context, ref, notice.push);
             },
           ),
+        ),
+      );
+  }
+
+  /// A car at the window: a toast with the car to look for (the chime has
+  /// already played), with a way to the board from other tabs. A tapped
+  /// arrival notification opens the board.
+  static void _onArrival(
+    BuildContext context,
+    WidgetRef ref,
+    ArrivalNotice notice, {
+    required String location,
+  }) {
+    if (notice.opened) {
+      context.go(AppRoutes.board);
+      return;
+    }
+    final onBoard = location.startsWith(AppRoutes.board);
+    final entry = ref.read(boardControllerProvider).entryFor(notice.orderCode);
+    unawaited(AppHaptics.warning());
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: ArrivalSnackContent(notice: notice, driveThru: entry?.order.driveThru),
+          duration: const Duration(seconds: 8),
+          action: onBoard
+              ? null
+              : SnackBarAction(
+                  label: 'restaurant.push.open'.tr(),
+                  onPressed: () {
+                    if (context.mounted) context.go(AppRoutes.board);
+                  },
+                ),
         ),
       );
   }

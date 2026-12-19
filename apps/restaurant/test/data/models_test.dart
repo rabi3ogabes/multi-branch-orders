@@ -150,6 +150,91 @@ void main() {
       expect(order.code, 'K7Q4MZ');
       expect(order.items, hasLength(2));
     });
+
+    test('reads a drive-thru order: car, lane, lanes and check-ins', () {
+      final order = Order.fromJson({
+        'id': 9,
+        'code': 'DT42KQ',
+        'type': 'drive_thru',
+        'status': 'ready',
+        'delivery': null,
+        'drive_thru': {
+          'vehicle': {'plate': '123456', 'color': 'White', 'make': 'Land Cruiser'},
+          'lane': 2,
+          'lane_name': 'Lane 2',
+          'lanes': ['Lane 1', 'Lane 2'],
+          'on_the_way_at': '2026-12-16T12:05:00Z',
+          'arrived_at': '2026-12-16T12:14:00+03:00',
+        },
+        'timing': {'placed_at': '2026-12-16T12:00:00Z'},
+      });
+
+      expect(order.type, OrderType.driveThru);
+      expect(order.isDriveThru, isTrue);
+      expect(order.isCollected, isTrue);
+      expect(order.isPickup, isFalse);
+      expect(order.isCarAtWindow, isTrue);
+      expect(order.delivery, isNull);
+
+      final driveThru = order.driveThru!;
+      expect(driveThru.vehicle!.plate, '123456');
+      expect(driveThru.vehicle!.color, 'White');
+      expect(driveThru.vehicle!.colorKey, 'white');
+      expect(driveThru.vehicle!.make, 'Land Cruiser');
+      expect(driveThru.lane, 2);
+      expect(driveThru.laneLabel, 'Lane 2');
+      expect(driveThru.lanes, ['Lane 1', 'Lane 2']);
+      expect(driveThru.onTheWayAt, DateTime.utc(2026, 12, 16, 12, 5));
+      expect(driveThru.arrivedAt, DateTime.utc(2026, 12, 16, 9, 14));
+      expect(driveThru.arrivedAt!.isUtc, isTrue);
+      expect(driveThru.hasArrived, isTrue);
+      expect(driveThru.isOnTheWay, isFalse);
+
+      // Survives the optimistic "handed over" update.
+      expect(order.withStatus(OrderStatus.delivered).driveThru, same(driveThru));
+    });
+
+    test('a drive-thru car on the way, with no lane or make yet', () {
+      final order = Order.fromJson({
+        'id': 10,
+        'code': 'DT43KQ',
+        'type': 'drive_thru',
+        'status': 'preparing',
+        'drive_thru': {
+          'vehicle': {'plate': '778899', 'color': 'Maroon', 'make': null},
+          'lane': null,
+          'lane_name': null,
+          'lanes': <Object?>[],
+          'on_the_way_at': '2026-12-16T12:05:00Z',
+          'arrived_at': null,
+        },
+      });
+      final driveThru = order.driveThru!;
+      expect(order.isCarAtWindow, isFalse);
+      expect(driveThru.isOnTheWay, isTrue);
+      expect(driveThru.laneLabel, isNull);
+      expect(driveThru.vehicle!.make, isNull);
+      expect(driveThru.vehicle!.colorKey, isNull, reason: 'free text stays as typed');
+    });
+
+    test('drive_thru is null for other order types', () {
+      final body = _orderJson.replaceFirst(
+        '"driver": null,',
+        '"driver": null, "drive_thru": null,',
+      );
+      final order = _decode(body);
+      expect(order.driveThru, isNull);
+      expect(order.isDriveThru, isFalse);
+      expect(order.isCollected, isFalse);
+      expect(order.isCarAtWindow, isFalse);
+      expect(_decode(_orderJson).driveThru, isNull, reason: 'older backends omit the key');
+    });
+
+    test('the lane name falls back to the branch lanes', () {
+      const driveThru = DriveThru(lane: 1, lanes: ['North', 'South']);
+      expect(driveThru.laneLabel, 'North');
+      expect(const DriveThru(lane: 3, lanes: ['North']).laneLabel, isNull);
+    });
   });
 
   group('OrderStatus', () {

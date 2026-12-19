@@ -329,7 +329,7 @@ class _HistoryTile extends StatelessWidget {
     final tokens = AppTokens.of(context);
     final details = [
       orderDateTime(context, order.timing.placedAt),
-      'restaurant.manager.type_${order.isDelivery ? 'delivery' : 'pickup'}'.tr(),
+      orderTypeLabelKey(order.type).tr(),
       if (order.itemCount > 0) 'restaurant.manager.items_count'.tr(args: ['${order.itemCount}']),
     ].join(' · ');
 

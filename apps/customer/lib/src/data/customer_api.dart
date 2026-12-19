@@ -107,6 +107,9 @@ class CustomerApi {
 
   /// C4: places the order. Send the same [idempotencyKey] when retrying one
   /// checkout attempt, so a retry can't place it twice.
+  ///
+  /// A drive-thru order needs its car: a saved one ([vehicleId]) or one
+  /// typed at checkout ([vehicle]), kept for next time when [saveVehicle].
   Future<CustomerOrder> placeOrder({
     required int brandId,
     required OrderType type,
@@ -121,6 +124,9 @@ class CustomerApi {
     int points = 0,
     String? referralCode,
     String? notes,
+    int? vehicleId,
+    CarDetails? vehicle,
+    bool saveVehicle = false,
     required String idempotencyKey,
   }) {
     final address = <String, String>{
@@ -148,6 +154,12 @@ class CustomerApi {
           'payment_method': payment.apiValue,
           if (type == OrderType.delivery && addressId == null && address.isNotEmpty)
             'address': address,
+          if (type == OrderType.driveThru && vehicleId != null)
+            'vehicle_id': vehicleId
+          else if (type == OrderType.driveThru && vehicle != null) ...{
+            'vehicle': vehicle.toJson(),
+            if (saveVehicle) 'save_vehicle': true,
+          },
           if (referral != null && referral.isNotEmpty) 'referral_code': referral,
           if (note != null && note.isNotEmpty) 'notes': note,
         },
@@ -176,6 +188,26 @@ class CustomerApi {
   Future<CustomerOrder> cancel(String code) => _run(
     _client.post(
       'orders/${Uri.encodeComponent(code)}/cancel',
+      decode: (body) => CustomerOrder.fromJson(dataObject(body)),
+    ),
+  );
+
+  /// Drive-thru: "I'm on my way", so the kitchen can time the bag. A 409
+  /// means the order isn't drive-thru or is already closed.
+  Future<CustomerOrder> onTheWay(String code) => _run(
+    _client.post(
+      'orders/${Uri.encodeComponent(code)}/on-the-way',
+      decode: (body) => CustomerOrder.fromJson(dataObject(body)),
+    ),
+  );
+
+  /// Drive-thru: "I'm here", in [lane] (1-based). The lane is required when
+  /// the branch has more than one ([DriveThruInfo.needsLane]); a 422 on
+  /// `lane` otherwise. Saying it again only moves the lane.
+  Future<CustomerOrder> arrived(String code, {int? lane}) => _run(
+    _client.post(
+      'orders/${Uri.encodeComponent(code)}/arrived',
+      data: {'lane': ?lane},
       decode: (body) => CustomerOrder.fromJson(dataObject(body)),
     ),
   );
@@ -264,6 +296,31 @@ class CustomerApi {
     ),
   );
 
+  /// The customer's cars for drive-thru, the default one first.
+  Future<List<Vehicle>> vehicles() => _run(
+    _client.get(
+      'me/vehicles',
+      decode: (body) => [for (final vehicle in dataList(body)) Vehicle.fromJson(vehicle)],
+    ),
+  );
+
+  /// Saves a car. Their first car becomes the default, or this one when
+  /// [makeDefault]. A plate already saved is a 422 on `plate`.
+  Future<Vehicle> addVehicle(CarDetails car, {bool makeDefault = false}) => _run(
+    _client.post(
+      'me/vehicles',
+      data: {...car.toJson(), if (makeDefault) 'is_default': true},
+      decode: (body) => Vehicle.fromJson(dataObject(body)),
+    ),
+  );
+
+  /// Removes a saved car; the next one becomes the default. Past orders
+  /// keep their own copy of the car.
+  Future<void> deleteVehicle(int id) async {
+    final result = await _client.delete<Object?>('me/vehicles/$id', decode: (_) => null);
+    if (result case Failure(:final failure)) throw failure;
+  }
+
   /// DELETE /me: deletes the signed-in customer's account. A 409 means an
   /// order is still in progress (the message says so).
   Future<void> deleteAccount() async {
@@ -293,8 +350,9 @@ class CustomerApi {
 
   // ---------------------------------------------------------------------------
 
-  /// Fields shared by the quote and the checkout. The API refuses
-  /// `branch_id` on delivery orders (routing picks the branch).
+  /// Fields shared by the quote and the checkout. Pickup and drive-thru go
+  /// to the storefront's branch; the API refuses `branch_id` on delivery
+  /// orders (routing picks the branch).
   static Json _orderBody({
     required int brandId,
     required OrderType type,

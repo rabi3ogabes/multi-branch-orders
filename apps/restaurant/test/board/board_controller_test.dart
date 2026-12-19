@@ -146,6 +146,26 @@ void main() {
     expect(h.codesIn(BoardColumn.incoming), ['NEW1', 'NEW2', 'NEW3']);
   });
 
+  test('a drive-thru check-in refetches, and the car at the window goes first', () async {
+    await settle();
+    final car = testOrder(
+      'CAR',
+      status: OrderStatus.ready,
+      type: OrderType.driveThru,
+      placedAt: t0.add(const Duration(minutes: 3)),
+      driveThru: testDriveThru(arrivedAt: t0.add(const Duration(minutes: 20)), lane: 2),
+    );
+    h.api.orders = [...h.api.orders, car];
+
+    h.events.add(
+      const CustomerCheckedIn(code: 'CAR', kind: CheckInKind.arrived, branchId: 3, lane: 2),
+    );
+    await settle(_afterDebounce);
+
+    expect(h.api.calls, 2);
+    expect(h.codesIn(BoardColumn.ready), ['CAR', 'DONE']);
+  });
+
   test('resyncs on reconnect, not on the first connection', () async {
     await settle();
     h.events.add(const FeedConnected(isReconnect: false));

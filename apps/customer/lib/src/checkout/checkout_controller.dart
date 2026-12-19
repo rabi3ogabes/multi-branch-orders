@@ -22,6 +22,8 @@ enum CheckoutIssue {
   needsLocation,
   deliveryUnavailable,
   pickupUnavailable,
+  driveThruUnavailable,
+  carMissing,
   unavailableItems,
   belowMinimum,
   noQuote,
@@ -59,6 +61,33 @@ List<CartLine> invalidCartLines(List<CartLine> lines, Menu? menu) {
   return invalid;
 }
 
+/// The car a drive-thru order goes with: one of the customer's saved cars,
+/// or one typed at checkout.
+@immutable
+class CheckoutCar {
+  const CheckoutCar.saved(Vehicle this.saved) : typed = null;
+  const CheckoutCar.typed(CarDetails this.typed) : saved = null;
+
+  final Vehicle? saved;
+  final CarDetails? typed;
+
+  CarDetails get car => saved?.car ?? typed!;
+}
+
+/// Which car a drive-thru order goes with: the saved car the customer
+/// picked, else the car they typed, else their default saved car (the first
+/// when none is marked), else none.
+CheckoutCar? chosenCar({required List<Vehicle> saved, int? vehicleId, CarDetails? typed}) {
+  for (final vehicle in saved) {
+    if (vehicle.id == vehicleId) return CheckoutCar.saved(vehicle);
+  }
+  if (typed != null) return CheckoutCar.typed(typed);
+  if (saved.isEmpty) return null;
+  return CheckoutCar.saved(
+    saved.firstWhere((vehicle) => vehicle.isDefault, orElse: () => saved.first),
+  );
+}
+
 /// Everything that blocks placing the order. Pure, so it is unit-tested.
 List<CheckoutIssue> checkoutIssues({
   required CartState cart,
@@ -66,6 +95,7 @@ List<CheckoutIssue> checkoutIssues({
   required bool hasDeliveryPoint,
   Storefront? store,
   Quote? quote,
+  bool hasCar = false,
 }) {
   if (cart.isEmpty) return const [CheckoutIssue.emptyCart];
   final issues = <CheckoutIssue>[];
@@ -75,9 +105,14 @@ List<CheckoutIssue> checkoutIssues({
   if (delivery && hasDeliveryPoint && store != null && !store.delivery.available) {
     issues.add(CheckoutIssue.deliveryUnavailable);
   }
-  if (!delivery && store != null && !store.pickup.available) {
+  if (cart.type == OrderType.pickup && store != null && !store.pickup.available) {
     issues.add(CheckoutIssue.pickupUnavailable);
   }
+  final driveThru = cart.type == OrderType.driveThru;
+  if (driveThru && store != null && !store.driveThru.available) {
+    issues.add(CheckoutIssue.driveThruUnavailable);
+  }
+  if (driveThru && !hasCar) issues.add(CheckoutIssue.carMissing);
   if (invalidCartLines(cart.lines, store?.menu).isNotEmpty) {
     issues.add(CheckoutIssue.unavailableItems);
   }
@@ -97,6 +132,9 @@ class CheckoutState {
     this.referralCode = '',
     this.notes = '',
     this.details = const {},
+    this.vehicleId,
+    this.newCar,
+    this.saveCar = true,
     this.quote,
     this.quoting = false,
     this.quoteError,
@@ -115,6 +153,16 @@ class CheckoutState {
   /// Street, building, floor, apartment, directions for a pinned point.
   final Map<String, String> details;
 
+  /// The saved car picked for drive-thru; null for the car typed here or,
+  /// when none was typed, the default saved car (see [chosenCar]).
+  final int? vehicleId;
+
+  /// A car typed at checkout for drive-thru.
+  final CarDetails? newCar;
+
+  /// Keep [newCar] in "My cars" for next time.
+  final bool saveCar;
+
   /// The live quote (C3), null until the first answer.
   final Quote? quote;
   final bool quoting;
@@ -132,6 +180,11 @@ class CheckoutState {
     String? referralCode,
     String? notes,
     Map<String, String>? details,
+    int? vehicleId,
+    bool clearVehicle = false,
+    CarDetails? newCar,
+    bool clearNewCar = false,
+    bool? saveCar,
     Quote? quote,
     bool? quoting,
     Object? quoteError,
@@ -147,6 +200,9 @@ class CheckoutState {
     referralCode: referralCode ?? this.referralCode,
     notes: notes ?? this.notes,
     details: details ?? this.details,
+    vehicleId: clearVehicle ? null : (vehicleId ?? this.vehicleId),
+    newCar: clearNewCar ? null : (newCar ?? this.newCar),
+    saveCar: saveCar ?? this.saveCar,
     quote: quote ?? this.quote,
     quoting: quoting ?? this.quoting,
     quoteError: clearQuoteError ? null : (quoteError ?? this.quoteError),
@@ -160,7 +216,7 @@ class CheckoutState {
 /// referral and notes, with a live quote debounced by 400 ms.
 ///
 /// Type, coupon and the saved address live in the cart (persisted); the
-/// rest lives here for the attempt.
+/// rest, the drive-thru car included, lives here for the attempt.
 class CheckoutController extends Notifier<CheckoutState> {
   Timer? _debounce;
   int _quoteSeq = 0;
@@ -244,6 +300,43 @@ class CheckoutController extends Notifier<CheckoutState> {
     state = state.copyWith(details: {...state.details, field: value});
   }
 
+  /// Drive-thru: go with this saved car.
+  void selectVehicle(int id) {
+    if (id == state.vehicleId) return;
+    _renewAttempt();
+    state = state.copyWith(vehicleId: id);
+  }
+
+  /// Drive-thru: go with the car typed here, or forget it (null, e.g. while
+  /// the form is incomplete).
+  void setCar(CarDetails? car) {
+    _renewAttempt();
+    state = car == null
+        ? state.copyWith(clearNewCar: true)
+        : state.copyWith(newCar: car, clearVehicle: true);
+  }
+
+  /// Drive-thru: go back to the car typed here, over a saved one.
+  void useNewCar() {
+    if (state.newCar == null || state.vehicleId == null) return;
+    _renewAttempt();
+    state = state.copyWith(clearVehicle: true);
+  }
+
+  void setSaveCar(bool save) {
+    if (save == state.saveCar) return;
+    _renewAttempt();
+    state = state.copyWith(saveCar: save);
+  }
+
+  /// The car this drive-thru order goes with, from the saved cars loaded so
+  /// far (the screen keeps [vehiclesProvider] alive) and the car typed here.
+  CheckoutCar? car() => chosenCar(
+    saved: ref.read(vehiclesProvider).value ?? const [],
+    vehicleId: state.vehicleId,
+    typed: state.newCar,
+  );
+
   /// Requotes now (retry button).
   void refreshQuote() => _requote(delay: Duration.zero);
 
@@ -256,6 +349,7 @@ class CheckoutController extends Notifier<CheckoutState> {
       hasDeliveryPoint: cart.addressId != null || ref.read(locationControllerProvider) != null,
       store: store,
       quote: state.quote,
+      hasCar: cart.type == OrderType.driveThru && car() != null,
     );
   }
 
@@ -279,6 +373,8 @@ class CheckoutController extends Notifier<CheckoutState> {
     final firstOrder = ref.read(meProvider).value?.isFirstOrder ?? true;
     final referral = state.referralCode.trim();
     final coupon = quote.couponError == null ? cart.couponCode : null;
+    final chosen = cart.type == OrderType.driveThru ? car() : null;
+    final saveCar = chosen?.typed != null && state.saveCar;
 
     state = state.copyWith(placing: true, clearPlaceError: true, showErrors: true);
     try {
@@ -298,10 +394,14 @@ class CheckoutController extends Notifier<CheckoutState> {
             points: state.usePoints ? quote.loyalty.appliedPoints : 0,
             referralCode: firstOrder && referral.isNotEmpty ? referral : null,
             notes: state.notes,
+            vehicleId: chosen?.saved?.id,
+            vehicle: chosen?.typed,
+            saveVehicle: saveCar,
             idempotencyKey: state.idempotencyKey,
           );
       if (!ref.mounted) return order;
       _cart.clear();
+      if (saveCar) ref.invalidate(vehiclesProvider);
       unawaited(ref.read(referralCodeProvider.notifier).clear());
       unawaited(ref.read(meProvider.notifier).refresh());
       state = state.copyWith(placing: false);
@@ -349,6 +449,9 @@ class CheckoutController extends Notifier<CheckoutState> {
         referralCode: state.referralCode,
         notes: state.notes,
         details: state.details,
+        vehicleId: state.vehicleId,
+        newCar: state.newCar,
+        saveCar: state.saveCar,
         showErrors: state.showErrors,
       );
       return;

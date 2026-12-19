@@ -9,6 +9,7 @@ import 'package:ui_kit/ui_kit.dart';
 
 import '../data/data_providers.dart';
 import '../data/models.dart';
+import '../drive_thru/car_parts.dart';
 import '../shared/brand_theme.dart';
 import '../shared/failure_text.dart';
 import '../shared/formatters.dart';
@@ -384,12 +385,16 @@ class _OrderBodyState extends ConsumerState<_OrderBody> {
         ),
         gap,
         SoftSection(
-          title: order.type == OrderType.delivery
-              ? 'customer.order.deliver_to'.tr()
-              : 'customer.tracking.pickup_from'.tr(),
-          icon: order.type == OrderType.delivery
-              ? Icons.place_outlined
-              : Icons.storefront_rounded,
+          title: switch (order.type) {
+            OrderType.delivery => 'customer.order.deliver_to'.tr(),
+            OrderType.pickup => 'customer.tracking.pickup_from'.tr(),
+            OrderType.driveThru => 'customer.drive_thru.branch_title'.tr(),
+          },
+          icon: switch (order.type) {
+            OrderType.delivery => Icons.place_outlined,
+            OrderType.pickup => Icons.storefront_rounded,
+            OrderType.driveThru => Icons.directions_car_rounded,
+          },
           child: Text(
             order.type == OrderType.delivery
                 ? (order.deliveryAddress ?? order.branchName)
@@ -397,6 +402,17 @@ class _OrderBodyState extends ConsumerState<_OrderBody> {
             style: theme.textTheme.bodyLarge,
           ),
         ),
+        if (order.driveThru?.vehicle case final CarDetails car) ...[
+          gap,
+          SoftSection(
+            title: 'customer.drive_thru.car_title'.tr(),
+            icon: Icons.directions_car_filled_outlined,
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: CarSummary(car: car),
+            ),
+          ),
+        ],
         if (rating != null) ...[
           gap,
           SoftSection(

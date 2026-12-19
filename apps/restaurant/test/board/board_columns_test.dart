@@ -73,6 +73,44 @@ void main() {
       final columns = groupByColumn<Order>(orders, (o) => o);
       expect(columns[BoardColumn.incoming]!.map((o) => o.code), ['B', 'M', 'Z']);
     });
+
+    test('cars at the window go first in Ready and Preparing, longest wait on top', () {
+      Order car(String code, OrderStatus status, {required int placed, int? arrived}) =>
+          testOrder(
+            code,
+            status: status,
+            type: OrderType.driveThru,
+            placedAt: t0.add(Duration(minutes: placed)),
+            driveThru: testDriveThru(
+              arrivedAt: arrived == null ? null : t0.add(Duration(minutes: arrived)),
+              lane: arrived == null ? null : 2,
+            ),
+          );
+      final orders = [
+        testOrder('OLD', status: OrderStatus.ready),
+        car('LATER', OrderStatus.ready, placed: 5, arrived: 30),
+        car('NOTYET', OrderStatus.ready, placed: 1),
+        car('FIRST', OrderStatus.ready, placed: 8, arrived: 20),
+        testOrder('COOK', status: OrderStatus.preparing),
+        car('HERE', OrderStatus.preparing, placed: 9, arrived: 25),
+      ];
+      final columns = groupByColumn<Order>(orders, (o) => o);
+
+      expect(columns[BoardColumn.ready]!.map((o) => o.code), ['FIRST', 'LATER', 'OLD', 'NOTYET']);
+      expect(columns[BoardColumn.preparing]!.map((o) => o.code), ['HERE', 'COOK']);
+    });
+
+    test('an arrival never jumps the New column', () {
+      final waiting = testOrder('WAIT', placedAt: t0);
+      final arrived = testOrder(
+        'CAR',
+        type: OrderType.driveThru,
+        placedAt: t0.add(const Duration(minutes: 3)),
+        driveThru: testDriveThru(arrivedAt: t0.add(const Duration(minutes: 4))),
+      );
+      expect(compareInColumn(BoardColumn.incoming, arrived, waiting), greaterThan(0));
+      expect(compareInColumn(BoardColumn.ready, arrived, waiting), lessThan(0));
+    });
   });
 
   group('nextKitchenStatus', () {
@@ -93,6 +131,22 @@ void main() {
           testOrder('A', status: OrderStatus.ready, type: OrderType.delivery),
         ),
         isNull,
+      );
+    });
+
+    test('a ready drive-thru is handed to the car', () {
+      final order = testOrder(
+        'A',
+        status: OrderStatus.ready,
+        type: OrderType.driveThru,
+        driveThru: testDriveThru(arrivedAt: t0, lane: 2),
+      );
+      expect(order.isCollected, isTrue);
+      expect(nextKitchenStatus(order), OrderStatus.delivered);
+      expect(
+        nextKitchenStatus(testOrder('B', status: OrderStatus.ready, type: OrderType.driveThru)),
+        OrderStatus.delivered,
+        reason: 'the car does not have to be at the window yet',
       );
     });
 

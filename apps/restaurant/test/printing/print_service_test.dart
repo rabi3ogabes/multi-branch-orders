@@ -271,6 +271,23 @@ void main() {
       expect(cancelled!.type.rings, isFalse);
     });
 
+    test('a drive-thru arrival wakes the tablet but never starts the alarm', () {
+      final arrived = AlarmPushEvent.tryParse(const {
+        'type': 'order.customer_arrived',
+        'order_code': 'DT42KQ',
+        'branch_id': '3',
+        'level': '0',
+        'title': 'Car at the window · #DT42KQ',
+        'body': 'White Land Cruiser · 123456 · Lane 2',
+      });
+      expect(arrived!.type, AlarmPushType.customerArrived);
+      expect(arrived.type.rings, isFalse);
+      expect(arrived.orderCode, 'DT42KQ');
+      expect(arrived.branchId, 3);
+      expect(arrived.body, 'White Land Cruiser · 123456 · Lane 2');
+      expect(arrivalNotificationId('DT42KQ'), isNot(alarmNotificationId('DT42KQ')));
+    });
+
     test('ignores other pushes', () {
       expect(AlarmPushEvent.tryParse(const {'type': 'promo', 'order_code': 'X'}), isNull);
       expect(AlarmPushEvent.tryParse(const {'type': 'order.new'}), isNull);

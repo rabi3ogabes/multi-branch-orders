@@ -100,3 +100,68 @@ class SilentAlarmSound implements AlarmSound {
   @override
   Future<void> dispose() => stop();
 }
+
+/// A single chime that never loops: a drive-thru car at the window.
+abstract interface class ChimeSound {
+  /// Plays the chime once from the start. Never throws.
+  Future<void> play();
+
+  Future<void> dispose();
+}
+
+/// [ChimeSound] with audioplayers: plays `assets/sounds/new_order.wav` once
+/// on its own player, so it never stops (or is stopped by) the looping
+/// new-order alarm. Alarm audio usage, like the alarm, so a tablet with
+/// media muted still hears it.
+class AudioPlayersChimeSound implements ChimeSound {
+  AudioPlayersChimeSound({this.asset = 'sounds/new_order.wav'});
+
+  /// Path under `assets/`, as `AssetSource` expects.
+  final String asset;
+
+  AudioPlayer? _player;
+
+  @override
+  Future<void> play() async {
+    try {
+      final player = _player ??= AudioPlayer(playerId: 'arrival_chime');
+      await player.setAudioContext(
+        AudioContext(
+          android: const AudioContextAndroid(
+            usageType: AndroidUsageType.alarm,
+            audioFocus: AndroidAudioFocus.gainTransientMayDuck,
+          ),
+        ),
+      );
+      await player.setReleaseMode(ReleaseMode.stop);
+      await player.stop();
+      await player.play(AssetSource(asset), volume: 1);
+    } on Object catch (e) {
+      debugPrint('ChimeSound.play failed: $e');
+    }
+  }
+
+  @override
+  Future<void> dispose() async {
+    final player = _player;
+    _player = null;
+    try {
+      await player?.dispose();
+    } on Object catch (e) {
+      debugPrint('ChimeSound.dispose failed: $e');
+    }
+  }
+}
+
+/// [ChimeSound] that only counts plays. For tests and widget previews.
+class SilentChimeSound implements ChimeSound {
+  int plays = 0;
+
+  @override
+  Future<void> play() async {
+    plays++;
+  }
+
+  @override
+  Future<void> dispose() async {}
+}

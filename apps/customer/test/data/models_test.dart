@@ -596,4 +596,86 @@ void main() {
       expect(ExpiringPoints.tryParse({'points': 10}), isNull);
     });
   });
+
+  group('drive-thru', () {
+    test('order types: drive_thru parses; missing is delivery, unknown is collected', () {
+      expect(OrderType.parse('drive_thru'), OrderType.driveThru);
+      expect(OrderType.driveThru.apiValue, 'drive_thru');
+      expect(OrderType.parse('pickup'), OrderType.pickup);
+      expect(OrderType.parse('delivery'), OrderType.delivery);
+      expect(OrderType.parse(null), OrderType.delivery);
+      expect(OrderType.parse('curbside'), OrderType.pickup);
+      expect(OrderType.driveThru.isCollected, isTrue);
+      expect(OrderType.delivery.isCollected, isFalse);
+    });
+
+    test('an order carries its car, lane and check-ins', () {
+      final order = CustomerOrder.fromJson({
+        'code': 'DT1234',
+        'type': 'drive_thru',
+        'drive_thru': {
+          'vehicle': {'plate': '123456', 'color': 'White', 'make': 'Land Cruiser'},
+          'lane': 2,
+          'lane_name': 'Lane 2',
+          'lanes': ['Lane 1', 'Lane 2'],
+          'on_the_way_at': '2026-12-19T10:00:00Z',
+          'arrived_at': null,
+        },
+      });
+      expect(order.type, OrderType.driveThru);
+      final info = order.driveThru!;
+      expect(info.vehicle, const CarDetails(plate: '123456', color: 'White', make: 'Land Cruiser'));
+      expect(info.lane, 2);
+      expect(info.laneName, 'Lane 2');
+      expect(info.lanes, ['Lane 1', 'Lane 2']);
+      expect(info.needsLane, isTrue);
+      expect(info.onTheWayAt, DateTime.utc(2026, 12, 19, 10));
+      expect(info.isOnTheWay, isTrue);
+      expect(info.hasArrived, isFalse);
+    });
+
+    test('other orders have no drive-thru block', () {
+      expect(CustomerOrder.fromJson({'code': 'X', 'drive_thru': null}).driveThru, isNull);
+      expect(CustomerOrder.fromJson({'code': 'X'}).driveThru, isNull);
+    });
+
+    test('a car without a make leaves it out of the body', () {
+      final vehicle = Vehicle.fromJson({
+        'id': 5,
+        'plate': '777',
+        'color': 'Black',
+        'make': null,
+        'is_default': true,
+      });
+      expect(vehicle.id, 5);
+      expect(vehicle.isDefault, isTrue);
+      expect(vehicle.car.make, isNull);
+      expect(vehicle.car.toJson(), {'plate': '777', 'color': 'Black'});
+    });
+
+    test('the storefront says whether the branch has a drive-thru', () {
+      final store = Storefront.fromJson({
+        ...storefrontJson(),
+        'drive_thru': {'available': true, 'prep_min': 8, 'lanes': ['Lane 1', 'Lane 2']},
+      });
+      expect(store.driveThru.available, isTrue);
+      expect(store.driveThru.prepMin, 8);
+      expect(store.driveThru.lanes, ['Lane 1', 'Lane 2']);
+      expect(storefront().driveThru.available, isFalse);
+    });
+
+    test('public tracking carries the two check-ins', () {
+      final tracking = Tracking.fromJson({
+        'code': 'DT1234',
+        'type': 'drive_thru',
+        'drive_thru': {'on_the_way': true, 'arrived': false},
+      });
+      expect(tracking.type, OrderType.driveThru);
+      expect(tracking.customerOnTheWay, isTrue);
+      expect(tracking.customerArrived, isFalse);
+      // Kept through live updates.
+      expect(tracking.copyWithUpdate({'status': 'ready'}).customerOnTheWay, isTrue);
+      expect(Tracking.fromJson({'code': 'X'}).customerArrived, isFalse);
+    });
+  });
 }

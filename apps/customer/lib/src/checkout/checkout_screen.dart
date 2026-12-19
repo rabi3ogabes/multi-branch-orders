@@ -10,6 +10,7 @@ import 'package:ui_kit/ui_kit.dart';
 import '../cart/cart_controller.dart';
 import '../data/data_providers.dart';
 import '../data/models.dart';
+import '../drive_thru/car_parts.dart';
 import '../location/location_controller.dart';
 import '../location/location_picker_sheet.dart';
 import '../push/web_push.dart';
@@ -29,6 +30,11 @@ abstract final class CheckoutKeys {
   static const place = ValueKey('checkout.place');
   static const delivery = ValueKey('checkout.type.delivery');
   static const pickup = ValueKey('checkout.type.pickup');
+  static const driveThru = ValueKey('checkout.type.drive_thru');
+  static const cars = ValueKey('checkout.cars');
+  static const addCar = ValueKey('checkout.car.add');
+  static const newCar = ValueKey('checkout.car.new');
+  static ValueKey<String> vehicle(int id) => ValueKey('checkout.car.$id');
   static const coupon = ValueKey('checkout.coupon');
   static const couponApply = ValueKey('checkout.coupon.apply');
   static const points = ValueKey('checkout.points');
@@ -43,8 +49,9 @@ abstract final class CheckoutKeys {
 }
 
 /// `/checkout`: one scrolling screen. Guests sign in inline; then order
-/// type, address, payment, coupon, points, referral, notes and a live quote.
-/// Placing the order opens its tracking page.
+/// type, address (or, for drive-thru, the branch and the car), payment,
+/// coupon, points, referral, notes and a live quote. Placing the order opens
+/// its tracking page.
 class CheckoutScreen extends ConsumerStatefulWidget {
   const CheckoutScreen({super.key});
 
@@ -204,6 +211,7 @@ class _Sections extends ConsumerWidget {
     final controller = ref.read(checkoutControllerProvider.notifier);
     final firstOrder = ref.watch(meProvider).value?.isFirstOrder ?? true;
     final delivery = cart.type == OrderType.delivery;
+    final driveThru = cart.type == OrderType.driveThru;
     const gap = SizedBox(height: AppSpace.lg);
 
     return Column(
@@ -230,7 +238,11 @@ class _Sections extends ConsumerWidget {
         gap,
         if (delivery)
           _AddressSection(cart: cart, state: state, signedIn: signedIn)
-        else
+        else if (driveThru) ...[
+          _DriveThruBranchSection(store: store),
+          gap,
+          _CarSection(state: state, signedIn: signedIn),
+        ] else
           _PickupSection(store: store),
         gap,
         SoftSection(
@@ -238,7 +250,7 @@ class _Sections extends ConsumerWidget {
           icon: Icons.payments_outlined,
           child: _PaymentPicker(
             value: state.payment,
-            pickup: !delivery,
+            type: cart.type,
             onChanged: controller.setPayment,
           ),
         ),
@@ -309,32 +321,97 @@ class _TypePicker extends StatelessWidget {
     final pickupOk = store?.pickup.available ?? true;
     final eta = store?.delivery.etaMin;
     final prep = store?.pickup.prepMin;
-    return Row(
+    final driveThru = store?.driveThru ?? StoreDriveThru.none;
+    // Offered only where the branch has one (kept while it's the choice, so
+    // the screen never hides what the cart says).
+    final offerDriveThru = driveThru.available || type == OrderType.driveThru;
+    final delivery = _ChoiceTile(
+      key: CheckoutKeys.delivery,
+      icon: Icons.delivery_dining_rounded,
+      title: 'customer.checkout.delivery'.tr(),
+      subtitle: eta == null ? null : 'customer.common.minutes'.tr(args: ['$eta']),
+      selected: type == OrderType.delivery,
+      enabled: deliveryOk || type == OrderType.delivery,
+      onTap: () => onChanged(OrderType.delivery),
+    );
+    final pickup = _ChoiceTile(
+      key: CheckoutKeys.pickup,
+      icon: Icons.storefront_rounded,
+      title: 'customer.checkout.pickup'.tr(),
+      subtitle: prep == null ? null : 'customer.common.minutes'.tr(args: ['$prep']),
+      selected: type == OrderType.pickup,
+      enabled: pickupOk || type == OrderType.pickup,
+      onTap: () => onChanged(OrderType.pickup),
+    );
+    final pair = Row(
       children: [
-        Expanded(
-          child: _ChoiceTile(
-            key: CheckoutKeys.delivery,
-            icon: Icons.delivery_dining_rounded,
-            title: 'customer.checkout.delivery'.tr(),
-            subtitle: eta == null ? null : 'customer.common.minutes'.tr(args: ['$eta']),
-            selected: type == OrderType.delivery,
-            enabled: deliveryOk || type == OrderType.delivery,
-            onTap: () => onChanged(OrderType.delivery),
-          ),
-        ),
+        Expanded(child: delivery),
         const SizedBox(width: AppSpace.md),
-        Expanded(
-          child: _ChoiceTile(
-            key: CheckoutKeys.pickup,
-            icon: Icons.storefront_rounded,
-            title: 'customer.checkout.pickup'.tr(),
-            subtitle: prep == null ? null : 'customer.common.minutes'.tr(args: ['$prep']),
-            selected: type == OrderType.pickup,
-            enabled: pickupOk || type == OrderType.pickup,
-            onTap: () => onChanged(OrderType.pickup),
-          ),
-        ),
+        Expanded(child: pickup),
       ],
+    );
+    if (!offerDriveThru) return pair;
+
+    _ChoiceTile driveThruTile({required bool wide}) {
+      final minutes = driveThru.prepMin == null
+          ? null
+          : 'customer.common.minutes'.tr(args: ['${driveThru.prepMin}']);
+      return _ChoiceTile(
+        key: CheckoutKeys.driveThru,
+        icon: Icons.directions_car_rounded,
+        title: 'customer.drive_thru.type'.tr(),
+        // Full width on phones: room to say what drive-thru means.
+        subtitle: wide ? minutes : 'customer.drive_thru.type_hint'.tr(),
+        trailing: wide || minutes == null ? null : _MinutesPill(label: minutes),
+        selected: type == OrderType.driveThru,
+        enabled: driveThru.available || type == OrderType.driveThru,
+        onTap: () => onChanged(OrderType.driveThru),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= 520) {
+          return Row(
+            children: [
+              Expanded(child: delivery),
+              const SizedBox(width: AppSpace.md),
+              Expanded(child: pickup),
+              const SizedBox(width: AppSpace.md),
+              Expanded(child: driveThruTile(wide: true)),
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [pair, const SizedBox(height: AppSpace.md), driveThruTile(wide: false)],
+        );
+      },
+    );
+  }
+}
+
+/// "8 min", quietly, at the end of a full-width choice.
+class _MinutesPill extends StatelessWidget {
+  const _MinutesPill({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final fresh = FreshStyle.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+      decoration: BoxDecoration(color: fresh.card, borderRadius: AppRadius.pillAll),
+      child: Text(
+        label,
+        style: theme.textTheme.labelMedium?.copyWith(
+          color: fresh.sub,
+          fontWeight: FontWeight.w700,
+          fontFeatures: AppTypography.tabular,
+        ),
+      ),
     );
   }
 }
@@ -348,12 +425,16 @@ class _ChoiceTile extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.subtitle,
+    this.trailing,
     this.enabled = true,
   });
 
   final IconData icon;
   final String title;
   final String? subtitle;
+
+  /// Shown before the check, e.g. a small pill.
+  final Widget? trailing;
   final bool selected;
   final bool enabled;
   final VoidCallback onTap;
@@ -423,7 +504,14 @@ class _ChoiceTile extends StatelessWidget {
                           ],
                         ),
                       ),
-                      if (selected) Icon(Icons.check_circle_rounded, color: primary, size: 20),
+                      if (trailing != null) ...[
+                        const SizedBox(width: AppSpace.sm),
+                        trailing!,
+                      ],
+                      if (selected) ...[
+                        if (trailing != null) const SizedBox(width: AppSpace.sm),
+                        Icon(Icons.check_circle_rounded, color: primary, size: 20),
+                      ],
                     ],
                   ),
                 ),
@@ -596,15 +684,259 @@ class _PickupSection extends StatelessWidget {
   }
 }
 
+/// Drive-thru: the branch the customer drives up to, and how soon.
+class _DriveThruBranchSection extends StatelessWidget {
+  const _DriveThruBranchSection({required this.store});
+
+  final Storefront? store;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tokens = AppTokens.of(context);
+    final branch = store?.branch;
+    final driveThru = store?.driveThru ?? StoreDriveThru.none;
+    final prep = driveThru.prepMin;
+    return SoftSection(
+      title: 'customer.drive_thru.branch_title'.tr(),
+      icon: Icons.directions_car_rounded,
+      child: branch == null
+          ? const Skeleton.line(width: 180)
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(branch.name, style: theme.textTheme.titleMedium),
+                if (!driveThru.available)
+                  Text(
+                    'customer.drive_thru.unavailable'.tr(),
+                    style: theme.textTheme.bodySmall?.copyWith(color: tokens.danger),
+                  )
+                else if (prep != null)
+                  Text(
+                    '${'customer.tracking.ready_in'.tr()} '
+                    '${'customer.common.minutes'.tr(args: ['$prep'])}',
+                    style: theme.textTheme.bodySmall?.copyWith(color: tokens.textMuted),
+                  ),
+              ],
+            ),
+    );
+  }
+}
+
+/// Drive-thru: which car to look out for. Saved cars are cards (the default
+/// one picked), with "Add a car" for another; guests and customers without
+/// a saved car fill the form in place.
+class _CarSection extends ConsumerWidget {
+  const _CarSection({required this.state, required this.signedIn});
+
+  final CheckoutState state;
+  final bool signedIn;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final tokens = AppTokens.of(context);
+    final controller = ref.read(checkoutControllerProvider.notifier);
+    final vehicles = signedIn ? ref.watch(vehiclesProvider) : null;
+    final saved = vehicles?.value ?? const <Vehicle>[];
+    final chosen = chosenCar(saved: saved, vehicleId: state.vehicleId, typed: state.newCar);
+    final typed = state.newCar;
+    final missing = state.showErrors && chosen == null;
+
+    Future<void> addCar() async {
+      final draft = await showCarSheet(context, save: state.saveCar);
+      if (draft == null) return;
+      controller
+        ..setCar(draft.car)
+        ..setSaveCar(draft.save);
+    }
+
+    final Widget body;
+    if (vehicles != null && vehicles.isLoading && !vehicles.hasValue) {
+      body = const Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Skeleton(height: 64),
+          SizedBox(height: AppSpace.sm),
+          Skeleton.line(width: 140),
+        ],
+      );
+    } else if (saved.isEmpty) {
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CarFields(initial: typed, onChanged: (input) => controller.setCar(input.details)),
+          if (signedIn) ...[
+            const SizedBox(height: AppSpace.md),
+            SaveCarSwitch(value: state.saveCar, onChanged: controller.setSaveCar),
+          ],
+        ],
+      );
+    } else {
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final vehicle in saved) ...[
+            _CarChoice(
+              key: CheckoutKeys.vehicle(vehicle.id),
+              car: vehicle.car,
+              badge: vehicle.isDefault ? 'customer.drive_thru.default'.tr() : null,
+              selected: chosen?.saved?.id == vehicle.id,
+              onTap: () => controller.selectVehicle(vehicle.id),
+            ),
+            const SizedBox(height: AppSpace.sm),
+          ],
+          if (typed != null) ...[
+            _CarChoice(
+              key: CheckoutKeys.newCar,
+              car: typed,
+              badge: 'customer.drive_thru.new_car'.tr(),
+              selected: chosen?.typed != null,
+              onTap: controller.useNewCar,
+            ),
+            const SizedBox(height: AppSpace.sm),
+          ],
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              key: CheckoutKeys.addCar,
+              onPressed: () => unawaited(addCar()),
+              icon: const Icon(Icons.add_rounded),
+              label: Text('customer.drive_thru.add_car'.tr()),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return SoftSection(
+      key: CheckoutKeys.cars,
+      title: 'customer.drive_thru.car_title'.tr(),
+      subtitle: 'customer.drive_thru.car_hint'.tr(),
+      icon: Icons.directions_car_filled_outlined,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          body,
+          if (missing) ...[
+            const SizedBox(height: AppSpace.sm),
+            Text(
+              'customer.drive_thru.car_missing'.tr(),
+              style: theme.textTheme.bodySmall?.copyWith(color: tokens.danger),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// A car to pick: its plate, colour and make, with a quiet badge ("Default",
+/// "New car") and the brand outline when chosen.
+class _CarChoice extends StatelessWidget {
+  const _CarChoice({
+    super.key,
+    required this.car,
+    required this.selected,
+    required this.onTap,
+    this.badge,
+  });
+
+  final CarDetails car;
+  final String? badge;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final fresh = FreshStyle.of(context);
+    final primary = theme.colorScheme.primary;
+    final still = MediaQuery.disableAnimationsOf(context);
+    const radius = BorderRadius.all(Radius.circular(18));
+    final badge = this.badge;
+    return Semantics(
+      selected: selected,
+      button: true,
+      label: [carDescription(car), ?badge].join(', '),
+      onTap: onTap,
+      child: ExcludeSemantics(
+        child: AnimatedContainer(
+          duration: still ? Duration.zero : AppMotion.fast,
+          decoration: BoxDecoration(
+            color: selected ? primary.withValues(alpha: 0.07) : fresh.tileHi,
+            borderRadius: radius,
+            border: Border.all(color: selected ? primary : fresh.tileHi, width: 2),
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: radius,
+              onTap: onTap,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 64),
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(
+                    AppSpace.md,
+                    AppSpace.md,
+                    AppSpace.md,
+                    AppSpace.md,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(child: CarSummary(car: car)),
+                      if (badge != null) ...[
+                        const SizedBox(width: AppSpace.sm),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpace.sm,
+                            vertical: AppSpace.xxs,
+                          ),
+                          decoration: BoxDecoration(
+                            color: fresh.card,
+                            borderRadius: AppRadius.pillAll,
+                          ),
+                          child: Text(
+                            badge,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: fresh.sub,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(width: AppSpace.sm),
+                      AnimatedOpacity(
+                        duration: still ? Duration.zero : AppMotion.fast,
+                        opacity: selected ? 1 : 0,
+                        child: Icon(Icons.check_circle_rounded, color: primary, size: 20),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _PaymentPicker extends StatelessWidget {
-  const _PaymentPicker({required this.value, required this.pickup, required this.onChanged});
+  const _PaymentPicker({required this.value, required this.type, required this.onChanged});
 
   final PaymentMethod value;
-  final bool pickup;
+  final OrderType type;
   final ValueChanged<PaymentMethod> onChanged;
 
   @override
   Widget build(BuildContext context) {
+    final where = switch (type) {
+      OrderType.delivery => 'customer.checkout.pay_on_delivery'.tr(),
+      OrderType.pickup => 'customer.checkout.pay_at_counter'.tr(),
+      OrderType.driveThru => 'customer.drive_thru.pay_at_window'.tr(),
+    };
     return Row(
       children: [
         Expanded(
@@ -612,9 +944,7 @@ class _PaymentPicker extends StatelessWidget {
             key: CheckoutKeys.payment(PaymentMethod.cash),
             icon: Icons.payments_rounded,
             title: 'customer.checkout.pay_cash'.tr(),
-            subtitle: pickup
-                ? 'customer.checkout.pay_at_counter'.tr()
-                : 'customer.checkout.pay_on_delivery'.tr(),
+            subtitle: where,
             selected: value == PaymentMethod.cash,
             onTap: () => onChanged(PaymentMethod.cash),
           ),
@@ -625,9 +955,7 @@ class _PaymentPicker extends StatelessWidget {
             key: CheckoutKeys.payment(PaymentMethod.card),
             icon: Icons.credit_card_rounded,
             title: 'customer.checkout.pay_card'.tr(),
-            subtitle: pickup
-                ? 'customer.checkout.pay_at_counter'.tr()
-                : 'customer.checkout.pay_on_delivery'.tr(),
+            subtitle: where,
             selected: value == PaymentMethod.card,
             onTap: () => onChanged(PaymentMethod.card),
           ),
@@ -876,6 +1204,8 @@ class _SummaryCard extends ConsumerWidget {
         CheckoutIssue.needsLocation => 'customer.checkout.issue.needs_location'.tr(),
         CheckoutIssue.deliveryUnavailable => 'customer.checkout.issue.delivery_unavailable'.tr(),
         CheckoutIssue.pickupUnavailable => 'customer.checkout.issue.pickup_unavailable'.tr(),
+        CheckoutIssue.driveThruUnavailable => 'customer.drive_thru.unavailable'.tr(),
+        CheckoutIssue.carMissing => 'customer.drive_thru.car_missing'.tr(),
         CheckoutIssue.unavailableItems => 'customer.checkout.issue.unavailable_items'.tr(),
         CheckoutIssue.belowMinimum => 'customer.cart_drawer.min_gap'.tr(
           args: [
@@ -974,7 +1304,11 @@ class _SummaryCard extends ConsumerWidget {
                   const SizedBox(width: AppSpace.xs),
                   Flexible(
                     child: Text(
-                      'customer.checkout.eta'.tr(args: ['${quote!.etaMin}']),
+                      // Drive-thru: ready at the window, nothing "arrives".
+                      cart.type == OrderType.driveThru
+                          ? '${'customer.tracking.ready_in'.tr()} '
+                                '${'customer.common.minutes'.tr(args: ['${quote!.etaMin}'])}'
+                          : 'customer.checkout.eta'.tr(args: ['${quote!.etaMin}']),
                       style: theme.textTheme.bodySmall?.copyWith(color: tokens.textMuted),
                     ),
                   ),

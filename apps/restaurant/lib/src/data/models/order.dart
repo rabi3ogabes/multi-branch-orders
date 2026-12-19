@@ -23,6 +23,7 @@ class Order {
     this.branch,
     this.canCancel = false,
     this.delivery,
+    this.driveThru,
     this.notes,
     this.cancelReason,
     this.items = const [],
@@ -53,6 +54,10 @@ class Order {
       payment: OrderPayment.fromJson(jsonObject(json['payment'])),
       delivery: switch (jsonObjectOrNull(json['delivery'])) {
         final Json d => OrderDelivery.fromJson(d),
+        null => null,
+      },
+      driveThru: switch (jsonObjectOrNull(json['drive_thru'])) {
+        final Json d => DriveThru.fromJson(d),
         null => null,
       },
       timing: OrderTiming.fromJson(jsonObject(json['timing'])),
@@ -97,8 +102,11 @@ class Order {
   final OrderMoney money;
   final OrderPayment payment;
 
-  /// Null for pickup orders.
+  /// Null for pickup and drive-thru orders.
   final OrderDelivery? delivery;
+
+  /// The car, lane and check-ins. Null unless the order is drive-thru.
+  final DriveThru? driveThru;
   final OrderTiming timing;
 
   /// Customer notes for the kitchen. Highlight them.
@@ -120,6 +128,14 @@ class Order {
 
   bool get isDelivery => type == OrderType.delivery;
   bool get isPickup => type == OrderType.pickup;
+  bool get isDriveThru => type == OrderType.driveThru;
+
+  /// The customer collects it at the branch (counter or car): no driver,
+  /// and the kitchen hands it over itself once it is ready.
+  bool get isCollected => isPickup || isDriveThru;
+
+  /// A drive-thru customer has said they are at the window.
+  bool get isCarAtWindow => isDriveThru && (driveThru?.hasArrived ?? false);
 
   /// Total number of units across all lines.
   int get itemCount => items.fold(0, (sum, item) => sum + item.quantity);
@@ -140,6 +156,7 @@ class Order {
     money: money,
     payment: payment,
     delivery: delivery,
+    driveThru: driveThru,
     timing: timing,
     notes: notes,
     cancelReason: cancelReason,
@@ -281,6 +298,111 @@ class DeliveryAddress {
   /// Street, building, floor and apartment on one line (directions excluded).
   String get oneLine =>
       [street, building, floor, apartment].whereType<String>().join(', ');
+}
+
+/// A drive-thru order's car, the lane it pulled into and the customer's
+/// check-ins ("on my way", "I'm here").
+@immutable
+class DriveThru {
+  const DriveThru({
+    this.vehicle,
+    this.lane,
+    this.laneName,
+    this.lanes = const [],
+    this.onTheWayAt,
+    this.arrivedAt,
+  });
+
+  factory DriveThru.fromJson(Json json) => DriveThru(
+    vehicle: switch (jsonObjectOrNull(json['vehicle'])) {
+      final Json v => DriveThruVehicle.fromJson(v),
+      null => null,
+    },
+    lane: optInt(json['lane']),
+    laneName: optText(json['lane_name']),
+    lanes: [
+      for (final name in jsonValues(json['lanes']))
+        ?optText(name),
+    ],
+    onTheWayAt: optDateTime(json['on_the_way_at']),
+    arrivedAt: optDateTime(json['arrived_at']),
+  );
+
+  final DriveThruVehicle? vehicle;
+
+  /// 1-based lane number. Null until the customer says which lane.
+  final int? lane;
+
+  /// The lane as the branch names it, localised by the server ("Lane 2").
+  final String? laneName;
+
+  /// Every lane of the branch, in order.
+  final List<String> lanes;
+
+  /// The customer set off. UTC.
+  final DateTime? onTheWayAt;
+
+  /// The customer is at the window. UTC.
+  final DateTime? arrivedAt;
+
+  bool get hasArrived => arrivedAt != null;
+
+  /// On the road, not at the branch yet.
+  bool get isOnTheWay => onTheWayAt != null && arrivedAt == null;
+
+  /// [laneName], else the lane's name from [lanes]. Null without a lane.
+  String? get laneLabel {
+    if (laneName case final name?) return name;
+    final index = (lane ?? 0) - 1;
+    return (index >= 0 && index < lanes.length) ? lanes[index] : null;
+  }
+}
+
+/// The customer's car, as they described it at checkout.
+@immutable
+class DriveThruVehicle {
+  const DriveThruVehicle({required this.plate, this.color, this.make});
+
+  factory DriveThruVehicle.fromJson(Json json) => DriveThruVehicle(
+    plate: optText(json['plate']) ?? '',
+    color: optText(json['color']),
+    make: optText(json['make']),
+  );
+
+  /// The colours the customer app offers, as sent (lowercase). Each has a
+  /// `customer.drive_thru.colors.*` translation.
+  static const List<String> knownColors = [
+    'white',
+    'black',
+    'silver',
+    'grey',
+    'red',
+    'blue',
+    'green',
+    'beige',
+    'brown',
+    'gold',
+  ];
+
+  final String plate;
+
+  /// Usually one of [knownColors], capitalised ("White"); may be free text.
+  final String? color;
+
+  /// Make and model, e.g. "Land Cruiser". Optional.
+  final String? make;
+
+  /// [color] as one of [knownColors], or null when it is free text.
+  String? get colorKey => colorKeyOf(color);
+
+  /// [color] as one of [knownColors] (case-insensitive, "gray" included),
+  /// or null when it is free text or missing.
+  static String? colorKeyOf(String? color) {
+    final key = color?.trim().toLowerCase();
+    if (key == null) return null;
+    if (key == 'gray') return 'grey';
+    return knownColors.contains(key) ? key : null;
+  }
 }
 
 /// UTC timestamps. Convert with `toLocal()` for display.

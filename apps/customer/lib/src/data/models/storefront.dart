@@ -14,6 +14,7 @@ class Storefront {
     required this.pickup,
     required this.currency,
     required this.menu,
+    this.driveThru = StoreDriveThru.none,
   });
 
   factory Storefront.fromJson(Json json) => Storefront(
@@ -21,6 +22,7 @@ class Storefront {
     branch: StoreBranch.fromJson(jsonObject(json['branch'])),
     delivery: DeliveryInfo.fromJson(jsonObject(json['delivery'])),
     pickup: PickupInfo.fromJson(jsonObject(json['pickup'])),
+    driveThru: StoreDriveThru.fromJson(jsonObject(json['drive_thru'])),
     currency: stringOr(json['currency'], 'SAR'),
     menu: Menu.fromJson(jsonObject(json['menu'])),
   );
@@ -29,6 +31,9 @@ class Storefront {
   final StoreBranch branch;
   final DeliveryInfo delivery;
   final PickupInfo pickup;
+
+  /// Whether the branch serves a drive-thru right now.
+  final StoreDriveThru driveThru;
   final String currency;
   final Menu menu;
 }
@@ -110,4 +115,29 @@ class PickupInfo {
 
   final bool available;
   final int? prepMin;
+}
+
+/// The branch's drive-thru: order ahead, drive up, the bag comes to the car.
+@immutable
+class StoreDriveThru {
+  const StoreDriveThru({required this.available, this.prepMin, this.lanes = const []});
+
+  factory StoreDriveThru.fromJson(Json json) => StoreDriveThru(
+    available: boolOr(json['available']),
+    prepMin: optInt(json['prep_min']),
+    lanes: [
+      for (final lane in jsonValues(json['lanes']))
+        if (optText(lane) case final String name) name,
+    ],
+  );
+
+  /// No drive-thru (older servers send nothing).
+  static const none = StoreDriveThru(available: false);
+
+  /// False when the branch has no drive-thru or is closed.
+  final bool available;
+  final int? prepMin;
+
+  /// The lanes' names in the customer's language, lane 1 first.
+  final List<String> lanes;
 }

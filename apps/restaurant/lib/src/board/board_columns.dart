@@ -9,7 +9,8 @@ enum BoardColumn {
   /// Accepted or being cooked.
   preparing('preparing'),
 
-  /// Food is ready: pickup waits for the customer, delivery for a driver.
+  /// Food is ready: pickup and drive-thru wait for the customer, delivery
+  /// for a driver.
   ready('ready'),
 
   /// A driver has it (assigned, at the branch, or on the road).
@@ -54,18 +55,35 @@ int compareOldestFirst(Order a, Order b) {
   return byTime != 0 ? byTime : a.code.compareTo(b.code);
 }
 
-/// Splits [orders] into the four columns, each sorted oldest first. Every
-/// column is present (empty when it has no orders); orders that are not on
-/// the board are dropped.
+/// The order of cards inside [column]. In Preparing and Ready, drive-thru
+/// cars already at the window come first (the one waiting longest on top):
+/// someone has to walk that bag out now. Everything else is oldest first.
+int compareInColumn(BoardColumn column, Order a, Order b) {
+  if (column == BoardColumn.preparing || column == BoardColumn.ready) {
+    final aArrived = a.isCarAtWindow ? a.driveThru?.arrivedAt : null;
+    final bArrived = b.isCarAtWindow ? b.driveThru?.arrivedAt : null;
+    if (aArrived != null && bArrived == null) return -1;
+    if (aArrived == null && bArrived != null) return 1;
+    if (aArrived != null && bArrived != null) {
+      final byArrival = aArrived.compareTo(bArrived);
+      if (byArrival != 0) return byArrival;
+    }
+  }
+  return compareOldestFirst(a, b);
+}
+
+/// Splits [orders] into the four columns, each sorted by [compareInColumn].
+/// Every column is present (empty when it has no orders); orders that are
+/// not on the board are dropped.
 Map<BoardColumn, List<T>> groupByColumn<T>(Iterable<T> items, Order Function(T item) orderOf) {
   final columns = {for (final column in BoardColumn.values) column: <T>[]};
   for (final item in items) {
     final column = boardColumnOf(orderOf(item).status);
     if (column != null) columns[column]!.add(item);
   }
-  for (final list in columns.values) {
-    list.sort((a, b) => compareOldestFirst(orderOf(a), orderOf(b)));
-  }
+  columns.forEach((column, list) {
+    list.sort((a, b) => compareInColumn(column, orderOf(a), orderOf(b)));
+  });
   return columns;
 }
 
@@ -75,7 +93,8 @@ Map<BoardColumn, List<T>> groupByColumn<T>(Iterable<T> items, Order Function(T i
 OrderStatus? nextKitchenStatus(Order order) => switch (order.status) {
   OrderStatus.accepted => OrderStatus.preparing,
   OrderStatus.preparing => OrderStatus.ready,
-  // Pickup: the customer collects it. Delivery: the driver flow takes over.
-  OrderStatus.ready when order.isPickup => OrderStatus.delivered,
+  // Pickup and drive-thru: the kitchen hands it over (at the counter or to
+  // the car). Delivery: the driver flow takes over.
+  OrderStatus.ready when order.isCollected => OrderStatus.delivered,
   _ => null,
 };

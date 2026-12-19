@@ -153,4 +153,13 @@ void main() {
       expect(long.range.to, DateTime(2026, 12, 16));
     });
   });
+
+  group('order type labels', () {
+    test('drive-thru has its own label; an unknown type reads as pickup', () {
+      expect(orderTypeLabelKey(OrderType.delivery), 'restaurant.manager.type_delivery');
+      expect(orderTypeLabelKey(OrderType.pickup), 'restaurant.manager.type_pickup');
+      expect(orderTypeLabelKey(OrderType.driveThru), 'restaurant.manager.type_drive_thru');
+      expect(orderTypeLabelKey(OrderType.unknown), 'restaurant.manager.type_pickup');
+    });
+  });
 }
