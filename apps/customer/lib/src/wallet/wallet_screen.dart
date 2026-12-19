@@ -17,8 +17,8 @@ import '../shared/ltr.dart';
 import '../shared/soft_section.dart';
 import '../shared/web_bridge.dart';
 import '../storefront/feature_kit.dart';
-import 'rewards_section.dart';
 import 'badges_section.dart';
+import 'rewards_section.dart';
 import 'stamps_section.dart';
 
 /// C8 for the signed-in customer.
