@@ -79,14 +79,15 @@ final class TrackingPresenter
 
     /**
      * minutes_left = max(0, ceil((promised_at − now) / 60)); null without a
-     * promise or once the order is finished.
+     * promise or once the order is finished. A drive-thru order the kitchen
+     * holds until its customer sets off has no time yet.
      *
      * @return array{promised_at: string|null, minutes_left: int|null}
      */
     public static function eta(Order $order, ?CarbonImmutable $now = null): array
     {
         $now ??= CarbonImmutable::now();
-        $promised = $order->promised_at;
+        $promised = $order->isHeldForCustomer() ? null : $order->promised_at;
 
         return [
             'promised_at' => $promised?->toIso8601ZuluString(),
