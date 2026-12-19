@@ -55,4 +55,44 @@ void main() {
     expect(announcer.announce('DT42KQ', lane: 2), isNull);
     expect(chime.plays, 0);
   });
+
+  group('a car coming close', () {
+    test('is told once per order, never with a chime', () {
+      final notice = announcer.approach('DT42KQ', distanceM: 1380);
+
+      expect(notice, isNotNull);
+      expect(notice!.isClose, isTrue);
+      expect(notice.kind, ArrivalKind.close);
+      expect(notice.orderCode, 'DT42KQ');
+      expect(notice.distanceM, 1380);
+      expect(chime.plays, 0);
+
+      now = now.add(const Duration(minutes: 10));
+      expect(announcer.approach('DT42KQ', distanceM: 900), isNull);
+      expect(chime.plays, 0);
+    });
+
+    test('then chimes as usual when the car reaches the window', () {
+      final close = announcer.approach('DT42KQ');
+      final arrival = announcer.announce('DT42KQ', lane: 1);
+
+      expect(arrival, isNotNull);
+      expect(arrival!.kind, ArrivalKind.arrived);
+      expect(arrival.isClose, isFalse);
+      expect(arrival.id, isNot(close!.id));
+      expect(chime.plays, 1);
+    });
+
+    test('a late "close" for a car already at the window says nothing', () {
+      announcer.announce('DT42KQ', lane: 2);
+      expect(announcer.approach('DT42KQ'), isNull);
+      expect(chime.plays, 1);
+    });
+
+    test('two cars coming close are both told', () {
+      expect(announcer.approach('DT42KQ'), isNotNull);
+      expect(announcer.approach('DT43KQ'), isNotNull);
+      expect(chime.plays, 0);
+    });
+  });
 }

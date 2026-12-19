@@ -86,6 +86,64 @@ it('tells the branch the customer is on the way and then at the window, in a lan
     $this->postJson("/api/v1/orders/{$pickup}/arrived")->assertConflict();
 });
 
+it('follows a shared location: close tells the kitchen, pulling up checks the car in', function () {
+    $code = ($this->checkout)(($this->driveThru)(['vehicle' => ['plate' => '777', 'color' => 'Silver']]))->json('data.code');
+    $south = $this->kit->south->refresh();
+    $at = fn (float $metresNorth) => ['lat' => $south->lat + $metresNorth / 111_195, 'lng' => $south->lng];
+    Event::fake([CustomerCheckedIn::class]);
+
+    // Far away: the board hears the distance, the customer is neither close nor here.
+    $this->postJson("/api/v1/orders/{$code}/location", $at(5000))->assertOk()
+        ->assertJsonPath('data.drive_thru.distance_m', fn ($m) => abs($m - 5000) <= 5)
+        ->assertJsonPath('data.drive_thru.approach_m', 1500)
+        ->assertJsonPath('data.drive_thru.on_the_way_at', null);
+    Event::assertDispatched(CustomerCheckedIn::class, fn (CustomerCheckedIn $e) => $e->kind === 'located');
+
+    // A second ping within ten seconds is ignored.
+    $this->postJson("/api/v1/orders/{$code}/location", $at(1000))->assertOk()
+        ->assertJsonPath('data.drive_thru.distance_m', fn ($m) => abs($m - 5000) <= 5);
+
+    // Inside the approach distance: "close", once, and they count as on the way.
+    $this->travel(15)->seconds();
+    $this->postJson("/api/v1/orders/{$code}/location", $at(1000))->assertOk()
+        ->assertJsonPath('data.drive_thru.on_the_way_at', fn ($t) => $t !== null)
+        ->assertJsonPath('data.drive_thru.arrived_at', null);
+    $this->travel(15)->seconds();
+    $this->postJson("/api/v1/orders/{$code}/location", $at(800))->assertOk();
+    Event::assertDispatchedTimes(CustomerCheckedIn::class, 2);
+    Event::assertDispatched(CustomerCheckedIn::class, fn (CustomerCheckedIn $e) => $e->kind === 'close' && $e->order->customer_distance_m === 1000);
+
+    // At the branch: checked in, with no lane yet as there are two.
+    $this->travel(15)->seconds();
+    $this->postJson("/api/v1/orders/{$code}/location", $at(60))->assertOk()
+        ->assertJsonPath('data.drive_thru.arrived_at', fn ($t) => $t !== null)
+        ->assertJsonPath('data.drive_thru.lane', null);
+    Event::assertDispatched(CustomerCheckedIn::class, fn (CustomerCheckedIn $e) => $e->kind === 'arrived');
+    $this->postJson("/api/v1/orders/{$code}/arrived", ['lane' => 1])->assertOk()->assertJsonPath('data.drive_thru.lane', 1);
+
+    // Only the position's distance is kept, and it goes stale.
+    $order = Order::query()->where('code', $code)->sole();
+    expect($order->customer_distance_m)->toBe(60);
+    $this->travel(4)->minutes();
+    $this->getJson("/api/v1/orders/{$code}")->assertOk()->assertJsonPath('data.drive_thru.distance_m', null);
+
+    // Owner only, drive-thru only, coordinates checked.
+    $this->postJson("/api/v1/orders/{$code}/location", ['lat' => 120, 'lng' => 0])->assertUnprocessable()->assertJsonValidationErrors('lat');
+    $this->actingAsApp($this->kit->otherCustomer, 'customer')->postJson("/api/v1/orders/{$code}/location", $at(10))->assertForbidden();
+    $pickup = ($this->checkout)($this->kit->pickup($this->kit->south))->json('data.code');
+    $this->postJson("/api/v1/orders/{$pickup}/location", $at(10))->assertConflict();
+});
+
+it('checks a sharing customer in to the only lane', function () {
+    $this->kit->south->update(['drive_thru_lanes' => [['en' => 'Window', 'ar' => 'النافذة']]]);
+    $code = ($this->checkout)(($this->driveThru)(['vehicle' => ['plate' => '777', 'color' => 'Silver']]))->json('data.code');
+    $south = $this->kit->south->refresh();
+
+    $this->postJson("/api/v1/orders/{$code}/location", ['lat' => $south->lat, 'lng' => $south->lng])->assertOk()
+        ->assertJsonPath('data.drive_thru.lane', 1)
+        ->assertJsonPath('data.drive_thru.lane_name', 'Window');
+});
+
 it('wakes the tablet with the car and the lane', function () {
     $code = ($this->checkout)(($this->driveThru)(['vehicle' => ['plate' => '777', 'color' => 'Silver', 'make' => 'Patrol']]))->json('data.code');
     $order = Order::query()->where('code', $code)->sole();

@@ -468,7 +468,12 @@
       "on_way": "On the way",
       "hand_to_car": "Hand to car",
       "arrived_alert": "Car at the window · #{}",
-      "waiting": "Waiting {}"
+      "waiting": "Waiting {}",
+      "away": "{} away",
+      "km": "{} km",
+      "m": "{} m",
+      "close": "Close by",
+      "close_alert": "Car close · #{}"
     }
   },
   "driver": {
@@ -1380,7 +1385,17 @@
         "beige": "Beige",
         "brown": "Brown",
         "gold": "Gold"
-      }
+      },
+      "share_location": "Share my location",
+      "share_hint": "The kitchen starts your bag as you get close, and checks you in when you pull up.",
+      "sharing": "Sharing your location",
+      "stop_sharing": "Stop",
+      "away": "{} away",
+      "km": "{} km",
+      "m": "{} m",
+      "close_done": "You're close, the kitchen is on it",
+      "location_off": "Location is off. Tap “I'm here” when you pull in.",
+      "pick_lane": "You're here. Which lane are you in?"
     }
   },
   "demo": {

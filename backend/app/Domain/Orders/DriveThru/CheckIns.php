@@ -3,21 +3,33 @@
 namespace App\Domain\Orders\DriveThru;
 
 use App\Domain\Branches\Models\Branch;
+use App\Domain\Dispatch\Geo;
 use App\Domain\Orders\Enums\OrderType;
 use App\Domain\Orders\Events\CustomerCheckedIn;
 use App\Domain\Orders\Models\Order;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
- * The drive-thru customer's two signals: "I'm on my way" and "I'm here"
- * (with the lane they pulled into). Each is recorded once; saying "I'm here"
- * again only moves the lane.
+ * The drive-thru customer's signals: "I'm on my way" and "I'm here" (with
+ * the lane they pulled into), each recorded once (saying "I'm here" again
+ * only moves the lane), and, when they choose to share it, their location
+ * while they drive over. Only the distance to the branch is kept.
  */
 final class CheckIns
 {
+    /** Location pings closer together than this are ignored. */
+    public const PING_SECONDS = 10;
+
+    /** The board hears that a car moved at most this often. */
+    public const BOARD_SECONDS = 45;
+
+    /** A distance older than this is no longer shown. */
+    public const FRESH_SECONDS = 180;
+
     public function onTheWay(Order $order): Order
     {
         return $this->record($order, function (Order $locked): bool {
@@ -52,6 +64,56 @@ final class CheckIns
 
             return true;
         }, CustomerCheckedIn::ARRIVED);
+    }
+
+    /**
+     * A shared location. Inside the branch's approach distance the kitchen
+     * is told the car is close (once); inside its arrival distance the
+     * customer is checked in (in the only lane, or none yet when the branch
+     * has several: the app then asks which). Otherwise the board hears the
+     * new distance now and then.
+     */
+    public function located(Order $order, float $lat, float $lng): Order
+    {
+        self::ensureDriveThru($order);
+        $branch = Branch::withoutGlobalScopes()->findOrFail($order->branch_id);
+        $metres = (int) round(Geo::distanceKm($lat, $lng, (float) $branch->lat, (float) $branch->lng) * 1000);
+        $now = CarbonImmutable::now();
+
+        return DB::transaction(function () use ($order, $branch, $metres, $now): Order {
+            $locked = Order::withoutGlobalScopes()->lockForUpdate()->findOrFail($order->id);
+            if ($locked->status->isFinal()) {
+                throw new ConflictHttpException(__('orders.drive_thru.order_closed'));
+            }
+            if ($locked->customer_located_at?->greaterThan($now->subSeconds(self::PING_SECONDS))) {
+                return $locked;
+            }
+
+            $before = $locked->customer_distance_m;
+            $locked->customer_distance_m = $metres;
+            $locked->customer_located_at = $now;
+            $kind = null;
+
+            if ($locked->customer_arrived_at === null && $metres <= $branch->drive_thru_arrival_m) {
+                $locked->customer_arrived_at = $now;
+                $locked->lane ??= count($branch->laneNames()) === 1 ? 1 : null;
+                $kind = CustomerCheckedIn::ARRIVED;
+            } elseif ($locked->customer_arrived_at === null && $metres <= $branch->drive_thru_approach_m
+                && ($before === null || $before > $branch->drive_thru_approach_m)) {
+                $locked->customer_on_way_at ??= $now;
+                $kind = CustomerCheckedIn::CLOSE;
+            } elseif ($locked->customer_arrived_at === null
+                && Cache::add('drive-thru:located:'.$locked->id, true, self::BOARD_SECONDS)) {
+                $kind = CustomerCheckedIn::LOCATED;
+            }
+
+            $locked->save();
+            if ($kind !== null) {
+                CustomerCheckedIn::dispatch($locked, $kind);
+            }
+
+            return $locked;
+        });
     }
 
     private static function ensureDriveThru(Order $order): void

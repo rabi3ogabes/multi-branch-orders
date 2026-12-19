@@ -125,8 +125,16 @@ enum CheckInKind {
   /// "I'm on my way".
   onTheWay('on_the_way'),
 
-  /// "I'm here": the car is at the window.
+  /// "I'm here": the car is at the window (tapped, or checked in by the
+  /// shared location).
   arrived('arrived'),
+
+  /// The car came within the branch's approach distance. Sent once per
+  /// order: start the bag.
+  close('close'),
+
+  /// The car moved (shared location, at most every 45 s). Refresh only.
+  located('located'),
 
   /// A kind this build doesn't know.
   unknown('unknown');
@@ -138,8 +146,9 @@ enum CheckInKind {
       values.firstWhere((v) => v.wire == value, orElse: () => unknown);
 }
 
-/// `order.customer_checked_in`: a drive-thru customer set off or pulled in.
-/// An arrival chimes once and tells the kitchen which car to look for.
+/// `order.customer_checked_in`: a drive-thru customer set off, came close,
+/// moved or pulled in. An arrival chimes once and tells the kitchen which
+/// car to look for; a car coming close gets a quiet toast.
 final class CustomerCheckedIn extends BranchEvent {
   const CustomerCheckedIn({
     required this.code,
@@ -147,6 +156,7 @@ final class CustomerCheckedIn extends BranchEvent {
     this.orderId,
     this.branchId,
     this.lane,
+    this.distanceM,
     this.at,
   });
 
@@ -156,6 +166,7 @@ final class CustomerCheckedIn extends BranchEvent {
     branchId: optInt(json['branch_id']),
     kind: CheckInKind.fromJson(json['kind']),
     lane: optInt(json['lane']),
+    distanceM: optInt(json['distance_m']),
     at: optDateTime(json['at']),
   );
 
@@ -166,14 +177,22 @@ final class CustomerCheckedIn extends BranchEvent {
   final int? branchId;
   final CheckInKind kind;
 
-  /// 1-based lane the car pulled into, when the customer said.
+  /// 1-based lane the car pulled into, when the customer said. May be null
+  /// on an automatic check-in at a branch with several lanes: the lane
+  /// follows in another `arrived` event.
   final int? lane;
+
+  /// Metres from the branch at the last shared location, when known.
+  final int? distanceM;
 
   /// When the customer checked in. UTC.
   final DateTime? at;
 
   /// The car is at the window.
   bool get isArrival => kind == CheckInKind.arrived;
+
+  /// The car came within the branch's approach distance.
+  bool get isClose => kind == CheckInKind.close;
 }
 
 /// `branch.status_changed`: open / busy / paused / closed changed

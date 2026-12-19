@@ -6,12 +6,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ui_kit/ui_kit.dart';
 
-import '../data/data_providers.dart';
 import '../data/models.dart';
-import '../orders/orders_providers.dart';
 import '../shared/failure_text.dart';
 import '../shared/soft_section.dart';
 import 'car_parts.dart';
+import 'check_in_controller.dart';
+import 'location_share.dart';
 
 /// Stable keys for tests.
 abstract final class CheckInKeys {
@@ -22,42 +22,39 @@ abstract final class CheckInKeys {
   static const hereDone = ValueKey('check_in.here.done');
   static const changeLane = ValueKey('check_in.lane.change');
   static const lanes = ValueKey('check_in.lanes');
+  static const share = ValueKey('check_in.share');
+  static const sharing = ValueKey('check_in.sharing');
+  static const stopSharing = ValueKey('check_in.sharing.stop');
+  static const distance = ValueKey('check_in.distance');
+  static const locationOff = ValueKey('check_in.location_off');
+  static const closeDone = ValueKey('check_in.close.done');
+
+  /// The lane tiles on the card, after the shared location checked the
+  /// customer in without knowing the lane.
+  static const pickLane = ValueKey('check_in.pick_lane');
 
   /// Lane [lane], 1-based like the API.
   static ValueKey<String> lane(int lane) => ValueKey('check_in.lane.$lane');
 }
 
-/// A drive-thru order as its owner sees it (the car, the lanes, the
-/// check-ins), kept current by the two check-ins.
-class CheckInController extends AsyncNotifier<CustomerOrder> {
-  CheckInController(this.code);
-
-  final String code;
-
-  @override
-  Future<CustomerOrder> build() => ref.watch(orderDetailProvider(code).future);
-
-  /// "I'm on my way": the kitchen times the bag to it.
-  Future<void> onTheWay() async {
-    final order = await ref.read(customerApiProvider).onTheWay(code);
-    if (ref.mounted) state = AsyncData(order);
-  }
-
-  /// "I'm here", in [lane] (1-based) when the branch has several.
-  Future<void> arrived({int? lane}) async {
-    final order = await ref.read(customerApiProvider).arrived(code, lane: lane);
-    if (ref.mounted) state = AsyncData(order);
-  }
-}
-
-final checkInProvider = AsyncNotifierProvider.autoDispose
-    .family<CheckInController, CustomerOrder, String>(CheckInController.new);
-
 enum _Busy { none, onTheWay, here }
 
-/// Drive-thru on the tracking page: the car the team looks out for, "I'm on
-/// my way" and "I'm here" (asking which lane when there are several), then
-/// the promise that the bag is coming out. Draws nothing until the order is
+/// "{} away" for [meters] to the branch: metres rounded to 10 under a
+/// kilometre, then kilometres with one decimal under 10 km.
+String driveThruDistance(int meters) {
+  final metres = (meters / 10).round() * 10;
+  if (metres < 1000) {
+    return 'customer.drive_thru.away'.tr(args: ['customer.drive_thru.m'.tr(args: ['$metres'])]);
+  }
+  final tenths = (meters / 100).round();
+  final km = tenths < 100 ? '${tenths ~/ 10}.${tenths % 10}' : '${(meters / 1000).round()}';
+  return 'customer.drive_thru.away'.tr(args: ['customer.drive_thru.km'.tr(args: [km])]);
+}
+
+/// Drive-thru on the tracking page: the car the team looks out for, sharing
+/// the location on the way (the distance, then "you're close"), "I'm on my
+/// way" and "I'm here" (asking which lane when there are several), then the
+/// promise that the bag is coming out. Draws nothing until the order is
 /// loaded, or when it isn't the customer's own.
 class DriveThruCheckInCard extends ConsumerStatefulWidget {
   const DriveThruCheckInCard({super.key, required this.code, this.arrived = false});
@@ -76,6 +73,15 @@ class _DriveThruCheckInCardState extends ConsumerState<DriveThruCheckInCard> {
   String? _error;
 
   CheckInController get _controller => ref.read(checkInProvider(widget.code).notifier);
+
+  LocationShare get _share => ref.read(locationShareProvider(widget.code).notifier);
+
+  @override
+  void didUpdateWidget(DriveThruCheckInCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The window saw the car: nothing left to share.
+    if (widget.arrived && !oldWidget.arrived) _share.stop();
+  }
 
   Future<void> _run(_Busy busy, Future<void> Function() action) async {
     if (_busy != _Busy.none) return;
@@ -106,9 +112,16 @@ class _DriveThruCheckInCardState extends ConsumerState<DriveThruCheckInCard> {
     await _run(_Busy.here, () => _controller.arrived(lane: lane));
   }
 
+  void _startSharing() {
+    unawaited(AppHaptics.tap());
+    setState(() => _error = null);
+    _share.start();
+  }
+
   @override
   Widget build(BuildContext context) {
     final order = ref.watch(checkInProvider(widget.code)).value;
+    final share = ref.watch(locationShareProvider(widget.code));
     final info = order?.driveThru;
     if (order == null || info == null) return const SizedBox.shrink();
 
@@ -121,7 +134,30 @@ class _DriveThruCheckInCardState extends ConsumerState<DriveThruCheckInCard> {
     final error = _error;
 
     final Widget actions;
-    if (arrived) {
+    if (arrived && info.needsLane && info.lane == null) {
+      // The shared location checked them in; only the lane is missing.
+      actions = Column(
+        key: CheckInKeys.pickLane,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            liveRegion: true,
+            child: Text(
+              'customer.drive_thru.pick_lane'.tr(),
+              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+            ),
+          ),
+          const SizedBox(height: AppSpace.md),
+          _LaneGrid(
+            lanes: info.lanes,
+            onPick: _busy == _Busy.none
+                ? (lane) => unawaited(_run(_Busy.here, () => _controller.arrived(lane: lane)))
+                : null,
+          ),
+        ],
+      );
+    } else if (arrived) {
       final laneName = info.laneName;
       actions = Column(
         key: CheckInKeys.hereDone,
@@ -147,9 +183,28 @@ class _DriveThruCheckInCardState extends ConsumerState<DriveThruCheckInCard> {
         ],
       );
     } else {
+      final distance = info.distanceM;
+      final close = info.isClose;
       actions = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          AnimatedSwitcher(
+            duration: still ? Duration.zero : AppMotion.base,
+            switchInCurve: AppMotion.standard,
+            switchOutCurve: AppMotion.exit,
+            child: share == LocationShareStatus.sharing
+                ? _SharingPanel(
+                    key: CheckInKeys.sharing,
+                    distance: distance == null ? null : driveThruDistance(distance),
+                    onStop: _share.stop,
+                  )
+                : _ShareRow(
+                    key: CheckInKeys.share,
+                    off: share == LocationShareStatus.off,
+                    onTap: _startSharing,
+                  ),
+          ),
+          const SizedBox(height: AppSpace.lg),
           Text(
             'customer.drive_thru.here_hint'.tr(),
             style: theme.textTheme.bodyMedium?.copyWith(color: fresh.sub),
@@ -169,27 +224,12 @@ class _DriveThruCheckInCardState extends ConsumerState<DriveThruCheckInCard> {
             duration: still ? Duration.zero : AppMotion.base,
             switchInCurve: AppMotion.standard,
             switchOutCurve: AppMotion.exit,
-            child: info.isOnTheWay
-                ? Padding(
-                    key: CheckInKeys.onTheWayDone,
-                    padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.check_circle_rounded, size: 18, color: tokens.success),
-                        const SizedBox(width: AppSpace.xs),
-                        Flexible(
-                          child: Text(
-                            'customer.drive_thru.on_way_done'.tr(),
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: fresh.sub,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+            child: close || info.isOnTheWay
+                ? _Done(
+                    key: close ? CheckInKeys.closeDone : CheckInKeys.onTheWayDone,
+                    text: close
+                        ? 'customer.drive_thru.close_done'.tr()
+                        : 'customer.drive_thru.on_way_done'.tr(),
                   )
                 : AppButton(
                     key: CheckInKeys.onTheWay,
@@ -283,6 +323,212 @@ class _Promise extends StatelessWidget {
   }
 }
 
+/// "Share my location": one tap starts sharing. Says location is off, and
+/// stays ready to try again, after the customer refused or it was off.
+class _ShareRow extends StatelessWidget {
+  const _ShareRow({super.key, required this.off, required this.onTap});
+
+  final bool off;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tokens = AppTokens.of(context);
+    final fresh = FreshStyle.of(context);
+    final primary = theme.colorScheme.primary;
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        // Its own Material, so the ink shows on the tile.
+        child: Material(
+          color: fresh.tileHi,
+          shape: const RoundedRectangleBorder(borderRadius: FreshStyle.cardRadius),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpace.md),
+              child: Row(
+                children: [
+                  SoftIconDisc(
+                    icon: off ? Icons.location_disabled_rounded : Icons.my_location_rounded,
+                    size: 40,
+                    color: off ? tokens.warning : primary,
+                  ),
+                  const SizedBox(width: AppSpace.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'customer.drive_thru.share_location'.tr(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: fresh.ink,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpace.xxs),
+                        if (off)
+                          Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              'customer.drive_thru.location_off'.tr(),
+                              key: CheckInKeys.locationOff,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: fresh.ink,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          )
+                        else
+                          Text(
+                            'customer.drive_thru.share_hint'.tr(),
+                            style: theme.textTheme.bodySmall?.copyWith(color: fresh.sub),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AppSpace.sm),
+                  Icon(Icons.chevron_right_rounded, color: fresh.sub),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// While sharing: a live pill with a pulsing dot, "Stop", and how far away
+/// the car is once the server knows.
+class _SharingPanel extends StatelessWidget {
+  const _SharingPanel({super.key, required this.distance, required this.onStop});
+
+  /// "2.4 km away", or null until a recent location reached the server.
+  final String? distance;
+  final VoidCallback onStop;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final fresh = FreshStyle.of(context);
+    final primary = theme.colorScheme.primary;
+    final distance = this.distance;
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        AppSpace.md,
+        AppSpace.sm,
+        AppSpace.xs,
+        AppSpace.md,
+      ),
+      decoration: BoxDecoration(
+        color: primary.withValues(alpha: 0.05),
+        borderRadius: FreshStyle.cardRadius,
+        border: Border.all(color: primary.withValues(alpha: 0.12)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Semantics(
+                    liveRegion: true,
+                    child: StatusChip(
+                      label: 'customer.drive_thru.sharing'.tr(),
+                      tone: StatusTone.brand,
+                      live: true,
+                      large: true,
+                    ),
+                  ),
+                ),
+              ),
+              TextButton(
+                key: CheckInKeys.stopSharing,
+                onPressed: onStop,
+                child: Text('customer.drive_thru.stop_sharing'.tr()),
+              ),
+            ],
+          ),
+          if (distance != null)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(top: AppSpace.sm, end: AppSpace.sm),
+              child: Semantics(
+                liveRegion: true,
+                label: distance,
+                excludeSemantics: true,
+                child: Row(
+                  key: CheckInKeys.distance,
+                  children: [
+                    Icon(Icons.near_me_rounded, size: 20, color: primary),
+                    const SizedBox(width: AppSpace.sm),
+                    Flexible(
+                      child: Text(
+                        distance,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: fresh.ink,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.3,
+                          fontFeatures: AppTypography.tabular,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A check-in the kitchen already has: "The kitchen knows you're coming",
+/// or "You're close, the kitchen is on it".
+class _Done extends StatelessWidget {
+  const _Done({super.key, required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tokens = AppTokens.of(context);
+    final fresh = FreshStyle.of(context);
+    return Semantics(
+      liveRegion: true,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.check_circle_rounded, size: 18, color: tokens.success),
+            const SizedBox(width: AppSpace.xs),
+            Flexible(
+              child: Text(
+                text,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: fresh.sub,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// "Which lane are you in?": one big tile per lane. Returns the lane,
 /// 1-based, or null when dismissed.
 Future<int?> _pickLane(BuildContext context, List<String> lanes, {int? current}) =>
@@ -306,28 +552,48 @@ Future<int?> _pickLane(BuildContext context, List<String> lanes, {int? current})
               ),
             ),
             const SizedBox(height: AppSpace.xl),
-            GridView.count(
-              crossAxisCount: lanes.length > 4 ? 3 : 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: AppSpace.md,
-              crossAxisSpacing: AppSpace.md,
-              childAspectRatio: 1.6,
-              children: [
-                for (final (i, name) in lanes.indexed)
-                  _LaneTile(
-                    key: CheckInKeys.lane(i + 1),
-                    number: i + 1,
-                    name: name,
-                    current: current == i + 1,
-                    onTap: () => Navigator.of(context).pop(i + 1),
-                  ),
-              ],
+            _LaneGrid(
+              lanes: lanes,
+              current: current,
+              onPick: (lane) => Navigator.of(context).pop(lane),
             ),
           ],
         );
       },
     );
+
+/// One big tile per lane; [onPick] gets the lane, 1-based. Disabled while
+/// [onPick] is null.
+class _LaneGrid extends StatelessWidget {
+  const _LaneGrid({required this.lanes, required this.onPick, this.current});
+
+  final List<String> lanes;
+  final ValueChanged<int>? onPick;
+  final int? current;
+
+  @override
+  Widget build(BuildContext context) {
+    final onPick = this.onPick;
+    return GridView.count(
+      crossAxisCount: lanes.length > 4 ? 3 : 2,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      mainAxisSpacing: AppSpace.md,
+      crossAxisSpacing: AppSpace.md,
+      childAspectRatio: 1.6,
+      children: [
+        for (final (i, name) in lanes.indexed)
+          _LaneTile(
+            key: CheckInKeys.lane(i + 1),
+            number: i + 1,
+            name: name,
+            current: current == i + 1,
+            onTap: onPick == null ? null : () => onPick(i + 1),
+          ),
+      ],
+    );
+  }
+}
 
 class _LaneTile extends StatelessWidget {
   const _LaneTile({
@@ -341,7 +607,7 @@ class _LaneTile extends StatelessWidget {
   final int number;
   final String name;
   final bool current;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {

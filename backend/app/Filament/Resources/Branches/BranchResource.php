@@ -25,6 +25,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
@@ -111,6 +112,14 @@ class BranchResource extends Resource
                             ])->columns(2)->maxItems(8)->defaultItems(1)->reorderable()
                             ->addActionLabel('Add a lane')
                             ->visible(fn (Get $get): bool => (bool) $get('drive_thru')),
+                        Grid::make(2)->visible(fn (Get $get): bool => (bool) $get('drive_thru'))->schema([
+                            TextInput::make('drive_thru_approach_m')->label('Start the bag when the car is within')
+                                ->numeric()->integer()->minValue(200)->maxValue(10000)->default(1500)->required()->suffix('m')
+                                ->helperText('For customers who share their location: the board shows the car as close.'),
+                            TextInput::make('drive_thru_arrival_m')->label('Check the car in within')
+                                ->numeric()->integer()->minValue(30)->maxValue(500)->default(120)->required()->suffix('m')
+                                ->helperText('They count as here without tapping “I’m here”. Mind the queue if it is long.'),
+                        ]),
                     ]),
                 ]),
 

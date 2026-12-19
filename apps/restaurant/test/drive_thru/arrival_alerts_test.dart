@@ -1,0 +1,70 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:restaurant/src/alarm/platform/alarm_sound.dart';
+import 'package:restaurant/src/drive_thru/arrival_alerts.dart';
+import 'package:restaurant/src/realtime/branch_event.dart';
+import 'package:restaurant/src/realtime/branch_feed.dart';
+import 'package:restaurant/src/session/push_registrar.dart';
+
+void main() {
+  late SilentChimeSound chime;
+  late StreamController<BranchEvent> events;
+  late List<ArrivalNotice> notices;
+
+  setUp(() {
+    chime = SilentChimeSound();
+    events = StreamController<BranchEvent>.broadcast();
+    notices = [];
+    final container = ProviderContainer.test(
+      overrides: [
+        arrivalChimeProvider.overrideWithValue(chime),
+        branchEventsProvider.overrideWith((ref) => events.stream),
+        pushRegistrarProvider.overrideWithValue(const NoopPushRegistrar()),
+      ],
+    );
+    container.listen<ArrivalNotice?>(arrivalAlertsProvider, (_, next) {
+      if (next != null) notices.add(next);
+    });
+    addTearDown(events.close);
+  });
+
+  Future<void> send(BranchEvent event) async {
+    events.add(event);
+    await Future<void>.delayed(Duration.zero);
+  }
+
+  test('a location update moves the card silently: no toast, no chime', () async {
+    await send(
+      const CustomerCheckedIn(code: 'DT42KQ', kind: CheckInKind.located, distanceM: 3150),
+    );
+    await send(const CustomerCheckedIn(code: 'DT42KQ', kind: CheckInKind.onTheWay));
+
+    expect(notices, isEmpty);
+    expect(chime.plays, 0);
+  });
+
+  test('a car coming close gets one quiet toast; its arrival still chimes', () async {
+    await send(const CustomerCheckedIn(code: 'DT42KQ', kind: CheckInKind.close, distanceM: 1380));
+
+    expect(notices, hasLength(1));
+    expect(notices.single.isClose, isTrue);
+    expect(notices.single.orderCode, 'DT42KQ');
+    expect(notices.single.distanceM, 1380);
+    expect(chime.plays, 0);
+
+    // The same "close" again, and the car moving closer: nothing new.
+    await send(const CustomerCheckedIn(code: 'DT42KQ', kind: CheckInKind.close, distanceM: 1300));
+    await send(const CustomerCheckedIn(code: 'DT42KQ', kind: CheckInKind.located, distanceM: 600));
+    expect(notices, hasLength(1));
+    expect(chime.plays, 0);
+
+    // An automatic check-in (no lane yet at a branch with two lanes).
+    await send(const CustomerCheckedIn(code: 'DT42KQ', kind: CheckInKind.arrived, distanceM: 90));
+    expect(notices, hasLength(2));
+    expect(notices.last.isClose, isFalse);
+    expect(notices.last.lane, isNull);
+    expect(chime.plays, 1);
+  });
+}

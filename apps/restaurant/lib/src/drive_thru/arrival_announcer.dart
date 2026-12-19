@@ -4,13 +4,25 @@ import 'package:flutter/foundation.dart';
 
 import '../alarm/platform/alarm_sound.dart';
 
+/// What the kitchen is told about a drive-thru car.
+enum ArrivalKind {
+  /// The car is at the window: chime, and someone walks the bag out.
+  arrived,
+
+  /// The car came within the branch's approach distance: a quiet heads-up
+  /// to start the bag. Never chimes.
+  close,
+}
+
 /// A drive-thru car the kitchen has just been told about.
 @immutable
 class ArrivalNotice {
   const ArrivalNotice({
     required this.id,
     required this.orderCode,
+    this.kind = ArrivalKind.arrived,
     this.lane,
+    this.distanceM,
     this.opened = false,
   });
 
@@ -18,22 +30,30 @@ class ArrivalNotice {
   /// new notice for listeners.
   final int id;
   final String orderCode;
+  final ArrivalKind kind;
 
   /// 1-based lane the car pulled into, when known.
   final int? lane;
 
+  /// Metres from the branch, for a car that is [ArrivalKind.close].
+  final int? distanceM;
+
   /// Staff tapped the arrival notification to get here: open the board,
   /// no chime (they are already looking).
   final bool opened;
+
+  /// The car is close, not at the window yet.
+  bool get isClose => kind == ArrivalKind.close;
 }
 
-/// Decides when a drive-thru arrival is announced and plays the chime.
+/// Decides when a drive-thru car is announced and plays the chime.
 /// Pure logic with an injectable [ChimeSound] and clock, so it is unit
 /// tested.
 ///
 /// The socket event and the push usually both report the same car: it
 /// chimes once. The same car announced again after [repeatAfter] (the
 /// customer tapped "I'm here" a second time, still waiting) chimes again.
+/// A car coming close is told once per order, silently.
 class ArrivalAnnouncer {
   ArrivalAnnouncer({
     required ChimeSound chime,
@@ -42,12 +62,19 @@ class ArrivalAnnouncer {
   }) : _chime = chime,
        _clock = clock ?? DateTime.now;
 
+  /// How many order codes [approach] remembers. Far more than a branch has
+  /// cars on the road at once; the oldest are forgotten first.
+  static const int _approachMemory = 200;
+
   final ChimeSound _chime;
   final DateTime Function() _clock;
   final Duration repeatAfter;
 
   /// When each car was last announced, by order code.
   final Map<String, DateTime> _announced = {};
+
+  /// Cars already told as close (or already at the window), oldest first.
+  final Set<String> _approached = {};
   int _count = 0;
 
   /// Announces the car for [orderCode]: chimes once and returns the notice
@@ -59,11 +86,32 @@ class ArrivalAnnouncer {
     _announced.removeWhere((_, at) => now.difference(at) >= repeatAfter);
     final repeat = _announced.containsKey(orderCode);
     _announced.putIfAbsent(orderCode, () => now);
+    // At the window: a late "close" for this car has nothing left to say.
+    _remember(orderCode);
     if (opened) {
       return ArrivalNotice(id: ++_count, orderCode: orderCode, lane: lane, opened: true);
     }
     if (repeat) return null;
     unawaited(_chime.play());
     return ArrivalNotice(id: ++_count, orderCode: orderCode, lane: lane);
+  }
+
+  /// The car for [orderCode] came close: returns the notice to show, once
+  /// per order and never with a chime. Null when this car was already told
+  /// as close or at the window.
+  ArrivalNotice? approach(String orderCode, {int? distanceM}) {
+    if (_approached.contains(orderCode)) return null;
+    _remember(orderCode);
+    return ArrivalNotice(
+      id: ++_count,
+      orderCode: orderCode,
+      kind: ArrivalKind.close,
+      distanceM: distanceM,
+    );
+  }
+
+  void _remember(String orderCode) {
+    _approached.add(orderCode);
+    if (_approached.length > _approachMemory) _approached.remove(_approached.first);
   }
 }

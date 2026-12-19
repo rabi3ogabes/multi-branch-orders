@@ -215,6 +215,62 @@ void main() {
       expect(driveThru.laneLabel, isNull);
       expect(driveThru.vehicle!.make, isNull);
       expect(driveThru.vehicle!.colorKey, isNull, reason: 'free text stays as typed');
+      // Older backends send no location fields.
+      expect(driveThru.distanceM, isNull);
+      expect(driveThru.locatedAt, isNull);
+      expect(driveThru.approachM, isNull);
+      expect(driveThru.arrivalM, isNull);
+      expect(driveThru.hasDistance, isFalse);
+      expect(driveThru.isClose, isFalse);
+    });
+
+    test('a car sharing its location: distance, fix time and the branch distances', () {
+      DriveThru decode(Map<String, Object?> location) => Order.fromJson({
+        'id': 11,
+        'code': 'DT44KQ',
+        'type': 'drive_thru',
+        'status': 'preparing',
+        'drive_thru': {
+          'vehicle': {'plate': '445566', 'color': 'Black'},
+          'on_the_way_at': '2026-12-16T12:05:00Z',
+          'arrived_at': null,
+          'approach_m': 1500,
+          'arrival_m': 120,
+          ...location,
+        },
+      }).driveThru!;
+
+      final far = decode({'distance_m': 4200, 'located_at': '2026-12-16T15:10:00+03:00'});
+      expect(far.distanceM, 4200);
+      expect(far.locatedAt, DateTime.utc(2026, 12, 16, 12, 10));
+      expect(far.approachM, 1500);
+      expect(far.arrivalM, 120);
+      expect(far.hasDistance, isTrue);
+      expect(far.isClose, isFalse);
+
+      final close = decode({'distance_m': 1500, 'located_at': '2026-12-16T12:12:00Z'});
+      expect(close.isClose, isTrue, reason: 'the approach distance itself counts as close');
+
+      final stale = decode({'distance_m': null, 'located_at': null});
+      expect(stale.distanceM, isNull);
+      expect(stale.locatedAt, isNull);
+      expect(stale.hasDistance, isFalse);
+      expect(stale.isClose, isFalse);
+
+      // A distance sent as a string still reads.
+      expect(decode({'distance_m': '640'}).distanceM, 640);
+    });
+
+    test('a car at the window is never close, whatever its last distance', () {
+      final driveThru = DriveThru(
+        onTheWayAt: DateTime.utc(2026, 12, 16, 12, 5),
+        arrivedAt: DateTime.utc(2026, 12, 16, 12, 14),
+        distanceM: 40,
+        approachM: 1500,
+      );
+      expect(driveThru.isClose, isFalse);
+      expect(driveThru.hasDistance, isFalse);
+      expect(const DriveThru(distanceM: 300).isClose, isFalse, reason: 'no approach distance');
     });
 
     test('drive_thru is null for other order types', () {
