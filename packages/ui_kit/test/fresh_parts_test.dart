@@ -40,7 +40,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 150));
     await tester.pump(const Duration(milliseconds: 60));
     await tester.pump(const Duration(milliseconds: 60));
-    final scale = tester.widget<Transform>(find.descendant(of: find.byType(Pressable), matching: find.byType(Transform))).transform.getMaxScaleOnAxis();
+    final scale = tester.widget<Transform>(find.descendant(of: find.byType(Pressable), matching: find.byType(Transform))).transform.storage[0]; // the x scale
     expect(scale, lessThan(1));
     await gesture.up();
     await tester.pumpAndSettle();
