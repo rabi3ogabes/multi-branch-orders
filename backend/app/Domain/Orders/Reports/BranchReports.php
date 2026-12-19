@@ -4,7 +4,6 @@ namespace App\Domain\Orders\Reports;
 
 use App\Domain\Branches\Models\Branch;
 use App\Domain\Orders\Enums\OrderStatus;
-use App\Domain\Orders\Enums\OrderType;
 use App\Domain\Orders\Enums\PaymentMethod;
 use App\Domain\Orders\Models\Order;
 use Carbon\CarbonImmutable;
@@ -71,7 +70,7 @@ final class BranchReports
         $delivered = $orders->filter(fn (Order $o) => $o->status === OrderStatus::Delivered);
         $byMethod = fn (PaymentMethod $method) => $delivered->filter(fn (Order $o) => $o->payment_method === $method);
         $refunds = $orders->filter(fn (Order $o) => $o->status === OrderStatus::Refunded);
-        $toCollect = $orders->filter(fn (Order $o) => $o->type === OrderType::Pickup
+        $toCollect = $orders->filter(fn (Order $o) => $o->type->collected()
             && $o->payment_method === PaymentMethod::Cash
             && ! $o->status->isFinal()
             && $o->status !== OrderStatus::Placed);

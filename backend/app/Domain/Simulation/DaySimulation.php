@@ -607,7 +607,7 @@ final class DaySimulation
                     OrderStatus::Preparing => $order->ready_at !== null
                         && $this->now->greaterThanOrEqualTo($order->ready_at->addMinutes($note['late_minutes']))
                         && $this->staff($order, OrderStatus::Ready),
-                    OrderStatus::Ready => $order->type === OrderType::Pickup && $this->since($order->ready_actual_at, 240) && $this->staff($order, OrderStatus::Delivered),
+                    OrderStatus::Ready => $order->type->collected() && $this->since($order->ready_actual_at, 240) && $this->staff($order, OrderStatus::Delivered),
                     OrderStatus::Delivered => $this->maybeRate($order, $note),
                     default => null,
                 };

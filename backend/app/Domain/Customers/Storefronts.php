@@ -207,6 +207,11 @@ final class Storefronts
                 'available' => $chosen['open'],
                 'prep_min' => $chosen['open'] ? $chosen['prep_min'] : null,
             ],
+            'drive_thru' => [
+                'available' => $chosen['open'] && $branch->drive_thru,
+                'prep_min' => $chosen['open'] && $branch->drive_thru ? $chosen['prep_min'] : null,
+                'lanes' => $branch->drive_thru ? $branch->laneNames($locale) : [],
+            ],
             'currency' => (string) config('platform.currency'),
             'menu' => $this->menus->forBranch($branch, $locale, $now),
         ];

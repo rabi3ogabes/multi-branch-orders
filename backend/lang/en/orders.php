@@ -70,4 +70,14 @@ return [
         'not_paid' => 'Nothing was paid, so there is nothing to refund.',
         'staff_status' => 'The restaurant can’t set this status.',
     ],
+
+    'drive_thru' => [
+        'lane' => 'Lane :number',
+        'unavailable' => 'This branch has no drive-thru. Choose pickup or another branch.',
+        'car_needed' => 'Tell us your car (plate and colour) so we can bring your order to it.',
+        'pick_lane' => 'Which lane are you in?',
+        'no_such_lane' => 'This branch has no such lane.',
+        'not_drive_thru' => 'This is not a drive-thru order.',
+        'order_closed' => 'This order is already closed.',
+    ],
 ];

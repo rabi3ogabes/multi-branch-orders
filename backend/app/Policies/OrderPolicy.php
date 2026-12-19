@@ -25,6 +25,12 @@ class OrderPolicy
         return $this->isOwner($user, $order);
     }
 
+    /** Drive-thru "on my way" and "I'm here": only the customer who placed it. */
+    public function checkIn(User $user, Order $order): bool
+    {
+        return $this->isOwner($user, $order);
+    }
+
     /** Rate it or order it again: only the customer who placed it. */
     public function rate(User $user, Order $order): bool
     {

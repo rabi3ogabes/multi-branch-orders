@@ -52,6 +52,8 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
  * @property bool $auto_throttled set when the system (not a manager) made it busy or paused
  * @property string|null $google_review_url
  * @property bool $is_active
+ * @property bool $drive_thru
+ * @property array<array-key, array<string, string|null>>|null $drive_thru_lanes lanes as {en, ar}; the admin form may key them
  * @property-read Brand $brand
  * @property-read Company $company
  * @property-read Pivot|null $pivot set when loaded through a user's branches
@@ -69,6 +71,7 @@ class Branch extends Model implements TenantOwned
         'company_id', 'brand_id', 'slug', 'name_en', 'name_ar', 'phone', 'address_en', 'address_ar',
         'lat', 'lng', 'delivery_zone', 'timezone', 'opening_hours', 'status', 'paused_until',
         'busy_extra_minutes', 'auto_accept', 'max_parallel_orders', 'auto_throttled', 'google_review_url', 'is_active',
+        'drive_thru', 'drive_thru_lanes',
     ];
 
     public static function tenantKey(): array
@@ -94,7 +97,26 @@ class Branch extends Model implements TenantOwned
             'max_parallel_orders' => 'integer',
             'auto_throttled' => 'boolean',
             'is_active' => 'boolean',
+            'drive_thru' => 'boolean',
+            'drive_thru_lanes' => 'array',
         ];
+    }
+
+    /**
+     * The drive-thru lanes' names in one language, in order (lane 1 first).
+     *
+     * @return list<string>
+     */
+    public function laneNames(?string $locale = null): array
+    {
+        $locale ??= app()->getLocale();
+        $names = [];
+        foreach (array_values($this->drive_thru_lanes ?? []) as $i => $lane) {
+            $name = trim((string) ($lane[$locale] ?? $lane['en'] ?? ''));
+            $names[] = $name !== '' ? $name : (string) __('orders.drive_thru.lane', ['number' => $i + 1], $locale);
+        }
+
+        return $names;
     }
 
     protected static function booted(): void

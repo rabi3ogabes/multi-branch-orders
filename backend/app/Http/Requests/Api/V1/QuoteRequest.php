@@ -8,7 +8,7 @@ use Illuminate\Validation\Rule;
 
 /**
  * A cart to route and price. Delivery needs a saved address or a pin;
- * pickup needs the branch.
+ * pickup and drive-thru need the branch.
  */
 class QuoteRequest extends FormRequest
 {
@@ -23,7 +23,7 @@ class QuoteRequest extends FormRequest
             'address_id' => ['sometimes', 'integer'],
             'lat' => ['exclude_with:address_id', 'required_if:type,delivery', 'numeric', 'between:-90,90'],
             'lng' => ['exclude_with:address_id', 'required_if:type,delivery', 'numeric', 'between:-180,180'],
-            'branch_id' => ['required_if:type,pickup', 'prohibited_if:type,delivery', 'integer'],
+            'branch_id' => ['required_if:type,pickup,drive_thru', 'prohibited_if:type,delivery', 'integer'],
             'items' => ['required', 'array', 'min:1', 'max:50'],
             'items.*.product_id' => ['required', 'integer'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:50'],

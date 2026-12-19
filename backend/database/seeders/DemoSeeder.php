@@ -9,6 +9,7 @@ use App\Domain\Branches\Models\Brand;
 use App\Domain\Branches\Models\Company;
 use App\Domain\Branding\AppTheme;
 use App\Domain\Customers\Models\Customer;
+use App\Domain\Customers\Models\Vehicle as CustomerVehicle;
 use App\Domain\Drivers\Enums\DriverStatus;
 use App\Domain\Drivers\Enums\Vehicle;
 use App\Domain\Drivers\Models\Driver;
@@ -121,6 +122,7 @@ class DemoSeeder extends Seeder
             $this->seedRewards($company, $brands);
             $this->seedStampCards($company, $brands);
             $this->seedBadges($company, $brands);
+            $this->seedDriveThru();
             AppTheme::planYear();
             $this->call(DemoPhotos::class);
         });
@@ -446,6 +448,25 @@ class DemoSeeder extends Seeder
                 'stamps_required' => 8, 'min_subtotal' => 2500, 'kind' => RewardKind::Amount, 'value' => 1500,
                 'valid_days' => 30, 'is_active' => true, 'sort' => 2],
         );
+    }
+
+    /**
+     * Drive-thru at three branches (West Bay and Al Sadd with two lanes,
+     * Lusail with one), and a saved car for the demo customer.
+     */
+    private function seedDriveThru(): void
+    {
+        $lanes = [
+            'burger-house-west-bay' => [['en' => 'Lane 1', 'ar' => 'المسار 1'], ['en' => 'Lane 2', 'ar' => 'المسار 2']],
+            'burger-house-lusail' => [['en' => 'Lane 1', 'ar' => 'المسار 1']],
+            'pizza-roma-al-sadd' => [['en' => 'Window', 'ar' => 'النافذة'], ['en' => 'Curbside', 'ar' => 'الرصيف']],
+        ];
+        foreach ($lanes as $slug => $names) {
+            Branch::where('slug', $slug)->first()?->update(['drive_thru' => true, 'drive_thru_lanes' => $names]);
+        }
+
+        $sara = Customer::for(User::where('phone', '+97455000007')->sole());
+        CustomerVehicle::updateOrCreate(['customer_id' => $sara->id, 'plate' => '123456'], ['color' => 'White', 'make' => 'Land Cruiser', 'is_default' => true]);
     }
 
     /**

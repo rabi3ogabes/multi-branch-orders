@@ -5,6 +5,7 @@ namespace App\Http\Resources\V1;
 use App\Domain\Loyalty\Enums\LedgerType;
 use App\Domain\Loyalty\Models\LoyaltyEntry;
 use App\Domain\Orders\Enums\OrderStatus;
+use App\Domain\Orders\Enums\OrderType;
 use App\Domain\Orders\Models\Order;
 use App\Domain\Orders\Models\OrderEvent;
 use App\Domain\Orders\Models\OrderItem;
@@ -72,6 +73,7 @@ class OrderResource extends JsonResource
                 'distance_km' => $this->distance_km,
                 'code' => $this->when($this->forCustomer, $this->delivery_otp),
             ] : null,
+            'drive_thru' => $this->type === OrderType::DriveThru ? $this->driveThru() : null,
             'timing' => [
                 'placed_at' => $this->created_at->toIso8601ZuluString(),
                 'accepted_at' => $this->accepted_at?->toIso8601ZuluString(),
@@ -182,5 +184,25 @@ class OrderResource extends JsonResource
         $this->forCustomer = true;
 
         return $this;
+    }
+
+    /**
+     * The car, the lane and the customer's check-ins; the branch's lanes so
+     * the app can ask which one they pulled into.
+     *
+     * @return array<string, mixed>
+     */
+    private function driveThru(): array
+    {
+        $lanes = $this->relationLoaded('branch') ? $this->branch->laneNames() : [];
+
+        return [
+            'vehicle' => $this->vehicle,
+            'lane' => $this->lane,
+            'lane_name' => $this->lane !== null ? ($lanes[$this->lane - 1] ?? __('orders.drive_thru.lane', ['number' => $this->lane])) : null,
+            'lanes' => $lanes,
+            'on_the_way_at' => $this->customer_on_way_at?->toIso8601ZuluString(),
+            'arrived_at' => $this->customer_arrived_at?->toIso8601ZuluString(),
+        ];
     }
 }
