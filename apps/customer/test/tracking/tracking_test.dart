@@ -164,7 +164,8 @@ void main() {
           width: width,
           height: width < 600 ? 2600 : 1400,
         );
-        await settle(tester);
+        // Past the page's 1.4 s opening, the ETA's count-down included.
+        await settle(tester, frames: 16);
 
         expect(find.byKey(TrackingKeys.map), findsOneWidget);
         expect(find.byKey(TrackingKeys.code), findsOneWidget);
@@ -283,7 +284,7 @@ void main() {
     addTearDown(feed.dispose);
     final container = featureContainer(api: FakeCustomerApi(), feed: feed);
     await pumpFeature(tester, container, const TrackingScreen(code: 'A1B2C3', token: 'tok123'));
-    await settle(tester);
+    await settle(tester, frames: 16);
 
     expect(find.byKey(TrackingKeys.headline), findsOneWidget);
     expect(find.text('on the way'), findsOneWidget);

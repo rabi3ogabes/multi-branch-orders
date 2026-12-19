@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:core/core.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -26,6 +27,7 @@ import '../shared/soft_section.dart';
 import '../shared/web_bridge.dart';
 import '../shell/app_routes.dart';
 import '../storefront/feature_kit.dart';
+import 'track_motion.dart';
 import 'tracking_controller.dart';
 
 /// Stable keys for tests.
@@ -134,14 +136,55 @@ class TrackingScreen extends ConsumerWidget {
   }
 }
 
-class _TrackingView extends ConsumerWidget {
+class _TrackingView extends ConsumerStatefulWidget {
   const _TrackingView({required this.tracking, required this.trackingKey});
 
   final Tracking tracking;
   final TrackingKey trackingKey;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_TrackingView> createState() => _TrackingViewState();
+}
+
+/// Owns the page's opening and idle loop (see [TrackIntro]); everything
+/// under it reads its beats from the [IntroScope].
+class _TrackingViewState extends ConsumerState<_TrackingView> with TickerProviderStateMixin {
+  late final AnimationController _intro = AnimationController(vsync: this, duration: TrackIntro.duration);
+  late final AnimationController _loop = AnimationController(vsync: this, duration: TrackIntro.loop);
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (Motion.reduced(context)) {
+      _intro.value = 1;
+    } else {
+      unawaited(_intro.forward());
+      // Muted with the page's tickers whenever it is off screen.
+      unawaited(_loop.repeat());
+    }
+  }
+
+  @override
+  void dispose() {
+    _intro.dispose();
+    _loop.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return IntroScope(
+      intro: _intro,
+      seconds: TrackIntro.seconds,
+      loop: _loop,
+      child: _page(context, widget.tracking, widget.trackingKey),
+    );
+  }
+
+  Widget _page(BuildContext context, Tracking tracking, TrackingKey trackingKey) {
     final wide = isWideLayout(context);
     final map = _TrackingMap(tracking: tracking);
 
@@ -235,16 +278,31 @@ class _TrackingPanel extends ConsumerWidget {
             arrived: tracking.customerArrived,
             tracking: trackingKey,
           ),
-        if (driver != null && !tracking.isFinal) ...[gap, _CourierCard(driver: driver)],
+        if (driver != null && !tracking.isFinal) ...[
+          gap,
+          IntroBeat(
+            start: 0.22,
+            end: 0.74,
+            dy: 60,
+            curve: Motion.swift,
+            child: _CourierCard(driver: driver),
+          ),
+        ],
         if (!delivery || driver == null) ...[gap, _BranchCard(tracking: tracking)],
         if (!failed) ...[
           gap,
-          SoftCard(
-            padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.xl, AppSpace.lg, AppSpace.lg),
-            child: TrackingProgress(
-              key: TrackingKeys.progress,
-              stage: trackingStage(tracking.status, tracking.type),
-              labels: _stageLabels(tracking.type),
+          IntroBeat(
+            start: 0.3,
+            end: 0.82,
+            dy: 60,
+            curve: Motion.swift,
+            child: SoftCard(
+              padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.xl, AppSpace.lg, AppSpace.lg),
+              child: TrackingProgress(
+                key: TrackingKeys.progress,
+                stage: trackingStage(tracking.status, tracking.type),
+                labels: _stageLabels(tracking.type),
+              ),
             ),
           ),
         ],
@@ -315,22 +373,37 @@ class _Header extends StatelessWidget {
     final phone = tracking.branchPhone;
     return Row(
       children: [
-        RoundIconButton(
-          icon: Icons.arrow_back_rounded,
-          tooltip: 'customer.tracking.back'.tr(),
-          onTap: () => goBackOr(context, AppRoutes.orders),
+        IntroBeat(
+          start: 0.05,
+          end: 0.45,
+          kind: BeatKind.pop,
+          child: RoundIconButton(
+            icon: Icons.arrow_back_rounded,
+            tooltip: 'customer.tracking.back'.tr(),
+            onTap: () => goBackOr(context, AppRoutes.orders),
+          ),
         ),
         const Spacer(),
-        RoundIconButton(
-          key: TrackingKeys.share,
-          icon: Icons.ios_share_rounded,
-          iconSize: 20,
-          tooltip: 'customer.common.share'.tr(),
-          onTap: () => unawaited(_share(context)),
+        IntroBeat(
+          start: 0.08,
+          end: 0.48,
+          kind: BeatKind.pop,
+          child: RoundIconButton(
+            key: TrackingKeys.share,
+            icon: Icons.ios_share_rounded,
+            iconSize: 20,
+            tooltip: 'customer.common.share'.tr(),
+            onTap: () => unawaited(_share(context)),
+          ),
         ),
         if (phone != null) ...[
           const SizedBox(width: AppSpace.sm),
-          _HelpPill(onTap: () => unawaited(_call(phone))),
+          IntroBeat(
+            start: 0.1,
+            end: 0.5,
+            kind: BeatKind.pop,
+            child: _HelpPill(onTap: () => unawaited(_call(phone))),
+          ),
         ],
       ],
     );
@@ -422,8 +495,14 @@ class _Headline extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (lead.isNotEmpty) Text(lead, style: big),
-                AnimatedSwitcher(
+                if (lead.isNotEmpty)
+                  IntroBeat(start: 0.08, end: 0.48, dy: 18, curve: Motion.swift, child: Text(lead, style: big)),
+                IntroBeat(
+                  start: 0.16,
+                  end: 0.56,
+                  dy: 18,
+                  curve: Motion.swift,
+                  child: AnimatedSwitcher(
                   duration: still ? Duration.zero : AppMotion.slow,
                   switchInCurve: AppMotion.standard,
                   switchOutCurve: AppMotion.exit,
@@ -447,13 +526,19 @@ class _Headline extends StatelessWidget {
                     style: big?.copyWith(color: failed ? fresh.ink : primary),
                   ),
                 ),
+                ),
               ],
             ),
           ),
         ),
         const SizedBox(height: AppSpace.md),
         if (!tracking.isFinal && promised != null)
-          Wrap(
+          IntroBeat(
+            start: 0.24,
+            end: 0.64,
+            dy: 18,
+            curve: Motion.swift,
+            child: Wrap(
             crossAxisAlignment: WrapCrossAlignment.center,
             spacing: AppSpace.xs,
             runSpacing: AppSpace.xxs,
@@ -464,7 +549,8 @@ class _Headline extends StatelessWidget {
                     : 'customer.tracking.ready_in'.tr(),
                 style: line,
               ),
-              EtaText(
+              // Counts down to the real time left as the page opens.
+              EtaCountdown(
                 key: TrackingKeys.eta,
                 at: promised,
                 minutesLabel: (m) => 'customer.common.minutes'.tr(args: ['$m']),
@@ -476,6 +562,7 @@ class _Headline extends StatelessWidget {
                 style: theme.textTheme.bodyMedium?.copyWith(color: fresh.sub),
               ),
             ],
+          ),
           )
         else
           Text(
@@ -574,19 +661,38 @@ class _TrackingProgressState extends State<TrackingProgress> with SingleTickerPr
         Row(
           children: [
             for (var i = 0; i <= last; i++) ...[
-              if (i > 0) Expanded(child: _Line(fill: fillOf(i - 1), still: _still)),
-              _Dot(
-                key: TrackingKeys.stage(i),
-                index: i,
-                reached: i < stage || (i == stage && _done),
-                current: i == stage && !_done,
-                pulse: _pulse,
+              if (i > 0)
+                Expanded(
+                  child: IntroBeat(
+                    start: 0.8 + 0.28 * (i - 1),
+                    end: 1.02 + 0.38 * (i - 1),
+                    kind: BeatKind.grow,
+                    curve: Curves.easeInOutCubic,
+                    child: _Line(fill: fillOf(i - 1), still: _still),
+                  ),
+                ),
+              IntroBeat(
+                start: 0.7 + 0.18 * i,
+                end: 1.04 + 0.18 * i,
+                kind: BeatKind.pop,
+                bounce: 0.6,
+                child: _Dot(
+                  key: TrackingKeys.stage(i),
+                  index: i,
+                  reached: i < stage || (i == stage && _done),
+                  current: i == stage && !_done,
+                  pulse: _pulse,
+                ),
               ),
             ],
           ],
         ),
         const SizedBox(height: AppSpace.sm),
-        Row(
+        IntroBeat(
+          start: 0.8,
+          end: 1.12,
+          dy: 8,
+          child: Row(
           children: [
             for (var i = 0; i <= last; i++)
               Expanded(
@@ -609,6 +715,7 @@ class _TrackingProgressState extends State<TrackingProgress> with SingleTickerPr
                 ),
               ),
           ],
+        ),
         ),
       ],
     );
@@ -867,11 +974,13 @@ class _EnjoyCard extends StatelessWidget {
       key: TrackingKeys.enjoy,
       child: Row(
         children: [
-          SoftIconDisc(
-            icon: Icons.celebration_rounded,
-            size: 52,
-            color: Color.lerp(gold, Colors.black, 0.25),
-            background: gold.withValues(alpha: 0.18),
+          GiftArt(
+            fallback: SoftIconDisc(
+              icon: Icons.celebration_rounded,
+              size: 52,
+              color: Color.lerp(gold, Colors.black, 0.25),
+              background: gold.withValues(alpha: 0.18),
+            ),
           ),
           const SizedBox(width: AppSpace.md),
           Expanded(
@@ -966,10 +1075,45 @@ class _CourierCard extends StatelessWidget {
       key: TrackingKeys.courier,
       child: Row(
         children: [
-          _Avatar(initial: driver.name.trim().isEmpty ? null : name.characters.first),
+          IntroBeat(
+            start: 0.42,
+            end: 0.9,
+            kind: BeatKind.pop,
+            bounce: 0.45,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                _Avatar(initial: driver.name.trim().isEmpty ? null : name.characters.first),
+                // On the road now.
+                PositionedDirectional(
+                  end: 1,
+                  bottom: 1,
+                  child: IntroBeat(
+                    start: 0.78,
+                    end: 1.1,
+                    kind: BeatKind.pop,
+                    bounce: 0.6,
+                    child: Container(
+                      width: 14,
+                      height: 14,
+                      decoration: BoxDecoration(
+                        color: AppTokens.of(context).success,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: fresh.card, width: 2.5),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
           const SizedBox(width: AppSpace.md),
           Expanded(
-            child: Column(
+            child: IntroBeat(
+              start: 0.46,
+              end: 0.8,
+              dx: -16,
+              child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
@@ -990,16 +1134,22 @@ class _CourierCard extends StatelessWidget {
                   ),
               ],
             ),
+            ),
           ),
           if (phone != null) ...[
             const SizedBox(width: AppSpace.sm),
-            RoundIconButton(
-              key: TrackingKeys.callDriver,
-              icon: Icons.call_rounded,
-              tooltip: 'customer.tracking.call'.tr(),
-              fill: scheme.primary.withValues(alpha: 0.1),
-              color: scheme.primary,
-              onTap: () => unawaited(_call(phone)),
+            IntroBeat(
+              start: 0.52,
+              end: 0.92,
+              kind: BeatKind.pop,
+              child: RoundIconButton(
+                key: TrackingKeys.callDriver,
+                icon: Icons.call_rounded,
+                tooltip: 'customer.tracking.call'.tr(),
+                fill: scheme.primary.withValues(alpha: 0.1),
+                color: scheme.primary,
+                onTap: () => unawaited(_call(phone)),
+              ),
             ),
           ],
         ],
@@ -1271,6 +1421,32 @@ class _LatLngTween extends Tween<LatLng> {
   }
 }
 
+/// One of the lights flowing along the route, [f] of the way from [a] to [b].
+Marker _pulse(LatLng a, LatLng b, double f) => Marker(
+  point: _lerp(a, b, f),
+  width: 10,
+  height: 10,
+  child: RoutePulse(glow: math.sin(math.pi * f)),
+);
+
+/// The point [t] of the way from [a] to [b].
+LatLng _lerp(LatLng a, LatLng b, double t) =>
+    LatLng(a.latitude + (b.latitude - a.latitude) * t, a.longitude + (b.longitude - a.longitude) * t);
+
+/// Where [p] sits within the box around [points], as a share of its width
+/// and height (north at the top): the map's reveal starts there.
+Offset _shareOf(List<LatLng> points, LatLng p) {
+  final lats = points.map((q) => q.latitude);
+  final lngs = points.map((q) => q.longitude);
+  final minLat = lats.reduce(math.min);
+  final maxLat = lats.reduce(math.max);
+  final minLng = lngs.reduce(math.min);
+  final maxLng = lngs.reduce(math.max);
+  final x = maxLng - minLng < 1e-9 ? 0.5 : (p.longitude - minLng) / (maxLng - minLng);
+  final y = maxLat - minLat < 1e-9 ? 0.5 : (maxLat - p.latitude) / (maxLat - minLat);
+  return Offset(x, y);
+}
+
 class _TrackingMap extends ConsumerStatefulWidget {
   const _TrackingMap({required this.tracking});
 
@@ -1330,11 +1506,37 @@ class _TrackingMapState extends ConsumerState<_TrackingMap> {
     final driverPoint = (driver?.hasLocation ?? false) ? LatLng(driver!.lat!, driver.lng!) : null;
     final from = _lastDriver ?? driverPoint;
     if (driverPoint != null) _lastDriver = driverPoint;
+    final scope = IntroScope.maybeOf(context);
+    final loop = scope?.loop;
+    final routeStart = driverPoint ?? branch;
+    // The scooter faces the way it rides; with nowhere to ride yet, the
+    // reading way.
+    final faceLeft = destination != null
+        ? destination.longitude < routeStart.longitude
+        : Directionality.of(context) == TextDirection.rtl;
+    final km = destination == null || driverPoint == null
+        ? null
+        : const Distance().distance(driverPoint, destination) / 1000;
+
+    // How far the route has drawn itself (the opening), as polylines with
+    // a soft glow under the line.
+    List<Polyline<Object>> route(double draw) {
+      if (destination == null || draw <= 0) return const [];
+      final head = _lerp(routeStart, destination, draw);
+      return [
+        Polyline(points: [routeStart, head], color: primary.withValues(alpha: 0.22), strokeWidth: 13),
+        Polyline(points: [routeStart, head], color: primary.withValues(alpha: 0.9), strokeWidth: 5.2),
+      ];
+    }
+
+    double drawn() => scope == null ? 1 : Motion.span(scope.now, 0.3, 1.04, Curves.easeInOutCubic);
 
     return Stack(
       key: TrackingKeys.map,
       children: [
-        FlutterMap(
+        MapReveal(
+          origin: _shareOf(_points(tracking), routeStart),
+          child: FlutterMap(
           mapController: _controller,
           options: MapOptions(
             initialCenter: driverPoint ?? destination ?? branch,
@@ -1347,14 +1549,44 @@ class _TrackingMapState extends ConsumerState<_TrackingMap> {
           children: [
             appTileLayer(),
             if (destination != null)
-              PolylineLayer(
-                polylines: [
-                  Polyline(
-                    points: [if (driverPoint != null) driverPoint else branch, destination],
-                    color: primary.withValues(alpha: 0.75),
-                    strokeWidth: 5,
-                  ),
-                ],
+              // Draws itself from the courier to the door as the page opens.
+              scope == null
+                  ? PolylineLayer(polylines: route(1))
+                  : AnimatedBuilder(
+                      animation: scope.intro,
+                      builder: (context, _) => PolylineLayer(polylines: route(drawn())),
+                    ),
+            // The line's glowing head while it draws.
+            if (destination != null && scope != null)
+              AnimatedBuilder(
+                animation: scope.intro,
+                builder: (context, _) {
+                  final draw = drawn();
+                  if (draw <= 0 || draw >= 1) return const SizedBox.shrink();
+                  return MarkerLayer(
+                    markers: [
+                      Marker(
+                        point: _lerp(routeStart, destination, draw),
+                        width: 24,
+                        height: 24,
+                        child: RouteHead(color: primary),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            // Once drawn, small lights flow along the route to the door.
+            if (destination != null && scope != null && loop != null && !tracking.isFinal)
+              AnimatedBuilder(
+                animation: Listenable.merge([scope.intro, loop]),
+                builder: (context, _) {
+                  if (drawn() < 1) return const SizedBox.shrink();
+                  return MarkerLayer(
+                    markers: [
+                      for (var i = 0; i < 3; i++) _pulse(routeStart, destination, (loop.value * 3 + i / 3) % 1),
+                    ],
+                  );
+                },
               ),
             MarkerLayer(
               markers: [
@@ -1367,9 +1599,9 @@ class _TrackingMapState extends ConsumerState<_TrackingMap> {
                 if (destination != null)
                   Marker(
                     point: destination,
-                    width: 40,
-                    height: 40,
-                    child: MapPin(color: tokens.info, icon: Icons.home_rounded, size: 40),
+                    width: 96,
+                    height: 96,
+                    child: HomePinDrop(color: tokens.info),
                   ),
               ],
             ),
@@ -1382,18 +1614,27 @@ class _TrackingMapState extends ConsumerState<_TrackingMap> {
                   markers: [
                     Marker(
                       point: point,
-                      width: 48,
-                      height: 48,
-                      child: MapPin(
-                        color: tokens.success,
-                        icon: Icons.two_wheeler_rounded,
-                        size: 48,
-                      ),
+                      width: 64,
+                      height: 64,
+                      child: CourierRider(faceLeft: faceLeft),
                     ),
+                    if (km != null)
+                      Marker(
+                        point: point,
+                        width: 140,
+                        height: 132,
+                        child: Align(
+                          alignment: Alignment.topCenter,
+                          child: DistanceBubble(
+                            label: 'customer.tracking.distance_km'.tr(args: [km.toStringAsFixed(1)]),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
           ],
+        ),
         ),
         PositionedDirectional(
           end: AppSpace.md,

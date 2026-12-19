@@ -1149,6 +1149,7 @@
       "help": "Help",
       "help_hint": "Call the restaurant",
       "enjoy_body": "Thanks for ordering from {}.",
+      "distance_km": "{} km",
       "stage_collected": "Collected",
       "stage_done": "Done",
       "stage_now": "Now",

@@ -1153,6 +1153,7 @@
       "help": "مساعدة",
       "help_hint": "اتصل بالمطعم",
       "enjoy_body": "شكرًا لطلبك من {}.",
+      "distance_km": "{} كم",
       "stage_collected": "تم الاستلام",
       "stage_done": "تم",
       "stage_now": "الآن",

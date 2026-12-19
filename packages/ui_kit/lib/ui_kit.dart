@@ -18,6 +18,7 @@ export 'src/components/sufra_mark.dart';
 export 'src/components/swipe_to_confirm.dart';
 export 'src/motion/arc_flight.dart';
 export 'src/motion/burst.dart';
+export 'src/motion/intro_beat.dart';
 export 'src/motion/motion.dart';
 export 'src/motion/odometer_text.dart';
 export 'src/motion/sheen.dart';
