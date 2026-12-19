@@ -392,6 +392,15 @@ class FakeCustomerApi implements CustomerApi {
     return rewardsResult;
   }
 
+  /// Stamp cards; empty by default, so the section stays hidden.
+  StampWallet stampsResult = StampWallet.fromJson(const {'cards': [], 'codes': []});
+
+  @override
+  Future<StampWallet> stamps() async {
+    calls.add('stamps');
+    return stampsResult;
+  }
+
   @override
   Future<RewardCode> claimReward(int id) async {
     calls.add('claimReward:$id');
