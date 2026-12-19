@@ -466,12 +466,16 @@ class _PairingCard extends StatelessWidget {
                             ),
                             Padding(
                               padding: const EdgeInsets.only(bottom: AppSpace.xs),
-                              child: MoneyText(
-                                product.price,
-                                currency: currency,
-                                style: theme.textTheme.labelLarge?.copyWith(
-                                  color: fresh.ink,
-                                  fontWeight: FontWeight.w800,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: AlignmentDirectional.centerStart,
+                                child: MoneyText(
+                                  product.price,
+                                  currency: currency,
+                                  style: theme.textTheme.labelLarge?.copyWith(
+                                    color: fresh.ink,
+                                    fontWeight: FontWeight.w800,
+                                  ),
                                 ),
                               ),
                             ),

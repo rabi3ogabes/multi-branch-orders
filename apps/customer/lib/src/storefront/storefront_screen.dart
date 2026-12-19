@@ -370,7 +370,10 @@ class _StoreHeader extends ConsumerWidget {
           height: wide ? 320 : 240,
           onShare: kIsWeb ? () => unawaited(_share(context)) : null,
         ),
-        ContentFrame(
+        // Opaque, so the whole header answers taps and hit tests.
+        ColoredBox(
+          color: theme.scaffoldBackgroundColor,
+          child: ContentFrame(
           child: SizedBox(
             width: double.infinity,
             child: Column(
@@ -434,6 +437,7 @@ class _StoreHeader extends ConsumerWidget {
               ],
             ),
           ),
+        ),
         ),
       ],
     );
@@ -920,12 +924,16 @@ class _PopularRow extends StatelessWidget {
                                                 height: 1.2,
                                               ),
                                             ),
-                                            MoneyText(
-                                              product.price,
-                                              currency: store.currency,
-                                              style: theme.textTheme.titleSmall?.copyWith(
-                                                color: fresh.ink,
-                                                fontWeight: FontWeight.w800,
+                                            FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              alignment: AlignmentDirectional.centerStart,
+                                              child: MoneyText(
+                                                product.price,
+                                                currency: store.currency,
+                                                style: theme.textTheme.titleSmall?.copyWith(
+                                                  color: fresh.ink,
+                                                  fontWeight: FontWeight.w800,
+                                                ),
                                               ),
                                             ),
                                           ],
@@ -1021,16 +1029,14 @@ class _SectionBlock extends StatelessWidget {
             if (columns == 1)
               tile(row.first)
             else
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (var i = 0; i < columns; i++) ...[
-                      if (i > 0) const SizedBox(width: AppSpace.xl),
-                      Expanded(child: i < row.length ? tile(row[i]) : const SizedBox.shrink()),
-                    ],
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var i = 0; i < columns; i++) ...[
+                    if (i > 0) const SizedBox(width: AppSpace.xl),
+                    Expanded(child: i < row.length ? tile(row[i]) : const SizedBox.shrink()),
                   ],
-                ),
+                ],
               ),
           ],
         ],
