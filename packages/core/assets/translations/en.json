@@ -1150,6 +1150,26 @@
       "bogo": "Buy one, get one free",
       "other": "A treat on your next order"
     },
+    "rewards": {
+      "title": "Rewards",
+      "subtitle": "Swap your points for treats. Each one gives you a code for your next order.",
+      "points": "{} pts",
+      "claim": "Claim",
+      "points_to_go": "{} more points to go",
+      "claimed_all": "You have claimed this one",
+      "min_order": "Orders from {}",
+      "confirm_body": "Swap {} points for this reward? Your code stays valid for {} days.",
+      "claimed_title": "It's yours!",
+      "use_now": "Use it now",
+      "later": "Keep it for later",
+      "use": "Use",
+      "my_codes": "Your codes",
+      "valid_until": "Valid until {}",
+      "status_used": "Used",
+      "status_expired": "Expired",
+      "applied": "Code added to your order",
+      "saved_for_basket": "Code saved: it applies when you check out"
+    },
     "wallet": {
       "title": "Wallet",
       "signed_out_title": "Sign in to see your points",

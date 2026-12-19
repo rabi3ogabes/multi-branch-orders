@@ -36,5 +36,6 @@ return [
         'expire' => 'Points expired',
         'partner_earn' => 'Points earned at :partner',
         'partner_redeem' => 'Points used at :partner',
+        'reward_claim' => 'Reward: :reward',
     ],
 ];

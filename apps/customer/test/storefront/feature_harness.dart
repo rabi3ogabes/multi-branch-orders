@@ -225,6 +225,20 @@ class FakeCustomerApi implements CustomerApi {
   Me meResult = Me.fromJson(meJson());
   Loyalty loyaltyResult = Loyalty.fromJson(loyaltyJson());
 
+  /// The rewards wallet (C8b); empty by default, so the section stays hidden.
+  RewardsWallet rewardsResult = RewardsWallet.fromJson(const {'balance': 0, 'rewards': [], 'codes': []});
+
+  /// What a claim answers.
+  RewardCode claimResult = RewardCode.fromJson(const {
+    'id': 1,
+    'code': 'REWARD-7KQ2MX',
+    'name': 'QAR 10 off',
+    'kind': 'amount',
+    'points': 400,
+    'status': 'available',
+    'expires_at': '2027-01-18T20:59:59Z',
+  });
+
   /// What `rate` answers (C7), e.g. with a review link or an apology coupon.
   OrderRating rateResult = const OrderRating(foodStars: 5);
 
@@ -370,6 +384,18 @@ class FakeCustomerApi implements CustomerApi {
   Future<Loyalty> loyalty() async {
     calls.add('loyalty');
     return loyaltyResult;
+  }
+
+  @override
+  Future<RewardsWallet> rewards() async {
+    calls.add('rewards');
+    return rewardsResult;
+  }
+
+  @override
+  Future<RewardCode> claimReward(int id) async {
+    calls.add('claimReward:$id');
+    return claimResult;
   }
 
   @override

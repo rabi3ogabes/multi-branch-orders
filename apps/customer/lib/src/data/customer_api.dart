@@ -226,6 +226,19 @@ class CustomerApi {
   Future<Loyalty> loyalty() =>
       _run(_client.get('me/loyalty', decode: (body) => Loyalty.fromJson(dataObject(body))));
 
+  /// C8b: the rewards wallet.
+  Future<RewardsWallet> rewards() =>
+      _run(_client.get('me/rewards', decode: (body) => RewardsWallet.fromJson(dataObject(body))));
+
+  /// C8b: swaps points for a reward. A 422 explains why not (sold out,
+  /// limit reached, points short).
+  Future<RewardCode> claimReward(int id) => _run(
+    _client.post(
+      'me/rewards/$id/claim',
+      decode: (body) => RewardCode.fromJson(dataObject(body)),
+    ),
+  );
+
   Future<List<Address>> addresses() => _run(
     _client.get(
       'me/addresses',

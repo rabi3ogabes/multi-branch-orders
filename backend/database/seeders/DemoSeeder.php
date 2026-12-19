@@ -17,6 +17,8 @@ use App\Domain\Identity\Enums\UserType;
 use App\Domain\Loyalty\Enums\LedgerType;
 use App\Domain\Loyalty\LoyaltyService;
 use App\Domain\Loyalty\Models\LoyaltyEntry;
+use App\Domain\Loyalty\Rewards\LoyaltyReward;
+use App\Domain\Loyalty\Rewards\RewardKind;
 use App\Domain\Marketing\Models\Coupon;
 use App\Domain\Menu\Models\BranchProduct;
 use App\Domain\Menu\Models\Category;
@@ -113,6 +115,7 @@ class DemoSeeder extends Seeder
             $this->seedUsers($company, $brands);
             $this->seedCustomerHistory($company);
             $this->seedOffers($company, $brands);
+            $this->seedRewards($company, $brands);
             AppTheme::planYear();
             $this->call(DemoPhotos::class);
         });
@@ -375,6 +378,37 @@ class DemoSeeder extends Seeder
                 'headline_en' => $offer['en'],
                 'headline_ar' => $offer['ar'],
             ]);
+        }
+    }
+
+    /**
+     * The rewards wallet's starter list: a small, a medium and a big treat,
+     * so the demo balance of 1,240 can claim two and aim for the third.
+     *
+     * @param  array<string, Brand>  $brands
+     */
+    private function seedRewards(Company $company, array $brands): void
+    {
+        $fries = Product::withoutGlobalScopes()->where('brand_id', $brands['burger-house']->id)->orderBy('base_price')->first();
+        $rewards = [
+            ['name_en' => 'Free delivery', 'name_ar' => 'توصيل مجاني', 'kind' => RewardKind::FreeDelivery, 'points' => 300, 'value' => 0,
+                'description_en' => 'On any brand, any order', 'description_ar' => 'من أي علامة، على أي طلب', 'sort' => 1],
+            ['name_en' => 'QAR 10 off', 'name_ar' => 'خصم 10 ريال', 'kind' => RewardKind::Amount, 'points' => 800, 'value' => 1000,
+                'description_en' => 'On orders from QAR 40', 'description_ar' => 'على الطلبات من 40 ريال', 'min_subtotal' => 4000, 'sort' => 2],
+            ['name_en' => 'A free '.($fries->name_en ?? 'side'), 'name_ar' => ($fries->name_ar ?? 'طبق جانبي').' مجانًا', 'kind' => RewardKind::FreeItem,
+                'points' => 600, 'value' => 0, 'product_id' => $fries?->id, 'description_en' => 'At Burger House', 'description_ar' => 'من برجر هاوس', 'sort' => 3],
+            ['name_en' => '25% off a feast', 'name_ar' => 'خصم 25٪ على وليمة', 'kind' => RewardKind::Percent, 'points' => 2500, 'value' => 25,
+                'max_discount' => 5000, 'min_subtotal' => 10000, 'description_en' => 'Up to QAR 50, on orders from QAR 100', 'description_ar' => 'حتى 50 ريال، على الطلبات من 100 ريال', 'sort' => 4],
+        ];
+
+        foreach ($rewards as $reward) {
+            if ($reward['kind'] === RewardKind::FreeItem && $reward['product_id'] === null) {
+                continue;
+            }
+            LoyaltyReward::query()->updateOrCreate(
+                ['company_id' => $company->id, 'name_en' => $reward['name_en']],
+                [...$reward, 'valid_days' => 30, 'is_active' => true],
+            );
         }
     }
 

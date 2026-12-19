@@ -8,6 +8,7 @@ use App\Domain\Loyalty\LoyaltySettings;
 use App\Domain\Loyalty\LoyaltyTiers;
 use App\Domain\Loyalty\Models\LoyaltyEntry;
 use App\Domain\Loyalty\PointsExpiry;
+use App\Domain\Loyalty\Rewards\LoyaltyReward;
 use App\Domain\Orders\Models\Order;
 use App\Domain\Shared\Settings\SettingScope;
 use App\Http\Controllers\Controller;
@@ -47,6 +48,11 @@ class LoyaltyController extends Controller
             ->limit(self::LEDGER_SIZE)
             ->get();
 
+        // Reward swaps note the reward as `reward:<id>`; their label names it.
+        $rewardIds = $ledger->where('type', LedgerType::RewardClaim)
+            ->map(fn (LoyaltyEntry $e) => (int) str_replace('reward:', '', (string) $e->note))->unique()->values();
+        $rewards = $rewardIds->isEmpty() ? collect() : LoyaltyReward::query()->whereIn('id', $rewardIds)->get()->keyBy('id');
+
         return response()->json(['data' => [
             'balance' => $customer->points,
             'value' => $customer->points * $settings->pointValue,
@@ -72,7 +78,10 @@ class LoyaltyController extends Controller
             'ledger' => $ledger->map(fn (LoyaltyEntry $e) => [
                 'id' => $e->id,
                 'type' => $e->type->value,
-                'label' => $e->type->label(null, ['partner' => $e->partner->name ?? '']),
+                'label' => $e->type->label(null, [
+                    'partner' => $e->partner->name ?? '',
+                    'reward' => $rewards->get((int) str_replace('reward:', '', (string) $e->note))?->localized('name') ?? '',
+                ]),
                 'points' => $e->points,
                 'balance_after' => $e->balance_after,
                 'order_code' => $e->order?->code,
