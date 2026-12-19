@@ -275,6 +275,10 @@ return [
             // predicted ready time = late; the branch managers hear once.
             'sla_alerts' => true,
             'sla_prep_grace_minutes' => 10,
+            // Drive-thru: a car at the window this long without its order;
+            // the branch managers hear once.
+            'drive_thru_wait_alerts' => true,
+            'drive_thru_wait_minutes' => 5,
             // Managers' end-of-day numbers, at this branch-local time.
             'daily_summary' => true,
             'daily_summary_time' => '23:30',

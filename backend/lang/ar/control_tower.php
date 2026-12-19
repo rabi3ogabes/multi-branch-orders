@@ -82,6 +82,7 @@ return [
     'kinds' => [
         'unaccepted' => 'غير مقبول',
         'sla_breach' => 'تأخر المطبخ',
+        'car_waiting' => 'سيارة تنتظر',
         'low_rating' => 'تقييم منخفض',
         'branch_paused' => 'إيقاف تلقائي',
         'rejection_spike' => 'ارتفاع الرفض',
@@ -105,6 +106,10 @@ return [
         'sla_breach' => [
             'title' => 'الطلب #:code متأخر في المطبخ',
             'body' => ':branch تجاوز وقت التجهيز المتوقع بـ :minutes د.',
+        ],
+        'car_waiting' => [
+            'title' => 'سيارة تنتظر الطلب #:code منذ :minutes د',
+            'body' => 'في :branch، عند نافذة الدرايف ثرو.',
         ],
         'low_rating' => [
             'title' => 'الطلب #:code قُيّم بـ :stars★',

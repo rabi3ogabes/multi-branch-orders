@@ -103,3 +103,20 @@ it('reads in Arabic', function () {
 
     expect(Order::query()->count())->toBe(1);
 });
+
+it('marks a car kept waiting and shows today at the window', function () {
+    $now = CarbonImmutable::now();
+    ($this->car)('ready', ['customer_arrived_at' => $now->subMinutes(7), 'lane' => 1]);
+    ($this->car)('delivered', ['customer_arrived_at' => $now->subMinutes(30), 'delivered_at' => $now->subMinutes(28)]);
+    ($this->car)('delivered', ['customer_arrived_at' => $now->subMinutes(20), 'delivered_at' => $now->subMinutes(19)]);
+    ($this->car)('delivered', ['delivered_at' => $now->subMinutes(5)]);
+    ($this->car)('delivered', ['customer_arrived_at' => $now->subDays(1)->subMinutes(5), 'delivered_at' => $now->subDays(1)]);
+
+    $this->actingAs($this->manager);
+    $page = Livewire::test(DriveThruWindow::class)
+        ->assertSee('Served today')
+        ->assertSee('1 min 30 s');
+
+    expect($page->instance()->sections()['window'][0]['late'])->toBeTrue()
+        ->and($page->instance()->today())->toBe(['served' => 3, 'average_wait' => '1 min 30 s', 'slow' => false]);
+});

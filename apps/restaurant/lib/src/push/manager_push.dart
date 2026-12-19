@@ -57,6 +57,9 @@ enum ManagerAlertKind {
   /// The order is past its promised time.
   slaBreach('sla_breach'),
 
+  /// A drive-thru car checked in at the window and is still waiting.
+  carWaiting('car_waiting'),
+
   /// A customer rated the order low; the details are in the push text.
   lowRating('low_rating');
 

@@ -232,6 +232,8 @@ String managerPushText(ManagerPush push) {
       'restaurant.push.unaccepted'.tr(args: [orderCode]),
     ManagerAlertPush(kind: ManagerAlertKind.lowRating, :final orderCode) =>
       'restaurant.push.low_rating'.tr(args: [orderCode]),
+    ManagerAlertPush(kind: ManagerAlertKind.carWaiting, :final orderCode) =>
+      'restaurant.push.car_waiting'.tr(args: [orderCode]),
     ManagerAlertPush(:final orderCode) => 'restaurant.push.sla_breach'.tr(args: [orderCode]),
     ManagerSummaryPush() => 'restaurant.push.summary'.tr(),
   };

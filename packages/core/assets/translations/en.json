@@ -339,6 +339,7 @@
       "another_branch": "another branch",
       "unaccepted": "Order #{} is still waiting to be accepted",
       "sla_breach": "Order #{} is running late",
+      "car_waiting": "A car is waiting at the window · #{}",
       "low_rating": "Order #{} got a low rating",
       "summary": "Your daily summary is ready"
     },
