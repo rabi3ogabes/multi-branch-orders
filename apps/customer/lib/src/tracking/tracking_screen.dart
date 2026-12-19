@@ -1513,7 +1513,7 @@ class _TrackingMapState extends ConsumerState<_TrackingMap> {
     // reading way.
     final faceLeft = destination != null
         ? destination.longitude < routeStart.longitude
-        : Directionality.of(context) == TextDirection.rtl;
+        : isRtl(context);
     final km = destination == null || driverPoint == null
         ? null
         : const Distance().distance(driverPoint, destination) / 1000;

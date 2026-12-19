@@ -177,7 +177,7 @@ class _StorefrontScreenState extends ConsumerState<StorefrontScreen> with Ticker
   /// basket; the bar's total rolls up as it lands.
   void _toss(MenuProduct product, Rect from) {
     final screen = MediaQuery.sizeOf(context);
-    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final rtl = isRtl(context);
     final basket = _basketKey.currentContext;
     final basketRect = basket == null ? null : ArcFlight.rectOf(basket);
     // The first item: the bar is not up yet, so aim where its basket will be.

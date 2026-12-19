@@ -1118,7 +1118,6 @@ class _IntroBeat extends StatelessWidget {
     required this.child,
     this.dy = 16,
     this.dx = 0,
-    this.curve = Curves.easeOutCubic,
   });
 
   final Animation<double> animation;
@@ -1126,7 +1125,6 @@ class _IntroBeat extends StatelessWidget {
   final double end;
   final double dy;
   final double dx;
-  final Curve curve;
   final Widget child;
 
   @override
@@ -1137,7 +1135,7 @@ class _IntroBeat extends StatelessWidget {
       builder: (context, child) {
         final s = animation.value * HomeLaunch.seconds;
         final raw = Motion.span(s, start, end, Curves.linear);
-        final left = 1 - curve.transform(raw);
+        final left = 1 - Curves.easeOutCubic.transform(raw);
         return Opacity(
           opacity: raw,
           child: Transform.translate(offset: Offset(dx * dir * left, dy * left), child: child),
