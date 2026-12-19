@@ -68,6 +68,8 @@ class DriveThruInfo {
     this.locatedAt,
     this.approachM,
     this.arrivalM,
+    this.startOnWay = false,
+    this.held = false,
   });
 
   factory DriveThruInfo.fromJson(Json json) {
@@ -86,6 +88,8 @@ class DriveThruInfo {
       locatedAt: optDateTime(json['located_at']),
       approachM: optInt(json['approach_m']),
       arrivalM: optInt(json['arrival_m']),
+      startOnWay: boolOr(json['start_on_way']),
+      held: boolOr(json['held']),
     );
   }
 
@@ -122,6 +126,13 @@ class DriveThruInfo {
   /// The branch's arrival distance in metres: inside it the car is checked
   /// in.
   final int? arrivalM;
+
+  /// The customer chose "Start cooking: When I set off" at checkout.
+  final bool startOnWay;
+
+  /// The kitchen is still waiting for the customer to set off: "I'm on my
+  /// way", a first shared location or "I'm here" releases it.
+  final bool held;
 
   bool get isOnTheWay => onTheWayAt != null;
 

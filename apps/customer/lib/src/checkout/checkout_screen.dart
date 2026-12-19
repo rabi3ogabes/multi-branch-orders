@@ -34,6 +34,8 @@ abstract final class CheckoutKeys {
   static const cars = ValueKey('checkout.cars');
   static const addCar = ValueKey('checkout.car.add');
   static const newCar = ValueKey('checkout.car.new');
+  static const startNow = ValueKey('checkout.start.now');
+  static const startOnWay = ValueKey('checkout.start.on_the_way');
   static ValueKey<String> vehicle(int id) => ValueKey('checkout.car.$id');
   static const coupon = ValueKey('checkout.coupon');
   static const couponApply = ValueKey('checkout.coupon.apply');
@@ -242,6 +244,8 @@ class _Sections extends ConsumerWidget {
           _DriveThruBranchSection(store: store),
           gap,
           _CarSection(state: state, signedIn: signedIn),
+          gap,
+          _StartSection(onWay: state.startOnWay, onChanged: controller.setStartOnWay),
         ] else
           _PickupSection(store: store),
         gap,
@@ -918,6 +922,45 @@ class _CarChoice extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Drive-thru "Start cooking": right away, or held until the customer sets
+/// off so the food is hot when they pull up.
+class _StartSection extends StatelessWidget {
+  const _StartSection({required this.onWay, required this.onChanged});
+
+  final bool onWay;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return SoftSection(
+      title: 'customer.drive_thru.start_title'.tr(),
+      icon: Icons.local_fire_department_outlined,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _ChoiceTile(
+            key: CheckoutKeys.startNow,
+            icon: Icons.bolt_rounded,
+            title: 'customer.drive_thru.start_now'.tr(),
+            subtitle: 'customer.drive_thru.start_now_hint'.tr(),
+            selected: !onWay,
+            onTap: () => onChanged(false),
+          ),
+          const SizedBox(height: AppSpace.md),
+          _ChoiceTile(
+            key: CheckoutKeys.startOnWay,
+            icon: Icons.near_me_rounded,
+            title: 'customer.drive_thru.start_on_way'.tr(),
+            subtitle: 'customer.drive_thru.start_on_way_hint'.tr(),
+            selected: onWay,
+            onTap: () => onChanged(true),
+          ),
+        ],
       ),
     );
   }
