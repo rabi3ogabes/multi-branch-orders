@@ -73,8 +73,9 @@ it('gives a badge already reached when the customer opens their badges', functio
 
     ($this->api)()->getJson('/api/v1/me/badges')->assertOk()
         ->assertJsonPath('data.earned', 1)
+        ->assertJsonPath('data.awarded_now', 1)
         ->assertJsonPath('data.badges.0.earned', true);
-    ($this->api)()->getJson('/api/v1/me/badges')->assertJsonPath('data.earned', 1);
+    ($this->api)()->getJson('/api/v1/me/badges')->assertJsonPath('data.earned', 1)->assertJsonPath('data.awarded_now', 0);
 
     expect(CustomerBadge::query()->where('badge_id', $late->id)->sole()->order_id)->toBe($order->id)
         ->and(LoyaltyEntry::query()->where('type', LedgerType::BadgeBonus)->sum('points'))->toBe(50);

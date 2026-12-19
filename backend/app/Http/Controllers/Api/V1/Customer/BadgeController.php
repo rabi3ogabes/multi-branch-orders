@@ -34,13 +34,13 @@ class BadgeController extends Controller
         // were on) is given now, once, with its bonus.
         $owned = CustomerBadge::query()->where('customer_id', $customer->id)->pluck('badge_id')->all();
         $reached = $active->contains(fn (Badge $b) => ! in_array($b->id, $owned, true) && ($progress[$b->id] ?? 0) >= $b->threshold);
-        if ($reached && $companyId !== null) {
-            $badges->catchUp($customer->id, $companyId);
-        }
+        $awardedNow = ($reached && $companyId !== null) ? count($badges->catchUp($customer->id, $companyId)) : 0;
         $earned = CustomerBadge::query()->where('customer_id', $customer->id)->pluck('earned_at', 'badge_id');
 
         return response()->json(['data' => [
             'earned' => $active->filter(fn (Badge $b) => $earned->has($b->id))->count(),
+            // Badges given by this call: the points balance moved too.
+            'awarded_now' => $awardedNow,
             'currency' => (string) config('platform.currency'),
             'badges' => $active->map(fn (Badge $b) => [
                 'id' => $b->id,

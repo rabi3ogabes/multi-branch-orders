@@ -6,16 +6,21 @@ import '../json.dart';
 /// earned or not, with how far along the customer is.
 @immutable
 class BadgeBoard {
-  const BadgeBoard({required this.badges, required this.earned, this.currency = 'QAR'});
+  const BadgeBoard({required this.badges, required this.earned, this.awardedNow = 0, this.currency = 'QAR'});
 
   factory BadgeBoard.fromJson(Json json) => BadgeBoard(
     badges: [for (final b in jsonList(json['badges'])) LoyaltyBadge.fromJson(b)],
     earned: intOr(json['earned']),
+    awardedNow: intOr(json['awarded_now']),
     currency: stringOr(json['currency'], 'QAR'),
   );
 
   final List<LoyaltyBadge> badges;
   final int earned;
+
+  /// Badges this load gave (ones the customer had already reached): their
+  /// bonus moved the points balance.
+  final int awardedNow;
   final String currency;
 
   bool get isEmpty => badges.isEmpty;
