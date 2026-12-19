@@ -32,7 +32,8 @@ const double kRailBreakpoint = 840;
 /// It also keeps the branch feed alive, applies `branch.status_changed` to
 /// the session, surfaces offline actions the server refused, opens manager
 /// pushes (`manager.alert` → the order, `manager.summary` → the manager
-/// view), and announces drive-thru cars at the window.
+/// view), and announces drive-thru cars at the window (and, quietly, cars
+/// coming close).
 class HomeShell extends ConsumerWidget {
   const HomeShell({super.key, required this.location, required this.child});
 
@@ -167,6 +168,10 @@ class HomeShell extends ConsumerWidget {
   /// A car at the window: a toast with the car to look for (the chime has
   /// already played), with a way to the board from other tabs. A tapped
   /// arrival notification opens the board.
+  ///
+  /// A car coming close gets a softer toast: a light tap instead of the
+  /// warning buzz, and it waits its turn instead of replacing a toast on
+  /// screen (an arrival may be showing).
   static void _onArrival(
     BuildContext context,
     WidgetRef ref,
@@ -179,23 +184,24 @@ class HomeShell extends ConsumerWidget {
     }
     final onBoard = location.startsWith(AppRoutes.board);
     final entry = ref.read(boardControllerProvider).entryFor(notice.orderCode);
-    unawaited(AppHaptics.warning());
-    ScaffoldMessenger.maybeOf(context)
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: ArrivalSnackContent(notice: notice, driveThru: entry?.order.driveThru),
-          duration: const Duration(seconds: 8),
-          action: onBoard
-              ? null
-              : SnackBarAction(
-                  label: 'restaurant.push.open'.tr(),
-                  onPressed: () {
-                    if (context.mounted) context.go(AppRoutes.board);
-                  },
-                ),
-        ),
-      );
+    unawaited(notice.isClose ? AppHaptics.tap() : AppHaptics.warning());
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    if (!notice.isClose) messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        content: ArrivalSnackContent(notice: notice, driveThru: entry?.order.driveThru),
+        duration: Duration(seconds: notice.isClose ? 6 : 8),
+        action: onBoard
+            ? null
+            : SnackBarAction(
+                label: 'restaurant.push.open'.tr(),
+                onPressed: () {
+                  if (context.mounted) context.go(AppRoutes.board);
+                },
+              ),
+      ),
+    );
   }
 
   static void _showQueueEvent(BuildContext context, QueueEvent event) {

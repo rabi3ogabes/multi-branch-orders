@@ -137,11 +137,21 @@ void main() {
   group('drive-thru', () {
     // Translations aren't loaded in widget tests, so localised strings show
     // as their keys.
-    Order driveThruOrder({DateTime? onTheWayAt, DateTime? arrivedAt, int? lane}) => testOrder(
+    Order driveThruOrder({
+      DateTime? onTheWayAt,
+      DateTime? arrivedAt,
+      int? lane,
+      int? distanceM,
+    }) => testOrder(
       'DT42KQ',
       status: OrderStatus.ready,
       type: OrderType.driveThru,
-      driveThru: testDriveThru(onTheWayAt: onTheWayAt, arrivedAt: arrivedAt, lane: lane),
+      driveThru: testDriveThru(
+        onTheWayAt: onTheWayAt,
+        arrivedAt: arrivedAt,
+        lane: lane,
+        distanceM: distanceM,
+      ),
     );
 
     BoxDecoration cardDecoration(WidgetTester tester) =>
@@ -212,6 +222,165 @@ void main() {
       expect(find.byKey(DriveThruKeys.arrived), findsNothing);
       final tokens = AppTokens.of(tester.element(find.byType(BoardOrderCard)));
       expect((cardDecoration(tester).border! as Border).top.color, tokens.border);
+    });
+
+    for (final direction in [TextDirection.ltr, TextDirection.rtl]) {
+      testWidgets('on the way with a shared location: the distance beside the pill '
+          '(${direction.name})', (tester) async {
+        await tester.pumpWidget(
+          _host(
+            BoardOrderCard(
+              entry: BoardEntry(
+                order: driveThruOrder(
+                  onTheWayAt: t0.add(const Duration(minutes: 5)),
+                  distanceM: 2380,
+                ),
+                receivedAt: t0,
+              ),
+              now: t0.add(const Duration(minutes: 6)),
+            ),
+            direction: direction,
+          ),
+        );
+
+        expect(find.byKey(DriveThruKeys.onTheWay), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(DriveThruKeys.distance),
+            matching: find.text('restaurant.drive_thru.away'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(DriveThruKeys.distance),
+            matching: find.byIcon(Icons.near_me_rounded),
+          ),
+          findsOneWidget,
+        );
+        expect(find.byKey(DriveThruKeys.close), findsNothing);
+        expect(find.byKey(DriveThruKeys.arrived), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('close by: the warm pill with the distance, no "On the way" '
+          '(${direction.name})', (tester) async {
+        await tester.pumpWidget(
+          _host(
+            BoardOrderCard(
+              entry: BoardEntry(
+                order: driveThruOrder(
+                  onTheWayAt: t0.add(const Duration(minutes: 5)),
+                  distanceM: 640,
+                ),
+                receivedAt: t0,
+              ),
+              now: t0.add(const Duration(minutes: 9)),
+            ),
+            direction: direction,
+          ),
+        );
+
+        final pill = find.byKey(DriveThruKeys.close);
+        expect(pill, findsOneWidget);
+        expect(
+          find.descendant(of: pill, matching: find.text('restaurant.drive_thru.close')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: pill, matching: find.text('restaurant.drive_thru.m')),
+          findsOneWidget,
+        );
+        expect(find.byKey(DriveThruKeys.onTheWay), findsNothing);
+        expect(find.byKey(DriveThruKeys.distance), findsNothing, reason: 'the pill has it');
+        expect(find.byKey(DriveThruKeys.arrived), findsNothing);
+
+        // Lighter than "At the window": a tint of the accent, not the solid accent.
+        final scheme = Theme.of(tester.element(pill)).colorScheme;
+        final container = find.descendant(of: pill, matching: find.byType(Container)).first;
+        final decoration = tester.widget<Container>(container).decoration! as BoxDecoration;
+        expect(decoration.color, isNot(scheme.secondary));
+        expect(decoration.color!.a, lessThan(0.5));
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('the screen reader hears how far the car is', (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        _host(
+          DriveThruLine(
+            driveThru: testDriveThru(
+              onTheWayAt: t0.add(const Duration(minutes: 5)),
+              distanceM: 2380,
+            ),
+          ),
+          direction: TextDirection.ltr,
+        ),
+      );
+
+      final label = tester.getSemantics(find.byKey(DriveThruKeys.line)).label;
+      expect(label, contains('restaurant.drive_thru.on_way'));
+      expect(label, contains('restaurant.drive_thru.away'));
+      handle.dispose();
+    });
+
+    testWidgets('a car checked in with no lane yet is "At the window"', (tester) async {
+      await tester.pumpWidget(
+        _host(
+          BoardOrderCard(
+            entry: BoardEntry(
+              order: driveThruOrder(
+                onTheWayAt: t0.add(const Duration(minutes: 5)),
+                arrivedAt: t0.add(const Duration(minutes: 9)),
+                distanceM: 90,
+              ),
+              receivedAt: t0,
+            ),
+            now: t0.add(const Duration(minutes: 10)),
+          ),
+          direction: TextDirection.ltr,
+        ),
+      );
+
+      expect(
+        find.descendant(
+          of: find.byKey(DriveThruKeys.arrived),
+          matching: find.text('restaurant.drive_thru.arrived'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(DriveThruKeys.close), findsNothing);
+      expect(find.byKey(DriveThruKeys.distance), findsNothing);
+    });
+
+    test('distances read as metres to the nearest 10, then kilometres', () {
+      expect(driveThruDistanceParts(0), (value: '0', km: false));
+      expect(driveThruDistanceParts(84), (value: '80', km: false));
+      expect(driveThruDistanceParts(646), (value: '650', km: false));
+      expect(driveThruDistanceParts(994), (value: '990', km: false));
+      expect(driveThruDistanceParts(996), (value: '1.0', km: true));
+      expect(driveThruDistanceParts(2380), (value: '2.4', km: true));
+      expect(driveThruDistanceParts(9940), (value: '9.9', km: true));
+      expect(driveThruDistanceParts(9960), (value: '10', km: true));
+      expect(driveThruDistanceParts(23600), (value: '24', km: true));
+      expect(driveThruDistanceParts(-5), (value: '0', km: false));
+    });
+
+    test('the stage: at the window beats close, close beats on the way', () {
+      expect(
+        DriveThruStage.of(testDriveThru(onTheWayAt: t0, arrivedAt: t0, distanceM: 50)),
+        DriveThruStage.arrived,
+      );
+      expect(
+        DriveThruStage.of(testDriveThru(onTheWayAt: t0, distanceM: 1500)),
+        DriveThruStage.close,
+      );
+      expect(
+        DriveThruStage.of(testDriveThru(onTheWayAt: t0, distanceM: 1501)),
+        DriveThruStage.onTheWay,
+      );
+      expect(DriveThruStage.of(testDriveThru()), DriveThruStage.waiting);
     });
 
     testWidgets('before any check-in: just the car', (tester) async {

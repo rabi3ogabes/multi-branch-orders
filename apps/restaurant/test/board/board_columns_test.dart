@@ -100,6 +100,65 @@ void main() {
       expect(columns[BoardColumn.preparing]!.map((o) => o.code), ['HERE', 'COOK']);
     });
 
+    test('after the cars at the window come close cars, nearest first; then the rest', () {
+      Order car(String code, {required int placed, int? arrived, int? distance}) => testOrder(
+        code,
+        status: OrderStatus.preparing,
+        type: OrderType.driveThru,
+        placedAt: t0.add(Duration(minutes: placed)),
+        driveThru: testDriveThru(
+          onTheWayAt: t0.add(Duration(minutes: placed + 1)),
+          arrivedAt: arrived == null ? null : t0.add(Duration(minutes: arrived)),
+          lane: arrived == null ? null : 1,
+          distanceM: distance,
+        ),
+      );
+      final orders = [
+        testOrder('OLD', status: OrderStatus.preparing),
+        car('FAR', placed: 2, distance: 4200),
+        car('NEAR', placed: 9, distance: 300),
+        car('HERE', placed: 8, arrived: 20),
+        car('MID', placed: 4, distance: 1200),
+        car('ROAD', placed: 1),
+      ];
+      final columns = groupByColumn<Order>(orders, (o) => o);
+
+      // FAR is still outside the approach distance: it keeps its place in
+      // the queue, like a car that shares no location.
+      expect(columns[BoardColumn.preparing]!.map((o) => o.code), [
+        'HERE',
+        'NEAR',
+        'MID',
+        'OLD',
+        'ROAD',
+        'FAR',
+      ]);
+    });
+
+    test('close cars at the same distance keep the queue order', () {
+      Order car(String code, int placed) => testOrder(
+        code,
+        status: OrderStatus.ready,
+        type: OrderType.driveThru,
+        placedAt: t0.add(Duration(minutes: placed)),
+        driveThru: testDriveThru(onTheWayAt: t0, distanceM: 800),
+      );
+      expect(compareInColumn(BoardColumn.ready, car('A', 1), car('B', 2)), lessThan(0));
+      expect(compareInColumn(BoardColumn.ready, car('B', 2), car('A', 1)), greaterThan(0));
+    });
+
+    test('a close car never jumps the New column', () {
+      final waiting = testOrder('WAIT', placedAt: t0);
+      final close = testOrder(
+        'CAR',
+        type: OrderType.driveThru,
+        placedAt: t0.add(const Duration(minutes: 3)),
+        driveThru: testDriveThru(onTheWayAt: t0, distanceM: 500),
+      );
+      expect(compareInColumn(BoardColumn.incoming, close, waiting), greaterThan(0));
+      expect(compareInColumn(BoardColumn.preparing, close, waiting), lessThan(0));
+    });
+
     test('an arrival never jumps the New column', () {
       final waiting = testOrder('WAIT', placedAt: t0);
       final arrived = testOrder(

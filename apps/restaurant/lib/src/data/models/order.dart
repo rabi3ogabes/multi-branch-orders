@@ -311,6 +311,10 @@ class DriveThru {
     this.lanes = const [],
     this.onTheWayAt,
     this.arrivedAt,
+    this.distanceM,
+    this.locatedAt,
+    this.approachM,
+    this.arrivalM,
   });
 
   factory DriveThru.fromJson(Json json) => DriveThru(
@@ -326,6 +330,10 @@ class DriveThru {
     ],
     onTheWayAt: optDateTime(json['on_the_way_at']),
     arrivedAt: optDateTime(json['arrived_at']),
+    distanceM: optInt(json['distance_m']),
+    locatedAt: optDateTime(json['located_at']),
+    approachM: optInt(json['approach_m']),
+    arrivalM: optInt(json['arrival_m']),
   );
 
   final DriveThruVehicle? vehicle;
@@ -345,10 +353,34 @@ class DriveThru {
   /// The customer is at the window. UTC.
   final DateTime? arrivedAt;
 
+  /// Metres from the branch at the customer's last shared location. Null
+  /// when they don't share it, or the last fix is too old to trust.
+  final int? distanceM;
+
+  /// When the customer last shared their location. UTC.
+  final DateTime? locatedAt;
+
+  /// The branch's "close" distance in metres: inside it, start the bag.
+  final int? approachM;
+
+  /// Within this many metres a sharing customer is checked in.
+  final int? arrivalM;
+
   bool get hasArrived => arrivedAt != null;
 
   /// On the road, not at the branch yet.
   bool get isOnTheWay => onTheWayAt != null && arrivedAt == null;
+
+  /// The car's live distance is known and it is not at the window yet.
+  bool get hasDistance => distanceM != null && arrivedAt == null;
+
+  /// The car is within the branch's approach distance and not at the
+  /// window yet: the moment to start the bag.
+  bool get isClose {
+    final distance = distanceM;
+    final approach = approachM;
+    return distance != null && approach != null && distance <= approach && arrivedAt == null;
+  }
 
   /// [laneName], else the lane's name from [lanes]. Null without a lane.
   String? get laneLabel {
