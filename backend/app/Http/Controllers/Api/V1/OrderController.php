@@ -101,6 +101,18 @@ class OrderController extends Controller
         return $this->present($checkIns->arrived($order, $lane === null ? null : (int) $lane));
     }
 
+    /** Drive-thru: the customer's location while they drive over, when they share it. */
+    public function located(Request $request, Order $order, CheckIns $checkIns): OrderResource
+    {
+        $this->authorize('checkIn', $order);
+        $point = $request->validate([
+            'lat' => ['required', 'numeric', 'between:-90,90'],
+            'lng' => ['required', 'numeric', 'between:-180,180'],
+        ]);
+
+        return $this->present($checkIns->located($order, (float) $point['lat'], (float) $point['lng']));
+    }
+
     private function present(Order $order): OrderResource
     {
         return (new OrderResource($order->refresh()->load(['brand', 'branch', 'items.options', 'events'])))->forCustomer();

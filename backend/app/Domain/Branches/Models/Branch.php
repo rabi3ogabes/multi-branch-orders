@@ -54,6 +54,8 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
  * @property bool $is_active
  * @property bool $drive_thru
  * @property array<array-key, array<string, string|null>>|null $drive_thru_lanes lanes as {en, ar}; the admin form may key them
+ * @property int $drive_thru_approach_m within this many metres the kitchen is told the car is close
+ * @property int $drive_thru_arrival_m within this many metres a sharing customer counts as here
  * @property-read Brand $brand
  * @property-read Company $company
  * @property-read Pivot|null $pivot set when loaded through a user's branches
@@ -71,7 +73,7 @@ class Branch extends Model implements TenantOwned
         'company_id', 'brand_id', 'slug', 'name_en', 'name_ar', 'phone', 'address_en', 'address_ar',
         'lat', 'lng', 'delivery_zone', 'timezone', 'opening_hours', 'status', 'paused_until',
         'busy_extra_minutes', 'auto_accept', 'max_parallel_orders', 'auto_throttled', 'google_review_url', 'is_active',
-        'drive_thru', 'drive_thru_lanes',
+        'drive_thru', 'drive_thru_lanes', 'drive_thru_approach_m', 'drive_thru_arrival_m',
     ];
 
     public static function tenantKey(): array
@@ -99,6 +101,8 @@ class Branch extends Model implements TenantOwned
             'is_active' => 'boolean',
             'drive_thru' => 'boolean',
             'drive_thru_lanes' => 'array',
+            'drive_thru_approach_m' => 'integer',
+            'drive_thru_arrival_m' => 'integer',
         ];
     }
 

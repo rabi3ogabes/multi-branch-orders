@@ -82,6 +82,8 @@ use Illuminate\Support\Str;
  * @property int|null $lane drive-thru: the lane the customer pulled into (1 = first)
  * @property CarbonImmutable|null $customer_on_way_at drive-thru: the customer set off
  * @property CarbonImmutable|null $customer_arrived_at drive-thru: the customer is at the branch
+ * @property int|null $customer_distance_m drive-thru: metres from the branch at the last shared location
+ * @property CarbonImmutable|null $customer_located_at drive-thru: when the customer last shared their location
  * @property string|null $cancel_reason
  * @property string $idempotency_key
  * @property string $request_hash
@@ -131,6 +133,8 @@ class Order extends Model implements TenantOwned
             'lane' => 'integer',
             'customer_on_way_at' => 'immutable_datetime',
             'customer_arrived_at' => 'immutable_datetime',
+            'customer_distance_m' => 'integer',
+            'customer_located_at' => 'immutable_datetime',
             'distance_km' => 'float',
             'predicted_prep_min' => 'integer',
             'actual_prep_min' => 'integer',

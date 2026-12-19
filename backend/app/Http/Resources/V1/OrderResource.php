@@ -4,6 +4,7 @@ namespace App\Http\Resources\V1;
 
 use App\Domain\Loyalty\Enums\LedgerType;
 use App\Domain\Loyalty\Models\LoyaltyEntry;
+use App\Domain\Orders\DriveThru\CheckIns;
 use App\Domain\Orders\Enums\OrderStatus;
 use App\Domain\Orders\Enums\OrderType;
 use App\Domain\Orders\Models\Order;
@@ -203,6 +204,12 @@ class OrderResource extends JsonResource
             'lanes' => $lanes,
             'on_the_way_at' => $this->customer_on_way_at?->toIso8601ZuluString(),
             'arrived_at' => $this->customer_arrived_at?->toIso8601ZuluString(),
+            // From the customer's shared location, while it is fresh.
+            'distance_m' => $this->customer_located_at?->greaterThan(now()->subSeconds(CheckIns::FRESH_SECONDS))
+                ? $this->customer_distance_m : null,
+            'located_at' => $this->customer_located_at?->toIso8601ZuluString(),
+            'approach_m' => $this->relationLoaded('branch') ? $this->branch->drive_thru_approach_m : null,
+            'arrival_m' => $this->relationLoaded('branch') ? $this->branch->drive_thru_arrival_m : null,
         ];
     }
 }

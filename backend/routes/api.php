@@ -112,6 +112,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('orders/{order:code}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
         Route::post('orders/{order:code}/on-the-way', [OrderController::class, 'onTheWay'])->middleware('throttle:20,1')->name('orders.on_the_way');
         Route::post('orders/{order:code}/arrived', [OrderController::class, 'arrived'])->middleware('throttle:20,1')->name('orders.arrived');
+        Route::post('orders/{order:code}/location', [OrderController::class, 'located'])->middleware('throttle:15,1')->name('orders.located');
 
         // Customer app only (token ability app:customer): profile, wallet,
         // notification preferences, reorder and ratings.
