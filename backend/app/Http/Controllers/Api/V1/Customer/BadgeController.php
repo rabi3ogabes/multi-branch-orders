@@ -30,6 +30,13 @@ class BadgeController extends Controller
         }
         $active = $companyId === null ? collect() : $badges->active($companyId);
         $progress = $companyId === null ? [] : $badges->progress($customer->id, $companyId, $active);
+        // A badge already reached (added after the orders, or before badges
+        // were on) is given now, once, with its bonus.
+        $owned = CustomerBadge::query()->where('customer_id', $customer->id)->pluck('badge_id')->all();
+        $reached = $active->contains(fn (Badge $b) => ! in_array($b->id, $owned, true) && ($progress[$b->id] ?? 0) >= $b->threshold);
+        if ($reached && $companyId !== null) {
+            $badges->catchUp($customer->id, $companyId);
+        }
         $earned = CustomerBadge::query()->where('customer_id', $customer->id)->pluck('earned_at', 'badge_id');
 
         return response()->json(['data' => [

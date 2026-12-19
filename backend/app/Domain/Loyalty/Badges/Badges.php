@@ -72,38 +72,68 @@ final class Badges
      */
     public function award(Order $order): array
     {
-        $companyId = $order->company_id;
+        return $this->awardFor($order->customer_id, $order->company_id, $order->id);
+    }
+
+    /**
+     * Awards every badge the customer has already reached but not been
+     * given: one added after their orders, or reached before badges were
+     * switched on. Credited to their latest delivered order. Returns the
+     * new ones.
+     *
+     * @return list<CustomerBadge>
+     */
+    public function catchUp(int $customerId, int $companyId): array
+    {
+        $latest = Order::withoutGlobalScopes()
+            ->where('company_id', $companyId)
+            ->where('customer_id', $customerId)
+            ->where('status', OrderStatus::Delivered->value)
+            ->latest('id')
+            ->value('id');
+
+        return $latest === null ? [] : $this->awardFor($customerId, $companyId, (int) $latest);
+    }
+
+    /**
+     * Awards, once each and with their bonus, the company's open badges the
+     * customer has reached.
+     *
+     * @return list<CustomerBadge>
+     */
+    private function awardFor(int $customerId, int $companyId, ?int $orderId): array
+    {
         if (! LoyaltySettings::for(new SettingScope($companyId))->enabled) {
             return [];
         }
-        $earned = CustomerBadge::query()->where('customer_id', $order->customer_id)->pluck('badge_id')->all();
+        $earned = CustomerBadge::query()->where('customer_id', $customerId)->pluck('badge_id')->all();
         $open = $this->active($companyId)->reject(fn (Badge $b) => in_array($b->id, $earned, true))->values();
         if ($open->isEmpty()) {
             return [];
         }
 
-        $progress = $this->progress($order->customer_id, $companyId, $open);
+        $progress = $this->progress($customerId, $companyId, $open);
         $new = [];
         foreach ($open as $badge) {
             if ($progress[$badge->id] < $badge->threshold) {
                 continue;
             }
-            $awarded = DB::transaction(function () use ($badge, $order): ?CustomerBadge {
+            $awarded = DB::transaction(function () use ($badge, $customerId, $orderId): ?CustomerBadge {
                 $added = CustomerBadge::query()->insertOrIgnore([
                     'badge_id' => $badge->id,
-                    'customer_id' => $order->customer_id,
-                    'order_id' => $order->id,
+                    'customer_id' => $customerId,
+                    'order_id' => $orderId,
                     'earned_at' => CarbonImmutable::now(),
                 ]);
                 if ($added === 0) {
                     return null;
                 }
                 if ($badge->bonus_points > 0) {
-                    $customer = $this->loyalty->lock(Customer::query()->findOrFail($order->customer_id));
-                    $this->loyalty->append($customer, $badge->company_id, $order->id, LedgerType::BadgeBonus, $badge->bonus_points, 'badge:'.$badge->id);
+                    $customer = $this->loyalty->lock(Customer::query()->findOrFail($customerId));
+                    $this->loyalty->append($customer, $badge->company_id, $orderId, LedgerType::BadgeBonus, $badge->bonus_points, 'badge:'.$badge->id);
                 }
 
-                return CustomerBadge::query()->where('badge_id', $badge->id)->where('customer_id', $order->customer_id)->sole()
+                return CustomerBadge::query()->where('badge_id', $badge->id)->where('customer_id', $customerId)->sole()
                     ->setRelation('badge', $badge);
             });
             if ($awarded !== null) {
