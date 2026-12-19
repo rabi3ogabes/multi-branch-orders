@@ -223,7 +223,7 @@ void main() {
 
       expect(find.byKey(CheckInKeys.scheduled), findsOneWidget);
       expect(find.byKey(CheckInKeys.held), findsNothing);
-      expect(find.text('Pickup at ${clockTime(pickupAt)}'), findsOneWidget);
+      expect(find.text('Pickup: ${clockTime(pickupAt)}'), findsOneWidget);
       // Not accepted yet: no kitchen start to name.
       expect(find.text('The kitchen starts in time for your pickup.'), findsOneWidget);
       expect(find.byKey(CheckInKeys.here), findsOneWidget);
@@ -292,7 +292,7 @@ void main() {
         ];
       final feed = await _pumpTracking(tester, api);
 
-      expect(find.text('Pickup at Tomorrow · ${clockTime(pickupAt)}'), findsOneWidget);
+      expect(find.text('Pickup: Tomorrow · ${clockTime(pickupAt)}'), findsOneWidget);
       expect(
         find.text('The kitchen starts at ${clockTime(startAt)} so it’s fresh when you pull up.'),
         findsOneWidget,

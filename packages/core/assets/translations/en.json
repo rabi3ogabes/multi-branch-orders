@@ -1420,9 +1420,9 @@
       "pickup_tomorrow": "Tomorrow",
       "pickup_none": "No pickup times left today or tomorrow.",
       "pickup_required": "Choose a pickup time",
-      "pickup_at": "Pickup at {}",
+      "pickup_at": "Pickup: {}",
       "pickup_day_at": "{} · {}",
-      "scheduled_title": "Pickup at {}",
+      "scheduled_title": "Pickup: {}",
       "scheduled_body": "The kitchen starts at {} so it’s fresh when you pull up.",
       "scheduled_body_pending": "The kitchen starts in time for your pickup."
     }

@@ -1428,9 +1428,9 @@
       "pickup_tomorrow": "غدًا",
       "pickup_none": "لا توجد أوقات استلام متاحة اليوم أو غدًا.",
       "pickup_required": "اختر وقت الاستلام",
-      "pickup_at": "الاستلام الساعة {}",
+      "pickup_at": "الاستلام: {}",
       "pickup_day_at": "{} · {}",
-      "scheduled_title": "الاستلام الساعة {}",
+      "scheduled_title": "الاستلام: {}",
       "scheduled_body": "يبدأ المطبخ التحضير الساعة {} ليكون طازجًا عند وصولك.",
       "scheduled_body_pending": "يبدأ المطبخ التحضير في الوقت المناسب لاستلامك."
     }

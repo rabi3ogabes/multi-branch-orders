@@ -37,7 +37,7 @@ abstract final class CheckInKeys {
   /// order until "I'm on my way", a shared location or "I'm here".
   static const held = ValueKey('check_in.held');
 
-  /// "Pickup at 19:30": the kitchen starts an "At a time I choose" order in
+  /// "Pickup: 19:30": the kitchen starts an "At a time I choose" order in
   /// time for its pickup time, or when the customer taps "I'm here".
   static const scheduled = ValueKey('check_in.scheduled');
 
@@ -409,7 +409,7 @@ class _Promise extends StatelessWidget {
   }
 }
 
-/// "Pickup at 19:30" ("Pickup at Tomorrow · 19:30" for another day), on
+/// "Pickup: 19:30" ("Pickup: Tomorrow · 19:30" for another day), on
 /// the phone's clock.
 String scheduledTitle(DriveThruInfo info) {
   final at = info.pickupAt;

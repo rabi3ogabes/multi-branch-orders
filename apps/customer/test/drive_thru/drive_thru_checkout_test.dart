@@ -562,7 +562,7 @@ void main() {
       final state = container.read(checkoutControllerProvider);
       expect(state.start, DriveThruStart.scheduled);
       expect(state.pickupAt, times[1]);
-      expect(find.text('Pickup at Tomorrow · ${clockTime(times[1])}'), findsOneWidget);
+      expect(find.text('Pickup: Tomorrow · ${clockTime(times[1])}'), findsOneWidget);
       expect(
         find.descendant(of: find.byKey(CheckoutKeys.pickupTime), matching: find.text('Change')),
         findsOneWidget,
@@ -576,7 +576,7 @@ void main() {
       await tester.tap(find.byKey(PickupKeys.time(times[2])));
       await settle(tester);
       expect(container.read(checkoutControllerProvider).pickupAt, times[2]);
-      expect(find.text('Pickup at Tomorrow · ${clockTime(times[2])}'), findsOneWidget);
+      expect(find.text('Pickup: Tomorrow · ${clockTime(times[2])}'), findsOneWidget);
 
       final placed = await container.read(checkoutControllerProvider.notifier).place();
       expect(placed, isNotNull);
