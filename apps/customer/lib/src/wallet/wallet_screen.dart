@@ -64,6 +64,10 @@ class WalletScreen extends ConsumerWidget {
       );
     }
 
+    // A badge given on this visit adds its bonus: show the new balance.
+    ref.listen(badgesProvider, (_, next) {
+      if ((next.value?.awardedNow ?? 0) > 0) ref.invalidate(loyaltyProvider);
+    });
     final loyalty = ref.watch(loyaltyProvider);
     return Scaffold(
       body: RefreshIndicator(

@@ -206,6 +206,23 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('reloads the points when opening the badges gave one', (tester) async {
+    final api = FakeCustomerApi()
+      ..badgesResult = BadgeBoard.fromJson(const {
+        'earned': 1,
+        'awarded_now': 1,
+        'badges': [
+          {'id': 1, 'name': 'First bite', 'icon': 'restaurant', 'rule': 'orders', 'threshold': 1, 'progress': 1, 'bonus_points': 50, 'earned': true},
+        ],
+      });
+    final container = featureContainer(api: api, session: signedInSession(ordersCount: 3));
+    await pumpFeature(tester, container, const WalletScreen());
+    await settle(tester, frames: 20);
+
+    expect(api.calls.where((c) => c == 'loyalty').length, 2);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('hides badges when the company runs none', (tester) async {
     final api = FakeCustomerApi();
     final container = featureContainer(api: api, session: signedInSession(ordersCount: 3));
