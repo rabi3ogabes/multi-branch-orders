@@ -1422,7 +1422,7 @@ class _LatLngTween extends Tween<LatLng> {
 }
 
 /// One of the lights flowing along the route, [f] of the way from [a] to [b].
-Marker _pulse(LatLng a, LatLng b, double f) => Marker(
+Marker _routeLight(LatLng a, LatLng b, double f) => Marker(
   point: _lerp(a, b, f),
   width: 10,
   height: 10,
@@ -1583,7 +1583,7 @@ class _TrackingMapState extends ConsumerState<_TrackingMap> {
                   if (drawn() < 1) return const SizedBox.shrink();
                   return MarkerLayer(
                     markers: [
-                      for (var i = 0; i < 3; i++) _pulse(routeStart, destination, (loop.value * 3 + i / 3) % 1),
+                      for (var i = 0; i < 3; i++) _routeLight(routeStart, destination, (loop.value * 3 + i / 3) % 1),
                     ],
                   );
                 },
