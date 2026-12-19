@@ -3,6 +3,9 @@ name: Android APKs
 # Builds installable APKs of the three apps, pointed at a live backend.
 # Run it from the Actions tab ("Run workflow") or on every push to main.
 # The APKs are signed with the debug key: for demos and testers, not the stores.
+# Every build of main is also published as a GitHub release (v1.0.<run>) with
+# the three APKs; the version code grows with each run, so a new APK installs
+# over the last one.
 on:
   workflow_dispatch:
     inputs:
@@ -79,12 +82,19 @@ jobs:
           host="${SITE#https://}"
           host="${host#http://}"
           host="${host%%/*}"
-          flutter build apk --release \
-            --dart-define=FLAVOR=staging \
-            --dart-define=API_BASE_URL="${SITE%/}/api/v1" \
-            --dart-define=REVERB_HOST="$host" \
-            --dart-define=REVERB_PORT=443 \
-            --dart-define=REVERB_SCHEME=https
+          # Gradle's plugin portal sometimes drops a download: try three times.
+          for attempt in 1 2 3; do
+            flutter build apk --release \
+              --build-name="1.0.${{ github.run_number }}" \
+              --build-number="${{ github.run_number }}" \
+              --dart-define=FLAVOR=staging \
+              --dart-define=API_BASE_URL="${SITE%/}/api/v1" \
+              --dart-define=REVERB_HOST="$host" \
+              --dart-define=REVERB_PORT=443 \
+              --dart-define=REVERB_SCHEME=https && break
+            [ "$attempt" = 3 ] && exit 1
+            echo "Build failed (attempt $attempt), retrying in 30 s"; sleep 30
+          done
           mv build/app/outputs/flutter-apk/app-release.apk "build/${{ matrix.app }}.apk"
 
       - uses: actions/upload-artifact@v4
@@ -92,3 +102,41 @@ jobs:
           name: ${{ matrix.app }}-apk
           path: apps/${{ matrix.app }}/build/${{ matrix.app }}.apk
           retention-days: 30
+
+  release:
+    name: GitHub release
+    needs: apk
+    # Builds of main only, once all three APKs are built.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: apks
+          merge-multiple: true
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SITE: ${{ github.event.inputs.site || 'https://multi.athardesign.qa' }}
+        run: |
+          version="1.0.${{ github.run_number }}"
+          for app in customer restaurant driver; do
+            mv "apks/$app.apk" "apks/sufra-$app-$version.apk"
+          done
+          notes="Android test build of Sufra $version, pointed at $SITE.
+
+          - **sufra-customer**: the customer app (order, drive-thru, loyalty).
+          - **sufra-restaurant**: the branch tablet app.
+          - **sufra-driver**: the driver app.
+
+          Signed with the debug key: install by allowing unknown apps on the phone. Each build installs over the previous one."
+          gh release create "v$version" apks/*.apk \
+            --repo "${{ github.repository }}" \
+            --target "${{ github.sha }}" \
+            --title "Sufra $version" \
+            --notes "$notes" \
+            --generate-notes \
+            --latest
