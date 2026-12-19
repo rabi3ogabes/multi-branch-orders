@@ -59,9 +59,12 @@ int compareOldestFirst(Order a, Order b) {
 /// cars already at the window come first (the one waiting longest on top):
 /// someone has to walk that bag out now. Cars close to the branch come
 /// next, nearest first: their bag should be on its way to the window.
-/// Everything else is oldest first.
+/// Everything else is oldest first, except orders held until their car
+/// sets off ("start when I set off"): nothing to cook yet, so they go last.
 int compareInColumn(BoardColumn column, Order a, Order b) {
   if (column == BoardColumn.preparing || column == BoardColumn.ready) {
+    final aHeld = a.isHeldForCar;
+    if (aHeld != b.isHeldForCar) return aHeld ? 1 : -1;
     final aArrived = a.isCarAtWindow ? a.driveThru?.arrivedAt : null;
     final bArrived = b.isCarAtWindow ? b.driveThru?.arrivedAt : null;
     if (aArrived != null && bArrived == null) return -1;

@@ -291,6 +291,57 @@ void main() {
       expect(driveThru.laneLabel, 'North');
       expect(const DriveThru(lane: 3, lanes: ['North']).laneLabel, isNull);
     });
+
+    group('"start when I set off"', () {
+      Order decode(Map<String, Object?> hold, {String status = 'accepted'}) => Order.fromJson({
+        'id': 12,
+        'code': 'DT45KQ',
+        'type': 'drive_thru',
+        'status': status,
+        'drive_thru': {
+          'vehicle': {'plate': '112233', 'color': 'Silver'},
+          'on_the_way_at': null,
+          'arrived_at': null,
+          ...hold,
+        },
+      });
+
+      test('a held order: accepted, but the kitchen waits for the car', () {
+        final order = decode({'start_on_way': true, 'held': true});
+        final driveThru = order.driveThru!;
+        expect(driveThru.startOnWay, isTrue);
+        expect(driveThru.held, isTrue);
+        expect(driveThru.isReleased, isFalse);
+        expect(order.isHeldForCar, isTrue);
+        expect(order.startsNow, isFalse);
+        final waiting = decode({'start_on_way': true, 'held': true}, status: 'pending_acceptance');
+        expect(waiting.isHeldForCar, isTrue);
+      });
+
+      test('released by the car setting off: start it now, until it is cooking', () {
+        final order = decode({'start_on_way': true, 'held': false});
+        expect(order.driveThru!.isReleased, isTrue);
+        expect(order.isHeldForCar, isFalse);
+        expect(order.startsNow, isTrue);
+        expect(order.withStatus(OrderStatus.preparing).startsNow, isFalse);
+      });
+
+      test('an optimistic "start preparing" ends the hold', () {
+        final order = decode({'start_on_way': true, 'held': true});
+        expect(order.withStatus(OrderStatus.preparing).isHeldForCar, isFalse);
+      });
+
+      test('older backends and "right away" orders are never held', () {
+        final old = decode(const {});
+        expect(old.driveThru!.startOnWay, isFalse);
+        expect(old.driveThru!.held, isFalse);
+        expect(old.isHeldForCar, isFalse);
+        expect(old.startsNow, isFalse);
+        expect(decode({'start_on_way': false, 'held': false}).startsNow, isFalse);
+        expect(const DriveThru().held, isFalse);
+        expect(const DriveThru().startOnWay, isFalse);
+      });
+    });
   });
 
   group('OrderStatus', () {

@@ -172,6 +172,72 @@ void main() {
     });
   });
 
+  group('held drive-thru orders ("start when I set off")', () {
+    Order heldCar(String code, {required int placed, OrderStatus status = OrderStatus.accepted}) =>
+        testOrder(
+          code,
+          status: status,
+          type: OrderType.driveThru,
+          placedAt: t0.add(Duration(minutes: placed)),
+          driveThru: testDriveThru(startOnWay: true, held: true),
+        );
+
+    test('go below everything else in Preparing, oldest first among them', () {
+      final orders = [
+        heldCar('HELD2', placed: 2),
+        testOrder(
+          'COOK',
+          status: OrderStatus.preparing,
+          placedAt: t0.add(const Duration(minutes: 5)),
+        ),
+        heldCar('HELD1', placed: 1),
+        testOrder(
+          'CAR',
+          status: OrderStatus.preparing,
+          type: OrderType.driveThru,
+          placedAt: t0.add(const Duration(minutes: 9)),
+          driveThru: testDriveThru(onTheWayAt: t0, distanceM: 600),
+        ),
+        testOrder(
+          'NEW',
+          status: OrderStatus.accepted,
+          placedAt: t0.add(const Duration(minutes: 7)),
+        ),
+      ];
+      final columns = groupByColumn<Order>(orders, (o) => o);
+
+      expect(columns[BoardColumn.preparing]!.map((o) => o.code), [
+        'CAR',
+        'COOK',
+        'NEW',
+        'HELD1',
+        'HELD2',
+      ]);
+    });
+
+    test('a released order takes its place in the queue again', () {
+      final released = testOrder(
+        'GO',
+        status: OrderStatus.accepted,
+        type: OrderType.driveThru,
+        placedAt: t0.add(const Duration(minutes: 1)),
+        driveThru: testDriveThru(onTheWayAt: t0, startOnWay: true),
+      );
+      final later = testOrder(
+        'LATER',
+        status: OrderStatus.preparing,
+        placedAt: t0.add(const Duration(minutes: 3)),
+      );
+      expect(compareInColumn(BoardColumn.preparing, released, later), lessThan(0));
+    });
+
+    test('a held order never moves in the New column: it still needs accepting', () {
+      final waiting = testOrder('WAIT', placedAt: t0.add(const Duration(minutes: 3)));
+      final held = heldCar('HELD', placed: 0, status: OrderStatus.pendingAcceptance);
+      expect(compareInColumn(BoardColumn.incoming, held, waiting), lessThan(0));
+    });
+  });
+
   group('nextKitchenStatus', () {
     test('accepted → preparing → ready', () {
       final accepted = testOrder('A', status: OrderStatus.accepted);

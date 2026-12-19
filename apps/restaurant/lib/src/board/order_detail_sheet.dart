@@ -118,7 +118,7 @@ class _OrderDetailSheetState extends ConsumerState<OrderDetailSheet> {
         ),
         if (order.driveThru case final driveThru?) ...[
           const SizedBox(height: AppSpace.md),
-          DriveThruLine(driveThru: driveThru, large: true),
+          DriveThruLine(driveThru: driveThru, hold: DriveThruHold.of(order), large: true),
         ],
         const SizedBox(height: AppSpace.lg),
         Flexible(

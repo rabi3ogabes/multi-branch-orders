@@ -13,7 +13,12 @@ enum AlarmPushType {
 
   /// `order.customer_arrived`: a drive-thru car is at the window. Wake the
   /// tablet with one chime; never the looping alarm.
-  customerArrived('order.customer_arrived');
+  customerArrived('order.customer_arrived'),
+
+  /// `order.start_now`: a held drive-thru order ("start when I set off")
+  /// whose car has set off. Start cooking: one chime, never the looping
+  /// alarm.
+  startNow('order.start_now');
 
   const AlarmPushType(this.wire);
 
@@ -21,6 +26,10 @@ enum AlarmPushType {
 
   /// Starts the looping new-order alarm.
   bool get rings => this == AlarmPushType.newOrder || this == AlarmPushType.escalated;
+
+  /// A drive-thru car the kitchen acts on (at the window, or set off for a
+  /// held order): wakes the tablet with one chime.
+  bool get chimes => this == AlarmPushType.customerArrived || this == AlarmPushType.startNow;
 
   static AlarmPushType? parse(Object? value) {
     for (final t in AlarmPushType.values) {
@@ -71,6 +80,10 @@ class AlarmPushEvent {
 /// The notification id of a drive-thru arrival, apart from the order's
 /// alarm so cancelling one never clears the other.
 int arrivalNotificationId(String orderCode) => alarmNotificationId('$orderCode#arrived');
+
+/// The notification id of a held drive-thru order's "start now", apart
+/// from its alarm and its arrival.
+int startNowNotificationId(String orderCode) => alarmNotificationId('$orderCode#start');
 
 /// A stable notification id for an order code (same in every isolate and
 /// every app run, unlike `String.hashCode`). FNV-1a, 31 bits.
