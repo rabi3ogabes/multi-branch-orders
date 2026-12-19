@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Domain\Customers\Models\Customer;
 use App\Domain\Orders\Checkout;
+use App\Domain\Orders\DriveThru\CheckIns;
 use App\Domain\Orders\Enums\OrderStatus;
 use App\Domain\Orders\Models\Order;
 use App\Domain\Orders\OrderStateMachine;
@@ -80,6 +81,28 @@ class OrderController extends Controller
             'reason' => (string) $request->input('reason', 'changed_mind'),
         ]);
 
+        return (new OrderResource($order->refresh()->load(['brand', 'branch', 'items.options', 'events'])))->forCustomer();
+    }
+
+    /** Drive-thru: the customer set off, so the kitchen can time the bag. */
+    public function onTheWay(Request $request, Order $order, CheckIns $checkIns): OrderResource
+    {
+        $this->authorize('checkIn', $order);
+
+        return $this->present($checkIns->onTheWay($order));
+    }
+
+    /** Drive-thru: the customer is at the branch, in this lane. */
+    public function arrived(Request $request, Order $order, CheckIns $checkIns): OrderResource
+    {
+        $this->authorize('checkIn', $order);
+        $lane = $request->validate(['lane' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:20']])['lane'] ?? null;
+
+        return $this->present($checkIns->arrived($order, $lane === null ? null : (int) $lane));
+    }
+
+    private function present(Order $order): OrderResource
+    {
         return (new OrderResource($order->refresh()->load(['brand', 'branch', 'items.options', 'events'])))->forCustomer();
     }
 

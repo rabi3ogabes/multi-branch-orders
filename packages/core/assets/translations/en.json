@@ -144,7 +144,8 @@
       "type": {
         "delivery": "Delivery",
         "pickup": "Pickup",
-        "unknown": "Order"
+        "unknown": "Order",
+        "drive_thru": "Drive-thru"
       },
       "actions": {
         "start_preparing": "Start preparing",
@@ -295,7 +296,8 @@
       "payment_voided": "Voided",
       "payment_refunded": "Refunded",
       "payment_failed": "Failed",
-      "timeline": "Timeline"
+      "timeline": "Timeline",
+      "type_drive_thru": "Drive-thru"
     },
     "settings": {
       "title": "Settings",
@@ -456,8 +458,17 @@
         "thank_you": "Thank you!",
         "test_title": "TEST PRINT",
         "test_body": "Your printer is ready for orders.",
-        "paper": "Paper"
+        "paper": "Paper",
+        "drive_thru": "DRIVE-THRU"
       }
+    },
+    "drive_thru": {
+      "arrived": "At the window",
+      "arrived_lane": "At the window · {}",
+      "on_way": "On the way",
+      "hand_to_car": "Hand to car",
+      "arrived_alert": "Car at the window · #{}",
+      "waiting": "Waiting {}"
     }
   },
   "driver": {
@@ -1324,6 +1335,52 @@
       "step3_body": "Follow your order live from the kitchen to your door, and collect points for the next one.",
       "footer_line": "Food delivery in Doha, Qatar",
       "copyright": "© {} Sufra. All rights reserved."
+    },
+    "drive_thru": {
+      "type": "Drive-thru",
+      "type_hint": "Order ahead, we bring it to your car",
+      "branch_title": "Drive up to",
+      "unavailable": "No drive-thru at this branch",
+      "car_title": "Your car",
+      "car_hint": "So the team spots you at the window.",
+      "add_car": "Add a car",
+      "new_car": "New car",
+      "plate": "Plate number",
+      "plate_hint": "e.g. 123456",
+      "color": "Colour",
+      "make": "Make and model",
+      "make_hint": "Optional, e.g. Land Cruiser",
+      "save_car": "Save this car for next time",
+      "save": "Save car",
+      "use_car": "Use this car",
+      "car_missing": "Add your car to order drive-thru.",
+      "cars_title": "My cars",
+      "cars_empty": "No saved cars yet. Add one to order drive-thru in a tap.",
+      "remove_car": "Remove",
+      "default": "Default",
+      "pay_at_window": "At the window",
+      "on_way": "I'm on my way",
+      "on_way_done": "The kitchen knows you're coming",
+      "here": "I'm here",
+      "here_title": "Which lane are you in?",
+      "here_done": "We're bringing it out to your car",
+      "here_done_lane": "We're bringing it out to you in {}",
+      "here_hint": "Tap when you pull in, we'll bring it out.",
+      "ready_headline": "Ready, drive up",
+      "step_ready": "Drive up",
+      "collected": "Enjoy your meal!",
+      "colors": {
+        "white": "White",
+        "black": "Black",
+        "silver": "Silver",
+        "grey": "Grey",
+        "red": "Red",
+        "blue": "Blue",
+        "green": "Green",
+        "beige": "Beige",
+        "brown": "Brown",
+        "gold": "Gold"
+      }
     }
   },
   "demo": {

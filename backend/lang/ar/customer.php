@@ -39,4 +39,9 @@ return [
         'reward_claim' => 'مكافأة: :reward',
         'badge_bonus' => 'وسام: :badge',
     ],
+
+    'vehicles' => [
+        'duplicate' => 'لديك سيارة محفوظة بهذا الرقم.',
+        'too_many' => 'يمكنك حفظ :max سيارات كحد أقصى.',
+    ],
 ];

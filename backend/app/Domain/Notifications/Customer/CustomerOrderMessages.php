@@ -44,6 +44,7 @@ final class CustomerOrderMessages
             $status === OrderStatus::Arrived => 'arrived',
             $status === OrderStatus::Delivered && $order->type === OrderType::Delivery => 'delivered',
             $status === OrderStatus::Ready && $order->type === OrderType::Pickup => 'ready',
+            $status === OrderStatus::Ready && $order->type === OrderType::DriveThru => 'ready_drive_thru',
             $status === OrderStatus::Rejected, $status === OrderStatus::CancelledByBranch => 'cancelled',
             $status === OrderStatus::FailedDelivery => 'failed',
             default => null,
@@ -117,7 +118,11 @@ final class CustomerOrderMessages
     private function bodyKey(Order $order, string $key): string
     {
         if ($key === 'accepted') {
-            return $order->type === OrderType::Pickup ? 'accepted_body_pickup' : 'accepted_body_delivery';
+            return match ($order->type) {
+                OrderType::Pickup => 'accepted_body_pickup',
+                OrderType::DriveThru => 'accepted_body_drive_thru',
+                OrderType::Delivery => 'accepted_body_delivery',
+            };
         }
 
         return $key.'_body';
@@ -126,7 +131,7 @@ final class CustomerOrderMessages
     /** Arrival (delivery) or ready time (pickup) to promise, in UTC. */
     private function eta(Order $order, string $key): ?CarbonImmutable
     {
-        if ($key === 'accepted' && $order->type === OrderType::Pickup) {
+        if ($key === 'accepted' && $order->type->collected()) {
             return $order->ready_at ?? $order->promised_at;
         }
 

@@ -5,6 +5,7 @@ use App\Domain\Branches\Models\Brand;
 use App\Domain\Branches\Models\Company;
 use App\Domain\Customers\Models\Address;
 use App\Domain\Customers\Models\Customer;
+use App\Domain\Customers\Models\Vehicle;
 use App\Domain\Dispatch\Dispatcher;
 use App\Domain\Dispatch\Enums\OfferStatus;
 use App\Domain\Drivers\Models\DriverOffer;
@@ -44,6 +45,7 @@ beforeEach(function () {
     $this->trip = $this->actingAsApp($this->driver->user, 'driver')
         ->postJson("/api/v1/driver/offers/{$this->offer->id}/accept")->assertOk()->json('data');
     $this->address = Address::query()->create(['customer_id' => Customer::for($kit->customer)->id, 'label' => 'Home', 'lat' => 24.7, 'lng' => 46.7]);
+    $this->vehicle = Vehicle::query()->create(['customer_id' => Customer::for($kit->customer)->id, 'plate' => '123456', 'color' => 'White']);
 
     // Outsiders.
     $otherCompany = Company::factory()->create();
@@ -102,6 +104,7 @@ it('answers 403 or 404 to everyone outside the record\'s tenant', function () {
         'order' => $this->order->code,
         'code' => $this->order->code,
         'address' => (string) $this->address->id,
+        'vehicle' => (string) $this->vehicle->id,
         'offer' => (string) $this->offer->id,
         'trip' => (string) $this->trip['id'],
         'reward' => (string) $this->reward->id,
@@ -122,7 +125,7 @@ it('answers 403 or 404 to everyone outside the record\'s tenant', function () {
 
         return $uri;
     };
-    $missing = ['branch' => '999999', 'order' => 'ZZZZZZ', 'code' => 'ZZZZZZ', 'address' => '999999', 'offer' => '999999', 'trip' => '999999', 'reward' => '999999'];
+    $missing = ['branch' => '999999', 'order' => 'ZZZZZZ', 'code' => 'ZZZZZZ', 'address' => '999999', 'vehicle' => '999999', 'offer' => '999999', 'trip' => '999999', 'reward' => '999999'];
 
     foreach (tenantRoutes() as $route) {
         $uri = $fill($route, $values);
@@ -152,7 +155,8 @@ it('answers 403 or 404 to everyone outside the record\'s tenant', function () {
 
     // Nothing changed hands on the way.
     expect(Order::query()->find($this->order->id)->status->value)->toBe($this->order->refresh()->status->value)
-        ->and(Address::query()->whereKey($this->address->id)->exists())->toBeTrue();
+        ->and(Address::query()->whereKey($this->address->id)->exists())->toBeTrue()
+        ->and(Vehicle::query()->whereKey($this->vehicle->id)->exists())->toBeTrue();
 });
 
 it('lets the rightful owners through, so the 404s above are not a broken route', function () {
