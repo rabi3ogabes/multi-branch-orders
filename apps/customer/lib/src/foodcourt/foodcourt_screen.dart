@@ -1717,11 +1717,11 @@ class _ListSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const SkeletonScope(
+    return SkeletonScope(
       child: Column(
         children: [
           for (var r = 0; r < 3; r++)
-            Padding(
+            const Padding(
               padding: EdgeInsets.symmetric(vertical: AppSpace.sm),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
