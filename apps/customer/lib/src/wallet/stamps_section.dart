@@ -189,7 +189,7 @@ class _CardTile extends StatelessWidget {
             if (card.minSubtotal > 0)
               Text(
                 'customer.stamps.min_order'.tr(
-                  args: [formatMoney(card.minSubtotal, 'QAR', locale: context.locale.languageCode)],
+                  args: [formatMoney(card.minSubtotal, 'QAR', locale: Localizations.localeOf(context).languageCode)],
                 ),
                 style: theme.textTheme.bodySmall?.copyWith(color: tokens.textMuted),
               ),
