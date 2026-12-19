@@ -2,7 +2,7 @@
 @php
     $t = fn (string $key, array $replace = []): string => __('drive_thru.window.'.$key, $replace);
 @endphp
-<article class="dtw-card dtw-card--{{ $kind }}" wire:key="dtw-{{ $car['id'] }}">
+<article class="dtw-card dtw-card--{{ $kind }} {{ $kind === 'window' && $car['late'] ? 'dtw-card--late' : '' }}" wire:key="dtw-{{ $car['id'] }}">
     <div class="dtw-row">
         @if ($car['plate'] !== '')
             <span class="dtw-plate" aria-label="{{ $car['plate'] }}"><span>{{ $car['plate'] }}</span></span>
@@ -29,7 +29,14 @@
         <span class="dtw-code">#{{ $car['code'] }}</span>
         <span class="dtw-status {{ $car['status'] === 'ready' ? 'dtw-status--ready' : '' }} {{ $car['held'] ? 'dtw-status--held' : '' }}">{{ $car['status_label'] }}</span>
         @if ($kind === 'window' && $car['waiting'] !== null)
-            <span class="dtw-wait">{{ $t('waiting', ['time' => $car['waiting']]) }}</span>
+            @if ($car['late'])
+                <span class="dtw-wait dtw-wait--late" title="{{ $t('late') }}">
+                    <x-filament::icon icon="heroicon-m-exclamation-triangle" class="h-3.5 w-3.5" />
+                    {{ $t('waiting', ['time' => $car['waiting']]) }}
+                </span>
+            @else
+                <span class="dtw-wait">{{ $t('waiting', ['time' => $car['waiting']]) }}</span>
+            @endif
         @elseif ($car['distance'] !== null)
             <span class="dtw-away">
                 <x-filament::icon icon="heroicon-m-map-pin" class="h-3.5 w-3.5" />

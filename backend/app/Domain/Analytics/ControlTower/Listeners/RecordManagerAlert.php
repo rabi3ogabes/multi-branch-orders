@@ -22,6 +22,7 @@ final class RecordManagerAlert
     {
         $kind = match ($event->kind) {
             ManagerAlerts::SLA_BREACH => AlertKind::SlaBreach,
+            ManagerAlerts::CAR_WAITING => AlertKind::CarWaiting,
             ManagerAlerts::LOW_RATING => AlertKind::LowRating,
             default => null,
         };

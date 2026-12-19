@@ -34,6 +34,8 @@ return [
         'unaccepted_body' => 'لم يقبل فرع :branch الطلب منذ :minutes دقيقة. افتح لوحة الطلبات لقبوله أو رفضه.',
         'sla_breach_title' => 'الطلب #:code متأخر',
         'sla_breach_body' => 'في فرع :branch، تجاوز الطلب موعد جاهزيته بـ :minutes دقيقة وما زال في المطبخ.',
+        'car_waiting_title' => 'سيارة تنتظر عند النافذة · #:code',
+        'car_waiting_body' => 'في فرع :branch، وصلت قبل :minutes دقيقة وما زالت بلا طلب.',
         'low_rating_title' => 'تقييم الطلب #:code: :stars★',
         'low_rating_body' => 'في :branch. كتب العميل: :comment. مكالمة سريعة منك تصنع الفرق.',
         'open_action' => 'افتح لوحة الطلبات',

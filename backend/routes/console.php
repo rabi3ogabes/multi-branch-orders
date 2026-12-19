@@ -7,6 +7,7 @@ use App\Domain\Marketing\Campaigns\CampaignDefaults;
 use App\Domain\Marketing\Segments\SegmentBuilder;
 use App\Domain\Notifications\Managers\DailySummary;
 use App\Domain\Notifications\Managers\SlaMonitor;
+use App\Domain\Notifications\Managers\WindowWaitMonitor;
 use App\Domain\Notifications\Push\DevicePruner;
 use App\Domain\Orders\AcceptanceMonitor;
 use Illuminate\Support\Facades\Artisan;
@@ -38,12 +39,16 @@ Artisan::command('dispatch:tick', function (Dispatcher $dispatcher) {
 
 Schedule::command('dispatch:tick')->everyTenSeconds()->withoutOverlapping()->onOneServer();
 
-Artisan::command('notifications:watch-sla', function (SlaMonitor $monitor) {
+Artisan::command('notifications:watch-sla', function (SlaMonitor $monitor, WindowWaitMonitor $window) {
     $alerted = $monitor->sweep();
     if ($alerted > 0) {
         $this->info(sprintf('Alerted managers about %d late order(s).', $alerted));
     }
-})->purpose('Alert branch managers about orders past their predicted ready time');
+    $cars = $window->sweep();
+    if ($cars > 0) {
+        $this->info(sprintf('Alerted managers about %d car(s) waiting at the drive-thru window.', $cars));
+    }
+})->purpose('Alert branch managers about late orders and drive-thru cars kept waiting');
 
 Schedule::command('notifications:watch-sla')->everyMinute()->withoutOverlapping()->onOneServer();
 

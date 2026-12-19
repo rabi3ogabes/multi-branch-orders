@@ -20,6 +20,9 @@ use App\Models\User;
  *   (order.escalate_manager_after_seconds, from the acceptance monitor);
  * - sla_breach: an accepted order still in the kitchen more than
  *   notifications.sla_prep_grace_minutes after its predicted ready time;
+ * - car_waiting: a drive-thru car checked in at the window more than
+ *   notifications.drive_thru_wait_minutes ago and still not handed its order
+ *   (WindowWaitMonitor);
  * - low_rating: a customer rated an order at or below the rating campaign's
  *   low_stars (their comment is in the body; an apology voucher went out);
  * - anomaly: the control tower's anomaly detector saw a pattern (rejection
@@ -31,7 +34,7 @@ use App\Models\User;
  * feed), whether or not a manager was reached.
  *
  * Restaurant-app push contract:
- *   data {type: 'manager.alert', kind: 'unaccepted'|'sla_breach'|'low_rating', order_id, order_code, branch_id}
+ *   data {type: 'manager.alert', kind: 'unaccepted'|'sla_breach'|'car_waiting'|'low_rating', order_id, order_code, branch_id}
  *   (low_rating adds `stars`)
  *   anomaly: data {type: 'manager.alert', kind: 'anomaly', anomaly: 'rejection_spike'|'rating_drop'|'driver_delays',
  *   company_id, branch_id?, driver_id?}
@@ -46,6 +49,8 @@ final class ManagerAlerts
     public const SLA_BREACH = 'sla_breach';
 
     public const LOW_RATING = 'low_rating';
+
+    public const CAR_WAITING = 'car_waiting';
 
     public const ANOMALY = 'anomaly';
 
@@ -68,6 +73,12 @@ final class ManagerAlerts
     public function slaBreach(Order $order, int $lateMinutes): int
     {
         return $this->send($order, self::SLA_BREACH, max(1, $lateMinutes));
+    }
+
+    /** @return int managers reached */
+    public function carWaiting(Order $order, int $waitingMinutes): int
+    {
+        return $this->send($order, self::CAR_WAITING, max(1, $waitingMinutes));
     }
 
     /**

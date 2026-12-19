@@ -7,6 +7,7 @@
 @php
     $branches = $this->branches();
     $sections = $this->sections();
+    $today = $this->today();
     $t = fn (string $key, array $replace = []): string => __('drive_thru.window.'.$key, $replace);
 @endphp
 
@@ -19,6 +20,11 @@
         .dtw-pill { display: inline-flex; align-items: center; gap: .45rem; padding: .35rem .75rem; border-radius: 999px; font-size: .78rem; font-weight: 600; background: var(--dtw-card); border: 1px solid var(--dtw-line); }
         .dtw-pill i { width: .45rem; height: .45rem; border-radius: 999px; background: #16a34a; animation: dtw-pulse 2s ease-out infinite; }
         .dtw-sound { margin-inline-start: auto; cursor: pointer; }
+        .dtw-stat { display: inline-flex; align-items: baseline; gap: .45rem; padding: .3rem .8rem; border-radius: .8rem; background: var(--dtw-card); border: 1px solid var(--dtw-line); }
+        .dtw-stat-label { font-size: .72rem; color: var(--dtw-muted); }
+        .dtw-stat-value { font-weight: 800; font-variant-numeric: tabular-nums; }
+        .dtw-stat--slow .dtw-stat-value { color: #b91c1c; }
+        .dark .dtw-stat--slow .dtw-stat-value { color: #f87171; }
         .dtw-sound[data-on="true"] { border-color: color-mix(in srgb, var(--dtw-gold) 60%, transparent); background: var(--dtw-gold-soft); }
         @keyframes dtw-pulse { 0% { box-shadow: 0 0 0 0 rgb(22 163 74 / .45); } 70% { box-shadow: 0 0 0 .45rem rgb(22 163 74 / 0); } 100% { box-shadow: 0 0 0 0 rgb(22 163 74 / 0); } }
         @media (prefers-reduced-motion: reduce) { .dtw-pill i { animation: none; } }
@@ -32,6 +38,9 @@
         .dtw-window .dtw-card + .dtw-card { margin-top: 0; }
         .dtw-card--window { border: 2px solid var(--dtw-gold); background: linear-gradient(180deg, var(--dtw-gold-soft), transparent 55%), var(--dtw-card); box-shadow: 0 10px 30px -18px rgb(138 21 56 / .45); }
         .dtw-card--close { border-inline-start: 4px solid var(--dtw-gold); }
+        .dtw-card--late { border-color: #dc2626; background: linear-gradient(180deg, rgb(220 38 38 / .08), transparent 55%), var(--dtw-card); }
+        .dtw-wait--late { color: #b91c1c; display: inline-flex; align-items: center; gap: .3rem; }
+        .dark .dtw-wait--late { color: #f87171; }
         .dtw-row { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
         .dtw-plate { display: inline-flex; align-items: stretch; border: 2px solid currentColor; border-radius: .55rem; overflow: hidden; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 800; letter-spacing: .14em; direction: ltr; }
         .dtw-plate::before { content: ""; width: .55rem; background: var(--dtw-maroon); }
@@ -104,6 +113,14 @@
                     <span class="dtw-pill" style="font-size: .9rem">{{ reset($branches) }}</span>
                 @endif
                 <span class="dtw-pill"><i aria-hidden="true"></i>{{ $t('live') }}</span>
+                <span class="dtw-stat">
+                    <span class="dtw-stat-label">{{ $t('served_today') }}</span>
+                    <span class="dtw-stat-value">{{ $today['served'] }}</span>
+                </span>
+                <span class="dtw-stat {{ $today['slow'] ? 'dtw-stat--slow' : '' }}">
+                    <span class="dtw-stat-label">{{ $t('average_wait') }}</span>
+                    <span class="dtw-stat-value">{{ $today['average_wait'] ?? $t('no_wait_yet') }}</span>
+                </span>
                 <button type="button" class="dtw-pill dtw-sound" x-on:click="enable()" x-bind:data-on="sound ? 'true' : 'false'">
                     <x-filament::icon icon="heroicon-m-bell-alert" class="h-4 w-4" />
                     <span x-text="sound ? @js($t('sound_on')) : @js($t('sound_off'))">{{ $t('sound_off') }}</span>

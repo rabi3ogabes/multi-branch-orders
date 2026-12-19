@@ -11,6 +11,7 @@ use App\Domain\Orders\Models\Order;
 use App\Domain\Orders\Models\OrderItem;
 use App\Domain\Orders\OrderStateMachine;
 use App\Domain\Orders\Support\Actor;
+use App\Domain\Shared\Settings\SettingsService;
 use App\Models\User;
 use BackedEnum;
 use Carbon\CarbonImmutable;
@@ -160,6 +161,7 @@ class DriveThruWindow extends Page
         $lanes = $branch->laneNames();
         $now = CarbonImmutable::now();
         $orders = $this->openOrders($branch)->load('items');
+        $waitLimit = $this->waitLimit($branch);
 
         foreach ($orders as $order) {
             $distance = $order->customer_located_at?->greaterThan($now->subSeconds(CheckIns::FRESH_SECONDS))
@@ -170,7 +172,7 @@ class DriveThruWindow extends Page
                 $order->customer_on_way_at !== null || $distance !== null => 'coming',
                 default => 'ordered',
             };
-            $sections[$section][] = $this->card($order, $lanes, $distance, $now);
+            $sections[$section][] = $this->card($order, $lanes, $distance, $now, $waitLimit);
         }
 
         usort($sections['window'], fn (array $a, array $b): int => $a['sort'] <=> $b['sort']);
@@ -178,6 +180,58 @@ class DriveThruWindow extends Page
         usort($sections['coming'], fn (array $a, array $b): int => ($a['distance_m'] ?? PHP_INT_MAX) <=> ($b['distance_m'] ?? PHP_INT_MAX));
 
         return $sections;
+    }
+
+    /**
+     * Today at this window (the branch's own day): cars served, and how long
+     * a car that checked in waited for its order, on average.
+     *
+     * @return array{served: int, average_wait: string|null, slow: bool}
+     */
+    public function today(): array
+    {
+        $branch = $this->branch();
+        if ($branch === null) {
+            return ['served' => 0, 'average_wait' => null, 'slow' => false];
+        }
+        $start = CarbonImmutable::now($branch->timezone)->startOfDay()->utc();
+
+        $served = Order::withoutGlobalScopes()
+            ->where('branch_id', $branch->id)
+            ->where('type', OrderType::DriveThru->value)
+            ->where('status', OrderStatus::Delivered->value)
+            ->where('delivered_at', '>=', $start)
+            ->get(['id', 'customer_arrived_at', 'delivered_at']);
+
+        $waits = $served
+            ->filter(fn (Order $o): bool => $o->customer_arrived_at !== null && $o->delivered_at !== null)
+            ->map(fn (Order $o): int => (int) max(0, $o->delivered_at?->getTimestamp() - $o->customer_arrived_at?->getTimestamp()));
+        $average = $waits->isEmpty() ? null : (int) round($waits->avg() ?? 0);
+
+        return [
+            'served' => $served->count(),
+            'average_wait' => $average === null ? null : self::duration($average),
+            'slow' => $average !== null && $average >= $this->waitLimit($branch) * 60,
+        ];
+    }
+
+    /** "45 s", "3 min 20 s". */
+    public static function duration(int $seconds): string
+    {
+        if ($seconds < 60) {
+            return __('drive_thru.window.sec', ['value' => $seconds]);
+        }
+        $rest = $seconds % 60;
+
+        return $rest === 0
+            ? __('drive_thru.window.min', ['value' => intdiv($seconds, 60)])
+            : __('drive_thru.window.min_sec', ['min' => intdiv($seconds, 60), 'sec' => $rest]);
+    }
+
+    /** Minutes a car may wait at the window before the managers hear. */
+    private function waitLimit(Branch $branch): int
+    {
+        return max(1, (int) app(SettingsService::class)->get('notifications.drive_thru_wait_minutes', $branch->settingScope(), 5));
     }
 
     public function markReady(int $orderId): void
@@ -248,7 +302,7 @@ class DriveThruWindow extends Page
      * @param  list<string>  $lanes
      * @return array<string, mixed>
      */
-    private function card(Order $order, array $lanes, ?int $distance, CarbonImmutable $now): array
+    private function card(Order $order, array $lanes, ?int $distance, CarbonImmutable $now, int $waitLimit): array
     {
         $vehicle = is_array($order->vehicle) ? $order->vehicle : [];
         $color = trim((string) ($vehicle['color'] ?? ''));
@@ -277,6 +331,9 @@ class DriveThruWindow extends Page
             'distance_m' => $distance,
             'distance' => $distance === null ? null : self::distance($distance),
             'waiting' => $order->customer_arrived_at !== null ? self::minutes($order->customer_arrived_at, $now) : null,
+            // Waited past the branch's limit: the managers have been told.
+            'late' => $order->customer_arrived_at !== null
+                && $order->customer_arrived_at->diffInMinutes($now, true) >= $waitLimit,
             'placed' => self::minutes($order->created_at, $now),
             'items' => $order->items->map(fn (OrderItem $item): string => $item->quantity.'× '.($arabic && $item->name_ar !== '' ? $item->name_ar : $item->name_en))->all(),
             'sort' => $order->customer_arrived_at?->getTimestamp() ?? 0,

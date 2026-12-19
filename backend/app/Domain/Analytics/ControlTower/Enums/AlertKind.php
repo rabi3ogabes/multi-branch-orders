@@ -9,6 +9,8 @@ enum AlertKind: string
     case Unaccepted = 'unaccepted';
     /** An accepted order still in the kitchen well past its predicted ready time. */
     case SlaBreach = 'sla_breach';
+    /** A drive-thru car checked in at the window and still waiting for its order. */
+    case CarWaiting = 'car_waiting';
     /** A customer rated an order at or below the low-stars line. */
     case LowRating = 'low_rating';
     /** The overload guard paused a branch. */
@@ -39,6 +41,7 @@ enum AlertKind: string
         return match ($this) {
             self::Unaccepted => 'heroicon-m-bell-alert',
             self::SlaBreach => 'heroicon-m-clock',
+            self::CarWaiting => 'heroicon-m-truck',
             self::LowRating => 'heroicon-m-star',
             self::BranchPaused => 'heroicon-m-pause-circle',
             self::RejectionSpike => 'heroicon-m-arrow-trending-up',

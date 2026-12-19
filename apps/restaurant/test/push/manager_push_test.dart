@@ -59,6 +59,11 @@ void main() {
       expect(push.kind, ManagerAlertKind.slaBreach);
     });
 
+    test('reads a car kept waiting at the drive-thru window', () {
+      final push = ManagerPush.tryParse(_alert(kind: 'car_waiting'))! as ManagerAlertPush;
+      expect(push.kind, ManagerAlertKind.carWaiting);
+    });
+
     test('reads a low rating', () {
       final push = ManagerPush.tryParse(_alert(kind: 'low_rating'))! as ManagerAlertPush;
       expect(push.kind, ManagerAlertKind.lowRating);
