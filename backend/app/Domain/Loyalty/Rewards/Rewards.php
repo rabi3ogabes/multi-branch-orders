@@ -7,6 +7,7 @@ use App\Domain\Loyalty\Enums\LedgerType;
 use App\Domain\Loyalty\LoyaltyService;
 use App\Domain\Loyalty\LoyaltySettings;
 use App\Domain\Marketing\Models\Coupon;
+use App\Domain\Menu\Models\Product;
 use App\Domain\Orders\Enums\CouponType;
 use App\Domain\Shared\Settings\SettingScope;
 use Carbon\CarbonImmutable;
@@ -133,15 +134,25 @@ final class Rewards
      */
     public static function voucher(LoyaltyReward $reward): array
     {
-        return match ($reward->kind) {
-            RewardKind::Amount => ['type' => CouponType::Fixed, 'value' => $reward->value, 'max_discount' => null],
-            RewardKind::Percent => ['type' => CouponType::Percent, 'value' => min(100, $reward->value), 'max_discount' => $reward->max_discount],
-            RewardKind::FreeDelivery => ['type' => CouponType::FreeDelivery, 'value' => 0, 'max_discount' => $reward->max_discount],
+        return self::voucherFor($reward->kind, $reward->value, $reward->max_discount, $reward->product);
+    }
+
+    /**
+     * The voucher columns for a prize of [$kind] (rewards and stamp cards).
+     *
+     * @return array{type: CouponType, value: int, max_discount: int|null, product_ids?: list<int>}
+     */
+    public static function voucherFor(RewardKind $kind, int $value, ?int $maxDiscount, ?Product $product): array
+    {
+        return match ($kind) {
+            RewardKind::Amount => ['type' => CouponType::Fixed, 'value' => $value, 'max_discount' => null],
+            RewardKind::Percent => ['type' => CouponType::Percent, 'value' => min(100, $value), 'max_discount' => $maxDiscount],
+            RewardKind::FreeDelivery => ['type' => CouponType::FreeDelivery, 'value' => 0, 'max_discount' => $maxDiscount],
             RewardKind::FreeItem => [
                 'type' => CouponType::Percent,
                 'value' => 100,
-                'max_discount' => (int) $reward->product?->base_price,
-                'product_ids' => [(int) $reward->product_id],
+                'max_discount' => (int) $product?->base_price,
+                'product_ids' => [(int) $product?->id],
             ],
         };
     }
