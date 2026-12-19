@@ -37,5 +37,6 @@ return [
         'partner_earn' => 'نقاط من :partner',
         'partner_redeem' => 'نقاط مستخدمة في :partner',
         'reward_claim' => 'مكافأة: :reward',
+        'badge_bonus' => 'وسام: :badge',
     ],
 ];

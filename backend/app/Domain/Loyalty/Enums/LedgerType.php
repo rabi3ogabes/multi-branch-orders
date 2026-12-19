@@ -40,6 +40,9 @@ enum LedgerType: string
     /** Points swapped for a reward in the rewards wallet (negative). */
     case RewardClaim = 'reward_claim';
 
+    /** Bonus points for earning a badge. */
+    case BadgeBonus = 'badge_bonus';
+
     /**
      * @param  array<string, string>  $replace  e.g. the partner's name for partner rows
      */

@@ -14,6 +14,8 @@ use App\Domain\Drivers\Enums\Vehicle;
 use App\Domain\Drivers\Models\Driver;
 use App\Domain\Identity\Enums\Role;
 use App\Domain\Identity\Enums\UserType;
+use App\Domain\Loyalty\Badges\Badge;
+use App\Domain\Loyalty\Badges\BadgeRule;
 use App\Domain\Loyalty\Enums\LedgerType;
 use App\Domain\Loyalty\LoyaltyService;
 use App\Domain\Loyalty\Models\LoyaltyEntry;
@@ -118,6 +120,7 @@ class DemoSeeder extends Seeder
             $this->seedOffers($company, $brands);
             $this->seedRewards($company, $brands);
             $this->seedStampCards($company, $brands);
+            $this->seedBadges($company, $brands);
             AppTheme::planYear();
             $this->call(DemoPhotos::class);
         });
@@ -443,6 +446,40 @@ class DemoSeeder extends Seeder
                 'stamps_required' => 8, 'min_subtotal' => 2500, 'kind' => RewardKind::Amount, 'value' => 1500,
                 'valid_days' => 30, 'is_active' => true, 'sort' => 2],
         );
+    }
+
+    /**
+     * Six badges, from an easy first one to a few worth aiming for.
+     *
+     * @param  array<string, Brand>  $brands
+     */
+    private function seedBadges(Company $company, array $brands): void
+    {
+        $burger = $brands['burger-house'] ?? null;
+        $badges = [
+            ['name_en' => 'First bite', 'name_ar' => 'أول لقمة', 'icon' => 'restaurant', 'rule' => BadgeRule::Orders, 'threshold' => 1, 'bonus_points' => 50,
+                'description_en' => 'Your first order, delivered', 'description_ar' => 'أول طلب لك وصلك'],
+            ['name_en' => 'Regular', 'name_ar' => 'زبون دائم', 'icon' => 'local_fire_department', 'rule' => BadgeRule::Orders, 'threshold' => 10, 'bonus_points' => 200,
+                'description_en' => 'Ten orders and counting', 'description_ar' => 'عشرة طلبات وما زلت مستمرًا'],
+            ['name_en' => 'Explorer', 'name_ar' => 'مستكشف', 'icon' => 'explore', 'rule' => BadgeRule::BrandsTried, 'threshold' => 3, 'bonus_points' => 150,
+                'description_en' => 'Tried three of our kitchens', 'description_ar' => 'جرّبت ثلاثة من مطابخنا'],
+            ['name_en' => 'Night owl', 'name_ar' => 'سهران', 'icon' => 'nightlight', 'rule' => BadgeRule::LateNight, 'threshold' => 3, 'bonus_points' => 100,
+                'description_en' => 'Three orders after 10 pm', 'description_ar' => 'ثلاثة طلبات بعد العاشرة مساءً'],
+            ['name_en' => 'Big appetite', 'name_ar' => 'شهية كبيرة', 'icon' => 'workspace_premium', 'rule' => BadgeRule::Spend, 'threshold' => 100000, 'bonus_points' => 300,
+                'description_en' => 'QAR 1,000 of good food', 'description_ar' => 'ما قيمته 1,000 ريال من الطعام الطيب'],
+        ];
+        if ($burger !== null) {
+            array_splice($badges, 3, 0, [[
+                'name_en' => 'Burger buff', 'name_ar' => 'عاشق البرجر', 'icon' => 'lunch_dining', 'rule' => BadgeRule::Orders, 'threshold' => 5, 'bonus_points' => 100,
+                'brand_id' => $burger->id, 'description_en' => 'Five orders from Burger House', 'description_ar' => 'خمسة طلبات من برجر هاوس',
+            ]]);
+        }
+        foreach ($badges as $i => $badge) {
+            Badge::query()->updateOrCreate(
+                ['company_id' => $company->id, 'name_en' => $badge['name_en']],
+                ['brand_id' => null, ...$badge, 'is_active' => true, 'sort' => $i + 1],
+            );
+        }
     }
 
     /**
