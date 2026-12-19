@@ -307,8 +307,8 @@ void main() {
     expect(find.descendant(of: find.byKey(FoodCourtKeys.change), matching: find.byType(LocationChip)), findsOneWidget);
     expect(find.text('Home'), findsOneWidget);
     expect(find.textContaining('Delivering to'), findsNothing);
-    // No restaurant has a cover photo, so there is no dish photo.
-    expect(find.byKey(FoodCourtKeys.dish), findsNothing);
+    // The hero dish is bundled art, so it shows even with no cover photos.
+    expect(find.byKey(FoodCourtKeys.dish), findsOneWidget);
     // The header sits above the search, which sits above the tiles.
     double top(Finder f) => tester.getTopLeft(f).dy;
     expect(top(find.byKey(FoodCourtKeys.wordmark)), lessThan(top(find.byKey(FoodCourtKeys.search))));

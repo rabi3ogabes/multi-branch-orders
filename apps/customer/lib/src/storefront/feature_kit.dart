@@ -570,6 +570,8 @@ class FreshSearchField extends StatelessWidget {
     required this.onClear,
     this.fieldKey,
     this.dense = false,
+    this.iconTurn = 0,
+    this.iconScale = 1,
   });
 
   final TextEditingController controller;
@@ -583,6 +585,10 @@ class FreshSearchField extends StatelessWidget {
 
   /// 44 pt tall instead of 52.
   final bool dense;
+
+  /// The search icon's turn (radians) and size, for the home's launch.
+  final double iconTurn;
+  final double iconScale;
 
   @override
   Widget build(BuildContext context) {
@@ -602,7 +608,10 @@ class FreshSearchField extends StatelessWidget {
           fillColor: fresh.field,
           hintText: hint,
           contentPadding: EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: dense ? 12 : 16),
-          prefixIcon: Icon(Icons.search_rounded, color: fresh.ink),
+          prefixIcon: Transform.rotate(
+            angle: iconTurn,
+            child: Transform.scale(scale: iconScale, child: Icon(Icons.search_rounded, color: fresh.ink)),
+          ),
           suffixIcon: controller.text.isEmpty
               ? null
               : IconButton(tooltip: clearTooltip, onPressed: onClear, icon: const Icon(Icons.close_rounded)),

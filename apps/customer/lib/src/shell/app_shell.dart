@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -7,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import '../cart/cart_controller.dart';
+import '../foodcourt/home_launch.dart';
 import '../location/location_controller.dart';
 import '../location/location_picker_sheet.dart';
 import '../push/order_update_banner.dart';
@@ -110,6 +112,32 @@ class AppBottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // On the app's first home, the bar rises with the launch and the
+    // current tab's icon hops and lands (see HomeLaunch).
+    return ValueListenableBuilder<double?>(
+      valueListenable: HomeLaunch.progress,
+      builder: (context, launch, _) {
+        if (launch == null) return _bar(context);
+        final s = launch * HomeLaunch.seconds;
+        final rise = Motion.span(s, 1.24, 1.7, Motion.swift);
+        final hop = Motion.span(s, 1.7, 1.94, Curves.linear);
+        return Opacity(
+          opacity: Motion.span(s, 1.24, 1.36, Curves.linear),
+          child: Transform.translate(
+            offset: Offset(0, 110 * (1 - rise)),
+            child: _bar(
+              context,
+              lift: hop > 0 && hop < 1 ? -10 * math.sin(math.pi * hop) : 0,
+              squash: s >= 1.94 ? Motion.ring(s - 1.94, freq: 3, decay: 9) : 0,
+              halo: Motion.span(s, 1.78, 2.16, Curves.linear),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _bar(BuildContext context, {double lift = 0, double squash = 0, double halo = 0}) {
     final fresh = FreshStyle.of(context);
     // Labels may grow with the text size, but not past what the bar holds.
     return MediaQuery.withClampedTextScaling(
@@ -142,6 +170,9 @@ class AppBottomNav extends StatelessWidget {
                         activeIcon: activeIcon,
                         label: label.tr(),
                         selected: tab == current,
+                        lift: tab == current ? lift : 0,
+                        squash: tab == current ? squash : 0,
+                        halo: tab == current ? halo : 0,
                         onTap: () => context.go(shellTabPath(tab)),
                       ),
                     ),
@@ -163,6 +194,9 @@ class _NavItem extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.lift = 0,
+    this.squash = 0,
+    this.halo = 0,
   });
 
   final IconData icon;
@@ -170,6 +204,12 @@ class _NavItem extends StatelessWidget {
   final String label;
   final bool selected;
   final VoidCallback onTap;
+
+  /// The launch's hop: how far the pill is lifted (points, negative is up),
+  /// its landing squash and the ring spreading from it.
+  final double lift;
+  final double squash;
+  final double halo;
 
   @override
   Widget build(BuildContext context) {
@@ -187,19 +227,35 @@ class _NavItem extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              AnimatedContainer(
-                duration: still ? Duration.zero : const Duration(milliseconds: 260),
-                curve: Curves.easeOutCubic,
-                width: selected ? 56 : 44,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: selected ? scheme.primary : scheme.primary.withValues(alpha: 0),
-                  borderRadius: FreshStyle.pill,
-                ),
-                child: Icon(
-                  selected ? activeIcon : icon,
-                  size: 22,
-                  color: selected ? scheme.onPrimary : fresh.sub,
+              Transform.translate(
+                offset: Offset(0, lift),
+                child: Transform.scale(
+                  scaleX: 1 + 0.08 * squash,
+                  scaleY: 1 - 0.12 * squash,
+                  alignment: Alignment.bottomCenter,
+                  child: CustomPaint(
+                    foregroundPainter: RipplePainter(
+                      progress: halo,
+                      color: scheme.primary.withValues(alpha: 0.45),
+                      from: 1,
+                      to: 1.9,
+                    ),
+                    child: AnimatedContainer(
+                      duration: still ? Duration.zero : const Duration(milliseconds: 260),
+                      curve: Curves.easeOutCubic,
+                      width: selected ? 56 : 44,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: selected ? scheme.primary : scheme.primary.withValues(alpha: 0),
+                        borderRadius: FreshStyle.pill,
+                      ),
+                      child: Icon(
+                        selected ? activeIcon : icon,
+                        size: 22,
+                        color: selected ? scheme.onPrimary : fresh.sub,
+                      ),
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(height: AppSpace.xs),
