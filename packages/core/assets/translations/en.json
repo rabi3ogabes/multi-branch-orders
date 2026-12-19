@@ -725,7 +725,10 @@
       "account": "Account",
       "orders": "My orders",
       "wallet": "Wallet & rewards",
-      "sign_out": "Sign out"
+      "sign_out": "Sign out",
+      "nav_orders": "Orders",
+      "nav_rewards": "Rewards",
+      "nav_label": "Main menu"
     },
     "gate": {
       "title": "Sign in to continue",
@@ -1084,7 +1087,29 @@
       "timeline_title": "Order updates",
       "items": "{} items",
       "recenter": "Recenter map",
-      "back": "Back"
+      "back": "Back",
+      "help": "Help",
+      "help_hint": "Call the restaurant",
+      "enjoy_body": "Thanks for ordering from {}.",
+      "stage_collected": "Collected",
+      "stage_done": "Done",
+      "stage_now": "Now",
+      "stage_next": "Next",
+      "headline": {
+        "lead": "Your order is",
+        "lead_past": "Your order was",
+        "lead_driver": "Your driver",
+        "received": "with the restaurant",
+        "accepted": "confirmed",
+        "preparing": "being prepared",
+        "ready": "ready to collect",
+        "packed": "packed and ready",
+        "on_the_way": "on the way",
+        "arrived": "is at your door",
+        "delivered": "delivered",
+        "collected": "collected",
+        "failed": "not completed"
+      }
     },
     "orders": {
       "title": "Your orders",
@@ -1200,7 +1225,8 @@
         "welcome_bonus": "Welcome bonus",
         "reversal": "Reversed",
         "adjustment": "Adjustment"
-      }
+      },
+      "balance_label": "Your points"
     },
     "intro": {
       "title": "Your favourite kitchens, one order away",

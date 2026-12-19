@@ -725,7 +725,10 @@
       "account": "الحساب",
       "orders": "طلباتي",
       "wallet": "المحفظة والمكافآت",
-      "sign_out": "تسجيل الخروج"
+      "sign_out": "تسجيل الخروج",
+      "nav_orders": "الطلبات",
+      "nav_rewards": "المكافآت",
+      "nav_label": "القائمة الرئيسية"
     },
     "gate": {
       "title": "سجّل الدخول للمتابعة",
@@ -1088,7 +1091,29 @@
       "timeline_title": "تحديثات الطلب",
       "items": "{} أصناف",
       "recenter": "توسيط الخريطة",
-      "back": "رجوع"
+      "back": "رجوع",
+      "help": "مساعدة",
+      "help_hint": "اتصل بالمطعم",
+      "enjoy_body": "شكرًا لطلبك من {}.",
+      "stage_collected": "تم الاستلام",
+      "stage_done": "تم",
+      "stage_now": "الآن",
+      "stage_next": "التالي",
+      "headline": {
+        "lead": "طلبك",
+        "lead_past": "طلبك",
+        "lead_driver": "المندوب",
+        "received": "وصل إلى المطعم",
+        "accepted": "تم تأكيده",
+        "preparing": "قيد التحضير",
+        "ready": "جاهز للاستلام",
+        "packed": "جاهز بانتظار المندوب",
+        "on_the_way": "في الطريق إليك",
+        "arrived": "عند بابك",
+        "delivered": "تم توصيله",
+        "collected": "تم استلامه",
+        "failed": "لم يكتمل"
+      }
     },
     "orders": {
       "title": "طلباتك",
@@ -1204,7 +1229,8 @@
         "welcome_bonus": "مكافأة ترحيب",
         "reversal": "مستردة",
         "adjustment": "تعديل"
-      }
+      },
+      "balance_label": "نقاطك"
     },
     "intro": {
       "title": "مطابخك المفضلة، بطلب واحد",

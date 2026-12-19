@@ -50,7 +50,8 @@ void main() {
       expect(find.byType(AppTopBar), findsOneWidget);
       expect(find.byType(LocationChip), findsOneWidget);
       expect(find.byType(CartButton), findsOneWidget);
-      expect(find.byType(AccountButton), findsOneWidget);
+      // Phones keep the account in the bottom bar.
+      expect(find.byType(AccountButton), width < 720 ? findsNothing : findsOneWidget);
       expect(find.text('food court body'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

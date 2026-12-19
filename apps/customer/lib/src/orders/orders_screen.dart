@@ -112,15 +112,24 @@ class OrdersScreen extends ConsumerWidget {
           await ref.read(ordersHistoryProvider.future);
         },
         child: ListView(
-          padding: const EdgeInsets.only(top: AppSpace.xl, bottom: AppSpace.xxxl),
+          padding: const EdgeInsets.only(top: AppSpace.lg, bottom: AppSpace.xxxl),
           children: [
             ContentFrame(
               maxWidth: 760,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('customer.orders.title'.tr(), style: theme.textTheme.headlineMedium),
-                  const SizedBox(height: AppSpace.lg),
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      'customer.orders.title'.tr(),
+                      style: theme.textTheme.headlineLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.8,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpace.xl),
                   body,
                 ],
               ),
@@ -141,12 +150,15 @@ class _SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.sm),
-      child: Text(
-        text.toUpperCase(),
-        style: theme.textTheme.labelLarge?.copyWith(
-          color: AppTokens.of(context).textMuted,
-          letterSpacing: 0.8,
+      padding: const EdgeInsetsDirectional.only(start: AppSpace.xxs, bottom: AppSpace.md),
+      child: Semantics(
+        header: true,
+        child: Text(
+          text,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w800,
+            color: FreshStyle.of(context).ink,
+          ),
         ),
       ),
     );
@@ -181,110 +193,108 @@ class _OrderTileState extends ConsumerState<_OrderTile> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final tokens = AppTokens.of(context);
+    final fresh = FreshStyle.of(context);
     final order = widget.order;
     final track = order.trackingPath;
     final names = order.items.map((i) => '${i.quantity}× ${i.name}').join(' · ');
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.md),
-      child: Material(
-        color: tokens.surfaceRaised,
-        shape: RoundedRectangleBorder(
-          borderRadius: AppRadius.lgAll,
-          side: BorderSide(color: tokens.border.withValues(alpha: 0.7)),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          key: OrdersKeys.order(order.code),
-          onTap: () => context.go(AppRoutes.orderPath(order.code)),
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpace.lg),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: SoftCard(
+        key: OrdersKeys.order(order.code),
+        semanticLabel: order.brandName,
+        onTap: () => context.go(AppRoutes.orderPath(order.code)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
               children: [
-                Row(
-                  children: [
-                    BrandMark(
-                      name: order.brandName,
-                      logoUrl: order.brandLogoUrl,
-                      color: theme.colorScheme.primary,
-                      size: 40,
-                    ),
-                    const SizedBox(width: AppSpace.md),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                BrandMark(
+                  name: order.brandName,
+                  logoUrl: order.brandLogoUrl,
+                  color: theme.colorScheme.primary,
+                  size: 52,
+                ),
+                const SizedBox(width: AppSpace.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        order.brandName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: AppSpace.xxs),
+                      Wrap(
+                        spacing: AppSpace.sm,
                         children: [
-                          Text(order.brandName, style: theme.textTheme.titleMedium),
                           Text(
                             shortDate(order.placedAt),
-                            style: theme.textTheme.bodySmall?.copyWith(color: tokens.textMuted),
+                            style: theme.textTheme.bodySmall?.copyWith(color: fresh.sub),
                           ),
-                        ],
-                      ),
-                    ),
-                    StatusChip(
-                      label: order.statusLabel,
-                      tone: orderTone(order),
-                      live: !order.isFinal,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpace.md),
-                Text(
-                  names,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyMedium,
-                ),
-                const SizedBox(height: AppSpace.md),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Wrap(
-                        spacing: AppSpace.sm,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
                           Ltr(
                             child: Text(
                               '#${order.code}',
                               style: theme.textTheme.bodySmall?.copyWith(
-                                color: tokens.textMuted,
+                                color: fresh.sub,
                                 fontFeatures: AppTypography.tabular,
                               ),
                             ),
                           ),
-                          MoneyText(
-                            order.total,
-                            currency: order.currency,
-                            style: theme.textTheme.titleSmall,
-                          ),
                         ],
                       ),
-                    ),
-                    const SizedBox(width: AppSpace.sm),
-                    Flexible(
-                      child: !order.isFinal && track != null
-                          ? AppButton(
-                              label: 'customer.orders.track'.tr(),
-                              icon: Icons.near_me_rounded,
-                              onPressed: () => context.go(track),
-                            )
-                          : AppButton(
-                              key: OrdersKeys.reorder(order.code),
-                              label: 'customer.orders.reorder'.tr(),
-                              icon: Icons.replay_rounded,
-                              variant: AppButtonVariant.secondary,
-                              isLoading: _reordering,
-                              onPressed: () => unawaited(_reorder()),
-                            ),
-                    ),
-                  ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppSpace.sm),
+                StatusChip(
+                  label: order.statusLabel,
+                  tone: orderTone(order),
+                  live: !order.isFinal,
                 ),
               ],
             ),
-          ),
+            const SizedBox(height: AppSpace.md),
+            Text(
+              names,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodyMedium?.copyWith(color: fresh.sub),
+            ),
+            const SizedBox(height: AppSpace.md),
+            Divider(height: 1, color: fresh.line),
+            const SizedBox(height: AppSpace.md),
+            Row(
+              children: [
+                Expanded(
+                  child: MoneyText(
+                    order.total,
+                    currency: order.currency,
+                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                ),
+                const SizedBox(width: AppSpace.sm),
+                Flexible(
+                  child: !order.isFinal && track != null
+                      ? AppButton(
+                          label: 'customer.orders.track'.tr(),
+                          icon: Icons.near_me_rounded,
+                          onPressed: () => context.go(track),
+                        )
+                      : AppButton(
+                          key: OrdersKeys.reorder(order.code),
+                          label: 'customer.orders.reorder'.tr(),
+                          icon: Icons.replay_rounded,
+                          variant: AppButtonVariant.secondary,
+                          isLoading: _reordering,
+                          onPressed: () => unawaited(_reorder()),
+                        ),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
@@ -300,7 +310,7 @@ class _OrdersSkeleton extends StatelessWidget {
       child: Column(
         children: [
           for (var i = 0; i < 4; i++) ...[
-            const Skeleton(height: 148, radius: AppRadius.lg),
+            const Skeleton(height: 168, radius: 20),
             const SizedBox(height: AppSpace.md),
           ],
         ],

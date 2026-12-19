@@ -13,6 +13,7 @@ import '../shared/brand_theme.dart';
 import '../shared/failure_text.dart';
 import '../shared/formatters.dart';
 import '../shared/ltr.dart';
+import '../shared/soft_section.dart';
 import '../shell/app_routes.dart';
 import '../storefront/feature_kit.dart';
 import 'orders_providers.dart';
@@ -173,7 +174,7 @@ class _OrderBodyState extends ConsumerState<_OrderBody> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final tokens = AppTokens.of(context);
+    final fresh = FreshStyle.of(context);
     final track = order.trackingPath;
     final rating = order.rating;
     const gap = SizedBox(height: AppSpace.lg);
@@ -181,26 +182,39 @@ class _OrderBodyState extends ConsumerState<_OrderBody> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: RoundIconButton(
+            icon: Icons.arrow_back_rounded,
+            tooltip: 'customer.order.back'.tr(),
+            onTap: () => goBackOr(context, AppRoutes.orders),
+          ),
+        ),
+        const SizedBox(height: AppSpace.lg),
         Row(
           children: [
-            IconButton(
-              tooltip: 'customer.order.back'.tr(),
-              onPressed: () => goBackOr(context, AppRoutes.orders),
-              icon: const Icon(Icons.arrow_back_rounded),
-            ),
-            const SizedBox(width: AppSpace.xs),
             BrandMark(
               name: order.brandName,
               logoUrl: order.brandLogoUrl,
               color: theme.colorScheme.primary,
-              size: 44,
+              size: 60,
             ),
-            const SizedBox(width: AppSpace.md),
+            const SizedBox(width: AppSpace.lg),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(order.brandName, style: theme.textTheme.titleLarge),
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      order.brandName,
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.5,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpace.xxs),
                   Wrap(
                     spacing: AppSpace.sm,
                     children: [
@@ -208,14 +222,14 @@ class _OrderBodyState extends ConsumerState<_OrderBody> {
                         child: Text(
                           '#${order.code}',
                           style: theme.textTheme.bodySmall?.copyWith(
-                            color: tokens.textMuted,
+                            color: fresh.sub,
                             fontFeatures: AppTypography.tabular,
                           ),
                         ),
                       ),
                       Text(
                         dateTimeText(order.placedAt),
-                        style: theme.textTheme.bodySmall?.copyWith(color: tokens.textMuted),
+                        style: theme.textTheme.bodySmall?.copyWith(color: fresh.sub),
                       ),
                     ],
                   ),
@@ -273,7 +287,7 @@ class _OrderBodyState extends ConsumerState<_OrderBody> {
           ],
         ),
         gap,
-        FeatureCard(
+        SoftSection(
           title: 'customer.order.items_title'.tr(),
           icon: Icons.restaurant_menu_rounded,
           child: Column(
@@ -285,27 +299,38 @@ class _OrderBodyState extends ConsumerState<_OrderBody> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      SizedBox(
-                        width: 32,
-                        child: Text('${item.quantity}×', style: theme.textTheme.titleSmall),
+                      Container(
+                        constraints: const BoxConstraints(minWidth: 32),
+                        height: 28,
+                        alignment: Alignment.center,
+                        margin: const EdgeInsetsDirectional.only(end: AppSpace.md),
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
+                        decoration: BoxDecoration(color: fresh.tile, borderRadius: FreshStyle.pill),
+                        child: Text(
+                          '${item.quantity}×',
+                          style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+                        ),
                       ),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(item.name, style: theme.textTheme.bodyLarge),
+                            Text(
+                              item.name,
+                              style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+                            ),
                             if (item.options.isNotEmpty)
                               Text(
                                 item.options.join('، '),
                                 style: theme.textTheme.bodySmall?.copyWith(
-                                  color: tokens.textMuted,
+                                  color: fresh.sub,
                                 ),
                               ),
                             if (item.notes != null && item.notes!.isNotEmpty)
                               Text(
                                 item.notes!,
                                 style: theme.textTheme.bodySmall?.copyWith(
-                                  color: tokens.textMuted,
+                                  color: fresh.sub,
                                   fontStyle: FontStyle.italic,
                                 ),
                               ),
@@ -316,7 +341,7 @@ class _OrderBodyState extends ConsumerState<_OrderBody> {
                     ],
                   ),
                 ),
-              const Divider(height: AppSpace.xl),
+              Divider(height: AppSpace.xl, color: fresh.line),
               SummaryRow(
                 label: 'customer.cart_drawer.subtotal'.tr(),
                 amount: order.subtotal,
@@ -352,13 +377,13 @@ class _OrderBodyState extends ConsumerState<_OrderBody> {
                   if (order.pointsEarned > 0)
                     'customer.order.points_earned'.tr(args: ['${order.pointsEarned}']),
                 ].join(' · '),
-                style: theme.textTheme.bodySmall?.copyWith(color: tokens.textMuted),
+                style: theme.textTheme.bodySmall?.copyWith(color: fresh.sub),
               ),
             ],
           ),
         ),
         gap,
-        FeatureCard(
+        SoftSection(
           title: order.type == OrderType.delivery
               ? 'customer.order.deliver_to'.tr()
               : 'customer.tracking.pickup_from'.tr(),
@@ -374,7 +399,7 @@ class _OrderBodyState extends ConsumerState<_OrderBody> {
         ),
         if (rating != null) ...[
           gap,
-          FeatureCard(
+          SoftSection(
             title: 'customer.order.your_rating'.tr(),
             icon: Icons.star_rounded,
             child: Column(
@@ -385,7 +410,7 @@ class _OrderBodyState extends ConsumerState<_OrderBody> {
                     for (var i = 1; i <= 5; i++)
                       Icon(
                         i <= rating.foodStars ? Icons.star_rounded : Icons.star_outline_rounded,
-                        color: tokens.warning,
+                        color: fresh.star,
                       ),
                   ],
                 ),
@@ -400,7 +425,7 @@ class _OrderBodyState extends ConsumerState<_OrderBody> {
         ],
         if (order.timeline.isNotEmpty) ...[
           gap,
-          FeatureCard(
+          SoftSection(
             title: 'customer.tracking.timeline_title'.tr(),
             icon: Icons.timeline_rounded,
             child: Column(
@@ -417,7 +442,7 @@ class _OrderBodyState extends ConsumerState<_OrderBody> {
                           child: Text(
                             clockTime(entry.at),
                             style: theme.textTheme.bodySmall?.copyWith(
-                              color: tokens.textMuted,
+                              color: fresh.sub,
                               fontFeatures: AppTypography.tabular,
                             ),
                           ),
