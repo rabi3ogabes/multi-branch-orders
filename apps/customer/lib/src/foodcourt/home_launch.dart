@@ -39,6 +39,10 @@ abstract final class HomeLaunch {
   /// When the dish lands.
   static const double land = 0.80;
 
+  /// When the restaurant list (its title, filter bar and cards) starts to
+  /// rise, just after the popular row: nothing of it shows over the splash.
+  static const double listStart = 1.6;
+
   /// The launch's progress for the shell's bottom bar, which rises with it;
   /// null when no launch is playing (the bar simply sits in place).
   static final ValueNotifier<double?> progress = ValueNotifier<double?>(null);
