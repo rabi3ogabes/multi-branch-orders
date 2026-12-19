@@ -473,7 +473,10 @@
       "km": "{} km",
       "m": "{} m",
       "close": "Close by",
-      "close_alert": "Car close · #{}"
+      "close_alert": "Car close · #{}",
+      "held": "Starts when the car sets off",
+      "start_now": "Start now · car on its way",
+      "start_alert": "Start #{} · the car set off"
     }
   },
   "driver": {
@@ -1395,7 +1398,15 @@
       "m": "{} m",
       "close_done": "You're close, the kitchen is on it",
       "location_off": "Location is off. Tap “I'm here” when you pull in.",
-      "pick_lane": "You're here. Which lane are you in?"
+      "pick_lane": "You're here. Which lane are you in?",
+      "start_title": "Start cooking",
+      "start_now": "Right away",
+      "start_now_hint": "Ready as soon as the kitchen can make it",
+      "start_on_way": "When I set off",
+      "start_on_way_hint": "Hot when you pull up: we start when you tap “I'm on my way” or share your location",
+      "held_title": "Waiting for you to set off",
+      "held_body": "The kitchen starts your order when you tap “I'm on my way” or share your location.",
+      "started": "The kitchen has started your order"
     }
   },
   "demo": {
