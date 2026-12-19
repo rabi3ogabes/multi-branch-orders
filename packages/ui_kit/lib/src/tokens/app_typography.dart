@@ -22,7 +22,9 @@ abstract final class AppTypography {
     bool useGoogleFonts = true,
     bool fresh = false,
   }) {
-    if (fresh) return _fresh(color: color, muted: muted, arabic: arabic, useGoogleFonts: useGoogleFonts);
+    if (fresh) {
+      return _fresh(color: color, muted: muted, arabic: arabic, useGoogleFonts: useGoogleFonts);
+    }
     final base = TextTheme(
       displayLarge: _s(48, FontWeight.w700, 1.08, -1.0, color),
       displayMedium: _s(40, FontWeight.w700, 1.1, -0.8, color),
