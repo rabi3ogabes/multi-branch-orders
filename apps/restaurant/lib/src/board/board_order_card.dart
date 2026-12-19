@@ -21,7 +21,8 @@ abstract final class BoardCardKeys {
 /// One order on the board: big code, channel and type, items, customer,
 /// a live timer (amber at 80% of the predicted prep, red when late),
 /// highlighted notes, the driver for delivery orders, the car for
-/// drive-thru orders (accent border once it is at the window), and the
+/// drive-thru orders (accent border once it is at the window; brand border
+/// when a held order's car set off and it waits to be started), and the
 /// column's primary action.
 class BoardOrderCard extends StatelessWidget {
   const BoardOrderCard({
@@ -58,11 +59,13 @@ class BoardOrderCard extends StatelessWidget {
     // A car at the window outranks a late timer: someone has to walk out now.
     final carAtWindow = order.isCarAtWindow;
     final driveThru = order.driveThru;
+    // A held order whose car set off: the kitchen should start it now.
+    final startNow = order.startsNow;
 
     final (Color border, double width) = switch (urgency) {
       _ when carAtWindow => (scheme.secondary, 2.5),
       OrderUrgency.late => (tokens.danger, 2.0),
-      _ when waiting => (scheme.primary, 2.0),
+      _ when waiting || startNow => (scheme.primary, 2.0),
       OrderUrgency.atRisk => (tokens.warning.withValues(alpha: 0.7), 1.5),
       OrderUrgency.onTrack => (tokens.border, 1.0),
     };
@@ -79,7 +82,7 @@ class BoardOrderCard extends StatelessWidget {
             : tokens.surfaceRaised,
         borderRadius: AppRadius.lgAll,
         border: Border.all(color: border, width: width),
-        boxShadow: waiting || carAtWindow ? AppShadows.md : AppShadows.sm,
+        boxShadow: waiting || carAtWindow || startNow ? AppShadows.md : AppShadows.sm,
       ),
       child: Material(
         type: MaterialType.transparency,
@@ -152,7 +155,7 @@ class BoardOrderCard extends StatelessWidget {
                 ),
                 if (driveThru != null) ...[
                   const SizedBox(height: AppSpace.md),
-                  DriveThruLine(driveThru: driveThru),
+                  DriveThruLine(driveThru: driveThru, hold: DriveThruHold.of(order)),
                 ],
                 const SizedBox(height: AppSpace.md),
                 Text(

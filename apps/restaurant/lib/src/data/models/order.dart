@@ -137,6 +137,19 @@ class Order {
   /// A drive-thru customer has said they are at the window.
   bool get isCarAtWindow => isDriveThru && (driveThru?.hasArrived ?? false);
 
+  /// A drive-thru order the kitchen holds until the car sets off ("start
+  /// when I set off"): it can be accepted, but cooking waits. Only before
+  /// cooking starts, so an optimistic "start preparing" ends the hold.
+  bool get isHeldForCar =>
+      isDriveThru &&
+      (driveThru?.held ?? false) &&
+      (status.awaitsAcceptance || status == OrderStatus.accepted);
+
+  /// A held drive-thru order whose car has set off, accepted but not
+  /// started yet: the kitchen should start it now.
+  bool get startsNow =>
+      isDriveThru && status == OrderStatus.accepted && (driveThru?.isReleased ?? false);
+
   /// Total number of units across all lines.
   int get itemCount => items.fold(0, (sum, item) => sum + item.quantity);
 
@@ -301,11 +314,14 @@ class DeliveryAddress {
 }
 
 /// A drive-thru order's car, the lane it pulled into and the customer's
-/// check-ins ("on my way", "I'm here").
+/// check-ins ("on my way", "I'm here"), and whether the kitchen holds the
+/// order until the car sets off ("start when I set off").
 @immutable
 class DriveThru {
   const DriveThru({
     this.vehicle,
+    this.startOnWay = false,
+    this.held = false,
     this.lane,
     this.laneName,
     this.lanes = const [],
@@ -322,6 +338,8 @@ class DriveThru {
       final Json v => DriveThruVehicle.fromJson(v),
       null => null,
     },
+    startOnWay: boolOr(json['start_on_way']),
+    held: boolOr(json['held']),
     lane: optInt(json['lane']),
     laneName: optText(json['lane_name']),
     lanes: [
@@ -337,6 +355,15 @@ class DriveThru {
   );
 
   final DriveThruVehicle? vehicle;
+
+  /// The customer chose "start when I set off": the kitchen starts the
+  /// order once the car is on its way.
+  final bool startOnWay;
+
+  /// Still waiting for the car to set off: accept it, but don't start
+  /// cooking yet. False once the customer's "on my way", shared location or
+  /// arrival released it.
+  final bool held;
 
   /// 1-based lane number. Null until the customer says which lane.
   final int? lane;
@@ -367,6 +394,10 @@ class DriveThru {
   final int? arrivalM;
 
   bool get hasArrived => arrivedAt != null;
+
+  /// A "start when I set off" order whose car has set off: the kitchen
+  /// should be cooking it now.
+  bool get isReleased => startOnWay && !held;
 
   /// On the road, not at the branch yet.
   bool get isOnTheWay => onTheWayAt != null && arrivedAt == null;

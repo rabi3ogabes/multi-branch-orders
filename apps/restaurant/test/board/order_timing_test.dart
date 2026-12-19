@@ -86,6 +86,32 @@ void main() {
     });
   });
 
+  group('a drive-thru order held until its car sets off', () {
+    // Accepted at t0 with a 10 min prediction, but no ready time: the
+    // clock starts when the car sets off.
+    Order held({bool stillHeld = true, OrderStatus status = OrderStatus.accepted}) => testOrder(
+      'DT42KQ',
+      status: status,
+      type: OrderType.driveThru,
+      acceptedAt: t0,
+      predictedPrepMin: 10,
+      driveThru: testDriveThru(startOnWay: true, held: stillHeld),
+    );
+
+    test('never turns amber or red while it waits for the car', () {
+      expect(urgencyOf(held(), t0.add(min(9))), OrderUrgency.onTrack);
+      expect(urgencyOf(held(), t0.add(min(45))), OrderUrgency.onTrack);
+      expect(
+        urgencyOf(held(status: OrderStatus.pendingAcceptance), t0.add(min(45))),
+        OrderUrgency.onTrack,
+      );
+    });
+
+    test('once released, it races the clock like any order', () {
+      expect(urgencyOf(held(stillHeld: false), t0.add(min(45))), OrderUrgency.late);
+    });
+  });
+
   test('elapsed is never negative', () {
     expect(elapsedSincePlaced(testOrder('A'), t0.subtract(min(1))), Duration.zero);
   });

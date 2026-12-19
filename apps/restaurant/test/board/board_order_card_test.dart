@@ -305,6 +305,139 @@ void main() {
       });
     }
 
+    // "Start when I set off": accepted, but the kitchen waits for the car.
+    Order heldOrder({bool held = true, DateTime? onTheWayAt, DateTime? readyAt}) => testOrder(
+      'DT42KQ',
+      status: OrderStatus.accepted,
+      type: OrderType.driveThru,
+      acceptedAt: t0,
+      readyAt: readyAt,
+      predictedPrepMin: 10,
+      driveThru: testDriveThru(onTheWayAt: onTheWayAt, startOnWay: true, held: held),
+    );
+
+    for (final direction in [TextDirection.ltr, TextDirection.rtl]) {
+      testWidgets('a held order: a gold outline pill, and its timer never turns red '
+          '(${direction.name})', (tester) async {
+        await tester.pumpWidget(
+          _host(
+            BoardOrderCard(
+              entry: BoardEntry(order: heldOrder(), receivedAt: t0),
+              now: t0.add(const Duration(minutes: 40)),
+            ),
+            direction: direction,
+          ),
+        );
+
+        final pill = find.byKey(DriveThruKeys.held);
+        expect(pill, findsOneWidget);
+        expect(
+          find.descendant(of: pill, matching: find.text('restaurant.drive_thru.held')),
+          findsOneWidget,
+        );
+        expect(find.byKey(DriveThruKeys.startNow), findsNothing);
+
+        // An outline of the accent, no fill: nothing to cook yet.
+        final scheme = Theme.of(tester.element(pill)).colorScheme;
+        final container = find.descendant(of: pill, matching: find.byType(Container)).first;
+        final decoration = tester.widget<Container>(container).decoration! as BoxDecoration;
+        expect(decoration.color, isNull);
+        expect((decoration.border! as Border).top.color.r, scheme.secondary.r);
+
+        // Waiting for the car is not late.
+        final tokens = AppTokens.of(tester.element(find.byType(BoardOrderCard)));
+        final timer = tester.widget<Text>(find.byKey(BoardCardKeys.timer));
+        expect(timer.style?.color, tokens.textMuted);
+        expect((cardDecoration(tester).border! as Border).top.color, tokens.border);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('released by the car setting off: a solid "Start now" and a brand border '
+          '(${direction.name})', (tester) async {
+        await tester.pumpWidget(
+          _host(
+            BoardOrderCard(
+              entry: BoardEntry(
+                order: heldOrder(
+                  held: false,
+                  onTheWayAt: t0.add(const Duration(minutes: 20)),
+                  readyAt: t0.add(const Duration(minutes: 30)),
+                ),
+                receivedAt: t0,
+              ),
+              now: t0.add(const Duration(minutes: 21)),
+            ),
+            direction: direction,
+          ),
+        );
+
+        final pill = find.byKey(DriveThruKeys.startNow);
+        expect(pill, findsOneWidget);
+        expect(
+          find.descendant(of: pill, matching: find.text('restaurant.drive_thru.start_now')),
+          findsOneWidget,
+        );
+        expect(find.byKey(DriveThruKeys.held), findsNothing);
+        expect(find.byKey(DriveThruKeys.onTheWay), findsOneWidget);
+
+        final scheme = Theme.of(tester.element(pill)).colorScheme;
+        final container = find.descendant(of: pill, matching: find.byType(Container)).first;
+        final decoration = tester.widget<Container>(container).decoration! as BoxDecoration;
+        expect(decoration.color, scheme.primary);
+        expect((cardDecoration(tester).border! as Border).top.color, scheme.primary);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('once the kitchen starts it, the "Start now" pill goes', (tester) async {
+      final started = heldOrder(
+        held: false,
+        onTheWayAt: t0.add(const Duration(minutes: 20)),
+        readyAt: t0.add(const Duration(minutes: 30)),
+      ).withStatus(OrderStatus.preparing);
+      await tester.pumpWidget(
+        _host(
+          BoardOrderCard(
+            entry: BoardEntry(order: started, receivedAt: t0),
+            now: t0.add(const Duration(minutes: 22)),
+          ),
+          direction: TextDirection.ltr,
+        ),
+      );
+
+      expect(find.byKey(DriveThruKeys.startNow), findsNothing);
+      expect(find.byKey(DriveThruKeys.held), findsNothing);
+    });
+
+    testWidgets('the screen reader hears that the order waits for the car', (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        _host(
+          DriveThruLine(
+            driveThru: testDriveThru(startOnWay: true, held: true),
+            hold: DriveThruHold.held,
+          ),
+          direction: TextDirection.ltr,
+        ),
+      );
+
+      final label = tester.getSemantics(find.byKey(DriveThruKeys.line)).label;
+      expect(label, contains('restaurant.drive_thru.held'));
+      handle.dispose();
+    });
+
+    test('the hold follows the order: held, start now, then nothing', () {
+      expect(DriveThruHold.of(heldOrder()), DriveThruHold.held);
+      final released = heldOrder(held: false, onTheWayAt: t0);
+      expect(DriveThruHold.of(released), DriveThruHold.startNow);
+      expect(DriveThruHold.of(released.withStatus(OrderStatus.preparing)), DriveThruHold.none);
+      expect(
+        DriveThruHold.of(testOrder('P', status: OrderStatus.accepted, type: OrderType.driveThru)),
+        DriveThruHold.none,
+      );
+      expect(DriveThruHold.of(testOrder('Q', status: OrderStatus.accepted)), DriveThruHold.none);
+    });
+
     testWidgets('the screen reader hears how far the car is', (tester) async {
       final handle = tester.ensureSemantics();
       await tester.pumpWidget(

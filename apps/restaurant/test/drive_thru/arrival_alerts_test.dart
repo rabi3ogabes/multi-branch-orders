@@ -67,4 +67,54 @@ void main() {
     expect(notices.last.lane, isNull);
     expect(chime.plays, 1);
   });
+
+  test('"on my way" that releases a held order chimes once: start it', () async {
+    await send(const CustomerCheckedIn(code: 'DT42KQ', kind: CheckInKind.onTheWay, released: true));
+
+    expect(notices, hasLength(1));
+    expect(notices.single.isRelease, isTrue);
+    expect(notices.single.orderCode, 'DT42KQ');
+    expect(chime.plays, 1);
+
+    // The car moving on is only a card update.
+    await send(
+      const CustomerCheckedIn(code: 'DT42KQ', kind: CheckInKind.located, distanceM: 2600),
+    );
+    expect(notices, hasLength(1));
+    expect(chime.plays, 1);
+  });
+
+  test('a first shared location already close releases with one chime, no extra toast', () async {
+    await send(
+      const CustomerCheckedIn(
+        code: 'DT42KQ',
+        kind: CheckInKind.close,
+        distanceM: 900,
+        released: true,
+      ),
+    );
+
+    expect(notices, hasLength(1));
+    expect(notices.single.isRelease, isTrue);
+    expect(notices.single.distanceM, 900);
+    expect(chime.plays, 1);
+  });
+
+  test('an arrival that releases a held order chimes once, as an arrival', () async {
+    await send(
+      const CustomerCheckedIn(code: 'DT42KQ', kind: CheckInKind.arrived, lane: 1, released: true),
+    );
+
+    expect(notices, hasLength(1));
+    expect(notices.single.isRelease, isFalse);
+    expect(notices.single.isClose, isFalse);
+    expect(notices.single.lane, 1);
+    expect(chime.plays, 1);
+  });
+
+  test('a check-in that releases nothing stays quiet', () async {
+    await send(const CustomerCheckedIn(code: 'DT42KQ', kind: CheckInKind.onTheWay));
+    expect(notices, isEmpty);
+    expect(chime.plays, 0);
+  });
 }

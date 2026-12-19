@@ -71,14 +71,19 @@ Order testOrder(
 /// A drive-thru order's car: a white Land Cruiser, plate 123456, on a
 /// branch with two lanes. [arrivedAt] and [onTheWayAt] are the check-ins;
 /// [distanceM] is the shared location's distance (the branch counts a car
-/// within 1500 m as close, and checks it in within 120 m).
+/// within 1500 m as close, and checks it in within 120 m). [startOnWay]
+/// and [held] are "start when I set off".
 DriveThru testDriveThru({
   DateTime? onTheWayAt,
   DateTime? arrivedAt,
   int? lane,
   int? distanceM,
+  bool startOnWay = false,
+  bool held = false,
 }) => DriveThru(
   vehicle: const DriveThruVehicle(plate: '123456', color: 'White', make: 'Land Cruiser'),
+  startOnWay: startOnWay,
+  held: held,
   lane: lane,
   laneName: lane == null ? null : 'Lane $lane',
   lanes: const ['Lane 1', 'Lane 2'],

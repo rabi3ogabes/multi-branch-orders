@@ -286,6 +286,34 @@ void main() {
       expect(arrived.branchId, 3);
       expect(arrived.body, 'White Land Cruiser · 123456 · Lane 2');
       expect(arrivalNotificationId('DT42KQ'), isNot(alarmNotificationId('DT42KQ')));
+      expect(arrived.type.chimes, isTrue);
+    });
+
+    test('a held drive-thru order whose car set off chimes once, never the alarm', () {
+      final start = AlarmPushEvent.tryParse(const {
+        'type': 'order.start_now',
+        'order_code': 'DT42KQ',
+        'branch_id': '3',
+        'level': '0',
+        'title': 'Start #DT42KQ · the car set off',
+        'body': 'White Land Cruiser · 123456',
+      });
+      expect(start!.type, AlarmPushType.startNow);
+      expect(start.type.rings, isFalse);
+      expect(start.type.chimes, isTrue);
+      expect(start.orderCode, 'DT42KQ');
+      expect(start.branchId, 3);
+      expect(start.title, 'Start #DT42KQ · the car set off');
+      expect(start.body, 'White Land Cruiser · 123456');
+      // Its own notification: it never replaces the alarm or the arrival.
+      expect(startNowNotificationId('DT42KQ'), isNot(alarmNotificationId('DT42KQ')));
+      expect(startNowNotificationId('DT42KQ'), isNot(arrivalNotificationId('DT42KQ')));
+    });
+
+    test('only drive-thru pushes chime', () {
+      expect(AlarmPushType.newOrder.chimes, isFalse);
+      expect(AlarmPushType.escalated.chimes, isFalse);
+      expect(AlarmPushType.cancelled.chimes, isFalse);
     });
 
     test('ignores other pushes', () {
