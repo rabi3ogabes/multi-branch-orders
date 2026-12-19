@@ -1,0 +1,107 @@
+import 'package:flutter/foundation.dart';
+
+import '../json.dart';
+
+/// What the drive-thru window needs to spot a car: the plate, the colour
+/// and, when the customer gave it, the make.
+@immutable
+class CarDetails {
+  const CarDetails({required this.plate, required this.color, this.make});
+
+  factory CarDetails.fromJson(Json json) => CarDetails(
+    plate: stringOr(json['plate']),
+    color: stringOr(json['color']),
+    make: optText(json['make']),
+  );
+
+  /// In capitals, e.g. `123456`.
+  final String plate;
+
+  /// The English name, capitalised (`White`); the app shows it translated.
+  final String color;
+
+  /// E.g. `Land Cruiser`.
+  final String? make;
+
+  /// The body of a new car (`POST /me/vehicles`, checkout's `vehicle`).
+  Json toJson() => {'plate': plate, 'color': color, 'make': ?make};
+
+  @override
+  bool operator ==(Object other) =>
+      other is CarDetails && other.plate == plate && other.color == color && other.make == make;
+
+  @override
+  int get hashCode => Object.hash(plate, color, make);
+}
+
+/// A car the customer saved for drive-thru (`/me/vehicles`).
+@immutable
+class Vehicle {
+  const Vehicle({required this.id, required this.car, this.isDefault = false});
+
+  factory Vehicle.fromJson(Json json) => Vehicle(
+    id: reqInt(json, 'id'),
+    car: CarDetails.fromJson(json),
+    isDefault: boolOr(json['is_default']),
+  );
+
+  final int id;
+  final CarDetails car;
+
+  /// Preselected at checkout. The server keeps exactly one default.
+  final bool isDefault;
+}
+
+/// The drive-thru side of an order: the car it is collected in, the lane
+/// the customer pulled into and their two check-ins.
+@immutable
+class DriveThruInfo {
+  const DriveThruInfo({
+    this.vehicle,
+    this.lane,
+    this.laneName,
+    this.lanes = const [],
+    this.onTheWayAt,
+    this.arrivedAt,
+  });
+
+  factory DriveThruInfo.fromJson(Json json) {
+    final vehicle = jsonObjectOrNull(json['vehicle']);
+    return DriveThruInfo(
+      vehicle: vehicle == null ? null : CarDetails.fromJson(vehicle),
+      lane: optInt(json['lane']),
+      laneName: optText(json['lane_name']),
+      lanes: [
+        for (final lane in jsonValues(json['lanes']))
+          if (optText(lane) case final String name) name,
+      ],
+      onTheWayAt: optDateTime(json['on_the_way_at']),
+      arrivedAt: optDateTime(json['arrived_at']),
+    );
+  }
+
+  final CarDetails? vehicle;
+
+  /// 1-based, once the customer said which lane they are in.
+  final int? lane;
+
+  /// The lane's name in the customer's language ("Lane 2").
+  final String? laneName;
+
+  /// The branch's lanes, in order. With more than one, "I'm here" asks
+  /// which lane.
+  final List<String> lanes;
+
+  /// When the customer tapped "I'm on my way".
+  final DateTime? onTheWayAt;
+
+  /// When the customer tapped "I'm here".
+  final DateTime? arrivedAt;
+
+  bool get isOnTheWay => onTheWayAt != null;
+
+  bool get hasArrived => arrivedAt != null;
+
+  /// "I'm here" must name a lane.
+  bool get needsLane => lanes.length > 1;
+}

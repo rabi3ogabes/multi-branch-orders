@@ -48,6 +48,7 @@ abstract final class StorefrontKeys {
   static const menuTab = ValueKey('store.page.menu');
   static const infoTab = ValueKey('store.page.info');
   static const info = ValueKey('store.info');
+  static const driveThru = ValueKey('store.drive_thru');
 }
 
 /// The storefront's two pages, under its header.
@@ -367,7 +368,7 @@ class _StoreHeader extends ConsumerWidget {
       if (rating == null) 'customer.store.branch'.tr(args: [branch.name]),
     ];
 
-    // The open state and pickup, as quiet pills.
+    // The open state, pickup and drive-thru, as quiet pills.
     final chips = <Widget>[
       StatusChip(
         tone: branch.isOpen ? StatusTone.success : StatusTone.warning,
@@ -384,6 +385,15 @@ class _StoreHeader extends ConsumerWidget {
           label: store.pickup.prepMin == null
               ? 'customer.store.pickup'.tr()
               : 'customer.store.pickup_in'.tr(args: ['${store.pickup.prepMin}']),
+        ),
+      if (store.driveThru.available)
+        StatusChip(
+          key: StorefrontKeys.driveThru,
+          icon: Icons.directions_car_rounded,
+          label: store.driveThru.prepMin == null
+              ? 'customer.drive_thru.type'.tr()
+              : '${'customer.drive_thru.type'.tr()} · '
+                    '${'customer.common.minutes'.tr(args: ['${store.driveThru.prepMin}'])}',
         ),
     ];
 
@@ -900,6 +910,15 @@ class _StoreInfo extends ConsumerWidget {
           value: pickup.prepMin == null
               ? 'customer.store.pickup'.tr()
               : 'customer.store.pickup_in'.tr(args: ['${pickup.prepMin}']),
+        ),
+      if (store.driveThru.available)
+        _InfoRow(
+          icon: Icons.directions_car_rounded,
+          label: 'customer.drive_thru.type'.tr(),
+          value: store.driveThru.prepMin == null
+              ? 'customer.drive_thru.type_hint'.tr()
+              : '${'customer.tracking.ready_in'.tr()} '
+                    '${'customer.common.minutes'.tr(args: ['${store.driveThru.prepMin}'])}',
         ),
     ];
     final line = FreshStyle.of(context).line;

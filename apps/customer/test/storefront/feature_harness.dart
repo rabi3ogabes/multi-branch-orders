@@ -118,6 +118,55 @@ Map<String, Object?> orderJson({
 CustomerOrder order({String code = 'A1B2C3', bool isFinal = true, bool canRate = false}) =>
     CustomerOrder.fromJson(orderJson(code: code, isFinal: isFinal, canRate: canRate));
 
+/// A drive-thru order's `drive_thru` block.
+Map<String, Object?> driveThruJson({
+  List<String> lanes = const ['Lane 1'],
+  int? lane,
+  String? onTheWayAt,
+  String? arrivedAt,
+}) => {
+  'vehicle': {'plate': '123456', 'color': 'White', 'make': 'Land Cruiser'},
+  'lane': lane,
+  'lane_name': lane == null ? null : lanes[lane - 1],
+  'lanes': lanes,
+  'on_the_way_at': onTheWayAt,
+  'arrived_at': arrivedAt,
+};
+
+/// An open drive-thru order as its owner sees it.
+CustomerOrder driveThruOrder({
+  String code = 'A1B2C3',
+  String status = 'preparing',
+  List<String> lanes = const ['Lane 1'],
+  int? lane,
+  String? onTheWayAt,
+  String? arrivedAt,
+}) => CustomerOrder.fromJson({
+  ...orderJson(code: code, status: status, isFinal: false),
+  'type': 'drive_thru',
+  'delivery': null,
+  'drive_thru': driveThruJson(
+    lanes: lanes,
+    lane: lane,
+    onTheWayAt: onTheWayAt,
+    arrivedAt: arrivedAt,
+  ),
+});
+
+/// A storefront whose branch serves a drive-thru.
+Storefront driveThruStorefront({List<String> lanes = const ['Lane 1']}) => Storefront.fromJson({
+  ...storefrontJson(),
+  'drive_thru': {'available': true, 'prep_min': 8, 'lanes': lanes},
+});
+
+Map<String, Object?> vehicleJson({
+  int id = 5,
+  String plate = '123456',
+  String color = 'White',
+  String? make = 'Land Cruiser',
+  bool isDefault = true,
+}) => {'id': id, 'plate': plate, 'color': color, 'make': make, 'is_default': isDefault};
+
 Map<String, Object?> quoteJson({int subtotal = 5500, int fee = 900, int balance = 0}) => {
   'money': {
     'subtotal': subtotal,
@@ -245,6 +294,15 @@ class FakeCustomerApi implements CustomerApi {
   /// The last body sent to `placeOrder` (named arguments).
   Map<Symbol, Object?>? lastPlace;
 
+  /// The customer's saved cars (`/me/vehicles`).
+  List<Vehicle> vehicleList = const [];
+
+  /// What the drive-thru check-ins answer; the order in [history] when null.
+  CustomerOrder? checkInResult;
+
+  /// The lane the last "I'm here" named.
+  int? lastLane;
+
   StoreTheme themeResult = const StoreTheme(key: 'default', primary: '#8A1538', accent: '#D4A24E');
 
   @override
@@ -315,17 +373,24 @@ class FakeCustomerApi implements CustomerApi {
     int points = 0,
     String? referralCode,
     String? notes,
+    int? vehicleId,
+    CarDetails? vehicle,
+    bool saveVehicle = false,
     required String idempotencyKey,
   }) async {
     calls.add('placeOrder');
     lastPlace = {
       #brandId: brandId,
       #type: type,
+      #branchId: branchId,
       #lat: lat,
       #lng: lng,
       #referralCode: referralCode,
       #idempotencyKey: idempotencyKey,
       #points: points,
+      #vehicleId: vehicleId,
+      #vehicle: vehicle,
+      #saveVehicle: saveVehicle,
     };
     return placed;
   }
@@ -340,6 +405,43 @@ class FakeCustomerApi implements CustomerApi {
   Future<CustomerOrder> order(String code) async {
     calls.add('order:$code');
     return history.firstWhere((o) => o.code == code, orElse: () => throw const NotFoundFailure());
+  }
+
+  @override
+  Future<CustomerOrder> onTheWay(String code) async {
+    calls.add('onTheWay:$code');
+    return checkInResult ?? await order(code);
+  }
+
+  @override
+  Future<CustomerOrder> arrived(String code, {int? lane}) async {
+    calls.add('arrived:$code');
+    lastLane = lane;
+    return checkInResult ?? await order(code);
+  }
+
+  @override
+  Future<List<Vehicle>> vehicles() async {
+    calls.add('vehicles');
+    return vehicleList;
+  }
+
+  @override
+  Future<Vehicle> addVehicle(CarDetails car, {bool makeDefault = false}) async {
+    calls.add('addVehicle:${car.plate}:${car.color}');
+    final vehicle = Vehicle(
+      id: 90 + vehicleList.length,
+      car: car,
+      isDefault: vehicleList.isEmpty,
+    );
+    vehicleList = [...vehicleList, vehicle];
+    return vehicle;
+  }
+
+  @override
+  Future<void> deleteVehicle(int id) async {
+    calls.add('deleteVehicle:$id');
+    vehicleList = [for (final vehicle in vehicleList) if (vehicle.id != id) vehicle];
   }
 
   @override

@@ -221,6 +221,11 @@ class CartController extends Notifier<CartState> {
         OrderType.pickup,
       OrderType.pickup when !store.pickup.available && store.delivery.available =>
         OrderType.delivery,
+      // A branch without a drive-thru: collect at the counter instead.
+      OrderType.driveThru when !store.driveThru.available && store.pickup.available =>
+        OrderType.pickup,
+      OrderType.driveThru when !store.driveThru.available && store.delivery.available =>
+        OrderType.delivery,
       final current => current,
     };
     return cart.copyWith(
