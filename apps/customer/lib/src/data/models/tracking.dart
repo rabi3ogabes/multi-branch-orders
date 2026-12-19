@@ -32,6 +32,8 @@ class Tracking {
     this.minutesLeft,
     this.driver,
     this.deliveryCode,
+    this.customerOnTheWay = false,
+    this.customerArrived = false,
   });
 
   factory Tracking.fromJson(Json json) {
@@ -41,6 +43,7 @@ class Tracking {
     final destination = jsonObjectOrNull(json['destination']);
     final eta = jsonObject(json['eta']);
     final driver = jsonObjectOrNull(json['driver']);
+    final driveThru = jsonObjectOrNull(json['drive_thru']);
     final isFinal = boolOr(json['is_final']);
     return Tracking(
       code: reqString(json, 'code'),
@@ -66,6 +69,8 @@ class Tracking {
       total: intOr(json['total']),
       currency: stringOr(json['currency'], 'SAR'),
       channel: stringOr(jsonObject(json['realtime'])['channel']),
+      customerOnTheWay: boolOr(driveThru?['on_the_way']),
+      customerArrived: boolOr(driveThru?['arrived']),
     );
   }
 
@@ -102,6 +107,12 @@ class Tracking {
 
   /// Public Reverb channel, `track.{token}`.
   final String channel;
+
+  /// Drive-thru: the customer said they're on their way.
+  final bool customerOnTheWay;
+
+  /// Drive-thru: the customer said they're at the window.
+  final bool customerArrived;
 
   bool get hasDestination => destLat != null && destLng != null;
 
@@ -205,5 +216,7 @@ class Tracking {
     total: total,
     currency: currency,
     channel: channel,
+    customerOnTheWay: customerOnTheWay,
+    customerArrived: customerArrived,
   );
 }

@@ -102,6 +102,14 @@ final addressesProvider = FutureProvider.autoDispose<List<Address>>((ref) async 
   return ref.watch(customerApiProvider).addresses();
 });
 
+/// The customer's saved cars for drive-thru, the default first (empty for
+/// guests). Invalidate after adding or removing one.
+final vehiclesProvider = FutureProvider.autoDispose<List<Vehicle>>((ref) async {
+  final signedIn = ref.watch(sessionControllerProvider.select((s) => s.signedIn));
+  if (!signedIn) return const [];
+  return ref.watch(customerApiProvider).vehicles();
+});
+
 /// A referral code from a `?ref=CODE` link, kept until the first order.
 ///
 /// Checkout prefills its referral field from it (first order only) and

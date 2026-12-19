@@ -2,17 +2,33 @@ import 'package:flutter/foundation.dart';
 
 import '../json.dart';
 import 'rating.dart';
+import 'vehicle.dart';
 
 /// How the order reaches the customer.
 enum OrderType {
-  delivery,
-  pickup;
+  delivery('delivery'),
+  pickup('pickup'),
+
+  /// Collected like pickup, but at the drive-thru window in the car.
+  driveThru('drive_thru');
+
+  const OrderType(this.apiValue);
 
   /// The value the API sends and expects.
-  String get apiValue => name;
+  final String apiValue;
 
-  /// Unknown or missing values read as [delivery].
-  static OrderType parse(Object? value) => value == 'pickup' ? pickup : delivery;
+  /// Collected at the branch (pickup or drive-thru): no address, no driver,
+  /// no delivery fee.
+  bool get isCollected => this != delivery;
+
+  /// A missing value reads as [delivery] (older carts and payloads). A value
+  /// this app doesn't know yet reads as [pickup]: it is safer to show an
+  /// order as collected at the branch than to invent a delivery for it.
+  static OrderType parse(Object? value) => switch (value) {
+    null || 'delivery' => delivery,
+    'drive_thru' => driveThru,
+    _ => pickup,
+  };
 }
 
 /// How the customer pays.
@@ -68,6 +84,7 @@ class CustomerOrder {
     this.deliveryAddress,
     this.notes,
     this.deliveredAt,
+    this.driveThru,
   });
 
   factory CustomerOrder.fromJson(Json json) {
@@ -81,6 +98,7 @@ class CustomerOrder {
     final destination = jsonObject(delivery?['location']);
     final driver = jsonObjectOrNull(json['driver']);
     final rating = jsonObjectOrNull(json['rating']);
+    final driveThru = jsonObjectOrNull(json['drive_thru']);
 
     return CustomerOrder(
       id: optInt(json['id']),
@@ -122,6 +140,7 @@ class CustomerOrder {
       pointsEarned: intOr(json['points_earned']),
       pointsRedeemed: intOr(json['points_redeemed']),
       notes: optText(json['notes']),
+      driveThru: driveThru == null ? null : DriveThruInfo.fromJson(driveThru),
     );
   }
 
@@ -181,6 +200,10 @@ class CustomerOrder {
   final String? deliveryAddress;
   final String? notes;
   final DateTime? deliveredAt;
+
+  /// The car, the lane and the check-ins of a drive-thru order; null for
+  /// other types.
+  final DriveThruInfo? driveThru;
 
   int get itemsCount => items.fold(0, (sum, item) => sum + item.quantity);
 

@@ -19,3 +19,4 @@ export 'models/stamps.dart';
 export 'models/store_theme.dart';
 export 'models/storefront.dart';
 export 'models/tracking.dart';
+export 'models/vehicle.dart';

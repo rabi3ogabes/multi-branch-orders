@@ -9,6 +9,7 @@ import 'package:ui_kit/ui_kit.dart';
 
 import '../data/data_providers.dart';
 import '../data/models.dart';
+import '../drive_thru/my_cars_section.dart';
 import '../location/location_picker_sheet.dart';
 import '../push/web_push.dart';
 import '../session/session_controller.dart';
@@ -20,8 +21,8 @@ import '../shell/app_routes.dart';
 import 'app_settings.dart';
 import 'notification_preferences_card.dart';
 
-/// Profile, saved addresses, notifications, language, appearance and
-/// sign-out. The shell shows a sign-in prompt to guests instead.
+/// Profile, saved addresses, saved cars, notifications, language,
+/// appearance and sign-out. The shell shows a sign-in prompt to guests instead.
 class AccountScreen extends ConsumerWidget {
   const AccountScreen({super.key});
 
@@ -56,6 +57,9 @@ class AccountScreen extends ConsumerWidget {
               const SizedBox(height: AppSpace.xl),
               _SectionTitle('customer.account.addresses'.tr()),
               const _AddressesCard(),
+              const SizedBox(height: AppSpace.xl),
+              _SectionTitle('customer.drive_thru.cars_title'.tr()),
+              const MyCarsCard(),
               const SizedBox(height: AppSpace.xl),
               _SectionTitle('customer.notifications.title'.tr()),
               const NotificationPreferencesCard(),

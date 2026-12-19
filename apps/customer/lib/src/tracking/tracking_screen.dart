@@ -12,6 +12,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../checkout/checkout_controller.dart';
 import '../data/models.dart';
+import '../drive_thru/check_in_card.dart';
 import '../orders/orders_providers.dart';
 import '../orders/rating_sheet.dart';
 import '../push/web_push.dart';
@@ -58,9 +59,14 @@ int trackingStage(String status, OrderType type) {
 }
 
 /// The two-line headline for [status]: "Your order is" / "on the way".
-/// Unknown statuses fall back to the server's [statusLabel].
+/// Unknown statuses fall back to the server's [statusLabel]. A drive-thru
+/// order that is ready says it in one line ("Ready, drive up"): the lead
+/// comes back empty.
 (String, String) trackingHeadline(String status, OrderType type, String statusLabel) {
-  final pickup = type == OrderType.pickup;
+  if (type == OrderType.driveThru && status == 'ready') {
+    return ('', 'customer.drive_thru.ready_headline'.tr());
+  }
+  final pickup = type.isCollected;
   final state = switch (status) {
     'placed' || 'pending_acceptance' => 'received',
     'accepted' => 'accepted',
@@ -221,6 +227,10 @@ class _TrackingPanel extends ConsumerWidget {
         const SizedBox(height: AppSpace.lg),
         _Headline(tracking: tracking),
         if (map != null) ...[const SizedBox(height: AppSpace.xl), map],
+        // Drive-thru: the car and the two check-ins, first thing under the
+        // status. The card spaces itself and stays empty until it can act.
+        if (tracking.type == OrderType.driveThru && signedIn && !tracking.isFinal && !failed)
+          DriveThruCheckInCard(code: tracking.code, arrived: tracking.customerArrived),
         if (driver != null && !tracking.isFinal) ...[gap, _CourierCard(driver: driver)],
         if (!delivery || driver == null) ...[gap, _BranchCard(tracking: tracking)],
         if (!failed) ...[
@@ -255,7 +265,10 @@ class _TrackingPanel extends ConsumerWidget {
       'customer.tracking.step.on_the_way'.tr(),
       'customer.tracking.step.delivered'.tr(),
     ] else ...[
-      'customer.tracking.step.ready'.tr(),
+      if (type == OrderType.driveThru)
+        'customer.drive_thru.step_ready'.tr()
+      else
+        'customer.tracking.step.ready'.tr(),
       'customer.tracking.stage_collected'.tr(),
     ],
   ];
@@ -400,12 +413,12 @@ class _Headline extends StatelessWidget {
           key: TrackingKeys.headline,
           header: true,
           liveRegion: true,
-          label: '$lead $main',
+          label: lead.isEmpty ? main : '$lead $main',
           child: ExcludeSemantics(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(lead, style: big),
+                if (lead.isNotEmpty) Text(lead, style: big),
                 AnimatedSwitcher(
                   duration: still ? Duration.zero : AppMotion.slow,
                   switchInCurve: AppMotion.standard,
@@ -465,7 +478,9 @@ class _Headline extends StatelessWidget {
             failed
                 ? 'customer.tracking.failed_body'.tr()
                 : (tracking.isDelivered
-                      ? 'customer.tracking.delivered_body'.tr()
+                      ? (tracking.type == OrderType.driveThru
+                            ? 'customer.drive_thru.collected'.tr()
+                            : 'customer.tracking.delivered_body'.tr())
                       : 'customer.tracking.waiting_body'.tr()),
             style: line,
           ),
@@ -1057,9 +1072,11 @@ class _BranchCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  tracking.type == OrderType.pickup
-                      ? 'customer.tracking.pickup_from'.tr()
-                      : 'customer.tracking.prepared_by'.tr(),
+                  switch (tracking.type) {
+                    OrderType.pickup => 'customer.tracking.pickup_from'.tr(),
+                    OrderType.driveThru => 'customer.drive_thru.branch_title'.tr(),
+                    OrderType.delivery => 'customer.tracking.prepared_by'.tr(),
+                  },
                   style: theme.textTheme.labelMedium?.copyWith(color: fresh.sub),
                 ),
                 Text(
