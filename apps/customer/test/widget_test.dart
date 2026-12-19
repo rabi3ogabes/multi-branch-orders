@@ -24,7 +24,7 @@ Widget _app({required String location, required Widget child}) => ProviderScope(
     keyValueStoreProvider.overrideWithValue(InMemoryKeyValueStore()),
   ],
   child: MaterialApp(
-    theme: AppTheme.light(BrandColors.company, useGoogleFonts: false),
+    theme: AppTheme.light(BrandColors.company, useGoogleFonts: false, fresh: true),
     home: AppShell(location: location, child: child),
   ),
 );

@@ -516,7 +516,7 @@ Future<GoRouter> pumpFeature(
     UncontrolledProviderScope(
       container: container,
       child: MaterialApp.router(
-        theme: AppTheme.light(BrandColors.company, useGoogleFonts: false),
+        theme: AppTheme.light(BrandColors.company, useGoogleFonts: false, fresh: true),
         routerConfig: router,
       ),
     ),

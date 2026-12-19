@@ -29,7 +29,8 @@ Color brandColor(String? primaryHex) => brandColorsFrom(primaryHex).primary;
 
 final Map<(BrandColors, Brightness, bool), ThemeData> _cache = {};
 
-/// The full theme for a brand: light or dark, Arabic or Latin type.
+/// The full theme for a brand: light or dark, Arabic or Latin type, in the
+/// customer app's fresh look (Figtree, warm pages, soft cards, pills).
 /// Cached, so rebuilding a brand page doesn't rebuild its theme.
 ThemeData brandThemeData({
   String? primaryHex,
@@ -43,8 +44,8 @@ ThemeData brandThemeData({
   if (cached != null) return cached;
   if (_cache.length > 24) _cache.clear();
   final theme = brightness == Brightness.dark
-      ? AppTheme.dark(brand, arabic: arabic, useGoogleFonts: brandThemeUsesGoogleFonts)
-      : AppTheme.light(brand, arabic: arabic, useGoogleFonts: brandThemeUsesGoogleFonts);
+      ? AppTheme.dark(brand, arabic: arabic, useGoogleFonts: brandThemeUsesGoogleFonts, fresh: true)
+      : AppTheme.light(brand, arabic: arabic, useGoogleFonts: brandThemeUsesGoogleFonts, fresh: true);
   return _cache[key] = theme;
 }
 
