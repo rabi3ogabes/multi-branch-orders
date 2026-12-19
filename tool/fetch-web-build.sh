@@ -26,5 +26,19 @@ if [ -n "$version" ] && [ -f "$tmp/web/main.dart.js" ]; then
   sed -i "s/main\.dart\.js/main.$version.dart.js/g" "$tmp/web/flutter_bootstrap.js"
   rm -f "$public"/main.*.dart.js
 fi
+# The icon fonts are cut down to the icons each build uses, but keep the same
+# names, so a browser holding the last build's font draws new icons as blanks.
+# Give each font the build's name too; FontManifest.json is always re-checked.
+manifest="$tmp/web/assets/FontManifest.json"
+if [ -n "$version" ] && [ -f "$manifest" ]; then
+  for asset in $(grep -o '"asset":"[^"]*"' "$manifest" | sed 's/^"asset":"//; s/"$//'); do
+    [ -f "$tmp/web/assets/$asset" ] || continue
+    stem="${asset%.*}"
+    ext="${asset##*.}"
+    mv "$tmp/web/assets/$asset" "$tmp/web/assets/$stem.$version.$ext"
+    sed -i "s#\"asset\":\"$asset\"#\"asset\":\"$stem.$version.$ext\"#" "$manifest"
+    rm -f "$public/assets/$stem".*."$ext"
+  done
+fi
 cp -R "$tmp/web/." "$public/"
 echo "customer web app in place (build $(cat "$public/build-commit.txt" 2>/dev/null || echo unknown))"
