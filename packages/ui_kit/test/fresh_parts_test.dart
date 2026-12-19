@@ -35,7 +35,11 @@ void main() {
     var taps = 0;
     await tester.pumpWidget(_fresh(Pressable(onTap: () => taps++, child: const SizedBox(width: 120, height: 60, child: Text('Card')))));
     final gesture = await tester.startGesture(tester.getCenter(find.text('Card')));
-    await tester.pump(const Duration(milliseconds: 200));
+    // The tap-down fires after the press timeout; the shrink runs over the
+    // frames after it.
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.pump(const Duration(milliseconds: 60));
     final scale = tester.widget<Transform>(find.descendant(of: find.byType(Pressable), matching: find.byType(Transform))).transform.getMaxScaleOnAxis();
     expect(scale, lessThan(1));
     await gesture.up();

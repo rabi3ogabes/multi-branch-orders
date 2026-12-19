@@ -49,7 +49,15 @@ class _PressableState extends State<Pressable> with SingleTickerProviderStateMix
     reverseCurve: const ElasticOutCurve(0.7),
   );
 
-  bool get _still => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+  // Read in didChangeDependencies: a press cancelled while the widget is
+  // being removed must not look up the tree.
+  bool _still = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+  }
 
   @override
   void dispose() {
@@ -62,7 +70,7 @@ class _PressableState extends State<Pressable> with SingleTickerProviderStateMix
   }
 
   void _up() {
-    if (!_still) unawaited(_c.reverse());
+    if (mounted && !_still) unawaited(_c.reverse());
   }
 
   void _tap() {
