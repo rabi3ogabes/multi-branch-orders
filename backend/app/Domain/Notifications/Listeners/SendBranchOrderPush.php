@@ -4,6 +4,7 @@ namespace App\Domain\Notifications\Listeners;
 
 use App\Domain\Notifications\BranchOrderPush;
 use App\Domain\Orders\Enums\OrderStatus;
+use App\Domain\Orders\Events\CustomerCheckedIn;
 use App\Domain\Orders\Events\OrderAcceptanceEscalated;
 use App\Domain\Orders\Events\OrderRerouted;
 use App\Domain\Orders\Events\OrderStatusChanged;
@@ -14,7 +15,8 @@ use Illuminate\Queue\InteractsWithQueue;
 
 /**
  * Wakes the restaurant tablet: a new order (or one rerouted here), an
- * escalation, or a cancellation that stops the alarm. Queued, so checkout
+ * escalation, a drive-thru car at the window, or a cancellation that stops
+ * the alarm. Queued, so checkout
  * never waits on FCM.
  */
 final class SendBranchOrderPush implements ShouldQueue
@@ -29,8 +31,12 @@ final class SendBranchOrderPush implements ShouldQueue
 
     public function __construct(private readonly BranchOrderPush $push) {}
 
-    public function shouldQueue(OrderStatusChanged|OrderAcceptanceEscalated|OrderRerouted $event): bool
+    public function shouldQueue(OrderStatusChanged|OrderAcceptanceEscalated|OrderRerouted|CustomerCheckedIn $event): bool
     {
+        if ($event instanceof CustomerCheckedIn) {
+            return $event->kind === CustomerCheckedIn::ARRIVED;
+        }
+
         if ($event instanceof OrderStatusChanged) {
             return $event->to === OrderStatus::PendingAcceptance || $event->to->isCancellation();
         }
@@ -42,13 +48,13 @@ final class SendBranchOrderPush implements ShouldQueue
         return true;
     }
 
-    public function handle(OrderStatusChanged|OrderAcceptanceEscalated|OrderRerouted $event): void
+    public function handle(OrderStatusChanged|OrderAcceptanceEscalated|OrderRerouted|CustomerCheckedIn $event): void
     {
         // Each push of this job goes out once, even when the job is retried.
         $this->deliverOnce(fn () => $this->dispatchPushes($event));
     }
 
-    private function dispatchPushes(OrderStatusChanged|OrderAcceptanceEscalated|OrderRerouted $event): void
+    private function dispatchPushes(OrderStatusChanged|OrderAcceptanceEscalated|OrderRerouted|CustomerCheckedIn $event): void
     {
         $order = $event->order;
 
@@ -59,6 +65,7 @@ final class SendBranchOrderPush implements ShouldQueue
                 $event->to === OrderStatus::PendingAcceptance ? BranchOrderPush::NEW : BranchOrderPush::CANCELLED,
             ),
             $event instanceof OrderAcceptanceEscalated => $this->push->send($order, $order->branch_id, BranchOrderPush::ESCALATED, $event->level),
+            $event instanceof CustomerCheckedIn => $this->push->send($order, $order->branch_id, BranchOrderPush::ARRIVED),
             default => $this->rerouted($event),
         };
     }

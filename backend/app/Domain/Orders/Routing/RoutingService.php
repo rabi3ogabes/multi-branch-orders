@@ -85,15 +85,15 @@ final class RoutingService
     }
 
     /**
-     * Pickup: the customer chose the branch.
+     * Pickup or drive-thru: the customer chose the branch.
      *
      * @param  list<CartLine>  $lines
      *
      * @throws RouteUnavailable
      */
-    public function forPickup(Branch $branch, array $lines, ?CarbonImmutable $now = null): Quote
+    public function forPickup(Branch $branch, array $lines, ?CarbonImmutable $now = null, OrderType $type = OrderType::Pickup): Quote
     {
-        $result = $this->evaluate($branch, OrderType::Pickup, $lines, $now ?? CarbonImmutable::now(), null, false);
+        $result = $this->evaluate($branch, $type, $lines, $now ?? CarbonImmutable::now(), null, false);
 
         if ($result instanceof RouteUnavailable) {
             throw $result;

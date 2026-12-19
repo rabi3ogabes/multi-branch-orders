@@ -2,6 +2,7 @@
 
 return [
     'push' => [
+        'arrived_title' => 'سيارة بانتظار الطلب · #:code',
         'new_title' => 'طلب جديد #:code',
         'escalated_title' => 'الطلب #:code ما زال بانتظار القبول',
         'cancelled_title' => 'أُلغي الطلب #:code',

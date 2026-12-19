@@ -100,6 +100,18 @@ class BranchResource extends Resource
                         ->helperText('Orders in preparation at once before ETAs stretch.'),
                     Select::make('timezone')->options(fn () => array_combine(timezone_identifiers_list(), timezone_identifiers_list()))
                         ->searchable()->required()->default('Asia/Qatar'),
+                    Section::make('Drive-thru')->columnSpanFull()->schema([
+                        Toggle::make('drive_thru')->label('Offer drive-thru')->live()
+                            ->helperText('Customers order ahead, tap “I’m here” when they pull in, and the bag comes to their car.'),
+                        Repeater::make('drive_thru_lanes')->label('Lanes')
+                            ->helperText('Customers pick the lane they pull into. One lane needs no choice.')
+                            ->schema([
+                                TextInput::make('en')->label('Name (English)')->placeholder('Lane 1')->maxLength(40),
+                                TextInput::make('ar')->label('Name (Arabic)')->placeholder('المسار 1')->maxLength(40),
+                            ])->columns(2)->maxItems(8)->defaultItems(1)->reorderable()
+                            ->addActionLabel('Add a lane')
+                            ->visible(fn (Get $get): bool => (bool) $get('drive_thru')),
+                    ]),
                 ]),
 
                 Tab::make('Opening hours')->icon(Heroicon::OutlinedClock)->schema([

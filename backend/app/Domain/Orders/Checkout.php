@@ -5,6 +5,7 @@ namespace App\Domain\Orders;
 use App\Domain\Branches\Models\Branch;
 use App\Domain\Customers\Models\Address;
 use App\Domain\Customers\Models\Customer;
+use App\Domain\Customers\Models\Vehicle;
 use App\Domain\Loyalty\LoyaltyQuote;
 use App\Domain\Loyalty\LoyaltyService;
 use App\Domain\Loyalty\LoyaltySettings;
@@ -110,7 +111,10 @@ final class Checkout
             if ($branch === null) {
                 throw ValidationException::withMessages(['branch_id' => __('validation.exists', ['attribute' => 'branch'])]);
             }
-            $quote = $this->routing->forPickup($branch, $lines);
+            if ($type === OrderType::DriveThru && ! $branch->drive_thru) {
+                throw ValidationException::withMessages(['branch_id' => __('orders.drive_thru.unavailable')]);
+            }
+            $quote = $this->routing->forPickup($branch, $lines, type: $type);
         }
 
         $applied = null;
@@ -180,9 +184,14 @@ final class Checkout
         ['quote' => $quote, 'discount' => $discount, 'coupon' => $coupon, 'applied' => $applied, 'free_delivery' => $freeDelivery, 'loyalty' => $loyalty, 'lat' => $lat, 'lng' => $lng, 'address' => $address] = $this->quote($input, $user);
         $branch = $quote->branch;
         $now = CarbonImmutable::now();
+        ['car' => $car, 'save' => $saveCar] = $this->car($input, $customer, $quote->type);
 
         try {
-            $order = DB::transaction(function () use ($input, $customer, $idempotencyKey, $hash, $channel, $method, $quote, $discount, $coupon, $applied, $freeDelivery, $loyalty, $referrer, $lat, $lng, $address, $branch, $now) {
+            $order = DB::transaction(function () use ($input, $customer, $idempotencyKey, $hash, $channel, $method, $quote, $discount, $coupon, $applied, $freeDelivery, $loyalty, $referrer, $lat, $lng, $address, $branch, $now, $car, $saveCar) {
+                if ($saveCar && $car !== null) {
+                    $this->keepCar($customer, $car);
+                }
+
                 $order = Order::query()->create([
                     'code' => Order::newCode(),
                     'tracking_token' => Order::newTrackingToken(),
@@ -215,6 +224,7 @@ final class Checkout
                     'quoted_eta_min' => $quote->etaMinutes,
                     'promised_at' => $now->addMinutes($quote->etaMinutes),
                     'notes' => $input['notes'] ?? null,
+                    'vehicle' => $car,
                     'idempotency_key' => $idempotencyKey,
                     'request_hash' => $hash,
                 ]);
@@ -355,5 +365,47 @@ final class Checkout
         }
 
         return array_map(fn ($v) => is_array($v) ? self::canonical($v) : $v, $value);
+    }
+
+    /**
+     * The car a drive-thru order is collected in: a saved one, or one typed
+     * at checkout (kept for next time when asked).
+     *
+     * @param  array<string, mixed>  $input
+     * @return array{car: array{plate: string, color: string, make: string|null}|null, save: bool}
+     */
+    private function car(array $input, Customer $customer, OrderType $type): array
+    {
+        if ($type !== OrderType::DriveThru) {
+            return ['car' => null, 'save' => false];
+        }
+        if (isset($input['vehicle_id'])) {
+            $saved = $customer->vehicles()->find((int) $input['vehicle_id']);
+            if ($saved === null) {
+                throw ValidationException::withMessages(['vehicle_id' => __('validation.exists', ['attribute' => 'vehicle'])]);
+            }
+
+            return ['car' => $saved->snapshot(), 'save' => false];
+        }
+        $car = Vehicle::clean((array) ($input['vehicle'] ?? []));
+        if ($car['plate'] === '' || $car['color'] === '') {
+            throw ValidationException::withMessages(['vehicle' => __('orders.drive_thru.car_needed')]);
+        }
+
+        return ['car' => $car, 'save' => (bool) ($input['save_vehicle'] ?? false)];
+    }
+
+    /**
+     * Saves a car typed at checkout, unless the customer already has that
+     * plate. Their first car becomes the default.
+     *
+     * @param  array{plate: string, color: string, make: string|null}  $car
+     */
+    private function keepCar(Customer $customer, array $car): void
+    {
+        if ($customer->vehicles()->where('plate', $car['plate'])->exists() || $customer->vehicles()->count() >= Vehicle::MAX_PER_CUSTOMER) {
+            return;
+        }
+        $customer->vehicles()->create([...$car, 'is_default' => ! $customer->vehicles()->exists()]);
     }
 }
