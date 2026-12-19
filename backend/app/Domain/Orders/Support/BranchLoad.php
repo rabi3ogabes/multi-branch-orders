@@ -42,6 +42,7 @@ final class BranchLoad
         Order::withoutGlobalScopes()
             ->whereIn('branch_id', $branchIds)
             ->whereIn('status', OrderStatus::kitchenLoad())
+            ->notHeld()
             ->groupBy('branch_id', 'status')
             ->selectRaw('branch_id, status, COUNT(*) AS kitchen_orders')
             ->toBase()
@@ -70,6 +71,7 @@ final class BranchLoad
         return Order::withoutGlobalScopes()
             ->where('branch_id', $branch->id)
             ->whereIn('status', [OrderStatus::Accepted, OrderStatus::Preparing])
+            ->notHeld()
             ->count();
     }
 }

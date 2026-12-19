@@ -26,6 +26,9 @@ final class BranchOrderPush
     /** A drive-thru customer is at the branch: take the bag out. */
     public const ARRIVED = 'order.customer_arrived';
 
+    /** A held drive-thru order: its customer set off, start cooking. */
+    public const START = 'order.start_now';
+
     public function __construct(private readonly PushSender $sender) {}
 
     public function send(Order $order, int $branchId, string $type, int $level = 0): void
@@ -63,10 +66,11 @@ final class BranchOrderPush
             self::ESCALATED => 'restaurant.push.escalated_title',
             self::CANCELLED => 'restaurant.push.cancelled_title',
             self::ARRIVED => 'restaurant.push.arrived_title',
+            self::START => 'restaurant.push.start_title',
             default => 'restaurant.push.new_title',
         };
         $total = $order->currency.' '.number_format($order->total / 100, 2, '.', '');
-        $body = $type === self::ARRIVED
+        $body = in_array($type, [self::ARRIVED, self::START], true)
             ? $this->arrival($order, $branchId, $locale)
             : trans_choice('restaurant.push.body', $itemCount, ['count' => $itemCount, 'total' => $total], $locale);
 

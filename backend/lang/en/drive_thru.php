@@ -29,6 +29,7 @@ return [
             'preparing' => 'Preparing',
             'ready' => 'Bag ready',
             'other' => 'Open',
+            'held' => 'Starts when the car sets off',
         ],
         'lane' => 'Lane',
         'no_lane' => 'Lane not picked yet',
