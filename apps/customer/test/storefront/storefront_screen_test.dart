@@ -188,10 +188,12 @@ void main() {
     final api = FakeCustomerApi()..storefronts = {'burger-house': _storeWithDrinks()};
     final container = featureContainer(api: api);
     await pumpFeature(tester, container, const StorefrontScreen(slug: 'burger-house'));
-    await settle(tester);
+    // Past the page's 1.3 s opening.
+    await settle(tester, frames: 16);
 
     await tester.tap(find.byKey(StorefrontKeys.quickAdd(21)));
-    await settle(tester);
+    // The dish flies into the basket, then the total rolls to rest.
+    await settle(tester, frames: 16);
 
     expect(container.read(cartControllerProvider).lines.map((l) => l.product.id), [21]);
     final bar = find.byKey(StorefrontKeys.cartBar);

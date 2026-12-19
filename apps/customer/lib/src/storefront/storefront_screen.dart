@@ -26,6 +26,7 @@ import 'cart_drawer.dart';
 import 'feature_kit.dart';
 import 'item_sheet.dart';
 import 'search_normalizer.dart';
+import 'store_motion.dart';
 import 'storefront_controller.dart';
 
 /// Stable keys for tests.
@@ -41,6 +42,7 @@ abstract final class StorefrontKeys {
   static ValueKey<String> popularItem(int productId) => ValueKey('store.popular.$productId');
   static const back = ValueKey('store.back');
   static const share = ValueKey('store.share');
+  static const favourite = ValueKey('store.favourite');
   static const fee = ValueKey('store.fee');
   static const rating = ValueKey('store.rating');
   static const verified = ValueKey('store.verified');
@@ -68,8 +70,26 @@ class StorefrontScreen extends ConsumerStatefulWidget {
   ConsumerState<StorefrontScreen> createState() => _StorefrontScreenState();
 }
 
-class _StorefrontScreenState extends ConsumerState<StorefrontScreen> {
+class _StorefrontScreenState extends ConsumerState<StorefrontScreen> with TickerProviderStateMixin {
   final _scroll = ScrollController();
+
+  /// The page's opening (see [StoreMotion]), played once the menu is in.
+  late final AnimationController _intro = AnimationController(vsync: this, duration: StoreMotion.duration);
+  bool _introStarted = false;
+
+  /// An item landing in the basket: the bar bumps and the basket rocks.
+  late final AnimationController _landing = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 650),
+  );
+
+  /// Prices still flying to the basket; the bar's total counts them in as
+  /// they land.
+  int _pending = 0;
+  final _basketKey = GlobalKey(debugLabel: 'store.basket');
+
+  /// The brand's theme, for the dish photo that flies over the page.
+  ThemeData? _brandTheme;
   final _viewportKey = AnchorKey();
   final _search = TextEditingController();
   final Map<int, AnchorKey> _sectionKeys = {};
@@ -90,6 +110,8 @@ class _StorefrontScreenState extends ConsumerState<StorefrontScreen> {
     _scroll
       ..removeListener(_syncActiveTab)
       ..dispose();
+    _intro.dispose();
+    _landing.dispose();
     _search.dispose();
     super.dispose();
   }
@@ -151,8 +173,43 @@ class _StorefrontScreenState extends ConsumerState<StorefrontScreen> {
     }
   }
 
-  Future<void> _quickAdd(Storefront store, MenuProduct product) async {
+  /// Tosses the dish's photo from the "+" at [from] along an arc into the
+  /// basket; the bar's total rolls up as it lands.
+  void _toss(MenuProduct product, Rect from) {
+    final screen = MediaQuery.sizeOf(context);
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final basket = _basketKey.currentContext;
+    final basketRect = basket == null ? null : ArcFlight.rectOf(basket);
+    // The first item: the bar is not up yet, so aim where its basket will be.
+    final target =
+        basketRect?.center ??
+        Offset(rtl ? screen.width - 56 : 56, screen.height - MediaQuery.paddingOf(context).bottom - 52);
+    final theme = _brandTheme ?? Theme.of(context);
+    setState(() => _pending += product.price);
+    unawaited(
+      ArcFlight.fly(
+        context,
+        from: Rect.fromCenter(center: from.center, width: 46, height: 46),
+        to: Rect.fromCenter(center: target, width: 18, height: 18),
+        spins: 2,
+        radius: (23, 9),
+        // Global coordinates: the app's top overlay covers the whole screen.
+        rootOverlay: true,
+        child: Theme(
+          data: theme,
+          child: DishImage(name: product.name, url: product.imageUrl),
+        ),
+      ).then((_) {
+        if (!mounted) return;
+        setState(() => _pending = math.max(0, _pending - product.price));
+        unawaited(_landing.forward(from: 0));
+      }),
+    );
+  }
+
+  Future<void> _quickAdd(Storefront store, MenuProduct product, [Rect? from]) async {
     final messenger = ScaffoldMessenger.of(context);
+    if (from != null && !Motion.reduced(context)) _toss(product, from);
     final added = await ref
         .read(cartControllerProvider.notifier)
         .add(product, 1, const [], null, store: store);
@@ -193,6 +250,15 @@ class _StorefrontScreenState extends ConsumerState<StorefrontScreen> {
   }
 
   Widget _buildStore(BuildContext context, Storefront store) {
+    _brandTheme = Theme.of(context);
+    if (!_introStarted) {
+      _introStarted = true;
+      if (Motion.reduced(context)) {
+        _intro.value = 1;
+      } else {
+        unawaited(_intro.forward());
+      }
+    }
     final sections = ref.watch(storeSectionsProvider(_slug));
     final view = ref.watch(storefrontControllerProvider(_slug));
     final cart = ref.watch(cartControllerProvider);
@@ -203,7 +269,10 @@ class _StorefrontScreenState extends ConsumerState<StorefrontScreen> {
     final columns = math.min(MediaQuery.sizeOf(context).width, kContentMaxWidth) >= 760 ? 2 : 1;
     final activeId = view.activeCategoryId ?? (sections.isEmpty ? null : sections.first.category.id);
 
-    return Scaffold(
+    return StoreMotion(
+      intro: _intro,
+      scroll: _scroll,
+      child: Scaffold(
       // The cart pill floats over the menu's foot.
       extendBody: true,
       body: RefreshIndicator(
@@ -214,6 +283,8 @@ class _StorefrontScreenState extends ConsumerState<StorefrontScreen> {
         child: CustomScrollView(
           key: _viewportKey,
           controller: _scroll,
+          // Pulling past the top stretches the cover (see StoreCover).
+          physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
           // Every section is laid out, so tab jumps and scroll sync know
           // where each one starts. Menus are a few dozen items.
           cacheExtent: 100000,
@@ -276,24 +347,23 @@ class _StorefrontScreenState extends ConsumerState<StorefrontScreen> {
                       cart: cart,
                       onOpen: (product) =>
                           unawaited(showItemSheet(context, store: store, product: product)),
-                      onQuickAdd: (product) => unawaited(_quickAdd(store, product)),
+                      onQuickAdd: (product, from) => unawaited(_quickAdd(store, product, from)),
                     ),
                   ),
                 for (final (index, section) in sections.indexed)
                   SliverToBoxAdapter(
-                    child: StaggerIn(
-                      index: index + 1,
-                      child: ContentFrame(
-                        child: _SectionBlock(
-                          key: _sectionKeys.putIfAbsent(section.category.id, AnchorKey.new),
-                          section: section,
-                          columns: columns,
-                          cart: cart,
-                          store: store,
-                          onOpen: (product) =>
-                              unawaited(showItemSheet(context, store: store, product: product)),
-                          onQuickAdd: (product) => unawaited(_quickAdd(store, product)),
-                        ),
+                    child: ContentFrame(
+                      child: _SectionBlock(
+                        key: _sectionKeys.putIfAbsent(section.category.id, AnchorKey.new),
+                        section: section,
+                        // The dishes of the first sections slide in in turn.
+                        firstRow: index * 3,
+                        columns: columns,
+                        cart: cart,
+                        store: store,
+                        onOpen: (product) =>
+                            unawaited(showItemSheet(context, store: store, product: product)),
+                        onQuickAdd: (product, from) => unawaited(_quickAdd(store, product, from)),
                       ),
                     ),
                   ),
@@ -316,9 +386,13 @@ class _StorefrontScreenState extends ConsumerState<StorefrontScreen> {
                 key: StorefrontKeys.cartBar,
                 cart: cart,
                 minOrder: cart.type == OrderType.delivery ? store.delivery.minOrder : 0,
+                pending: _pending,
+                landing: _landing,
+                basketKey: _basketKey,
                 onOpen: () => unawaited(showCartDrawer(context, store: store)),
               )
             : const SizedBox.shrink(),
+      ),
       ),
     );
   }
@@ -432,7 +506,11 @@ class _StoreHeader extends ConsumerWidget {
                     ),
                     const SizedBox(width: AppSpace.md),
                     Expanded(
-                      child: Column(
+                      child: StoreBeat(
+                        start: 0.1,
+                        end: 0.48,
+                        dy: 16,
+                        child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
@@ -449,7 +527,7 @@ class _StoreHeader extends ConsumerWidget {
                                 ),
                               ),
                               const SizedBox(width: 6),
-                              const _VerifiedSeal(),
+                              const StoreBeat(start: 0.36, end: 0.8, pop: true, bounce: 0.6, child: _VerifiedSeal()),
                             ],
                           ),
                           if (brand.tagline case final tagline?)
@@ -461,23 +539,36 @@ class _StoreHeader extends ConsumerWidget {
                             ),
                         ],
                       ),
+                      ),
                     ),
                   ],
                 ),
                 const SizedBox(height: AppSpace.md),
-                RatingLine(
-                  key: StorefrontKeys.rating,
-                  rating: rating?.average.toStringAsFixed(1),
-                  count: rating == null ? null : ratingCountLabel(rating.count),
-                  details: details,
+                StoreBeat(
+                  start: 0.18,
+                  end: 0.54,
+                  dy: 10,
+                  child: RatingLine(
+                    key: StorefrontKeys.rating,
+                    rating: rating?.average.toStringAsFixed(1),
+                    count: rating == null ? null : ratingCountLabel(rating.count),
+                    details: details,
+                  ),
                 ),
                 const SizedBox(height: AppSpace.xs),
-                if (delivery.available)
-                  _FeeLine(store: store)
-                else
-                  _DeliveryNotice(hasPoint: hasPoint),
+                StoreBeat(
+                  start: 0.24,
+                  end: 0.6,
+                  dx: -14,
+                  child: delivery.available ? _FeeLine(store: store) : _DeliveryNotice(hasPoint: hasPoint),
+                ),
                 const SizedBox(height: AppSpace.md),
-                Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: chips),
+                StoreBeat(
+                  start: 0.28,
+                  end: 0.64,
+                  dy: 10,
+                  child: Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: chips),
+                ),
                 OffersStrip(brandSlug: brand.slug),
                 const SizedBox(height: AppSpace.sm),
               ],
@@ -507,7 +598,6 @@ class _StoreHero extends StatelessWidget {
     final primary = theme.colorScheme.primary;
     final deep = Color.lerp(primary, Colors.black, 0.45) ?? primary;
     final cover = brand.coverUrl;
-    final still = MediaQuery.disableAnimationsOf(context);
     final onShare = this.onShare;
     final mark = Center(
       child: Opacity(
@@ -541,16 +631,12 @@ class _StoreHero extends StatelessWidget {
       height: height,
       child: Stack(
         fit: StackFit.expand,
+        // The cover may stretch up past its top when the page is pulled.
+        clipBehavior: Clip.none,
         children: [
-          ClipRect(
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(begin: still ? 1.0 : 1.08, end: 1.0),
-              duration: const Duration(milliseconds: 900),
-              curve: Curves.easeOutCubic,
-              builder: (context, zoom, child) => Transform.scale(scale: zoom, child: child),
-              child: photo,
-            ),
-          ),
+          // Settles from 1.1× on arrival, scrolls away at half speed and
+          // stretches when the page is pulled down.
+          StoreCover(height: height, child: photo),
           // A shade at the top for the buttons; the page rises at the foot.
           DecoratedBox(
             decoration: BoxDecoration(
@@ -573,24 +659,42 @@ class _StoreHero extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  RoundIconButton(
-                    key: StorefrontKeys.back,
-                    icon: Icons.arrow_back_rounded,
-                    tooltip: 'customer.store.all_brands'.tr(),
-                    fill: fresh.card,
-                    shadow: true,
-                    onTap: () => goBackOr(context, AppRoutes.foodCourt),
-                  ),
-                  const Spacer(),
-                  if (onShare != null)
-                    RoundIconButton(
-                      key: StorefrontKeys.share,
-                      icon: Icons.ios_share_rounded,
-                      tooltip: 'customer.common.share'.tr(),
+                  StoreBeat(
+                    start: 0.05,
+                    end: 0.45,
+                    pop: true,
+                    child: RoundIconButton(
+                      key: StorefrontKeys.back,
+                      icon: Icons.arrow_back_rounded,
+                      tooltip: 'customer.store.all_brands'.tr(),
                       fill: fresh.card,
                       shadow: true,
-                      onTap: onShare,
+                      onTap: () => goBackOr(context, AppRoutes.foodCourt),
                     ),
+                  ),
+                  const Spacer(),
+                  StoreBeat(
+                    start: 0.08,
+                    end: 0.48,
+                    pop: true,
+                    child: FavouriteHeart(key: StorefrontKeys.favourite, slug: brand.slug),
+                  ),
+                  if (onShare != null) ...[
+                    const SizedBox(width: AppSpace.sm),
+                    StoreBeat(
+                      start: 0.1,
+                      end: 0.5,
+                      pop: true,
+                      child: RoundIconButton(
+                        key: StorefrontKeys.share,
+                        icon: Icons.ios_share_rounded,
+                        tooltip: 'customer.common.share'.tr(),
+                        fill: fresh.card,
+                        shadow: true,
+                        onTap: onShare,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -694,25 +798,18 @@ class _DeliveryNotice extends StatelessWidget {
 }
 
 /// The small seal by the restaurant's name, in its colour. It pops in with
-/// a spring when the page opens (still under reduced motion).
+/// a spring as the page opens (see [StoreBeat]).
 class _VerifiedSeal extends StatelessWidget {
   const _VerifiedSeal();
 
   @override
   Widget build(BuildContext context) {
-    final still = MediaQuery.disableAnimationsOf(context);
     final label = 'customer.store.verified'.tr();
     return Tooltip(
       key: StorefrontKeys.verified,
       message: label,
       excludeFromSemantics: true,
-      child: TweenAnimationBuilder<double>(
-        tween: Tween(begin: still ? 1.0 : 0.0, end: 1.0),
-        duration: const Duration(milliseconds: 700),
-        curve: Curves.elasticOut,
-        builder: (context, scale, child) => Transform.scale(scale: scale, child: child),
-        child: Icon(Icons.verified_rounded, size: 24, color: Theme.of(context).colorScheme.primary, semanticLabel: label),
-      ),
+      child: Icon(Icons.verified_rounded, size: 24, color: Theme.of(context).colorScheme.primary, semanticLabel: label),
     );
   }
 }
@@ -766,12 +863,17 @@ class _StorePageTabsState extends State<_StorePageTabs> with SingleTickerProvide
       (StorePage.menu, StorefrontKeys.menuTab, 'customer.store.tab_menu'.tr()),
       (StorePage.info, StorefrontKeys.infoTab, 'customer.store.tab_info'.tr()),
     ];
+    final intro = StoreMotion.maybeOf(context)?.intro;
     return ColoredBox(
       color: theme.scaffoldBackgroundColor,
       child: ContentFrame(
         child: SizedBox(
           height: height,
-          child: LayoutBuilder(
+          child: StoreBeat(
+            start: 0.3,
+            end: 0.66,
+            dy: 8,
+            child: LayoutBuilder(
             builder: (context, constraints) {
               final segment = math.min(constraints.maxWidth / pages.length, 132.0);
               return Stack(
@@ -815,20 +917,26 @@ class _StorePageTabsState extends State<_StorePageTabs> with SingleTickerProvide
                     ],
                   ),
                   AnimatedBuilder(
-                    animation: _move,
+                    animation: intro == null ? _move : Listenable.merge([_move, intro]),
                     builder: (context, _) {
                       final from = _from.index.toDouble();
                       final to = widget.page.index.toDouble();
-                      final lead = from + (to - from) * Curves.easeOutCubic.transform(_move.value);
-                      final trail =
-                          from + (to - from) * const Interval(0.25, 1, curve: Curves.easeInOutCubic).transform(_move.value);
+                      // The leading edge runs ahead, the trailing one
+                      // catches up: the line stretches as it moves.
+                      final lead = from + (to - from) * Motion.swift.transform(_move.value);
+                      final trail = from + (to - from) * Curves.easeInOutCubic.transform(_move.value);
                       const inset = 20.0;
                       final first = math.min(lead, trail);
                       final span = (lead - trail).abs() + 1;
+                      final width = math.max(16.0, span * segment - inset * 2);
+                      // On opening it grows out from its centre.
+                      final grow = intro == null
+                          ? 1.0
+                          : Motion.span(intro.value * StoreMotion.seconds, 0.42, 0.82);
                       return PositionedDirectional(
-                        start: first * segment + inset,
+                        start: first * segment + inset + width * (1 - grow) / 2,
                         bottom: 0,
-                        width: math.max(16.0, span * segment - inset * 2),
+                        width: math.max(0.0, width * grow),
                         child: Container(
                           height: 3,
                           decoration: BoxDecoration(color: primary, borderRadius: FreshStyle.pill),
@@ -839,6 +947,7 @@ class _StorePageTabsState extends State<_StorePageTabs> with SingleTickerProvide
                 ],
               );
             },
+          ),
           ),
         ),
       ),
@@ -1173,12 +1282,19 @@ class _CategoryTabsState extends State<_CategoryTabs> {
       separatorBuilder: (_, _) => const SizedBox(width: AppSpace.sm),
       itemBuilder: (context, index) {
         final category = widget.sections[index].category;
+        final start = 0.4 + 0.05 * math.min(index, 8);
         return Center(
-          child: FreshPill(
-            key: _chipKeys.putIfAbsent(category.id, AnchorKey.new),
-            selected: category.id == widget.activeId,
-            onTap: () => widget.onTab(category.id),
-            child: Text(category.name, key: StorefrontKeys.tab(category.id)),
+          child: StoreBeat(
+            start: start,
+            end: start + 0.46,
+            dx: 30,
+            spring: true,
+            child: FreshPill(
+              key: _chipKeys.putIfAbsent(category.id, AnchorKey.new),
+              selected: category.id == widget.activeId,
+              onTap: () => widget.onTab(category.id),
+              child: Text(category.name, key: StorefrontKeys.tab(category.id)),
+            ),
           ),
         );
       },
@@ -1200,7 +1316,9 @@ class _PopularRow extends StatelessWidget {
   final Storefront store;
   final CartState cart;
   final ValueChanged<MenuProduct> onOpen;
-  final ValueChanged<MenuProduct> onQuickAdd;
+
+  /// Adds one at once; [Rect] is where the "+" is, for the toss.
+  final void Function(MenuProduct product, Rect? from) onQuickAdd;
 
   @override
   Widget build(BuildContext context) {
@@ -1248,8 +1366,13 @@ class _PopularRow extends StatelessWidget {
                   itemBuilder: (context, i) {
                     final product = popular[i];
                     final inCart = ownCart ? cart.quantityOf(product.id) : 0;
-                    return StaggerIn(
-                      index: i,
+                    final start = 0.46 + 0.08 * math.min(i, 5);
+                    return StoreBeat(
+                      start: start,
+                      end: start + 0.55,
+                      dx: 70,
+                      spring: true,
+                      bounce: 0.28,
                       child: SizedBox(
                         width: 176,
                         child: SoftCard(
@@ -1315,11 +1438,10 @@ class _PopularRow extends StatelessWidget {
                                           ],
                                         ),
                                       ),
-                                      PlusButton(
+                                      SpinningPlus(
                                         tooltip: 'customer.store.add_item'.tr(args: [product.name]),
-                                        size: 32,
-                                        onTap: () =>
-                                            product.hasOptions ? onOpen(product) : onQuickAdd(product),
+                                        onTap: (from) =>
+                                            product.hasOptions ? onOpen(product) : onQuickAdd(product, from),
                                       ),
                                     ],
                                   ),
@@ -1345,6 +1467,7 @@ class _SectionBlock extends StatelessWidget {
   const _SectionBlock({
     super.key,
     required this.section,
+    required this.firstRow,
     required this.columns,
     required this.cart,
     required this.store,
@@ -1353,11 +1476,15 @@ class _SectionBlock extends StatelessWidget {
   });
 
   final StoreSection section;
+
+  /// This section's first row, counted down the page, for the opening's
+  /// cascade.
+  final int firstRow;
   final int columns;
   final CartState cart;
   final Storefront store;
   final ValueChanged<MenuProduct> onOpen;
-  final ValueChanged<MenuProduct> onQuickAdd;
+  final void Function(MenuProduct product, Rect? from) onQuickAdd;
 
   @override
   Widget build(BuildContext context) {
@@ -1370,12 +1497,13 @@ class _SectionBlock extends StatelessWidget {
     ];
     final ownCart = cart.brandId == store.brand.id;
 
-    Widget tile(MenuProduct product) => _MenuRow(
+    Widget tile(MenuProduct product, int row) => _MenuRow(
       product: product,
       currency: store.currency,
       inCart: ownCart ? cart.quantityOf(product.id) : 0,
+      order: firstRow + row,
       onOpen: () => onOpen(product),
-      onQuickAdd: product.hasOptions ? null : () => onQuickAdd(product),
+      onQuickAdd: product.hasOptions ? null : (from) => onQuickAdd(product, from),
     );
 
     return Padding(
@@ -1403,14 +1531,14 @@ class _SectionBlock extends StatelessWidget {
           for (final (r, row) in rows.indexed) ...[
             if (r > 0) Divider(height: 1, thickness: 1, color: fresh.line),
             if (columns == 1)
-              tile(row.first)
+              tile(row.first, r)
             else
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   for (var i = 0; i < columns; i++) ...[
                     if (i > 0) const SizedBox(width: AppSpace.xl),
-                    Expanded(child: i < row.length ? tile(row[i]) : const SizedBox.shrink()),
+                    Expanded(child: i < row.length ? tile(row[i], r) : const SizedBox.shrink()),
                   ],
                 ],
               ),
@@ -1429,6 +1557,7 @@ class _MenuRow extends StatelessWidget {
     required this.product,
     required this.currency,
     required this.inCart,
+    required this.order,
     required this.onOpen,
     required this.onQuickAdd,
   });
@@ -1436,10 +1565,14 @@ class _MenuRow extends StatelessWidget {
   final MenuProduct product;
   final String currency;
   final int inCart;
+
+  /// Its place down the page: in the opening the rows slide in in turn.
+  final int order;
   final VoidCallback onOpen;
 
-  /// Adds one at once; null when the dish has options (the "+" opens it).
-  final VoidCallback? onQuickAdd;
+  /// Adds one at once, given where the "+" is; null when the dish has
+  /// options (the "+" opens it).
+  final ValueChanged<Rect?>? onQuickAdd;
 
   @override
   Widget build(BuildContext context) {
@@ -1447,6 +1580,17 @@ class _MenuRow extends StatelessWidget {
     final fresh = FreshStyle.of(context);
     final available = product.available;
     final description = product.description;
+    final quickAdd = onQuickAdd;
+    // Rows far down the page are off screen while the page opens: they are
+    // simply in place.
+    final animate = order <= 8;
+    final start = 0.5 + 0.09 * math.min(order, 6);
+
+    final plus = SpinningPlus(
+      buttonKey: quickAdd == null ? null : StorefrontKeys.quickAdd(product.id),
+      tooltip: 'customer.store.add_item'.tr(args: [product.name]),
+      onTap: (from) => quickAdd == null ? onOpen() : quickAdd(from),
+    );
 
     final row = Pressable(
       key: StorefrontKeys.product(product.id),
@@ -1520,19 +1664,17 @@ class _MenuRow extends StatelessWidget {
             ),
             if (available) ...[
               const SizedBox(width: AppSpace.xxs),
-              PlusButton(
-                key: onQuickAdd == null ? null : StorefrontKeys.quickAdd(product.id),
-                tooltip: 'customer.store.add_item'.tr(args: [product.name]),
-                size: 32,
-                onTap: onQuickAdd ?? onOpen,
-              ),
+              if (animate)
+                StoreBeat(start: start + 0.26, end: start + 0.7, pop: true, bounce: 0.55, child: plus)
+              else
+                plus,
             ],
           ],
         ),
       ),
     );
 
-    return Semantics(
+    final body = Semantics(
       enabled: available,
       child: AnimatedOpacity(
         duration: AppMotion.base,
@@ -1540,6 +1682,8 @@ class _MenuRow extends StatelessWidget {
         child: available ? row : ColorFiltered(colorFilter: _greyscale, child: row),
       ),
     );
+    if (!animate) return body;
+    return StoreBeat(start: start, end: start + 0.55, dx: 70, spring: true, bounce: 0.28, child: body);
   }
 }
 
@@ -1589,10 +1733,25 @@ class _InCartBadge extends StatelessWidget {
 /// The floating cart pill at the foot of the store, with the minimum-order
 /// gap above it while there is one.
 class _CartBar extends StatelessWidget {
-  const _CartBar({super.key, required this.cart, required this.minOrder, required this.onOpen});
+  const _CartBar({
+    super.key,
+    required this.cart,
+    required this.minOrder,
+    required this.pending,
+    required this.landing,
+    required this.basketKey,
+    required this.onOpen,
+  });
 
   final CartState cart;
   final int minOrder;
+
+  /// Prices still flying in; the total counts them as they land.
+  final int pending;
+
+  /// An item landing: the bar bumps and the basket rocks.
+  final Animation<double> landing;
+  final Key basketKey;
   final VoidCallback onOpen;
 
   @override
@@ -1640,16 +1799,43 @@ class _CartBar extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSpace.sm),
               ],
-              FloatingTotalBar(
-                label: 'customer.store.view_cart'.tr(),
-                total: moneyLabel(context, cart.subtotal, cart.currency),
-                count: cart.itemCount,
-                onTap: onOpen,
-              ),
+              _pill(context),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  /// The pill: it springs up with a sheen as the page opens, and bumps with
+  /// a rocking basket each time an item lands in it.
+  Widget _pill(BuildContext context) {
+    final intro = StoreMotion.maybeOf(context)?.intro;
+    final total = moneyLabel(context, math.max(0, cart.subtotal - pending), cart.currency);
+    return AnimatedBuilder(
+      animation: intro == null ? landing : Listenable.merge([intro, landing]),
+      builder: (context, _) {
+        final s = (intro?.value ?? 1) * StoreMotion.seconds;
+        final rise = Motion.springIn(s, 0.55, 1.05, bounce: 0.3);
+        final v = landing.value;
+        final landed = v > 0 && v < 1;
+        return Opacity(
+          opacity: Motion.span(s, 0.55, 0.65, Curves.linear),
+          child: Transform.translate(
+            offset: Offset(0, 90 * (1 - rise)),
+            child: FloatingTotalBar(
+              label: 'customer.store.view_cart'.tr(),
+              total: total,
+              count: cart.itemCount,
+              iconKey: basketKey,
+              bump: landed ? 0.06 * Motion.ring(v * 0.65, freq: 2.8, decay: 7) : 0,
+              iconTurn: landed ? -0.35 * Motion.ring(v * 0.65, freq: 3.2, decay: 6) : 0,
+              sheen: Motion.span(s, 0.95, 1.3, Curves.easeInOut),
+              onTap: onOpen,
+            ),
+          ),
+        );
+      },
     );
   }
 }

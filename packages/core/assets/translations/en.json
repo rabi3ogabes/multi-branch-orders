@@ -991,7 +991,9 @@
       "info_pickup": "Pickup",
       "km_away": "{} km away",
       "delivery_unavailable": "Not available to your location",
-      "call": "Call {}"
+      "call": "Call {}",
+      "favourite_add": "Save to favourites",
+      "favourite_remove": "Remove from favourites"
     },
     "item": {
       "prep": "{} min prep",

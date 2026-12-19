@@ -995,7 +995,9 @@
       "info_pickup": "الاستلام",
       "km_away": "على بُعد {} كم",
       "delivery_unavailable": "غير متاح إلى موقعك",
-      "call": "اتصل بـ {}"
+      "call": "اتصل بـ {}",
+      "favourite_add": "احفظ في المفضلة",
+      "favourite_remove": "أزل من المفضلة"
     },
     "item": {
       "prep": "تحضير {} د",
