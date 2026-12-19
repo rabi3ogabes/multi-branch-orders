@@ -25,6 +25,12 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->api(prepend: [SetLocaleFromHeader::class]);
         // Every response, the admin panel's included (Filament has its own stack).
         $middleware->append(SecurityHeaders::class);
+        // Signed-out callers: the API answers 401 JSON (whatever the Accept
+        // header says); anything else goes to the admin sign-in. There is no
+        // route named "login", which the default would look up and fail on.
+        $middleware->redirectGuestsTo(
+            fn (Request $request) => $request->is('api/*') ? null : route('filament.admin.auth.login'),
+        );
         $middleware->throttleApi();
     })
     ->withExceptions(function (Exceptions $exceptions): void {
