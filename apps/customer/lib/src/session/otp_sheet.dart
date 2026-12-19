@@ -185,9 +185,29 @@ class _OtpFormState extends ConsumerState<OtpForm> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (widget.showHeader) ...[
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Container(
+                width: 52,
+                height: 52,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primary.withValues(alpha: 0.1),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  challenge == null ? Icons.phone_iphone_rounded : Icons.sms_rounded,
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpace.lg),
             Text(
               challenge == null ? 'customer.auth.title'.tr() : 'customer.auth.code_title'.tr(),
-              style: theme.textTheme.headlineSmall,
+              style: theme.textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.5,
+              ),
             ),
             const SizedBox(height: AppSpace.xs),
             Text(
@@ -196,7 +216,7 @@ class _OtpFormState extends ConsumerState<OtpForm> {
                   : 'customer.auth.code_sent'.tr(args: [challenge.phone]),
               style: theme.textTheme.bodyMedium?.copyWith(color: tokens.textMuted),
             ),
-            const SizedBox(height: AppSpace.lg),
+            const SizedBox(height: AppSpace.xl),
           ],
           if (challenge == null) _phoneField() else _codeField(),
           if (_error != null) ...[
@@ -209,6 +229,7 @@ class _OtpFormState extends ConsumerState<OtpForm> {
                 ? 'customer.auth.send_code'.tr()
                 : 'customer.auth.verify'.tr(),
             icon: challenge == null ? Icons.sms_rounded : Icons.verified_user_rounded,
+            size: AppButtonSize.large,
             isLoading: _busy,
             expand: true,
             onPressed: challenge == null ? _sendCode : _verify,
@@ -275,7 +296,11 @@ class _OtpFormState extends ConsumerState<OtpForm> {
     maxLength: OtpForm.codeLength,
     autofillHints: const [AutofillHints.oneTimeCode],
     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-    style: Theme.of(context).textTheme.headlineSmall?.copyWith(letterSpacing: 8),
+    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+      letterSpacing: 10,
+      fontWeight: FontWeight.w800,
+      fontFeatures: AppTypography.tabular,
+    ),
     onChanged: (value) {
       if (value.length == OtpForm.codeLength) unawaited(_verify());
     },

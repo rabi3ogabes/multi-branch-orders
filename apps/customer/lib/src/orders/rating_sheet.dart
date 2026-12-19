@@ -165,7 +165,13 @@ class _RatingFormState extends ConsumerState<RatingForm> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('customer.rating.title'.tr(), style: theme.textTheme.headlineSmall),
+          Text(
+            'customer.rating.title'.tr(),
+            style: theme.textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.5,
+            ),
+          ),
           if (widget.brandName != null) ...[
             const SizedBox(height: AppSpace.xs),
             Text(
@@ -190,7 +196,10 @@ class _RatingFormState extends ConsumerState<RatingForm> {
             ),
           ],
           const SizedBox(height: AppSpace.xl),
-          Text('customer.rating.tags_title'.tr(), style: theme.textTheme.titleSmall),
+          Text(
+            'customer.rating.tags_title'.tr(),
+            style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+          ),
           const SizedBox(height: AppSpace.sm),
           Wrap(
             spacing: AppSpace.sm,
@@ -212,10 +221,7 @@ class _RatingFormState extends ConsumerState<RatingForm> {
             minLines: 2,
             maxLines: 4,
             textInputAction: TextInputAction.newline,
-            decoration: InputDecoration(
-              labelText: 'customer.rating.comment'.tr(),
-              border: const OutlineInputBorder(borderRadius: AppRadius.mdAll),
-            ),
+            decoration: InputDecoration(labelText: 'customer.rating.comment'.tr()),
           ),
           if (error != null) ...[
             const SizedBox(height: AppSpace.sm),
@@ -409,10 +415,10 @@ class _ApologyCouponCardState extends State<ApologyCouponCard> {
 
     return Material(
       key: RatingKeys.coupon,
-      color: primary.withValues(alpha: 0.06),
+      color: primary.withValues(alpha: 0.07),
       shape: RoundedRectangleBorder(
-        borderRadius: AppRadius.lgAll,
-        side: BorderSide(color: primary.withValues(alpha: 0.35)),
+        borderRadius: FreshStyle.cardRadius,
+        side: BorderSide(color: primary.withValues(alpha: 0.18)),
       ),
       clipBehavior: Clip.antiAlias,
       child: Padding(
@@ -506,38 +512,44 @@ class _StarsField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final tokens = AppTokens.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: theme.textTheme.titleSmall),
-        const SizedBox(height: AppSpace.xs),
-        Wrap(
+    final fresh = FreshStyle.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(color: fresh.tileHi, borderRadius: FreshStyle.cardRadius),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.lg, AppSpace.md, AppSpace.sm, AppSpace.sm),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            for (var n = 1; n <= 5; n++)
-              IconButton(
-                key: keyFor(n),
-                tooltip: 'customer.rating.stars'.tr(args: ['$n']),
-                iconSize: 34,
-                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                onPressed: () {
-                  unawaited(AppHaptics.tap());
-                  onChanged(n);
-                },
-                icon: AnimatedSwitcher(
-                  duration: AppMotion.fast,
-                  transitionBuilder: (child, animation) =>
-                      ScaleTransition(scale: animation, child: child),
-                  child: Icon(
-                    n <= value ? Icons.star_rounded : Icons.star_outline_rounded,
-                    key: ValueKey(n <= value),
-                    color: n <= value ? tokens.warning : tokens.textMuted,
+            Text(label, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+            const SizedBox(height: AppSpace.xxs),
+            Wrap(
+              children: [
+                for (var n = 1; n <= 5; n++)
+                  IconButton(
+                    key: keyFor(n),
+                    tooltip: 'customer.rating.stars'.tr(args: ['$n']),
+                    iconSize: 36,
+                    constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                    onPressed: () {
+                      unawaited(AppHaptics.tap());
+                      onChanged(n);
+                    },
+                    icon: AnimatedSwitcher(
+                      duration: AppMotion.fast,
+                      transitionBuilder: (child, animation) =>
+                          ScaleTransition(scale: animation, child: child),
+                      child: Icon(
+                        n <= value ? Icons.star_rounded : Icons.star_outline_rounded,
+                        key: ValueKey(n <= value),
+                        color: n <= value ? fresh.star : fresh.sub.withValues(alpha: 0.6),
+                      ),
+                    ),
                   ),
-                ),
-              ),
+              ],
+            ),
           ],
         ),
-      ],
+      ),
     );
   }
 }

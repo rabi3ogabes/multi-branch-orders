@@ -143,18 +143,28 @@ class _WhatsAppLinkScreenState extends ConsumerState<WhatsAppLinkScreen> {
 
     return Scaffold(
       body: DecoratedBox(
-        decoration: BoxDecoration(gradient: _backdrop(Theme.of(context).colorScheme)),
+        decoration: BoxDecoration(
+          gradient: _backdrop(Theme.of(context).colorScheme, FreshStyle.of(context).page),
+        ),
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(AppSpace.xl),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 420),
-                child: AnimatedSwitcher(
-                  duration: AppMotion.base,
-                  switchInCurve: AppMotion.standard,
-                  switchOutCurve: AppMotion.exit,
-                  child: body,
+                child: SoftCard(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpace.xl,
+                    AppSpace.xxl,
+                    AppSpace.xl,
+                    AppSpace.xl,
+                  ),
+                  child: AnimatedSwitcher(
+                    duration: AppMotion.base,
+                    switchInCurve: AppMotion.standard,
+                    switchOutCurve: AppMotion.exit,
+                    child: body,
+                  ),
                 ),
               ),
             ),
@@ -170,10 +180,10 @@ class _WhatsAppLinkScreenState extends ConsumerState<WhatsAppLinkScreen> {
   }
 
   /// A soft wash of the brand colour from the top.
-  static LinearGradient _backdrop(ColorScheme scheme) => LinearGradient(
+  static LinearGradient _backdrop(ColorScheme scheme, Color page) => LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: [scheme.primary.withValues(alpha: 0.10), scheme.surface],
+    colors: [Color.alphaBlend(scheme.primary.withValues(alpha: 0.12), page), page],
     stops: const [0, 0.6],
   );
 }
@@ -197,8 +207,15 @@ class _Mark extends StatelessWidget {
             end: AlignmentDirectional.bottomEnd,
             colors: [scheme.primary, Color.lerp(scheme.primary, scheme.secondary, 0.35)!],
           ),
-          borderRadius: AppRadius.xlAll,
-          boxShadow: AppShadows.lg,
+          shape: BoxShape.circle,
+          border: Border.all(color: scheme.secondary, width: 3),
+          boxShadow: [
+            BoxShadow(
+              color: scheme.primary.withValues(alpha: 0.3),
+              blurRadius: 24,
+              offset: const Offset(0, 10),
+            ),
+          ],
         ),
         child: Icon(icon, size: 40, color: AppTheme.onColor(scheme.primary)),
       ),
@@ -224,7 +241,7 @@ class _SigningIn extends StatelessWidget {
           Text(
             'customer.wa_link.signing_in'.tr(),
             textAlign: TextAlign.center,
-            style: theme.textTheme.headlineSmall,
+            style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: AppSpace.sm),
           Text(
@@ -282,7 +299,11 @@ class _LinkProblem extends StatelessWidget {
       children: [
         _Mark(icon: icon),
         const SizedBox(height: AppSpace.xl),
-        Text(title, textAlign: TextAlign.center, style: theme.textTheme.headlineSmall),
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+        ),
         const SizedBox(height: AppSpace.sm),
         Text(
           message,

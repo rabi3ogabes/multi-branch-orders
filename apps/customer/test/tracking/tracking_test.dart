@@ -2,10 +2,12 @@ import 'package:core/core.dart';
 import 'package:customer/src/data/models.dart';
 import 'package:customer/src/tracking/tracking_controller.dart';
 import 'package:customer/src/tracking/tracking_screen.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import '../storefront/feature_harness.dart';
+import '../support/translations.dart';
 
 RealtimeEvent _event(String name, Map<String, Object?> data) =>
     RealtimeEvent(channel: 'track.tok123', name: name, data: data);
@@ -200,5 +202,106 @@ void main() {
       expect(find.byType(EmptyState), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+  });
+
+  group('three-step progress', () {
+    test('statuses map onto preparing, on the way and delivered', () {
+      expect(trackingStage('placed', OrderType.delivery), 0);
+      expect(trackingStage('preparing', OrderType.delivery), 0);
+      expect(trackingStage('driver_assigned', OrderType.delivery), 0);
+      expect(trackingStage('on_the_way', OrderType.delivery), 1);
+      expect(trackingStage('arrived', OrderType.delivery), 1);
+      expect(trackingStage('delivered', OrderType.delivery), 2);
+      expect(trackingStage('ready', OrderType.pickup), 1);
+      expect(trackingStage('delivered', OrderType.pickup), 2);
+      expect(trackingStage('cancelled_by_branch', OrderType.delivery), -1);
+    });
+
+    test('the headline follows the real status', () {
+      loadEnglishStrings();
+      expect(trackingHeadline('on_the_way', OrderType.delivery, 'On the way'), (
+        'Your order is',
+        'on the way',
+      ));
+      expect(trackingHeadline('ready', OrderType.pickup, 'Ready'), (
+        'Your order is',
+        'ready to collect',
+      ));
+      expect(trackingHeadline('delivered', OrderType.delivery, 'Delivered'), (
+        'Your order was',
+        'delivered',
+      ));
+      expect(trackingHeadline('mystery', OrderType.delivery, 'Somewhere'), (
+        'Your order is',
+        'Somewhere',
+      ));
+    });
+
+    Future<void> pumpProgress(WidgetTester tester, int stage, {bool still = false}) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(BrandColors.company, useGoogleFonts: false, fresh: true),
+          home: Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: still),
+              child: Scaffold(
+                body: TrackingProgress(
+                  stage: stage,
+                  labels: const ['Preparing', 'On the way', 'Delivered'],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await settle(tester);
+    }
+
+    testWidgets('reached steps carry a check; the current one does not', (tester) async {
+      await pumpProgress(tester, 1);
+      expect(find.byKey(TrackingKeys.stageDone(0)), findsOneWidget);
+      expect(find.byKey(TrackingKeys.stageDone(1)), findsNothing);
+      expect(find.byKey(TrackingKeys.stageDone(2)), findsNothing);
+      for (var i = 0; i < 3; i++) {
+        expect(find.byKey(TrackingKeys.stage(i)), findsOneWidget);
+      }
+      expect(find.text('On the way'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('delivered checks every step, still with reduced motion', (tester) async {
+      await pumpProgress(tester, 2, still: true);
+      for (var i = 0; i < 3; i++) {
+        expect(find.byKey(TrackingKeys.stageDone(i)), findsOneWidget);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  testWidgets('the tracking page shows the headline, the courier and the progress', (tester) async {
+    final feed = FakeTrackingFeed();
+    addTearDown(feed.dispose);
+    final container = featureContainer(api: FakeCustomerApi(), feed: feed);
+    await pumpFeature(tester, container, const TrackingScreen(code: 'A1B2C3', token: 'tok123'));
+    await settle(tester);
+
+    expect(find.byKey(TrackingKeys.headline), findsOneWidget);
+    expect(find.text('on the way'), findsOneWidget);
+    expect(find.byKey(TrackingKeys.courier), findsOneWidget);
+    expect(find.text('Sami'), findsOneWidget);
+    expect(find.byKey(TrackingKeys.progress), findsOneWidget);
+    expect(find.byKey(TrackingKeys.stageDone(0)), findsOneWidget);
+    expect(find.byKey(TrackingKeys.enjoy), findsNothing);
+
+    feed.emit('track.tok123', 'tracking.updated', {
+      'status': 'delivered',
+      'status_label': 'Delivered',
+      'is_final': true,
+    });
+    await settle(tester);
+    expect(find.text('delivered'), findsOneWidget);
+    expect(find.byKey(TrackingKeys.enjoy), findsOneWidget);
+    expect(find.byKey(TrackingKeys.courier), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 }

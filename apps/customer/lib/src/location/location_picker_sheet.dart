@@ -131,16 +131,23 @@ class _LocationPickerSheetState extends ConsumerState<LocationPickerSheet> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.xl, AppSpace.lg, AppSpace.sm, 0),
+          padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.xl, AppSpace.lg, AppSpace.lg, 0),
           child: Row(
             children: [
               Expanded(
-                child: Text('customer.location.pick_title'.tr(), style: theme.textTheme.titleLarge),
+                child: Text(
+                  'customer.location.pick_title'.tr(),
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.4,
+                  ),
+                ),
               ),
-              IconButton(
+              RoundIconButton(
+                icon: Icons.close_rounded,
+                iconSize: 20,
                 tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-                onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.close_rounded),
+                onTap: () => Navigator.of(context).pop(),
               ),
             ],
           ),
@@ -163,8 +170,11 @@ class _LocationPickerSheetState extends ConsumerState<LocationPickerSheet> {
               itemBuilder: (context, index) {
                 final address = addresses[index];
                 return ActionChip(
-                  avatar: const Icon(Icons.bookmark_rounded, size: 18),
+                  avatar: Icon(Icons.bookmark_rounded, size: 18, color: scheme.primary),
                   label: Text(address.label),
+                  shape: const StadiumBorder(),
+                  side: BorderSide.none,
+                  backgroundColor: FreshStyle.of(context).tile,
                   onPressed: () => _useAddress(address),
                 );
               },
@@ -175,7 +185,7 @@ class _LocationPickerSheetState extends ConsumerState<LocationPickerSheet> {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
             child: ClipRRect(
-              borderRadius: AppRadius.lgAll,
+              borderRadius: FreshStyle.cardRadius,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 240, maxHeight: 520),
                 child: Stack(
@@ -207,17 +217,26 @@ class _LocationPickerSheetState extends ConsumerState<LocationPickerSheet> {
                     PositionedDirectional(
                       end: AppSpace.md,
                       bottom: AppSpace.md,
-                      child: FloatingActionButton.small(
-                        heroTag: null,
-                        tooltip: 'customer.location.use_mine'.tr(),
-                        onPressed: _locating ? null : _locate,
-                        child: _locating
-                            ? const SizedBox.square(
-                                dimension: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Icon(Icons.my_location_rounded),
-                      ),
+                      child: _locating
+                          ? Container(
+                              width: 44,
+                              height: 44,
+                              padding: const EdgeInsets.all(13),
+                              decoration: BoxDecoration(
+                                color: FreshStyle.of(context).card,
+                                shape: BoxShape.circle,
+                                boxShadow: FreshStyle.of(context).cardShadow,
+                              ),
+                              child: const CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : RoundIconButton(
+                              icon: Icons.my_location_rounded,
+                              tooltip: 'customer.location.use_mine'.tr(),
+                              fill: FreshStyle.of(context).card,
+                              color: scheme.primary,
+                              shadow: true,
+                              onTap: _locate,
+                            ),
                     ),
                   ],
                 ),

@@ -14,6 +14,7 @@ import '../session/session_controller.dart';
 import '../shared/failure_text.dart';
 import '../shared/formatters.dart';
 import '../shared/ltr.dart';
+import '../shared/soft_section.dart';
 import '../shell/app_routes.dart';
 import '../storefront/feature_kit.dart';
 
@@ -57,7 +58,7 @@ class RewardsSection extends ConsumerWidget {
   }
 
   Widget _card(BuildContext context, WidgetRef ref, RewardsWallet wallet, ThemeData theme, AppTokens tokens) {
-    return FeatureCard(
+    return SoftSection(
       key: RewardKeys.section,
       title: 'customer.rewards.title'.tr(),
       icon: Icons.redeem_rounded,
@@ -82,10 +83,13 @@ class RewardsSection extends ConsumerWidget {
           ],
           if (wallet.codes.isNotEmpty) ...[
             const SizedBox(height: AppSpace.xl),
-            Text('customer.rewards.my_codes'.tr(), style: theme.textTheme.titleSmall),
+            Text(
+              'customer.rewards.my_codes'.tr(),
+              style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+            ),
             const SizedBox(height: AppSpace.md),
             for (final (i, code) in wallet.codes.indexed) ...[
-              if (i > 0) const Divider(height: AppSpace.lg),
+              if (i > 0) Divider(height: AppSpace.lg, color: FreshStyle.of(context).line),
               _CodeRow(code: code, onUse: () => _use(context, ref, code)),
             ],
           ],
@@ -195,12 +199,9 @@ class _RewardTile extends StatelessWidget {
     ].join(' · ');
     final progress = (balance / (reward.points == 0 ? 1 : reward.points)).clamp(0.0, 1.0);
 
+    final fresh = FreshStyle.of(context);
     return DecoratedBox(
-      decoration: BoxDecoration(
-        color: tokens.surfaceSunken,
-        borderRadius: AppRadius.lgAll,
-        border: Border.all(color: tokens.border),
-      ),
+      decoration: BoxDecoration(color: fresh.tileHi, borderRadius: FreshStyle.cardRadius),
       child: Padding(
         padding: const EdgeInsets.all(AppSpace.lg),
         child: Column(
@@ -208,22 +209,16 @@ class _RewardTile extends StatelessWidget {
           children: [
             Row(
               children: [
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: primary.withValues(alpha: 0.1),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpace.md),
-                    child: Icon(_kindIcon(reward.kind), color: primary, size: 22),
-                  ),
-                ),
+                SoftIconDisc(icon: _kindIcon(reward.kind), size: 46, color: primary),
                 const SizedBox(width: AppSpace.md),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(reward.name, style: theme.textTheme.titleMedium),
+                      Text(
+                        reward.name,
+                        style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                      ),
                       if (detail.isNotEmpty)
                         Text(
                           detail,
@@ -253,7 +248,8 @@ class _RewardTile extends StatelessWidget {
                 child: LinearProgressIndicator(
                   value: progress,
                   minHeight: 6,
-                  backgroundColor: tokens.border,
+                  color: primary,
+                  backgroundColor: fresh.tile,
                 ),
               ),
               const SizedBox(height: AppSpace.sm),
@@ -282,14 +278,21 @@ class _PointsPill extends StatelessWidget {
     final gold = theme.colorScheme.secondary;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: gold.withValues(alpha: 0.16),
+        color: gold.withValues(alpha: 0.2),
         borderRadius: AppRadius.pillAll,
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
-        child: Text(
-          'customer.rewards.points'.tr(args: [formatCount(points)]),
-          style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.auto_awesome_rounded, size: 14, color: Color.lerp(gold, Colors.black, 0.3)),
+            const SizedBox(width: AppSpace.xs),
+            Text(
+              'customer.rewards.points'.tr(args: [formatCount(points)]),
+              style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800),
+            ),
+          ],
         ),
       ),
     );
@@ -322,13 +325,19 @@ class _CodeRow extends StatelessWidget {
       opacity: muted ? 0.55 : 1,
       child: Row(
         children: [
-          Icon(_kindIcon(code.kind), color: muted ? tokens.textMuted : theme.colorScheme.primary),
+          SoftIconDisc(
+            icon: _kindIcon(code.kind),
+            color: muted ? tokens.textMuted : theme.colorScheme.primary,
+          ),
           const SizedBox(width: AppSpace.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(code.name, style: theme.textTheme.titleSmall),
+                Text(
+                  code.name,
+                  style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                ),
                 Ltr(
                   child: SelectableText(
                     code.code,
@@ -373,21 +382,28 @@ class _ClaimedSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Icon(Icons.celebration_rounded, size: 44, color: theme.colorScheme.secondary),
+            Center(
+              child: SoftIconDisc(
+                icon: Icons.celebration_rounded,
+                size: 72,
+                color: Color.lerp(theme.colorScheme.secondary, Colors.black, 0.2),
+                background: theme.colorScheme.secondary.withValues(alpha: 0.2),
+              ),
+            ),
             const SizedBox(height: AppSpace.md),
             Text(
               'customer.rewards.claimed_title'.tr(),
               textAlign: TextAlign.center,
-              style: theme.textTheme.titleLarge,
+              style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: AppSpace.xs),
             Text(code.name, textAlign: TextAlign.center, style: theme.textTheme.bodyLarge),
             const SizedBox(height: AppSpace.lg),
             DecoratedBox(
               decoration: BoxDecoration(
-                color: primary.withValues(alpha: 0.08),
-                borderRadius: AppRadius.mdAll,
-                border: Border.all(color: primary.withValues(alpha: 0.35)),
+                color: FreshStyle.of(context).tileHi,
+                borderRadius: FreshStyle.thumbRadius,
+                border: Border.all(color: primary.withValues(alpha: 0.18)),
               ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: AppSpace.lg),

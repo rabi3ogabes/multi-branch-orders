@@ -15,6 +15,7 @@ import '../session/session_controller.dart';
 import '../shared/brand_theme.dart';
 import '../shared/failure_text.dart';
 import '../shared/ltr.dart';
+import '../shared/soft_section.dart';
 import '../shell/app_routes.dart';
 import 'app_settings.dart';
 import 'notification_preferences_card.dart';
@@ -31,17 +32,26 @@ class AccountScreen extends ConsumerWidget {
     final user = me.value ?? ref.watch(sessionControllerProvider).user;
 
     return ListView(
-      padding: const EdgeInsets.symmetric(vertical: AppSpace.xl),
+      padding: const EdgeInsets.only(top: AppSpace.lg, bottom: AppSpace.xxxl),
       children: [
         ContentFrame(
           maxWidth: 720,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('customer.account.title'.tr(), style: theme.textTheme.headlineMedium),
-              const SizedBox(height: AppSpace.lg),
+              Semantics(
+                header: true,
+                child: Text(
+                  'customer.account.title'.tr(),
+                  style: theme.textTheme.headlineLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.8,
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpace.xl),
               _ProfileCard(user: user, loading: me.isLoading && user == null),
-              const SizedBox(height: AppSpace.lg),
+              const SizedBox(height: AppSpace.xl),
               const _Shortcuts(),
               const SizedBox(height: AppSpace.xl),
               _SectionTitle('customer.account.addresses'.tr()),
@@ -54,12 +64,14 @@ class AccountScreen extends ConsumerWidget {
               _SectionTitle('customer.account.preferences'.tr()),
               const _PreferencesCard(),
               const SizedBox(height: AppSpace.xl),
-              AppButton(
-                label: 'customer.shell.sign_out'.tr(),
-                icon: Icons.logout_rounded,
-                variant: AppButtonVariant.secondary,
-                expand: true,
-                onPressed: () => unawaited(_signOut(context, ref)),
+              SoftGroup(
+                children: [
+                  SoftTile(
+                    icon: Icons.logout_rounded,
+                    title: 'customer.shell.sign_out'.tr(),
+                    onTap: () => unawaited(_signOut(context, ref)),
+                  ),
+                ],
               ),
               const SizedBox(height: AppSpace.sm),
               Center(
@@ -135,11 +147,18 @@ class _SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsetsDirectional.only(start: AppSpace.xs, bottom: AppSpace.sm),
-    child: Text(label, style: Theme.of(context).textTheme.titleMedium),
+    padding: const EdgeInsetsDirectional.only(start: AppSpace.xs, bottom: AppSpace.md),
+    child: Semantics(
+      header: true,
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+      ),
+    ),
   );
 }
 
+/// A soft white card that keeps ink splashes for the rows inside.
 class _Panel extends StatelessWidget {
   const _Panel({required this.child});
 
@@ -147,14 +166,9 @@ class _Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = AppTokens.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: tokens.surfaceRaised,
-        borderRadius: AppRadius.lgAll,
-        border: Border.all(color: tokens.border),
-      ),
-      child: ClipRRect(borderRadius: AppRadius.lgAll, child: child),
+    return SoftCard(
+      padding: EdgeInsets.zero,
+      child: Material(type: MaterialType.transparency, child: child),
     );
   }
 }
@@ -173,52 +187,73 @@ class _ProfileCard extends ConsumerWidget {
     final me = user;
     final name = me == null || me.name.trim().isEmpty ? null : me.name.trim();
 
-    return _Panel(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpace.lg),
-        child: Row(
-          children: [
-            CircleAvatar(
-              radius: 28,
-              backgroundColor: scheme.primary.withValues(alpha: 0.12),
-              child: Text(
-                (name ?? '?').characters.first.toUpperCase(),
-                style: theme.textTheme.titleLarge?.copyWith(color: scheme.primary),
+    final onColor = AppTheme.onColor(scheme.primary);
+    return Row(
+      children: [
+        Container(
+          width: 76,
+          height: 76,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: LinearGradient(
+              begin: AlignmentDirectional.topStart,
+              end: AlignmentDirectional.bottomEnd,
+              colors: [
+                Color.lerp(scheme.primary, Colors.white, 0.12) ?? scheme.primary,
+                Color.lerp(scheme.primary, Colors.black, 0.3) ?? scheme.primary,
+              ],
+            ),
+            border: Border.all(color: scheme.secondary, width: 2.5),
+            boxShadow: [
+              BoxShadow(
+                color: scheme.primary.withValues(alpha: 0.25),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
               ),
-            ),
-            const SizedBox(width: AppSpace.lg),
-            Expanded(
-              child: loading
-                  ? const Skeleton.line(width: 160)
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          name ?? 'customer.account.no_name'.tr(),
-                          style: theme.textTheme.titleMedium,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        if (me != null)
-                          Ltr(
-                            child: Text(
-                              me.phone,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: tokens.textMuted,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-            ),
-            IconButton(
-              tooltip: 'customer.account.edit_name'.tr(),
-              onPressed: me == null ? null : () => unawaited(_editName(context, ref, name)),
-              icon: const Icon(Icons.edit_rounded),
-            ),
-          ],
+            ],
+          ),
+          child: name == null
+              ? Icon(Icons.person_rounded, size: 36, color: onColor)
+              : Text(
+                  name.characters.first.toUpperCase(),
+                  style: theme.textTheme.headlineMedium?.copyWith(
+                    color: onColor,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
         ),
-      ),
+        const SizedBox(width: AppSpace.lg),
+        Expanded(
+          child: loading
+              ? const Skeleton.line(width: 160)
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name ?? 'customer.account.no_name'.tr(),
+                      style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (me != null)
+                      Ltr(
+                        child: Text(
+                          me.phone,
+                          style: theme.textTheme.bodyMedium?.copyWith(color: tokens.textMuted),
+                        ),
+                      ),
+                  ],
+                ),
+        ),
+        const SizedBox(width: AppSpace.sm),
+        RoundIconButton(
+          icon: Icons.edit_rounded,
+          iconSize: 20,
+          tooltip: 'customer.account.edit_name'.tr(),
+          onTap: me == null ? null : () => unawaited(_editName(context, ref, name)),
+        ),
+      ],
     );
   }
 
@@ -287,26 +322,19 @@ class _Shortcuts extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _Panel(
-      child: Column(
-        children: [
-          ListTile(
-            minTileHeight: 56,
-            leading: const Icon(Icons.receipt_long_rounded),
-            title: Text('customer.shell.orders'.tr()),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () => context.go(AppRoutes.orders),
-          ),
-          const Divider(height: 1),
-          ListTile(
-            minTileHeight: 56,
-            leading: const Icon(Icons.account_balance_wallet_rounded),
-            title: Text('customer.shell.wallet'.tr()),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () => context.go(AppRoutes.wallet),
-          ),
-        ],
-      ),
+    return SoftGroup(
+      children: [
+        SoftTile(
+          icon: Icons.receipt_long_rounded,
+          title: 'customer.shell.orders'.tr(),
+          onTap: () => context.go(AppRoutes.orders),
+        ),
+        SoftTile(
+          icon: Icons.redeem_rounded,
+          title: 'customer.shell.wallet'.tr(),
+          onTap: () => context.go(AppRoutes.wallet),
+        ),
+      ],
     );
   }
 }
@@ -331,20 +359,17 @@ class _AddressesCard extends ConsumerWidget {
       AsyncData(:final value) => Column(
         children: [
           for (final address in value) ...[
-            ListTile(
-              minTileHeight: 56,
-              leading: Icon(
-                address.isDefault ? Icons.home_rounded : Icons.place_outlined,
-              ),
-              title: Text(address.label),
-              subtitle: address.summary == null ? null : Text(address.summary!),
+            SoftTile(
+              icon: address.isDefault ? Icons.home_rounded : Icons.place_outlined,
+              title: address.label,
+              subtitle: address.summary,
               trailing: IconButton(
                 tooltip: 'customer.account.delete_address'.tr(),
                 onPressed: () => unawaited(_delete(context, ref, address)),
-                icon: const Icon(Icons.delete_outline_rounded),
+                icon: Icon(Icons.delete_outline_rounded, color: tokens.textMuted),
               ),
             ),
-            const Divider(height: 1),
+            Divider(height: 1, thickness: 1, indent: 72, color: FreshStyle.of(context).line),
           ],
         ],
       ),
@@ -366,11 +391,11 @@ class _AddressesCard extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           list,
-          ListTile(
-            minTileHeight: 56,
-            leading: Icon(Icons.add_location_alt_rounded, color: theme.colorScheme.primary),
-            title: Text('customer.account.add_address'.tr()),
+          SoftTile(
+            icon: Icons.add_location_alt_rounded,
+            title: 'customer.account.add_address'.tr(),
             onTap: () => unawaited(_add(context, ref)),
+            trailing: Icon(Icons.add_rounded, color: theme.colorScheme.primary),
           ),
         ],
       ),
@@ -535,7 +560,6 @@ class _PreferencesCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
     final settings = ref.watch(settingsProvider);
     final language = context.locale.languageCode;
 
@@ -545,8 +569,8 @@ class _PreferencesCard extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('customer.account.language'.tr(), style: theme.textTheme.labelLarge),
-            const SizedBox(height: AppSpace.sm),
+            _PreferenceLabel(icon: Icons.translate_rounded, label: 'customer.account.language'.tr()),
+            const SizedBox(height: AppSpace.md),
             SegmentedButton<String>(
               segments: const [
                 ButtonSegment(value: 'ar', label: Text('العربية')),
@@ -557,8 +581,13 @@ class _PreferencesCard extends ConsumerWidget {
                   unawaited(_setLanguage(context, ref, selection.first)),
             ),
             const SizedBox(height: AppSpace.lg),
-            Text('customer.account.appearance'.tr(), style: theme.textTheme.labelLarge),
-            const SizedBox(height: AppSpace.sm),
+            Divider(height: 1, color: FreshStyle.of(context).line),
+            const SizedBox(height: AppSpace.lg),
+            _PreferenceLabel(
+              icon: Icons.contrast_rounded,
+              label: 'customer.account.appearance'.tr(),
+            ),
+            const SizedBox(height: AppSpace.md),
             SegmentedButton<ThemeMode>(
               segments: [
                 ButtonSegment(
@@ -598,6 +627,30 @@ class _PreferencesCard extends ConsumerWidget {
   }
 }
 
+/// A round icon and a label over a preference's choices.
+class _PreferenceLabel extends StatelessWidget {
+  const _PreferenceLabel({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        SoftIconDisc(icon: icon, size: 36),
+        const SizedBox(width: AppSpace.md),
+        Expanded(
+          child: Text(
+            label,
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// Push needs this browser's permission too: offered under the
 /// notification switches when push can work here.
 class _BrowserPushRow extends ConsumerWidget {
@@ -617,7 +670,18 @@ class _BrowserPushRow extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('customer.notifications.browser_title'.tr(), style: theme.textTheme.titleSmall),
+              Row(
+                children: [
+                  const SoftIconDisc(icon: Icons.notifications_active_outlined, size: 36),
+                  const SizedBox(width: AppSpace.md),
+                  Expanded(
+                    child: Text(
+                      'customer.notifications.browser_title'.tr(),
+                      style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: AppSpace.xxs),
               Text(
                 'customer.notifications.browser_message'.tr(),

@@ -14,6 +14,7 @@ import '../shared/brand_theme.dart';
 import '../shared/failure_text.dart';
 import '../shared/formatters.dart';
 import '../shared/ltr.dart';
+import '../shared/soft_section.dart';
 import '../shared/web_bridge.dart';
 import '../storefront/feature_kit.dart';
 import 'rewards_section.dart';
@@ -121,13 +122,22 @@ class _WalletBody extends StatelessWidget {
     final ledger = _LedgerCard(loyalty: loyalty);
 
     return ListView(
-      padding: const EdgeInsets.symmetric(vertical: AppSpace.xl),
+      padding: const EdgeInsets.only(top: AppSpace.lg, bottom: AppSpace.xxxl),
       children: [
         ContentFrame(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('customer.wallet.title'.tr(), style: Theme.of(context).textTheme.headlineMedium),
+              Semantics(
+                header: true,
+                child: Text(
+                  'customer.wallet.title'.tr(),
+                  style: Theme.of(context).textTheme.headlineLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.8,
+                  ),
+                ),
+              ),
               const SizedBox(height: AppSpace.xl),
               if (wide)
                 Row(
@@ -157,6 +167,7 @@ class _WalletBody extends StatelessWidget {
   }
 }
 
+/// The balance on a deep brand-colour card, the points in gold.
 class _BalanceHero extends StatelessWidget {
   const _BalanceHero({required this.loyalty});
 
@@ -165,64 +176,157 @@ class _BalanceHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final primary = theme.colorScheme.primary;
-    final deep = Color.lerp(primary, Colors.black, 0.35) ?? primary;
-    final onColor = AppTheme.onColor(primary);
-    return DecoratedBox(
+    final scheme = theme.colorScheme;
+    final primary = scheme.primary;
+    final gold = scheme.secondary;
+    final deep = Color.lerp(primary, Colors.black, 0.45) ?? primary;
+    final rich = Color.lerp(primary, Colors.black, 0.12) ?? primary;
+    final onColor = AppTheme.onColor(deep);
+    final still = MediaQuery.disableAnimationsOf(context);
+    return Container(
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        borderRadius: AppRadius.xlAll,
+        borderRadius: const BorderRadius.all(Radius.circular(28)),
         gradient: LinearGradient(
           begin: AlignmentDirectional.topStart,
           end: AlignmentDirectional.bottomEnd,
-          colors: [primary, deep],
+          colors: [rich, deep],
         ),
-        boxShadow: AppShadows.md,
+        boxShadow: [
+          BoxShadow(color: primary.withValues(alpha: 0.32), blurRadius: 28, offset: const Offset(0, 14)),
+        ],
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpace.xl),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+      child: Stack(
+        children: [
+          // Two soft rings of gold light in the corner.
+          PositionedDirectional(
+            top: -60,
+            end: -40,
+            child: _Glow(size: 200, color: gold.withValues(alpha: 0.16)),
+          ),
+          PositionedDirectional(
+            bottom: -80,
+            start: -50,
+            child: _Glow(size: 180, color: onColor.withValues(alpha: 0.06)),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(AppSpace.xl),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.auto_awesome_rounded, color: onColor.withValues(alpha: 0.85)),
-                const SizedBox(width: AppSpace.sm),
+                Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: gold.withValues(alpha: 0.2),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(Icons.auto_awesome_rounded, size: 18, color: gold),
+                    ),
+                    const SizedBox(width: AppSpace.sm),
+                    Flexible(
+                      child: Text(
+                        'customer.wallet.balance_label'.tr(),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: onColor.withValues(alpha: 0.85),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpace.lg),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.end,
+                  spacing: AppSpace.sm,
+                  children: [
+                    TweenAnimationBuilder<double>(
+                      tween: Tween<double>(
+                        begin: still ? loyalty.balance.toDouble() : 0.0,
+                        end: loyalty.balance.toDouble(),
+                      ),
+                      duration: AppMotion.emphasis,
+                      curve: AppMotion.standard,
+                      builder: (context, value, _) => Text(
+                        formatCount(value.round()),
+                        key: WalletKeys.balance,
+                        style: theme.textTheme.displayMedium?.copyWith(
+                          color: gold,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -1.5,
+                          height: 1,
+                          fontFeatures: AppTypography.tabular,
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpace.xs),
+                      child: Text(
+                        'customer.wallet.points_label'.tr(),
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: gold.withValues(alpha: 0.9),
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpace.sm),
                 Text(
-                  'customer.wallet.points_label'.tr(),
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: onColor.withValues(alpha: 0.85),
+                  'customer.wallet.worth'.tr(
+                    args: [moneyLabel(context, loyalty.value, loyalty.currency)],
+                  ),
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: onColor,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: AppSpace.lg),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: onColor.withValues(alpha: 0.1),
+                    borderRadius: FreshStyle.pill,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
+                    child: Text(
+                      'customer.wallet.earn_rate'.tr(
+                        args: [formatCount(loyalty.pointsPerUnit), loyalty.currency],
+                      ),
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: onColor.withValues(alpha: 0.9),
+                      ),
+                    ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: AppSpace.md),
-            TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0, end: loyalty.balance.toDouble()),
-              duration: AppMotion.emphasis,
-              curve: AppMotion.standard,
-              builder: (context, value, _) => Text(
-                formatCount(value.round()),
-                key: WalletKeys.balance,
-                style: theme.textTheme.displaySmall?.copyWith(
-                  color: onColor,
-                  fontWeight: FontWeight.w700,
-                  fontFeatures: AppTypography.tabular,
-                ),
-              ),
-            ),
-            const SizedBox(height: AppSpace.xs),
-            Text(
-              'customer.wallet.worth'.tr(
-                args: [moneyLabel(context, loyalty.value, loyalty.currency)],
-              ),
-              style: theme.textTheme.titleMedium?.copyWith(color: onColor),
-            ),
-            const SizedBox(height: AppSpace.lg),
-            Text(
-              'customer.wallet.earn_rate'.tr(args: [formatCount(loyalty.pointsPerUnit), loyalty.currency]),
-              style: theme.textTheme.bodySmall?.copyWith(color: onColor.withValues(alpha: 0.8)),
-            ),
-          ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A soft round light for the balance card.
+class _Glow extends StatelessWidget {
+  const _Glow({required this.size, required this.color});
+
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: RadialGradient(colors: [color, color.withValues(alpha: 0)]),
         ),
       ),
     );
@@ -255,17 +359,10 @@ class LoyaltyTierCard extends StatelessWidget {
     final next = tier.next;
     final progress = tier.progress;
 
-    return DecoratedBox(
+    return SoftCard(
       key: WalletKeys.tier,
-      decoration: BoxDecoration(
-        color: tokens.surfaceRaised,
-        borderRadius: AppRadius.lgAll,
-        border: Border.all(color: accent.withValues(alpha: 0.45)),
-        boxShadow: AppShadows.sm,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpace.xl),
-        child: Column(
+      padding: const EdgeInsets.all(AppSpace.xl),
+      child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -302,7 +399,7 @@ class LoyaltyTierCard extends StatelessWidget {
                       ),
                       Text(
                         tier.name,
-                        style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+                        style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
                       ),
                     ],
                   ),
@@ -381,7 +478,6 @@ class LoyaltyTierCard extends StatelessWidget {
             ],
           ],
         ),
-      ),
     );
   }
 }
@@ -400,15 +496,14 @@ class ExpiringPointsNotice extends StatelessWidget {
       key: WalletKeys.expiring,
       decoration: BoxDecoration(
         color: tokens.warningSoft,
-        borderRadius: AppRadius.mdAll,
-        border: Border.all(color: tokens.warning.withValues(alpha: 0.4)),
+        borderRadius: FreshStyle.cardRadius,
       ),
       child: Padding(
         padding: const EdgeInsets.all(AppSpace.lg),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.hourglass_bottom_rounded, size: 20, color: tokens.warning),
+            SoftIconDisc(icon: Icons.hourglass_bottom_rounded, size: 36, color: tokens.warning),
             const SizedBox(width: AppSpace.md),
             Expanded(
               child: Column(
@@ -466,7 +561,7 @@ class _ReferralCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final tokens = AppTokens.of(context);
-    return FeatureCard(
+    return SoftSection(
       title: 'customer.wallet.referral_title'.tr(),
       icon: Icons.card_giftcard_rounded,
       child: Column(
@@ -481,9 +576,9 @@ class _ReferralCard extends StatelessWidget {
           const SizedBox(height: AppSpace.lg),
           DecoratedBox(
             decoration: BoxDecoration(
-              color: theme.colorScheme.primary.withValues(alpha: 0.08),
-              borderRadius: AppRadius.mdAll,
-              border: Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.35)),
+              color: FreshStyle.of(context).tileHi,
+              borderRadius: FreshStyle.thumbRadius,
+              border: Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.18)),
             ),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: AppSpace.lg),
@@ -562,7 +657,10 @@ class _Stat extends StatelessWidget {
       children: [
         Text(
           value,
-          style: theme.textTheme.titleLarge?.copyWith(fontFeatures: AppTypography.tabular),
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w800,
+            fontFeatures: AppTypography.tabular,
+          ),
         ),
         Text(
           label,
@@ -580,10 +678,10 @@ class _LedgerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FeatureCard(
+    return SoftSection(
       title: 'customer.wallet.ledger_title'.tr(),
       icon: Icons.receipt_long_rounded,
-      padding: const EdgeInsets.fromLTRB(AppSpace.xl, AppSpace.xl, AppSpace.xl, AppSpace.md),
+      padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.lg, AppSpace.lg, AppSpace.xs),
       child: loyalty.ledger.isEmpty
           ? Padding(
               padding: const EdgeInsets.symmetric(vertical: AppSpace.xl),
@@ -598,7 +696,8 @@ class _LedgerCard extends StatelessWidget {
           : Column(
               children: [
                 for (final (index, entry) in loyalty.ledger.indexed) ...[
-                  if (index > 0) const Divider(height: 1),
+                  if (index > 0)
+                    Divider(height: 1, indent: 52, color: FreshStyle.of(context).line),
                   _LedgerRow(entry: entry),
                 ],
               ],
@@ -636,22 +735,20 @@ class _LedgerRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
       child: Row(
         children: [
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: credit ? tokens.successSoft : tokens.dangerSoft,
-              shape: BoxShape.circle,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpace.sm),
-              child: Icon(_icon, size: 20, color: color),
-            ),
+          SoftIconDisc(
+            icon: _icon,
+            color: color,
+            background: credit ? tokens.successSoft : tokens.dangerSoft,
           ),
           const SizedBox(width: AppSpace.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('customer.wallet.type.${entry.type}'.tr(), style: theme.textTheme.bodyLarge),
+                Text(
+                  'customer.wallet.type.${entry.type}'.tr(),
+                  style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                ),
                 Text(
                   subtitle,
                   style: theme.textTheme.bodySmall?.copyWith(color: tokens.textMuted),
@@ -664,6 +761,7 @@ class _LedgerRow extends StatelessWidget {
               '${credit ? '+' : ''}${entry.points}',
               style: theme.textTheme.titleMedium?.copyWith(
                 color: color,
+                fontWeight: FontWeight.w800,
                 fontFeatures: AppTypography.tabular,
               ),
             ),
@@ -689,9 +787,9 @@ class _WalletSkeleton extends StatelessWidget {
               children: [
                 Skeleton.line(width: 160, height: 28),
                 SizedBox(height: AppSpace.xl),
-                Skeleton(height: 180, radius: AppRadius.xl),
+                Skeleton(height: 200, radius: 28),
                 SizedBox(height: AppSpace.lg),
-                Skeleton(height: 220, radius: AppRadius.lg),
+                Skeleton(height: 220, radius: 20),
               ],
             ),
           ),

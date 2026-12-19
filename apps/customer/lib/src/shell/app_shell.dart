@@ -15,10 +15,44 @@ import '../session/session_controller.dart';
 import '../shared/brand_theme.dart';
 import 'app_routes.dart';
 
-/// The frame around every screen: a slim top bar (home, location chip,
-/// cart, account) over the routed [child]. Guests who open an
-/// account-only screen get a sign-in prompt in place of it. Order updates
-/// pushed while the app is open show as a banner on top.
+/// Stable keys for tests.
+abstract final class AppNavKeys {
+  static const bar = ValueKey('shell.nav');
+  static ValueKey<String> item(ShellTab tab) => ValueKey('shell.nav.${tab.name}');
+}
+
+/// The phone's main destinations, in the bottom bar's order.
+enum ShellTab { home, orders, wallet, account }
+
+/// Where each tab goes.
+String shellTabPath(ShellTab tab) => switch (tab) {
+  ShellTab.home => AppRoutes.foodCourt,
+  ShellTab.orders => AppRoutes.orders,
+  ShellTab.wallet => AppRoutes.wallet,
+  ShellTab.account => AppRoutes.account,
+};
+
+/// The tab whose screen [location] is, or null where the bottom bar steps
+/// aside: a storefront (its own basket bar), checkout, tracking and an
+/// order's page (each has its own way back).
+ShellTab? shellTabFor(String location) => switch (location) {
+  AppRoutes.foodCourt => ShellTab.home,
+  AppRoutes.orders => ShellTab.orders,
+  AppRoutes.wallet => ShellTab.wallet,
+  AppRoutes.account => ShellTab.account,
+  _ => null,
+};
+
+/// Phones keep a slim top bar (location and basket) only on the food
+/// court; every other screen draws its own header.
+bool showsPhoneTopBar(String location) => location == AppRoutes.foodCourt;
+
+/// The frame around every screen. On phones: a floating bottom bar (home,
+/// orders, rewards, account) on the main screens, and the location and
+/// basket over the food court. On wider screens: a top bar (home, location,
+/// basket, account menu). Guests who open an account-only screen get a
+/// sign-in prompt in place of it. Order updates pushed while the app is
+/// open show as a banner on top.
 class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.location, required this.child});
 
@@ -30,8 +64,19 @@ class AppShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionControllerProvider);
     final gated = AppRoutes.requiresAccount(location) && !session.signedIn;
+    final phone = MediaQuery.sizeOf(context).width < LayoutBreakpoints.medium;
+    final tab = phone ? shellTabFor(location) : null;
+    final topBar = !phone || showsPhoneTopBar(location);
+
+    final Widget body = gated
+        ? (session.restoring
+              ? const Center(child: CircularProgressIndicator())
+              : const SignInPrompt())
+        : child;
 
     return Scaffold(
+      backgroundColor: FreshStyle.of(context).page,
+      bottomNavigationBar: tab == null ? null : AppBottomNav(current: tab),
       // Pushes that arrive while the app is open (order updates, offers, a
       // request to rate) drop in over the page.
       body: OrderUpdateBannerHost(
@@ -39,14 +84,9 @@ class AppShell extends ConsumerWidget {
         onOpen: context.go,
         child: Column(
           children: [
-            AppTopBar(location: location),
-            Expanded(
-              child: gated
-                  ? (session.restoring
-                        ? const Center(child: CircularProgressIndicator())
-                        : const SignInPrompt())
-                  : child,
-            ),
+            if (topBar) AppTopBar(location: location),
+            // Without the top bar the screen starts under the status bar.
+            Expanded(child: topBar ? body : SafeArea(bottom: false, child: body)),
           ],
         ),
       ),
@@ -54,7 +94,133 @@ class AppShell extends ConsumerWidget {
   }
 }
 
-/// The shell's top bar.
+/// The phone's floating bottom bar: a white pill with the four main
+/// destinations; the current one sits on a brand-colour pill.
+class AppBottomNav extends StatelessWidget {
+  const AppBottomNav({super.key, required this.current});
+
+  final ShellTab current;
+
+  static const _items = [
+    (ShellTab.home, Icons.home_outlined, Icons.home_rounded, 'customer.shell.home'),
+    (ShellTab.orders, Icons.receipt_long_outlined, Icons.receipt_long_rounded, 'customer.shell.nav_orders'),
+    (ShellTab.wallet, Icons.redeem_outlined, Icons.redeem_rounded, 'customer.shell.nav_rewards'),
+    (ShellTab.account, Icons.person_outline_rounded, Icons.person_rounded, 'customer.shell.account'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final fresh = FreshStyle.of(context);
+    // Labels may grow with the text size, but not past what the bar holds.
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.3,
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.only(bottom: AppSpace.md),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.xs, AppSpace.lg, 0),
+          child: Semantics(
+            container: true,
+            explicitChildNodes: true,
+            label: 'customer.shell.nav_label'.tr(),
+            child: Container(
+              key: AppNavKeys.bar,
+              height: 68,
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+              decoration: BoxDecoration(
+                color: fresh.card,
+                borderRadius: FreshStyle.pill,
+                boxShadow: fresh.floatShadow,
+              ),
+              child: Row(
+                children: [
+                  for (final (tab, icon, activeIcon, label) in _items)
+                    Expanded(
+                      child: _NavItem(
+                        key: AppNavKeys.item(tab),
+                        icon: icon,
+                        activeIcon: activeIcon,
+                        label: label.tr(),
+                        selected: tab == current,
+                        onTap: () => context.go(shellTabPath(tab)),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NavItem extends StatelessWidget {
+  const _NavItem({
+    super.key,
+    required this.icon,
+    required this.activeIcon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final IconData activeIcon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final fresh = FreshStyle.of(context);
+    final still = MediaQuery.disableAnimationsOf(context);
+    return Pressable(
+      onTap: onTap,
+      scale: 0.92,
+      semanticLabel: label,
+      child: Semantics(
+        selected: selected,
+        child: ExcludeSemantics(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AnimatedContainer(
+                duration: still ? Duration.zero : const Duration(milliseconds: 260),
+                curve: Curves.easeOutCubic,
+                width: selected ? 56 : 44,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: selected ? scheme.primary : scheme.primary.withValues(alpha: 0),
+                  borderRadius: FreshStyle.pill,
+                ),
+                child: Icon(
+                  selected ? activeIcon : icon,
+                  size: 22,
+                  color: selected ? scheme.onPrimary : fresh.sub,
+                ),
+              ),
+              const SizedBox(height: AppSpace.xs),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: selected ? scheme.primary : fresh.sub,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The shell's top bar: on the page colour, with round buttons.
 class AppTopBar extends ConsumerWidget {
   const AppTopBar({super.key, required this.location});
 
@@ -62,42 +228,48 @@ class AppTopBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final tokens = AppTokens.of(context);
+    final fresh = FreshStyle.of(context);
     final width = MediaQuery.sizeOf(context).width;
-    final compact = width < 600;
+    final phone = width < LayoutBreakpoints.medium;
+    final showsLocation = AppRoutes.showsLocation(location);
+    final showsCart = AppRoutes.showsCart(location);
 
     return Material(
-      color: theme.colorScheme.surfaceContainerLowest,
+      color: fresh.page,
       child: SafeArea(
         bottom: false,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: tokens.border.withValues(alpha: 0.6))),
-          ),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: kContentMaxWidth),
-              child: SizedBox(
-                height: 64,
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: compact ? AppSpace.sm : AppSpace.lg),
-                  child: Row(
-                    children: [
-                      _HomeMark(compact: compact),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: kContentMaxWidth),
+            child: SizedBox(
+              height: phone ? 64 : 72,
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: ContentFrame.gutterFor(width)),
+                child: Row(
+                  children: [
+                    // Phones reach home from the bottom bar.
+                    if (!phone) ...[
+                      const _HomeMark(),
+                      const SizedBox(width: AppSpace.lg),
+                    ],
+                    Expanded(
+                      child: showsLocation
+                          ? const Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: LocationChip(),
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                    if (showsCart) ...[
                       const SizedBox(width: AppSpace.sm),
-                      Expanded(
-                        child: AppRoutes.showsLocation(location)
-                            ? const Align(
-                                alignment: AlignmentDirectional.centerStart,
-                                child: LocationChip(),
-                              )
-                            : const SizedBox.shrink(),
-                      ),
-                      if (AppRoutes.showsCart(location)) const CartButton(),
+                      const CartButton(),
+                    ],
+                    // Phones keep the account in the bottom bar.
+                    if (!phone) ...[
+                      const SizedBox(width: AppSpace.sm),
                       const AccountButton(),
                     ],
-                  ),
+                  ],
                 ),
               ),
             ),
@@ -109,42 +281,35 @@ class AppTopBar extends ConsumerWidget {
 }
 
 class _HomeMark extends StatelessWidget {
-  const _HomeMark({required this.compact});
-
-  /// On phones the mark stands alone, so the location chip has room.
-  final bool compact;
+  const _HomeMark();
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return Semantics(
-      button: true,
-      label: 'customer.shell.home'.tr(),
-      child: InkWell(
-        borderRadius: AppRadius.mdAll,
-        onTap: () => context.go(AppRoutes.foodCourt),
+    final fresh = FreshStyle.of(context);
+    return Pressable(
+      onTap: () => context.go(AppRoutes.foodCourt),
+      scale: 0.95,
+      semanticLabel: 'customer.shell.home'.tr(),
+      child: ExcludeSemantics(
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Wears the event's colour during event themes.
-                SufraMark(size: 32, plate: scheme.primary, semanticLabel: null),
-                if (!compact) ...[
-                  const SizedBox(width: AppSpace.sm),
-                  Text(
-                    'app.customer'.tr(),
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.3,
-                    ),
-                  ),
-                ],
-              ],
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Wears the event's colour during event themes.
+              SufraMark(size: 36, plate: scheme.primary, semanticLabel: null),
+              const SizedBox(width: AppSpace.sm),
+              Text(
+                'app.customer'.tr(),
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5,
+                  color: fresh.ink,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -159,43 +324,55 @@ class LocationChip extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final tokens = AppTokens.of(context);
+    final fresh = FreshStyle.of(context);
+    final scheme = theme.colorScheme;
     final picked = ref.watch(locationControllerProvider);
     final label = picked == null
         ? 'customer.location.choose'.tr()
         : (picked.isCurrent ? 'customer.location.current'.tr() : picked.label);
 
-    return Semantics(
-      button: true,
-      label: 'customer.location.change'.tr(),
-      child: InkWell(
-        borderRadius: AppRadius.pillAll,
-        onTap: () => unawaited(showLocationPicker(context)),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44, maxWidth: 320),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: tokens.surfaceSunken,
-              borderRadius: AppRadius.pillAll,
-            ),
-            child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, 0, AppSpace.sm, 0),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.place_rounded, size: 18, color: theme.colorScheme.primary),
-                  const SizedBox(width: AppSpace.xs),
-                  Flexible(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelLarge,
+    return Pressable(
+      onTap: () => unawaited(showLocationPicker(context)),
+      scale: 0.97,
+      semanticLabel: 'customer.location.change'.tr(),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44, maxWidth: 320),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: fresh.card,
+            borderRadius: FreshStyle.pill,
+            boxShadow: fresh.cardShadow,
+          ),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(6, 6, AppSpace.md, 6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: scheme.primary.withValues(alpha: 0.1),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(Icons.place_rounded, size: 18, color: scheme.primary),
+                ),
+                const SizedBox(width: AppSpace.sm),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: fresh.ink,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
-                  Icon(Icons.expand_more_rounded, size: 18, color: tokens.textMuted),
-                ],
-              ),
+                ),
+                const SizedBox(width: AppSpace.xxs),
+                Icon(Icons.expand_more_rounded, size: 20, color: fresh.sub),
+              ],
             ),
           ),
         ),
@@ -204,27 +381,52 @@ class LocationChip extends ConsumerWidget {
   }
 }
 
-/// The cart with its item count. Opens the cart's storefront.
+/// The basket with its item count, on a round button. Opens the basket's
+/// storefront.
 class CartButton extends ConsumerWidget {
   const CartButton({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final fresh = FreshStyle.of(context);
     final cart = ref.watch(cartControllerProvider);
     final count = cart.itemCount;
     final slug = cart.brandSlug;
     final target = cart.isNotEmpty && slug != null && slug.isNotEmpty
         ? AppRoutes.storefrontPath(slug)
         : null;
+    final tooltip = 'customer.shell.cart'.tr();
 
-    return IconButton(
-      tooltip: 'customer.shell.cart'.tr(),
-      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-      onPressed: target == null ? null : () => context.go(target),
-      icon: Badge(
-        isLabelVisible: count > 0,
-        label: Text('$count'),
-        child: const Icon(Icons.shopping_bag_outlined),
+    return Tooltip(
+      message: tooltip,
+      excludeFromSemantics: true,
+      child: Pressable(
+        onTap: target == null ? null : () => context.go(target),
+        scale: 0.88,
+        semanticLabel: count > 0 ? '$tooltip ($count)' : tooltip,
+        child: Container(
+          width: 44,
+          height: 44,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: fresh.card,
+            shape: BoxShape.circle,
+            boxShadow: fresh.cardShadow,
+          ),
+          child: Badge(
+            isLabelVisible: count > 0,
+            label: Text('$count'),
+            backgroundColor: scheme.primary,
+            textColor: scheme.onPrimary,
+            child: Icon(
+              Icons.shopping_bag_outlined,
+              size: 22,
+              color: target == null ? fresh.sub : fresh.ink,
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -233,25 +435,33 @@ class CartButton extends ConsumerWidget {
 enum _AccountAction { orders, wallet, account, signOut }
 
 /// Sign-in for guests; a menu (orders, wallet, account, sign out) for
-/// customers.
+/// customers. Wide screens only: phones use the bottom bar.
 class AccountButton extends ConsumerWidget {
   const AccountButton({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final fresh = FreshStyle.of(context);
+    final scheme = Theme.of(context).colorScheme;
     final session = ref.watch(sessionControllerProvider);
     if (!session.signedIn) {
-      return IconButton(
+      return RoundIconButton(
+        icon: Icons.person_outline_rounded,
         tooltip: 'customer.shell.sign_in'.tr(),
-        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-        onPressed: session.restoring ? null : () => unawaited(showOtpSheet(context)),
-        icon: const Icon(Icons.person_outline_rounded),
+        fill: fresh.card,
+        shadow: true,
+        onTap: session.restoring ? null : () => unawaited(showOtpSheet(context)),
       );
     }
 
     return PopupMenuButton<_AccountAction>(
       tooltip: 'customer.shell.account'.tr(),
-      icon: const Icon(Icons.account_circle_rounded),
+      icon: Icon(Icons.person_rounded, color: scheme.primary),
+      style: IconButton.styleFrom(
+        backgroundColor: scheme.primary.withValues(alpha: 0.1),
+        fixedSize: const Size.square(44),
+        minimumSize: const Size.square(44),
+      ),
       onSelected: (action) {
         switch (action) {
           case _AccountAction.orders:
@@ -266,7 +476,7 @@ class AccountButton extends ConsumerWidget {
       },
       itemBuilder: (context) => [
         _item(_AccountAction.orders, Icons.receipt_long_rounded, 'customer.shell.orders'),
-        _item(_AccountAction.wallet, Icons.account_balance_wallet_rounded, 'customer.shell.wallet'),
+        _item(_AccountAction.wallet, Icons.redeem_rounded, 'customer.shell.wallet'),
         _item(_AccountAction.account, Icons.manage_accounts_rounded, 'customer.shell.account'),
         const PopupMenuDivider(),
         _item(_AccountAction.signOut, Icons.logout_rounded, 'customer.shell.sign_out'),

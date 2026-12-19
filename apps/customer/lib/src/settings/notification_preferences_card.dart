@@ -34,7 +34,6 @@ class NotificationPreferencesCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final tokens = AppTokens.of(context);
     final preferences = ref.watch(notificationPreferencesProvider);
     final value = preferences.value;
 
@@ -53,13 +52,13 @@ class NotificationPreferencesCard extends ConsumerWidget {
 
     // A Material, not a DecoratedBox: the switch rows are list tiles, and their ink
     // ripples paint on the nearest Material, so the card itself has to be one.
-    return Material(
-      color: tokens.surfaceRaised,
+    final fresh = FreshStyle.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(borderRadius: FreshStyle.cardRadius, boxShadow: fresh.cardShadow),
+      child: Material(
+      color: fresh.card,
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: AppRadius.lgAll,
-        side: BorderSide(color: tokens.border),
-      ),
+      shape: const RoundedRectangleBorder(borderRadius: FreshStyle.cardRadius),
       child: AnimatedSize(
         duration: AppMotion.base,
         curve: AppMotion.standard,
@@ -70,6 +69,7 @@ class NotificationPreferencesCard extends ConsumerWidget {
           switchOutCurve: AppMotion.exit,
           child: content,
         ),
+      ),
       ),
     );
   }
@@ -173,7 +173,7 @@ class _IconDisc extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: scheme.primary.withValues(alpha: 0.1),
-        borderRadius: AppRadius.mdAll,
+        shape: BoxShape.circle,
       ),
       child: SizedBox.square(
         dimension: 40,
@@ -250,7 +250,7 @@ class _OptedOutNotice extends ConsumerWidget {
       padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.lg, AppSpace.lg, AppSpace.lg, 0),
       child: DecoratedBox(
         key: NotificationPreferencesKeys.optedOut,
-        decoration: BoxDecoration(color: tokens.warningSoft, borderRadius: AppRadius.mdAll),
+        decoration: BoxDecoration(color: tokens.warningSoft, borderRadius: FreshStyle.thumbRadius),
         child: Padding(
           padding: const EdgeInsets.all(AppSpace.md),
           child: Column(

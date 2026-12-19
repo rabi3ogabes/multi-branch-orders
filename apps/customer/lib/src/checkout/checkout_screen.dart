@@ -17,6 +17,7 @@ import '../session/otp_sheet.dart';
 import '../session/session_controller.dart';
 import '../shared/brand_theme.dart';
 import '../shared/failure_text.dart';
+import '../shared/soft_section.dart';
 import '../shell/app_routes.dart';
 import '../storefront/cart_drawer.dart';
 import '../storefront/feature_kit.dart';
@@ -155,17 +156,26 @@ class _Header extends StatelessWidget {
     final back = slug == null ? AppRoutes.foodCourt : AppRoutes.storefrontPath(slug!);
     return Row(
       children: [
-        IconButton(
+        RoundIconButton(
+          icon: Icons.arrow_back_rounded,
           tooltip: 'customer.checkout.back_to_menu'.tr(),
-          onPressed: () => goBackOr(context, back),
-          icon: const Icon(Icons.arrow_back_rounded),
+          onTap: () => goBackOr(context, back),
         ),
-        const SizedBox(width: AppSpace.xs),
+        const SizedBox(width: AppSpace.md),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('customer.checkout.title'.tr(), style: theme.textTheme.headlineMedium),
+              Semantics(
+                header: true,
+                child: Text(
+                  'customer.checkout.title'.tr(),
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.6,
+                  ),
+                ),
+              ),
               if (brandName != null)
                 Text(
                   brandName!,
@@ -200,7 +210,7 @@ class _Sections extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (!signedIn) ...[
-          FeatureCard(
+          SoftSection(
             key: CheckoutKeys.signIn,
             title: 'customer.checkout.phone_title'.tr(),
             icon: Icons.phone_iphone_rounded,
@@ -208,7 +218,7 @@ class _Sections extends ConsumerWidget {
           ),
           gap,
         ],
-        FeatureCard(
+        SoftSection(
           title: 'customer.checkout.type_title'.tr(),
           icon: Icons.local_mall_outlined,
           child: _TypePicker(
@@ -223,7 +233,7 @@ class _Sections extends ConsumerWidget {
         else
           _PickupSection(store: store),
         gap,
-        FeatureCard(
+        SoftSection(
           title: 'customer.checkout.payment_title'.tr(),
           icon: Icons.payments_outlined,
           child: _PaymentPicker(
@@ -233,7 +243,7 @@ class _Sections extends ConsumerWidget {
           ),
         ),
         gap,
-        FeatureCard(
+        SoftSection(
           title: 'customer.checkout.savings_title'.tr(),
           icon: Icons.sell_outlined,
           child: Column(
@@ -264,7 +274,7 @@ class _Sections extends ConsumerWidget {
           ),
         ),
         gap,
-        FeatureCard(
+        SoftSection(
           title: 'customer.checkout.notes_title'.tr(),
           icon: Icons.sticky_note_2_outlined,
           child: _PlainField(
@@ -351,46 +361,64 @@ class _ChoiceTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final tokens = AppTokens.of(context);
+    final fresh = FreshStyle.of(context);
     final primary = theme.colorScheme.primary;
+    final still = MediaQuery.disableAnimationsOf(context);
+    const radius = BorderRadius.all(Radius.circular(18));
     return Semantics(
       selected: selected,
       button: true,
       enabled: enabled,
       child: AnimatedContainer(
-        duration: AppMotion.fast,
+        duration: still ? Duration.zero : AppMotion.fast,
         decoration: BoxDecoration(
-          color: selected ? primary.withValues(alpha: 0.08) : tokens.surfaceRaised,
-          borderRadius: AppRadius.mdAll,
-          border: Border.all(color: selected ? primary : tokens.border, width: selected ? 2 : 1),
+          color: selected ? primary.withValues(alpha: 0.07) : fresh.tileHi,
+          borderRadius: radius,
+          border: Border.all(
+            color: selected ? primary : fresh.tileHi,
+            width: 2,
+          ),
         ),
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
-            borderRadius: AppRadius.mdAll,
+            borderRadius: radius,
             onTap: enabled ? onTap : null,
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 64),
               child: Padding(
-                padding: const EdgeInsets.all(AppSpace.md),
+                padding: const EdgeInsetsDirectional.fromSTEB(
+                  AppSpace.sm,
+                  AppSpace.sm,
+                  AppSpace.md,
+                  AppSpace.sm,
+                ),
                 child: Opacity(
                   opacity: enabled ? 1 : 0.45,
                   child: Row(
                     children: [
-                      Icon(icon, color: selected ? primary : tokens.textMuted),
+                      SoftIconDisc(
+                        icon: icon,
+                        size: 40,
+                        color: selected ? theme.colorScheme.onPrimary : fresh.sub,
+                        background: selected ? primary : fresh.card,
+                      ),
                       const SizedBox(width: AppSpace.sm),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(title, style: theme.textTheme.titleSmall),
+                            Text(
+                              title,
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                             if (subtitle != null)
                               Text(
                                 subtitle!,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: tokens.textMuted,
-                                ),
+                                style: theme.textTheme.bodySmall?.copyWith(color: fresh.sub),
                               ),
                           ],
                         ),
@@ -436,7 +464,7 @@ class _AddressSection extends ConsumerWidget {
         ? 'customer.checkout.no_pin'.tr()
         : (location.label.isEmpty ? 'customer.location.pinned'.tr() : location.label);
 
-    return FeatureCard(
+    return SoftSection(
       title: 'customer.checkout.address_title'.tr(),
       icon: Icons.place_outlined,
       child: Column(
@@ -548,7 +576,7 @@ class _PickupSection extends StatelessWidget {
     final theme = Theme.of(context);
     final tokens = AppTokens.of(context);
     final branch = store?.branch;
-    return FeatureCard(
+    return SoftSection(
       title: 'customer.checkout.pickup_title'.tr(),
       icon: Icons.storefront_rounded,
       child: branch == null
@@ -662,7 +690,6 @@ class _CouponFieldState extends State<_CouponField> {
               errorText: widget.error,
               helperText: accepted ? couponAppliedText(widget.type) : null,
               helperStyle: TextStyle(color: tokens.success),
-              border: const OutlineInputBorder(borderRadius: AppRadius.mdAll),
             ),
           ),
         ),
@@ -716,8 +743,8 @@ class _PointsToggle extends StatelessWidget {
         duration: AppMotion.base,
         curve: AppMotion.standard,
         decoration: BoxDecoration(
-          color: on ? AppPalette.gold.withValues(alpha: 0.12) : tokens.surfaceSunken,
-          borderRadius: AppRadius.lgAll,
+          color: on ? AppPalette.gold.withValues(alpha: 0.12) : FreshStyle.of(context).tileHi,
+          borderRadius: FreshStyle.cardRadius,
           border: Border.all(
             color: on ? AppPalette.gold.withValues(alpha: 0.7) : Colors.transparent,
           ),
@@ -725,7 +752,7 @@ class _PointsToggle extends StatelessWidget {
         child: SwitchListTile.adaptive(
           key: CheckoutKeys.points,
           contentPadding: const EdgeInsetsDirectional.only(start: AppSpace.md, end: AppSpace.sm),
-          shape: const RoundedRectangleBorder(borderRadius: AppRadius.lgAll),
+          shape: const RoundedRectangleBorder(borderRadius: FreshStyle.cardRadius),
           value: on,
           onChanged: usable ? onChanged : null,
           secondary: DecoratedBox(
@@ -821,7 +848,6 @@ class _PlainFieldState extends State<_PlainField> {
           errorText: widget.error,
           counterText: '',
           prefixIcon: widget.icon == null ? null : Icon(widget.icon),
-          border: const OutlineInputBorder(borderRadius: AppRadius.mdAll),
         ),
       ),
     );
@@ -878,7 +904,7 @@ class _SummaryCard extends ConsumerWidget {
     final currency = quote?.currency ?? cart.currency;
     final placeError = state.placeError;
 
-    return FeatureCard(
+    return SoftSection(
       key: CheckoutKeys.summary,
       title: 'customer.checkout.summary_title'.tr(),
       icon: Icons.receipt_long_rounded,
@@ -1066,14 +1092,12 @@ class _PlaceBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = AppTokens.of(context);
+    final fresh = FreshStyle.of(context);
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: tokens.surfaceRaised,
-        border: Border(top: BorderSide(color: tokens.border.withValues(alpha: 0.6))),
-        boxShadow: const [
-          BoxShadow(color: Color(0x14000000), blurRadius: 16, offset: Offset(0, -4)),
-        ],
+        color: fresh.card,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        boxShadow: fresh.floatShadow,
       ),
       child: SafeArea(
         top: false,
