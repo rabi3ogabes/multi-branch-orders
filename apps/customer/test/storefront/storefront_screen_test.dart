@@ -81,9 +81,16 @@ void main() {
         find.descendant(of: find.byKey(StorefrontKeys.product(10)), matching: find.text('C')),
         findsOneWidget,
       );
-      // Delivery time, fee and minimum sit side by side under the name.
-      expect(find.text('Fee'), findsOneWidget);
-      expect(find.text('Minimum'), findsOneWidget);
+      // The delivery fee and the minimum order share one line in the brand
+      // colour under the name; the back button floats over the photo.
+      expect(find.byKey(StorefrontKeys.fee), findsOneWidget);
+      expect(
+        find.descendant(of: find.byKey(StorefrontKeys.fee), matching: find.textContaining('Min. order')),
+        findsOneWidget,
+      );
+      expect(find.byKey(StorefrontKeys.back), findsOneWidget);
+      // Share is offered on the web only.
+      expect(find.byKey(StorefrontKeys.share), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
@@ -173,6 +180,54 @@ void main() {
     await pumpFeature(tester, container, const StorefrontScreen(slug: 'nope'));
     await settle(tester);
     expect(find.byType(EmptyState), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a one-tap dish lands in the cart and the floating bar counts it', (tester) async {
+    final api = FakeCustomerApi()..storefronts = {'burger-house': _storeWithDrinks()};
+    final container = featureContainer(api: api);
+    await pumpFeature(tester, container, const StorefrontScreen(slug: 'burger-house'));
+    await settle(tester);
+
+    await tester.tap(find.byKey(StorefrontKeys.quickAdd(21)));
+    await settle(tester);
+
+    expect(container.read(cartControllerProvider).lines.map((l) => l.product.id), [21]);
+    final bar = find.byKey(StorefrontKeys.cartBar);
+    expect(find.descendant(of: bar, matching: find.byType(FloatingTotalBar)), findsOneWidget);
+    expect(find.descendant(of: bar, matching: find.textContaining('View cart')), findsOneWidget);
+    expect(find.descendant(of: bar, matching: find.text('1')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the cart takes a promo code and lets it go again', (tester) async {
+    final container = featureContainer(api: FakeCustomerApi());
+    await tester.runAsync(() => container.read(cartControllerProvider.notifier).ready);
+    final store = storefront();
+    final burger = store.menu.productById(10)!;
+    await tester.runAsync(
+      () => container
+          .read(cartControllerProvider.notifier)
+          .add(burger, 2, [burger.optionById(4)!], null, store: store),
+    );
+    await pumpFeature(tester, container, const StorefrontScreen(slug: 'burger-house'));
+    await settle(tester);
+
+    await tester.tap(find.byKey(StorefrontKeys.cartBar));
+    await settle(tester);
+    expect(find.byKey(CartDrawerKeys.panel), findsOneWidget);
+
+    await tester.enterText(find.byKey(CartDrawerKeys.coupon), 'save10');
+    await tester.pump();
+    await tester.tap(find.byKey(CartDrawerKeys.couponApply));
+    await settle(tester);
+    expect(container.read(cartControllerProvider).couponCode, 'SAVE10');
+    expect(find.text('SAVE10'), findsOneWidget);
+
+    await tester.tap(find.byKey(CartDrawerKeys.couponRemove));
+    await settle(tester);
+    expect(container.read(cartControllerProvider).couponCode, isNull);
+    expect(find.byKey(CartDrawerKeys.coupon), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
