@@ -93,8 +93,11 @@ void main() {
     expect(tester.widget<AppBottomNav>(find.byType(AppBottomNav)).current, ShellTab.home);
     // The account lives in the bar on phones, not in the top bar.
     expect(find.byType(AccountButton), findsNothing);
-    expect(find.byType(LocationChip), findsOneWidget);
-    expect(find.byType(CartButton), findsOneWidget);
+    // The food court draws its own header (wordmark, basket, account and
+    // location) on phones, so the shell adds no top bar there.
+    expect(find.byType(AppTopBar), findsNothing);
+    expect(find.byType(LocationChip), findsNothing);
+    expect(find.byType(CartButton), findsNothing);
     expect(find.text('screen:/'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -110,7 +113,7 @@ void main() {
     expect(tester.widget<AppBottomNav>(find.byType(AppBottomNav)).current, ShellTab.orders);
     expect(find.byType(SignInPrompt), findsOneWidget);
     expect(find.text('screen:/orders'), findsNothing);
-    // Only the food court keeps the top bar on phones.
+    // Phones never get the shell's top bar.
     expect(find.byType(AppTopBar), findsNothing);
     expect(tester.takeException(), isNull);
   });

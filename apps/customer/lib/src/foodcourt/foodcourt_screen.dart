@@ -18,9 +18,13 @@ import '../shared/brand_theme.dart';
 import '../shared/failure_text.dart';
 import '../shared/formatters.dart';
 import '../shell/app_routes.dart';
+import '../shell/app_shell.dart';
 import '../storefront/feature_kit.dart';
 import '../storefront/search_normalizer.dart';
+import 'brand_ratings.dart';
 import 'store_intro.dart';
+
+export 'brand_ratings.dart' show ratingCountLabel;
 
 /// Completes once the saved point (if any) is restored, so the page never
 /// flashes the "where are you?" step to a returning customer.
@@ -45,7 +49,10 @@ final foodCourtProvider = FutureProvider.autoDispose<List<FoodCourtEntry>?>((ref
     locationControllerProvider.select((l) => l == null ? null : (l.lat, l.lng)),
   );
   if (point == null) return null;
-  return ref.watch(customerApiProvider).foodCourt(lat: point.$1, lng: point.$2);
+  final entries = await ref.watch(customerApiProvider).foodCourt(lat: point.$1, lng: point.$2);
+  // The storefront shows the rating the list had (its own payload has none).
+  if (ref.mounted) ref.read(brandRatingsProvider.notifier).remember(entries);
+  return entries;
 }, retry: featureRetry);
 
 /// Stable keys for tests.
@@ -68,6 +75,12 @@ abstract final class FoodCourtKeys {
   static const filters = ValueKey('foodcourt.filters');
   static const popularRow = ValueKey('foodcourt.popular');
   static ValueKey<String> popular(String slug) => ValueKey('foodcourt.popular.$slug');
+  static const popularTitle = ValueKey('foodcourt.popular_title');
+  static const wordmark = ValueKey('foodcourt.wordmark');
+  static const dish = ValueKey('foodcourt.dish');
+  static const tiles = ValueKey('foodcourt.tiles');
+  static const allTile = ValueKey('foodcourt.tile.all');
+  static ValueKey<String> tile(String slug) => ValueKey('foodcourt.tile.$slug');
 }
 
 /// The quick filters above the restaurant list.
@@ -135,17 +148,28 @@ List<FoodCourtEntry> filterEntries(
       e,
 ];
 
-/// The open, well-rated restaurants for "Popular near you": rated 4.0 or
-/// more, best first (then by how many ratings), at most [limit].
-List<FoodCourtEntry> popularEntries(List<FoodCourtEntry> entries, {int limit = 8}) {
-  final rated = [
-    for (final e in entries)
-      if (e.open && (e.ratingAverage ?? 0) >= 4) e,
-  ]..sort((a, b) {
-      final byStars = b.ratingAverage!.compareTo(a.ratingAverage!);
-      return byStars != 0 ? byStars : b.ratingCount.compareTo(a.ratingCount);
-    });
-  return rated.take(limit).toList();
+/// The restaurants for "Popular near you", at most [limit]: open ones
+/// first, then the best rated (rated before new, then more ratings). Shown
+/// whenever there is at least one restaurant.
+List<FoodCourtEntry> popularEntries(List<FoodCourtEntry> entries, {int limit = 8}) =>
+    sortEntries(entries, HomeSort.topRated).take(limit).toList();
+
+/// Only [slug]'s restaurant (a brand tile is selected), or all of them.
+List<FoodCourtEntry> brandEntries(List<FoodCourtEntry> entries, String? slug) => slug == null
+    ? entries
+    : [
+        for (final e in entries)
+          if (e.brand.slug == slug) e,
+      ];
+
+/// The photo beside the home's greeting: the cover of the first popular
+/// restaurant that has one, or null (the photo is left out). The food
+/// court lists no dishes, so a restaurant's cover is the food photo it has.
+String? homeHeroPhoto(List<FoodCourtEntry> entries) {
+  for (final e in popularEntries(entries, limit: entries.length)) {
+    if (e.brand.coverUrl case final cover?) return cover;
+  }
+  return null;
 }
 
 /// `/`: location first, then every brand that delivers there, with ETA,
@@ -273,11 +297,22 @@ class _LandingBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    // Phones have no shell top bar, so the basket sits here; wide screens
+    // keep it in the top bar.
+    final phone = MediaQuery.sizeOf(context).width < LayoutBreakpoints.medium;
     return Row(
       children: [
         SufraMark(size: 38, plate: scheme.primary, rim: scheme.secondary, semanticLabel: null),
         const SizedBox(width: AppSpace.sm),
-        Text('customer.landing.brand'.tr(), style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+        Expanded(
+          child: Text(
+            'customer.landing.brand'.tr(),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+          ),
+        ),
+        if (phone) const CartButton(),
       ],
     );
   }
@@ -506,7 +541,7 @@ class _BrandPhoto extends StatelessWidget {
           ),
         ),
         if (cover != null)
-          Image.network(cover, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink())
+          CoverImage(url: cover)
         else
           Center(child: BrandMark(name: brand.name, logoUrl: brand.logoUrl, color: color, size: markSize)),
       ],
@@ -694,6 +729,10 @@ class _LandingFooter extends StatelessWidget {
   }
 }
 
+/// Whether the home's launch intro already played in this app start: it
+/// plays once, the first time the home with restaurants appears.
+bool _homeIntroPlayed = false;
+
 class _BrandsView extends ConsumerStatefulWidget {
   const _BrandsView({required this.location});
 
@@ -703,14 +742,45 @@ class _BrandsView extends ConsumerStatefulWidget {
   ConsumerState<_BrandsView> createState() => _BrandsViewState();
 }
 
-class _BrandsViewState extends ConsumerState<_BrandsView> {
+class _BrandsViewState extends ConsumerState<_BrandsView> with SingleTickerProviderStateMixin {
+  /// The launch intro, about a second: the wordmark rises, the greeting
+  /// lines rise through a mask, the dish photo drops in, the brand tiles
+  /// cascade and the popular card springs up. Each part reads its own beat
+  /// of this one controller.
+  late final AnimationController _intro = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1000),
+  );
+  bool _introDecided = false;
+
   final Set<HomeFilter> _filters = {};
   HomeSort _sort = HomeSort.recommended;
   final _search = TextEditingController();
   String _query = '';
 
+  /// The selected brand tile's slug; null for "All".
+  String? _brand;
+
+  /// The "Restaurants near you" title, for "See all" to scroll to.
+  final _listKey = AnchorKey();
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_introDecided) return;
+    _introDecided = true;
+    // Reduced motion, or a second visit: everything is simply in place.
+    if (_homeIntroPlayed || (MediaQuery.maybeDisableAnimationsOf(context) ?? false)) {
+      _intro.value = 1;
+    } else {
+      _homeIntroPlayed = true;
+      unawaited(_intro.forward());
+    }
+  }
+
   @override
   void dispose() {
+    _intro.dispose();
     _search.dispose();
     super.dispose();
   }
@@ -720,8 +790,12 @@ class _BrandsViewState extends ConsumerState<_BrandsView> {
     setState(() => _filters.contains(f) ? _filters.remove(f) : _filters.add(f));
   }
 
+  /// A brand tile: selects that brand (again: back to all); "All" clears it.
+  void _pickBrand(String? slug) => setState(() => _brand = slug == _brand ? null : slug);
+
   void _clear() => setState(() {
     _filters.clear();
+    _brand = null;
     _search.clear();
     _query = '';
   });
@@ -735,22 +809,35 @@ class _BrandsViewState extends ConsumerState<_BrandsView> {
     if (picked != null && mounted) setState(() => _sort = picked);
   }
 
+  /// "See all": down to the full list.
+  void _seeAll() {
+    final target = _listKey.currentContext;
+    if (target == null) return;
+    unawaited(
+      Scrollable.ensureVisible(
+        target,
+        duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : AppMotion.slow,
+        curve: AppMotion.standard,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final location = widget.location;
-    final theme = Theme.of(context);
-    final fresh = FreshStyle.of(context);
     final brands = ref.watch(foodCourtProvider);
     final offers = ref.watch(storeOffersProvider).value ?? const <StoreOffer>[];
     final offerSlugs = {for (final o in offers) ?o.brandSlug};
     final offerForAll = offers.any((o) => o.brandSlug == null);
     final width = MediaQuery.sizeOf(context).width;
+    final phone = width < LayoutBreakpoints.medium;
     final inner = math.min(width, kContentMaxWidth) - 2 * ContentFrame.gutterFor(width);
     final columns = inner >= 980 ? 3 : (inner >= 620 ? 2 : 1);
-    final place = location.label.isEmpty ? 'customer.location.current'.tr() : location.label;
     final all = brands.value ?? const <FoodCourtEntry>[];
     final openCount = all.where((e) => e.open).length;
     final browsing = _query.trim().isEmpty;
+    // A brand that left the list (a new point) no longer filters it.
+    final brand = _brand;
+    final selected = brand != null && all.any((e) => e.brand.slug == brand) ? brand : null;
 
     // "Order again": the brands of past orders that deliver here, newest
     // first, once each.
@@ -761,53 +848,38 @@ class _BrandsViewState extends ConsumerState<_BrandsView> {
       final entry = bySlug[order.brandSlug];
       if (entry != null && !again.contains(entry)) again.add(entry);
     }
-    final popular = browsing && _filters.isEmpty ? popularEntries(all) : const <FoodCourtEntry>[];
+    final popular = browsing && _filters.isEmpty && selected == null
+        ? popularEntries(all)
+        : const <FoodCourtEntry>[];
     bool hasOffer(FoodCourtEntry e) => offerForAll || offerSlugs.contains(e.brand.slug);
+    final intro = _intro;
 
     final header = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: AppSpace.lg),
-        StaggerIn(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: _Greeting(now: DateTime.now())),
-              const SizedBox(width: AppSpace.md),
-              const _AvatarButton(),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpace.xs),
-        StaggerIn(
-          index: 1,
-          child: Row(
-            children: [
-              Icon(Icons.place_rounded, size: 18, color: theme.colorScheme.primary),
-              const SizedBox(width: AppSpace.xs),
-              Flexible(
-                child: Text(
-                  '${'customer.foodcourt.delivering_to'.tr()} $place',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyMedium?.copyWith(color: fresh.sub),
-                ),
-              ),
-              TextButton(
-                key: FoodCourtKeys.change,
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
-                ),
-                onPressed: () => unawaited(showLocationPicker(context)),
-                child: Text('customer.foodcourt.change'.tr()),
-              ),
-            ],
-          ),
-        ),
         const SizedBox(height: AppSpace.md),
-        StaggerIn(
-          index: 2,
+        // Wide screens have the shell's top bar (wordmark, basket, account).
+        if (phone) ...[
+          _IntroBeat(animation: intro, start: 0, end: 0.38, child: const _HomeTopBar()),
+          const SizedBox(height: AppSpace.lg),
+        ],
+        _Headline(now: DateTime.now(), photoUrl: homeHeroPhoto(all), intro: intro),
+        const SizedBox(height: AppSpace.md),
+        _IntroBeat(
+          animation: intro,
+          start: 0.36,
+          end: 0.66,
+          dy: 10,
+          child: const Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: KeyedSubtree(key: FoodCourtKeys.change, child: LocationChip()),
+          ),
+        ),
+        const SizedBox(height: AppSpace.lg),
+        _IntroBeat(
+          animation: intro,
+          start: 0.4,
+          end: 0.72,
           child: Row(
             children: [
               Expanded(
@@ -831,9 +903,27 @@ class _BrandsViewState extends ConsumerState<_BrandsView> {
             ],
           ),
         ),
-        if (browsing) ...[
+        if (all.isNotEmpty) ...[
           const SizedBox(height: AppSpace.lg),
-          const StaggerIn(index: 3, child: StoreIntro()),
+          _BrandTiles(entries: all, selected: selected, intro: intro, onSelect: _pickBrand),
+        ],
+        if (browsing) ...[
+          const EventBanner(),
+          if (popular.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.xl),
+            _IntroBeat(
+              animation: intro,
+              start: 0.58,
+              end: 0.86,
+              child: SectionHeader(
+                key: FoodCourtKeys.popularTitle,
+                title: 'customer.foodcourt.popular_title'.tr(),
+                action: 'customer.foodcourt.see_all'.tr(),
+                onAction: _seeAll,
+              ),
+            ),
+            _PopularRow(entries: popular, intro: intro, hasOffer: offerForAll ? null : offerSlugs),
+          ],
           const OffersStrip(),
           if (again.isNotEmpty) ...[
             const SizedBox(height: AppSpace.xl),
@@ -841,14 +931,10 @@ class _BrandsViewState extends ConsumerState<_BrandsView> {
             const SizedBox(height: AppSpace.md),
             _OrderAgainRow(entries: again),
           ],
-          if (popular.length >= 2) ...[
-            const SizedBox(height: AppSpace.xl),
-            SectionHeader(title: 'customer.foodcourt.popular_title'.tr()),
-            _PopularRow(entries: popular, hasOffer: offerForAll ? null : offerSlugs),
-          ],
         ],
         const SizedBox(height: AppSpace.xl),
         SectionHeader(
+          key: _listKey,
           title: 'customer.foodcourt.near_you'.tr(),
           subtitle: openCount > 0 ? 'customer.foodcourt.open_count'.tr(args: ['$openCount']) : null,
         ),
@@ -869,7 +955,12 @@ class _BrandsViewState extends ConsumerState<_BrandsView> {
       ),
       AsyncData(value: final List<FoodCourtEntry> value) => switch (sortEntries(
         searchEntries(
-          filterEntries(value, _filters, offerSlugs: offerSlugs, offerForAll: offerForAll),
+          filterEntries(
+            brandEntries(value, selected),
+            _filters,
+            offerSlugs: offerSlugs,
+            offerForAll: offerForAll,
+          ),
           _query,
         ),
         _sort,
@@ -944,19 +1035,162 @@ class _BrandsViewState extends ConsumerState<_BrandsView> {
   }
 }
 
-/// "Good evening, / hungry?": large and tight, the second line in the
-/// brand colour.
-class _Greeting extends StatelessWidget {
-  const _Greeting({required this.now});
+/// How far [t] is through the beat from [start] to [end], from 0 to 1.
+double _beat(double t, double start, double end) => ((t - start) / (end - start)).clamp(0.0, 1.0);
+
+/// One beat of the home's launch intro: [child] fades in and rises [dy]
+/// points into place while [animation] runs from [start] to [end]. The
+/// tree stays the same once it is done, so nothing inside is rebuilt.
+class _IntroBeat extends StatelessWidget {
+  const _IntroBeat({
+    required this.animation,
+    required this.start,
+    required this.end,
+    required this.child,
+    this.dy = 16,
+    this.curve = Curves.easeOutCubic,
+  });
+
+  final Animation<double> animation;
+  final double start;
+  final double end;
+  final double dy;
+  final Curve curve;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: animation,
+      builder: (context, child) {
+        final raw = _beat(animation.value, start, end);
+        return Opacity(
+          opacity: raw,
+          child: Transform.translate(offset: Offset(0, dy * (1 - curve.transform(raw))), child: child),
+        );
+      },
+      child: child,
+    );
+  }
+}
+
+/// The phone header, like a native app's: the Sufra wordmark on the start
+/// side, the basket and the account on the end side.
+class _HomeTopBar extends StatelessWidget {
+  const _HomeTopBar();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Row(
+      children: [
+        Expanded(child: Align(alignment: AlignmentDirectional.centerStart, child: _Wordmark())),
+        SizedBox(width: AppSpace.sm),
+        CartButton(),
+        SizedBox(width: AppSpace.sm),
+        _AvatarButton(size: 46),
+      ],
+    );
+  }
+}
+
+/// The Sufra plate and name ("Sufra" / "سفرة"), in the theme's colours.
+class _Wordmark extends StatelessWidget {
+  const _Wordmark();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final name = 'customer.landing.brand'.tr();
+    return Semantics(
+      key: FoodCourtKeys.wordmark,
+      label: name,
+      excludeSemantics: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SufraMark(size: 36, plate: scheme.primary, rim: scheme.secondary, semanticLabel: null),
+          const SizedBox(width: AppSpace.sm),
+          Flexible(
+            child: Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.6,
+                color: FreshStyle.of(context).ink,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The big greeting with its one-line promise under it on the start side,
+/// and a dish photo on the end side.
+class _Headline extends StatelessWidget {
+  const _Headline({required this.now, required this.photoUrl, required this.intro});
 
   final DateTime now;
+  final String? photoUrl;
+  final Animation<double> intro;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final fresh = FreshStyle.of(context);
-    // Large on phones without wrapping "Good afternoon," at 360 pt.
-    final size = (MediaQuery.sizeOf(context).width * 0.088).clamp(28.0, 46.0);
+    final width = MediaQuery.sizeOf(context).width;
+    final photo = photoUrl;
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _Greeting(now: now, intro: intro),
+              const SizedBox(height: AppSpace.sm),
+              _IntroBeat(
+                animation: intro,
+                start: 0.46,
+                end: 0.76,
+                dy: 10,
+                child: Text(
+                  'customer.foodcourt.subtitle'.tr(),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyLarge?.copyWith(color: fresh.sub, height: 1.35),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (photo != null) ...[
+          const SizedBox(width: AppSpace.md),
+          _DishPhoto(url: photo, size: (width * 0.34).clamp(108.0, 176.0), intro: intro),
+        ],
+      ],
+    );
+  }
+}
+
+/// "Good evening, / hungry?": large and tight, the second line in the
+/// brand colour. In the launch intro each line rises through a mask.
+class _Greeting extends StatelessWidget {
+  const _Greeting({required this.now, required this.intro});
+
+  final DateTime now;
+  final Animation<double> intro;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final fresh = FreshStyle.of(context);
+    // Large on phones; "Good afternoon," may wrap beside the dish photo,
+    // which reads like the kit's stacked headline.
+    final size = (MediaQuery.sizeOf(context).width * 0.085).clamp(28.0, 46.0);
     final style = theme.textTheme.displaySmall?.copyWith(
       fontSize: size,
       height: 1.06,
@@ -964,21 +1198,57 @@ class _Greeting extends StatelessWidget {
       fontWeight: FontWeight.w800,
       color: fresh.ink,
     );
-    return Semantics(
-      header: true,
-      child: Text.rich(
-        TextSpan(
+    final first = 'customer.foodcourt.greet_line'.tr(args: [_greeting(now)]);
+    final second = 'customer.foodcourt.hungry'.tr();
+    // Already display size: larger text settings grow it a little, not so
+    // much that single words break.
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.3,
+      child: Semantics(
+        header: true,
+        label: '$first $second',
+        excludeSemantics: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            TextSpan(text: 'customer.foodcourt.greet_line'.tr(args: [_greeting(now)])),
-            const TextSpan(text: '\n'),
-            TextSpan(
-              text: 'customer.foodcourt.hungry'.tr(),
-              style: TextStyle(color: theme.colorScheme.primary),
+            _MaskedLine(animation: intro, start: 0.16, end: 0.48, child: Text(first, style: style)),
+            _MaskedLine(
+              animation: intro,
+              start: 0.27,
+              end: 0.59,
+              child: Text(second, style: style?.copyWith(color: theme.colorScheme.primary)),
             ),
           ],
         ),
-        style: style,
       ),
+    );
+  }
+}
+
+/// A headline line that rises from below its own baseline into view, as if
+/// through a slot, between [start] and [end] of [animation]. The clip is
+/// lifted once it is in place, so tall Arabic marks are never cut.
+class _MaskedLine extends StatelessWidget {
+  const _MaskedLine({required this.animation, required this.start, required this.end, required this.child});
+
+  final Animation<double> animation;
+  final double start;
+  final double end;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: animation,
+      builder: (context, child) {
+        final raw = _beat(animation.value, start, end);
+        final t = Curves.easeOutCubic.transform(raw);
+        return ClipRect(
+          clipBehavior: raw >= 1 ? Clip.none : Clip.hardEdge,
+          child: FractionalTranslation(translation: Offset(0, 1 - t), child: child),
+        );
+      },
+      child: child,
     );
   }
 }
@@ -990,10 +1260,229 @@ String _greeting(DateTime now) => switch (now.hour) {
   _ => 'customer.foodcourt.greet_evening'.tr(),
 };
 
+/// A large round food photo with a soft shadow: it drops in with a small
+/// bounce during the launch intro, then floats gently while the home is
+/// open. Still under reduced motion.
+class _DishPhoto extends StatefulWidget {
+  const _DishPhoto({required this.url, required this.size, required this.intro});
+
+  final String url;
+  final double size;
+  final Animation<double> intro;
+
+  @override
+  State<_DishPhoto> createState() => _DishPhotoState();
+}
+
+class _DishPhotoState extends State<_DishPhoto> with SingleTickerProviderStateMixin {
+  late final AnimationController _float = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 3400),
+    value: 0.5,
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      _float
+        ..stop()
+        ..value = 0.5;
+    } else if (!_float.isAnimating) {
+      unawaited(_float.repeat(reverse: true));
+    }
+  }
+
+  @override
+  void dispose() {
+    _float.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fresh = FreshStyle.of(context);
+    final size = widget.size;
+    final photo = Container(
+      key: FoodCourtKeys.dish,
+      width: size,
+      height: size,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: fresh.card,
+        boxShadow: [
+          BoxShadow(color: Colors.black.withValues(alpha: 0.16), blurRadius: 30, offset: const Offset(0, 16)),
+          ...fresh.cardShadow,
+        ],
+      ),
+      child: ClipOval(
+        child: ColoredBox(
+          color: fresh.tile,
+          child: CoverImage(
+            url: widget.url,
+            fallback: Center(child: Icon(Icons.restaurant_rounded, size: size * 0.3, color: fresh.sub)),
+          ),
+        ),
+      ),
+    );
+    return ExcludeSemantics(
+      child: RepaintBoundary(
+        child: AnimatedBuilder(
+          animation: Listenable.merge([widget.intro, _float]),
+          builder: (context, child) {
+            final raw = _beat(widget.intro.value, 0.3, 0.72);
+            // easeOutBack lands a touch low and settles: the small bounce.
+            final drop = Curves.easeOutBack.transform(raw);
+            final idle = Curves.easeInOut.transform(_float.value) - 0.5;
+            return Opacity(
+              opacity: raw,
+              child: Transform.translate(
+                offset: Offset(0, -56 * (1 - drop) + idle * 8),
+                child: Transform.rotate(angle: idle * 0.05, child: child),
+              ),
+            );
+          },
+          child: photo,
+        ),
+      ),
+    );
+  }
+}
+
+/// "All" and one tile per restaurant, like the kit's category tiles: a tap
+/// shows only that restaurant in the list below.
+class _BrandTiles extends StatelessWidget {
+  const _BrandTiles({required this.entries, required this.selected, required this.intro, required this.onSelect});
+
+  final List<FoodCourtEntry> entries;
+
+  /// The selected restaurant's slug; null for "All".
+  final String? selected;
+  final Animation<double> intro;
+  final ValueChanged<String?> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final scale = math.max(1.0, MediaQuery.textScalerOf(context).scale(14) / 14);
+    final tiles = <(String?, String, BrandSummary?)>[
+      (null, 'customer.foodcourt.all'.tr(), null),
+      for (final e in entries) (e.brand.slug, e.brand.name, e.brand),
+    ];
+    return SizedBox(
+      key: FoodCourtKeys.tiles,
+      height: 104 + (scale - 1) * 22,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
+        padding: const EdgeInsets.only(bottom: AppSpace.sm),
+        itemCount: tiles.length,
+        separatorBuilder: (_, _) => const SizedBox(width: AppSpace.sm + 2),
+        itemBuilder: (context, i) {
+          final (slug, label, brand) = tiles[i];
+          final start = math.min(0.5 + i * 0.05, 0.7);
+          return _IntroBeat(
+            animation: intro,
+            start: start,
+            end: start + 0.3,
+            dy: 22,
+            curve: Curves.easeOutBack,
+            child: _BrandTile(
+              key: slug == null ? FoodCourtKeys.allTile : FoodCourtKeys.tile(slug),
+              label: label,
+              brand: brand,
+              selected: selected == slug,
+              onTap: () => onSelect(slug),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// A rounded tile: the restaurant's logo (or a plate for "All") on a white
+/// disc, the name under it. The selected tile floods with the brand colour
+/// and its name turns white.
+class _BrandTile extends StatelessWidget {
+  const _BrandTile({super.key, required this.label, required this.brand, required this.selected, required this.onTap});
+
+  final String label;
+
+  /// Null for "All".
+  final BrandSummary? brand;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final fresh = FreshStyle.of(context);
+    final scheme = theme.colorScheme;
+    final duration = MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 260);
+    final brand = this.brand;
+    return Pressable(
+      onTap: onTap,
+      scale: 0.92,
+      semanticLabel: label,
+      child: Semantics(
+        selected: selected,
+        child: ExcludeSemantics(
+          child: AnimatedContainer(
+            duration: duration,
+            curve: Curves.easeOutCubic,
+            width: 80,
+            padding: const EdgeInsets.fromLTRB(6, 10, 6, 8),
+            decoration: BoxDecoration(
+              color: selected ? scheme.primary : fresh.tile,
+              borderRadius: const BorderRadius.all(Radius.circular(22)),
+              boxShadow: selected
+                  ? [BoxShadow(color: scheme.primary.withValues(alpha: 0.3), blurRadius: 16, offset: const Offset(0, 7))]
+                  : const [BoxShadow(color: Color(0x00000000), blurRadius: 16, offset: Offset(0, 7))],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(color: fresh.card, shape: BoxShape.circle),
+                  alignment: Alignment.center,
+                  child: brand == null
+                      ? Icon(Icons.restaurant_menu_rounded, size: 22, color: selected ? scheme.primary : fresh.ink)
+                      : ClipOval(
+                          child: BrandMark(
+                            name: brand.name,
+                            logoUrl: brand.logoUrl,
+                            color: brandColor(brand.primaryColor),
+                            size: 40,
+                          ),
+                        ),
+                ),
+                const SizedBox(height: 6),
+                AnimatedDefaultTextStyle(
+                  duration: duration,
+                  style: (theme.textTheme.labelMedium ?? const TextStyle()).copyWith(
+                    color: selected ? scheme.onPrimary : fresh.ink,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                  ),
+                  child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The round account button by the greeting: the customer's initials (to
 /// their account), or a person to sign in.
 class _AvatarButton extends ConsumerWidget {
-  const _AvatarButton();
+  const _AvatarButton({this.size = 52});
+
+  final double size;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1003,7 +1492,7 @@ class _AvatarButton extends ConsumerWidget {
       return RoundIconButton(
         key: FoodCourtKeys.avatar,
         icon: Icons.person_outline_rounded,
-        size: 52,
+        size: size,
         iconSize: 24,
         fill: fresh.card,
         shadow: true,
@@ -1023,8 +1512,8 @@ class _AvatarButton extends ConsumerWidget {
         semanticLabel: 'customer.shell.account'.tr(),
         onTap: () => context.go(AppRoutes.account),
         child: Container(
-          width: 52,
-          height: 52,
+          width: size,
+          height: size,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             gradient: LinearGradient(
@@ -1181,12 +1670,13 @@ class _OrderAgainRow extends StatelessWidget {
   }
 }
 
-/// "Popular near you": the best-rated open restaurants as wide photo cards
-/// that scroll sideways, the name and time over the photo.
+/// "Popular near you": photo cards that scroll sideways, the next one
+/// peeking in. In the launch intro the first cards spring up.
 class _PopularRow extends StatelessWidget {
-  const _PopularRow({required this.entries, this.hasOffer});
+  const _PopularRow({required this.entries, required this.intro, this.hasOffer});
 
   final List<FoodCourtEntry> entries;
+  final Animation<double> intro;
 
   /// Brands to tag with "Offer"; null when an offer covers every brand.
   final Set<String>? hasOffer;
@@ -1194,32 +1684,44 @@ class _PopularRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
-    final cardWidth = math.min(300.0, width * 0.78);
+    final cardWidth = math.min(320.0, width * 0.8);
     final scale = math.max(1.0, MediaQuery.textScalerOf(context).scale(16) / 16);
     return SizedBox(
       key: FoodCourtKeys.popularRow,
-      height: 214 + (scale - 1) * 40,
+      height: 236 + (scale - 1) * 44,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         clipBehavior: Clip.none,
         padding: const EdgeInsets.only(top: AppSpace.md, bottom: AppSpace.lg),
         itemCount: entries.length,
         separatorBuilder: (_, _) => const SizedBox(width: AppSpace.md),
-        itemBuilder: (context, i) => StaggerIn(
-          index: i,
-          child: SizedBox(
-            width: cardWidth,
-            child: _PopularCard(
-              entry: entries[i],
-              hasOffer: hasOffer?.contains(entries[i].brand.slug) ?? false,
+        itemBuilder: (context, i) {
+          final start = math.min(0.62 + i * 0.06, 0.7);
+          return _IntroBeat(
+            animation: intro,
+            start: start,
+            end: start + 0.3,
+            dy: 40,
+            curve: Curves.easeOutBack,
+            child: StaggerIn(
+              index: i,
+              child: SizedBox(
+                width: cardWidth,
+                child: _PopularCard(
+                  entry: entries[i],
+                  hasOffer: hasOffer?.contains(entries[i].brand.slug) ?? false,
+                ),
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
 }
 
+/// A popular restaurant: its photo with the rating (or "New") over it, then
+/// the name, time and fee, and a round arrow in.
 class _PopularCard extends StatelessWidget {
   const _PopularCard({required this.entry, required this.hasOffer});
 
@@ -1229,85 +1731,104 @@ class _PopularCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final fresh = FreshStyle.of(context);
+    final primary = theme.colorScheme.primary;
     final brand = entry.brand;
+    final opensAt = entry.opensAt;
+    final free = entry.deliveryFee == 0;
     void open() => context.go(AppRoutes.storefrontPath(brand.slug));
-    const onPhoto = Colors.white;
-    const shadow = [Shadow(color: Color(0x73000000), blurRadius: 8)];
-    final meta = [
-      if (entry.etaMin != null) 'customer.common.minutes'.tr(args: ['${entry.etaMin}']),
-      if (entry.deliveryFee == 0)
-        'customer.store.free_delivery'.tr()
-      else
-        'customer.foodcourt.fee_line'.tr(args: [moneyLabel(context, entry.deliveryFee, entry.currency)]),
-    ].join('  ·  ');
+    final muted = theme.textTheme.bodySmall?.copyWith(color: fresh.sub);
     return SoftCard(
       key: FoodCourtKeys.popular(brand.slug),
       padding: EdgeInsets.zero,
       semanticLabel: brand.name,
       onTap: open,
-      child: Stack(
-        fit: StackFit.expand,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _BrandPhoto(brand: brand, markSize: 64),
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                stops: [0.35, 1],
-                colors: [Color(0x00000000), Color(0xA6000000)],
-              ),
-            ),
-          ),
-          PositionedDirectional(
-            top: AppSpace.md,
-            start: AppSpace.md,
-            child: _RatingChip(entry: entry, compact: true),
-          ),
-          if (hasOffer)
-            PositionedDirectional(
-              top: AppSpace.md,
-              end: AppSpace.md,
-              child: _Tag(icon: Icons.local_offer_rounded, label: 'customer.foodcourt.offer_badge'.tr(), gold: true),
-            ),
-          PositionedDirectional(
-            start: AppSpace.lg,
-            end: 60,
-            bottom: AppSpace.md,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
+          SizedBox(
+            height: 128,
+            child: Stack(
+              fit: StackFit.expand,
               children: [
-                Text(
-                  brand.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    color: onPhoto,
-                    fontWeight: FontWeight.w800,
-                    shadows: shadow,
-                  ),
+                _BrandPhoto(brand: brand, markSize: 56),
+                PositionedDirectional(
+                  top: AppSpace.md,
+                  start: AppSpace.md,
+                  child: _RatingChip(entry: entry, compact: true),
                 ),
-                Text(
-                  meta,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: onPhoto.withValues(alpha: 0.94),
-                    shadows: shadow,
+                if (hasOffer)
+                  PositionedDirectional(
+                    top: AppSpace.md,
+                    end: AppSpace.md,
+                    child: _Tag(icon: Icons.local_offer_rounded, label: 'customer.foodcourt.offer_badge'.tr(), gold: true),
                   ),
-                ),
+                if (!entry.open)
+                  ColoredBox(
+                    color: const Color(0x99000000),
+                    child: Center(
+                      child: Text(
+                        opensAt == null
+                            ? 'customer.store.closed'.tr()
+                            : 'customer.store.opens_at'.tr(args: [clockTime(opensAt)]),
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.titleSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
-          PositionedDirectional(
-            end: AppSpace.xs,
-            bottom: AppSpace.xs,
-            child: PlusButton(
-              icon: Icons.arrow_forward_rounded,
-              size: 38,
-              tooltip: 'customer.foodcourt.open_brand'.tr(args: [brand.name]),
-              onTap: open,
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.lg, AppSpace.xs, AppSpace.xs, AppSpace.xs),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          brand.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                        ),
+                        const SizedBox(height: 2),
+                        Text.rich(
+                          TextSpan(
+                            children: [
+                              if (entry.open && entry.etaMin != null)
+                                TextSpan(text: '${'customer.common.minutes'.tr(args: ['${entry.etaMin}'])}  ·  '),
+                              if (free)
+                                TextSpan(
+                                  text: 'customer.store.free_delivery'.tr(),
+                                  style: TextStyle(color: primary, fontWeight: FontWeight.w700),
+                                )
+                              else
+                                TextSpan(
+                                  text: 'customer.foodcourt.fee_line'.tr(
+                                    args: [moneyLabel(context, entry.deliveryFee, entry.currency)],
+                                  ),
+                                ),
+                            ],
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: muted,
+                        ),
+                      ],
+                    ),
+                  ),
+                  PlusButton(
+                    icon: Icons.arrow_forward_rounded,
+                    size: 40,
+                    tooltip: 'customer.foodcourt.open_brand'.tr(args: [brand.name]),
+                    onTap: open,
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -1663,11 +2184,6 @@ class _BrandCard extends StatelessWidget {
     );
   }
 }
-
-/// "12", "350", "1k+", "12k+": how many ratings, the way delivery apps
-/// round them.
-String ratingCountLabel(int count) =>
-    count >= 1000 ? '${count ~/ 1000}k+' : '$count';
 
 /// A small pill over a photo (an offer).
 class _Tag extends StatelessWidget {

@@ -11,12 +11,15 @@ import 'package:ui_kit/ui_kit.dart';
 
 import '../cart/cart_controller.dart';
 import '../data/models.dart';
+import '../foodcourt/brand_ratings.dart';
 import '../foodcourt/store_intro.dart';
 import '../location/location_controller.dart';
 import '../location/location_picker_sheet.dart';
 import '../shared/brand_theme.dart';
 import '../shared/failure_text.dart';
 import '../shared/formatters.dart';
+import '../shared/ltr.dart';
+import '../shared/url_opener.dart';
 import '../shared/web_bridge.dart';
 import '../shell/app_routes.dart';
 import 'cart_drawer.dart';
@@ -39,7 +42,16 @@ abstract final class StorefrontKeys {
   static const back = ValueKey('store.back');
   static const share = ValueKey('store.share');
   static const fee = ValueKey('store.fee');
+  static const rating = ValueKey('store.rating');
+  static const verified = ValueKey('store.verified');
+  static const notice = ValueKey('store.notice');
+  static const menuTab = ValueKey('store.page.menu');
+  static const infoTab = ValueKey('store.page.info');
+  static const info = ValueKey('store.info');
 }
+
+/// The storefront's two pages, under its header.
+enum StorePage { menu, info }
 
 /// `/b/:slug`: a brand's own storefront, themed in its colours.
 ///
@@ -62,6 +74,7 @@ class _StorefrontScreenState extends ConsumerState<StorefrontScreen> {
   final Map<int, AnchorKey> _sectionKeys = {};
   int? _attachedBrandId;
   bool _jumping = false;
+  StorePage _page = StorePage.menu;
 
   String get _slug => widget.slug;
 
@@ -101,7 +114,7 @@ class _StorefrontScreenState extends ConsumerState<StorefrontScreen> {
   }
 
   void _syncActiveTab() {
-    if (_jumping || !mounted) return;
+    if (_jumping || !mounted || _page != StorePage.menu) return;
     final viewport = _viewportKey.currentContext?.findRenderObject();
     if (viewport is! RenderBox || !viewport.hasSize) return;
     final top = viewport.localToGlobal(Offset.zero).dy + _tabsExtent(context) + 8;
@@ -205,75 +218,85 @@ class _StorefrontScreenState extends ConsumerState<StorefrontScreen> {
           cacheExtent: 100000,
           slivers: [
             SliverToBoxAdapter(child: _StoreHeader(store: store)),
-            SliverPersistentHeader(
-              pinned: true,
-              delegate: _TabsHeader(
-                extent: _tabsExtent(context),
-                wide: wide,
-                sections: sections,
-                activeId: activeId,
-                search: _search,
-                onSearch: (q) {
-                  ref.read(storefrontControllerProvider(_slug).notifier).search(q);
-                },
-                onTab: (id) => unawaited(_jumpTo(id)),
+            SliverToBoxAdapter(
+              child: _StorePageTabs(
+                page: _page,
+                onChanged: (page) => setState(() => _page = page),
               ),
             ),
-            if (store.menu.isEmpty)
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpace.xxl),
-                  child: EmptyState(
-                    icon: Icons.restaurant_menu_rounded,
-                    title: 'customer.store.menu_empty'.tr(),
-                  ),
-                ),
-              )
-            else if (sections.isEmpty)
-              SliverToBoxAdapter(
-                child: Padding(
-                  key: StorefrontKeys.noResults,
-                  padding: const EdgeInsets.all(AppSpace.xxl),
-                  child: EmptyState(
-                    icon: Icons.search_off_rounded,
-                    title: 'customer.store.no_results'.tr(args: [view.query.trim()]),
-                    actionLabel: 'customer.store.clear_search'.tr(),
-                    onAction: () {
-                      _search.clear();
-                      ref.read(storefrontControllerProvider(_slug).notifier).clearSearch();
-                    },
-                  ),
-                ),
-              )
+            if (_page == StorePage.info)
+              SliverToBoxAdapter(child: _StoreInfo(store: store))
             else ...[
-              if (view.query.trim().isEmpty)
-                SliverToBoxAdapter(
-                  child: _PopularRow(
-                    store: store,
-                    cart: cart,
-                    onOpen: (product) =>
-                        unawaited(showItemSheet(context, store: store, product: product)),
-                    onQuickAdd: (product) => unawaited(_quickAdd(store, product)),
-                  ),
+              SliverPersistentHeader(
+                pinned: true,
+                delegate: _TabsHeader(
+                  extent: _tabsExtent(context),
+                  wide: wide,
+                  sections: sections,
+                  activeId: activeId,
+                  search: _search,
+                  onSearch: (q) {
+                    ref.read(storefrontControllerProvider(_slug).notifier).search(q);
+                  },
+                  onTab: (id) => unawaited(_jumpTo(id)),
                 ),
-              for (final (index, section) in sections.indexed)
+              ),
+              if (store.menu.isEmpty)
                 SliverToBoxAdapter(
-                  child: StaggerIn(
-                    index: index + 1,
-                    child: ContentFrame(
-                      child: _SectionBlock(
-                        key: _sectionKeys.putIfAbsent(section.category.id, AnchorKey.new),
-                        section: section,
-                        columns: columns,
-                        cart: cart,
-                        store: store,
-                        onOpen: (product) =>
-                            unawaited(showItemSheet(context, store: store, product: product)),
-                        onQuickAdd: (product) => unawaited(_quickAdd(store, product)),
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpace.xxl),
+                    child: EmptyState(
+                      icon: Icons.restaurant_menu_rounded,
+                      title: 'customer.store.menu_empty'.tr(),
+                    ),
+                  ),
+                )
+              else if (sections.isEmpty)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    key: StorefrontKeys.noResults,
+                    padding: const EdgeInsets.all(AppSpace.xxl),
+                    child: EmptyState(
+                      icon: Icons.search_off_rounded,
+                      title: 'customer.store.no_results'.tr(args: [view.query.trim()]),
+                      actionLabel: 'customer.store.clear_search'.tr(),
+                      onAction: () {
+                        _search.clear();
+                        ref.read(storefrontControllerProvider(_slug).notifier).clearSearch();
+                      },
+                    ),
+                  ),
+                )
+              else ...[
+                if (view.query.trim().isEmpty)
+                  SliverToBoxAdapter(
+                    child: _PopularRow(
+                      store: store,
+                      cart: cart,
+                      onOpen: (product) =>
+                          unawaited(showItemSheet(context, store: store, product: product)),
+                      onQuickAdd: (product) => unawaited(_quickAdd(store, product)),
+                    ),
+                  ),
+                for (final (index, section) in sections.indexed)
+                  SliverToBoxAdapter(
+                    child: StaggerIn(
+                      index: index + 1,
+                      child: ContentFrame(
+                        child: _SectionBlock(
+                          key: _sectionKeys.putIfAbsent(section.category.id, AnchorKey.new),
+                          section: section,
+                          columns: columns,
+                          cart: cart,
+                          store: store,
+                          onOpen: (product) =>
+                              unawaited(showItemSheet(context, store: store, product: product)),
+                          onQuickAdd: (product) => unawaited(_quickAdd(store, product)),
+                        ),
                       ),
                     ),
                   ),
-                ),
+              ],
             ],
             SliverToBoxAdapter(child: SizedBox(height: ownCart ? 132 : AppSpace.xxl)),
           ],
@@ -330,15 +353,18 @@ class _StoreHeader extends ConsumerWidget {
     final branch = store.branch;
     final delivery = store.delivery;
     final hasPoint = ref.watch(locationControllerProvider.select((l) => l != null));
+    // The storefront payload has no rating; the food court list had one.
+    final rating = ref.watch(brandRatingsProvider.select((all) => all[brand.slug]));
     final wide = isWideLayout(context);
     const logoSize = 56.0;
 
+    // "★ 4.8 (120) · 28 min · 2.4 km", or without a rating
     // "28 min · 2.4 km · From Olaya": the line people scan first.
     final details = <String>[
       if (delivery.available && delivery.etaMin != null)
         'customer.common.minutes'.tr(args: ['${delivery.etaMin}']),
       if (branch.distanceKm != null) 'customer.common.km'.tr(args: [formatKm(branch.distanceKm!)]),
-      'customer.store.branch'.tr(args: [branch.name]),
+      if (rating == null) 'customer.store.branch'.tr(args: [branch.name]),
     ];
 
     // The open state and pickup, as quiet pills.
@@ -399,14 +425,22 @@ class _StoreHeader extends ConsumerWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Semantics(
-                            header: true,
-                            child: Text(
-                              brand.name,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.headlineLarge?.copyWith(height: 1.1),
-                            ),
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Semantics(
+                                  header: true,
+                                  child: Text(
+                                    brand.name,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.headlineLarge?.copyWith(height: 1.1),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              const _VerifiedSeal(),
+                            ],
                           ),
                           if (brand.tagline case final tagline?)
                             Text(
@@ -421,19 +455,21 @@ class _StoreHeader extends ConsumerWidget {
                   ],
                 ),
                 const SizedBox(height: AppSpace.md),
-                RatingLine(details: details),
-                if (delivery.available) ...[
-                  const SizedBox(height: AppSpace.xs),
-                  _FeeLine(store: store),
-                ],
+                RatingLine(
+                  key: StorefrontKeys.rating,
+                  rating: rating?.average.toStringAsFixed(1),
+                  count: rating == null ? null : ratingCountLabel(rating.count),
+                  details: details,
+                ),
+                const SizedBox(height: AppSpace.xs),
+                if (delivery.available)
+                  _FeeLine(store: store)
+                else
+                  _DeliveryNotice(hasPoint: hasPoint),
                 const SizedBox(height: AppSpace.md),
                 Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: chips),
                 OffersStrip(brandSlug: brand.slug),
-                if (!delivery.available) ...[
-                  const SizedBox(height: AppSpace.md),
-                  _DeliveryHint(hasPoint: hasPoint),
-                ],
-                const SizedBox(height: AppSpace.lg),
+                const SizedBox(height: AppSpace.sm),
               ],
             ),
           ),
@@ -463,6 +499,12 @@ class _StoreHero extends StatelessWidget {
     final cover = brand.coverUrl;
     final still = MediaQuery.disableAnimationsOf(context);
     final onShare = this.onShare;
+    final mark = Center(
+      child: Opacity(
+        opacity: 0.9,
+        child: BrandMark(name: brand.name, logoUrl: brand.logoUrl, color: primary, size: 88),
+      ),
+    );
 
     final photo = Stack(
       fit: StackFit.expand,
@@ -476,15 +518,12 @@ class _StoreHero extends StatelessWidget {
             ),
           ),
         ),
+        // The gradient is only the placeholder: the photo fades in over it
+        // once decoded, and a failed load is retried (CoverImage).
         if (cover != null)
-          Image.network(cover, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink())
+          CoverImage(url: cover, fallback: mark)
         else
-          Center(
-            child: Opacity(
-              opacity: 0.9,
-              child: BrandMark(name: brand.name, logoUrl: brand.logoUrl, color: primary, size: 88),
-            ),
-          ),
+          mark,
       ],
     );
 
@@ -600,9 +639,10 @@ class _FeeLine extends StatelessWidget {
   }
 }
 
-/// Explains why delivery is off: no point yet (pick one) or out of range.
-class _DeliveryHint extends StatelessWidget {
-  const _DeliveryHint({required this.hasPoint});
+/// Why delivery is off, in one line: no point yet, or out of range (pickup
+/// still works), with the way to change it.
+class _DeliveryNotice extends StatelessWidget {
+  const _DeliveryNotice({required this.hasPoint});
 
   final bool hasPoint;
 
@@ -611,33 +651,350 @@ class _DeliveryHint extends StatelessWidget {
     final theme = Theme.of(context);
     final fresh = FreshStyle.of(context);
     final primary = theme.colorScheme.primary;
-    return DecoratedBox(
-      decoration: BoxDecoration(color: fresh.card, borderRadius: FreshStyle.cardRadius, boxShadow: fresh.cardShadow),
-      child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.sm, AppSpace.xs, AppSpace.sm),
-        child: Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(color: fresh.tile, shape: BoxShape.circle),
-              alignment: Alignment.center,
-              child: Icon(Icons.location_on_outlined, color: primary, size: 20),
+    return Container(
+      key: StorefrontKeys.notice,
+      constraints: const BoxConstraints(minHeight: 44),
+      padding: const EdgeInsetsDirectional.only(start: AppSpace.md, end: AppSpace.xxs),
+      decoration: BoxDecoration(color: primary.withValues(alpha: 0.07), borderRadius: FreshStyle.pill),
+      child: Row(
+        children: [
+          Icon(hasPoint ? Icons.wrong_location_outlined : Icons.location_on_outlined, color: primary, size: 18),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: Text(
+              hasPoint ? 'customer.store.out_of_range_short'.tr() : 'customer.store.set_location_short'.tr(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodyMedium?.copyWith(color: fresh.ink),
             ),
-            const SizedBox(width: AppSpace.md),
-            Expanded(
-              child: Text(
-                hasPoint ? 'customer.store.out_of_range'.tr() : 'customer.store.set_location'.tr(),
-                style: theme.textTheme.bodyMedium,
-              ),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: primary,
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
             ),
-            TextButton(
-              onPressed: () => unawaited(showLocationPicker(context)),
-              child: Text(hasPoint ? 'customer.store.change_location'.tr() : 'customer.store.pick'.tr()),
-            ),
-          ],
+            onPressed: () => unawaited(showLocationPicker(context)),
+            child: Text(hasPoint ? 'customer.store.change'.tr() : 'customer.store.set'.tr()),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The small seal by the restaurant's name, in its colour. It pops in with
+/// a spring when the page opens (still under reduced motion).
+class _VerifiedSeal extends StatelessWidget {
+  const _VerifiedSeal();
+
+  @override
+  Widget build(BuildContext context) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    final label = 'customer.store.verified'.tr();
+    return Tooltip(
+      key: StorefrontKeys.verified,
+      message: label,
+      excludeFromSemantics: true,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: still ? 1.0 : 0.0, end: 1.0),
+        duration: const Duration(milliseconds: 700),
+        curve: Curves.elasticOut,
+        builder: (context, scale, child) => Transform.scale(scale: scale, child: child),
+        child: Icon(Icons.verified_rounded, size: 24, color: Theme.of(context).colorScheme.primary, semanticLabel: label),
+      ),
+    );
+  }
+}
+
+/// "Menu" and "Info" under the header. The underline stretches as it moves:
+/// its leading edge runs ahead and the trailing edge catches up.
+class _StorePageTabs extends StatefulWidget {
+  const _StorePageTabs({required this.page, required this.onChanged});
+
+  final StorePage page;
+  final ValueChanged<StorePage> onChanged;
+
+  @override
+  State<_StorePageTabs> createState() => _StorePageTabsState();
+}
+
+class _StorePageTabsState extends State<_StorePageTabs> with SingleTickerProviderStateMixin {
+  late final AnimationController _move = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 420),
+    value: 1,
+  );
+  late StorePage _from = widget.page;
+
+  @override
+  void didUpdateWidget(_StorePageTabs oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.page == widget.page) return;
+    _from = oldWidget.page;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _move.value = 1;
+    } else {
+      unawaited(_move.forward(from: 0));
+    }
+  }
+
+  @override
+  void dispose() {
+    _move.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final fresh = FreshStyle.of(context);
+    final primary = theme.colorScheme.primary;
+    final scale = math.max(1.0, MediaQuery.textScalerOf(context).scale(16) / 16);
+    final height = 48 + (scale - 1) * 16;
+    final pages = [
+      (StorePage.menu, StorefrontKeys.menuTab, 'customer.store.tab_menu'.tr()),
+      (StorePage.info, StorefrontKeys.infoTab, 'customer.store.tab_info'.tr()),
+    ];
+    return ColoredBox(
+      color: theme.scaffoldBackgroundColor,
+      child: ContentFrame(
+        child: SizedBox(
+          height: height,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final segment = math.min(constraints.maxWidth / pages.length, 132.0);
+              return Stack(
+                children: [
+                  PositionedDirectional(
+                    start: 0,
+                    end: 0,
+                    bottom: 0,
+                    child: Container(height: 1, color: fresh.line),
+                  ),
+                  Row(
+                    children: [
+                      for (final (page, key, label) in pages)
+                        SizedBox(
+                          width: segment,
+                          child: Pressable(
+                            key: key,
+                            onTap: () => widget.onChanged(page),
+                            scale: 0.95,
+                            semanticLabel: label,
+                            child: Semantics(
+                              selected: page == widget.page,
+                              child: ExcludeSemantics(
+                                child: SizedBox(
+                                  height: height,
+                                  child: Center(
+                                    child: AnimatedDefaultTextStyle(
+                                      duration: AppMotion.fast,
+                                      style: (theme.textTheme.titleMedium ?? const TextStyle()).copyWith(
+                                        color: page == widget.page ? fresh.ink : fresh.sub,
+                                        fontWeight: page == widget.page ? FontWeight.w800 : FontWeight.w600,
+                                      ),
+                                      child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  AnimatedBuilder(
+                    animation: _move,
+                    builder: (context, _) {
+                      final from = _from.index.toDouble();
+                      final to = widget.page.index.toDouble();
+                      final lead = from + (to - from) * Curves.easeOutCubic.transform(_move.value);
+                      final trail =
+                          from + (to - from) * const Interval(0.25, 1, curve: Curves.easeInOutCubic).transform(_move.value);
+                      const inset = 20.0;
+                      final first = math.min(lead, trail);
+                      final span = (lead - trail).abs() + 1;
+                      return PositionedDirectional(
+                        start: first * segment + inset,
+                        bottom: 0,
+                        width: math.max(16.0, span * segment - inset * 2),
+                        child: Container(
+                          height: 3,
+                          decoration: BoxDecoration(color: primary, borderRadius: FreshStyle.pill),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              );
+            },
+          ),
         ),
       ),
+    );
+  }
+}
+
+/// The Info page: where the branch is, whether it is open, its phone, and
+/// delivery and pickup, all from the storefront the app already has.
+class _StoreInfo extends ConsumerWidget {
+  const _StoreInfo({required this.store});
+
+  final Storefront store;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final branch = store.branch;
+    final delivery = store.delivery;
+    final pickup = store.pickup;
+    final hasPoint = ref.watch(locationControllerProvider.select((l) => l != null));
+    final phone = branch.phone;
+    final km = branch.distanceKm;
+
+    final deliveryValue = delivery.available
+        ? [
+            if (delivery.etaMin != null) 'customer.common.minutes'.tr(args: ['${delivery.etaMin}']),
+            if (delivery.deliveryFee == 0)
+              'customer.store.free_delivery'.tr()
+            else
+              'customer.store.delivery_fee_line'.tr(args: [moneyLabel(context, delivery.deliveryFee, store.currency)]),
+          ].join('  ·  ')
+        : (hasPoint ? 'customer.store.delivery_unavailable'.tr() : 'customer.store.set_location_short'.tr());
+
+    final rows = <Widget>[
+      _InfoRow(
+        icon: Icons.storefront_rounded,
+        label: 'customer.store.info_branch'.tr(),
+        value: km == null ? branch.name : '${branch.name}  ·  ${'customer.store.km_away'.tr(args: [formatKm(km)])}',
+      ),
+      _InfoRow(
+        icon: Icons.schedule_rounded,
+        label: 'customer.store.info_hours'.tr(),
+        value: branch.isOpen
+            ? 'customer.store.open'.tr()
+            : (branch.opensAt == null
+                  ? 'customer.store.closed'.tr()
+                  : 'customer.store.opens_at'.tr(args: [clockTime(branch.opensAt!)])),
+      ),
+      if (phone != null)
+        _InfoRow(
+          icon: Icons.call_rounded,
+          label: 'customer.store.info_phone'.tr(),
+          value: phone,
+          ltrValue: true,
+          tooltip: 'customer.store.call'.tr(args: [branch.name]),
+          onTap: () => unawaited(ref.read(urlOpenerProvider)(Uri(scheme: 'tel', path: phone))),
+        ),
+      _InfoRow(icon: Icons.delivery_dining_rounded, label: 'customer.store.info_delivery'.tr(), value: deliveryValue),
+      if (delivery.available && delivery.minOrder > 0)
+        _InfoRow(
+          icon: Icons.shopping_bag_outlined,
+          label: 'customer.store.info_min'.tr(),
+          value: moneyLabel(context, delivery.minOrder, store.currency),
+        ),
+      if (pickup.available)
+        _InfoRow(
+          icon: Icons.directions_walk_rounded,
+          label: 'customer.store.info_pickup'.tr(),
+          value: pickup.prepMin == null
+              ? 'customer.store.pickup'.tr()
+              : 'customer.store.pickup_in'.tr(args: ['${pickup.prepMin}']),
+        ),
+    ];
+    final line = FreshStyle.of(context).line;
+    return StaggerIn(
+      child: ContentFrame(
+        child: Padding(
+          padding: const EdgeInsets.only(top: AppSpace.lg),
+          child: SoftCard(
+            key: StorefrontKeys.info,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.xs),
+            child: Column(
+              children: [
+                for (final (i, row) in rows.indexed) ...[
+                  if (i > 0) Divider(height: 1, thickness: 1, color: line),
+                  row,
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One fact on the Info page: an icon on a quiet disc, its label and value.
+/// Tappable when [onTap] is set (the phone calls the branch).
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.ltrValue = false,
+    this.onTap,
+    this.tooltip,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+
+  /// Phone numbers read left to right in Arabic too.
+  final bool ltrValue;
+  final VoidCallback? onTap;
+  final String? tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final fresh = FreshStyle.of(context);
+    final primary = theme.colorScheme.primary;
+    final valueText = Text(
+      value,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: theme.textTheme.titleSmall?.copyWith(
+        color: onTap == null ? fresh.ink : primary,
+        fontWeight: FontWeight.w700,
+      ),
+    );
+    final row = Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(color: fresh.tile, shape: BoxShape.circle),
+            alignment: Alignment.center,
+            child: Icon(icon, size: 20, color: primary),
+          ),
+          const SizedBox(width: AppSpace.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: theme.textTheme.labelMedium?.copyWith(color: fresh.sub)),
+                const SizedBox(height: 2),
+                if (ltrValue)
+                  Align(alignment: AlignmentDirectional.centerStart, child: Ltr(child: valueText))
+                else
+                  valueText,
+              ],
+            ),
+          ),
+          if (onTap != null) Icon(Icons.chevron_right_rounded, color: fresh.sub),
+        ],
+      ),
+    );
+    final tap = onTap;
+    if (tap == null) return Semantics(container: true, child: row);
+    return Tooltip(
+      message: tooltip ?? label,
+      excludeFromSemantics: true,
+      child: Pressable(onTap: tap, scale: 0.98, semanticLabel: tooltip ?? label, child: row),
     );
   }
 }

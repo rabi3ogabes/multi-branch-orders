@@ -387,7 +387,9 @@ class FloatingTotalBar extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              Icon(Directionality.of(context) == TextDirection.rtl ? Icons.arrow_back_rounded : Icons.arrow_forward_rounded, color: on),
+              // Material's forward arrow mirrors itself in right-to-left
+              // text, so it points the reading way in Arabic too.
+              Icon(Icons.arrow_forward_rounded, color: on),
             ],
           ),
         ),

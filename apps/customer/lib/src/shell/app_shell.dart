@@ -43,13 +43,13 @@ ShellTab? shellTabFor(String location) => switch (location) {
   _ => null,
 };
 
-/// Phones keep a slim top bar (location and basket) only on the food
-/// court; every other screen draws its own header.
-bool showsPhoneTopBar(String location) => location == AppRoutes.foodCourt;
+/// Phones have no shell top bar: the food court draws its own header (the
+/// Sufra wordmark, basket and account, then the location pill), and every
+/// other screen draws its own too.
+bool showsPhoneTopBar(String location) => false;
 
 /// The frame around every screen. On phones: a floating bottom bar (home,
-/// orders, rewards, account) on the main screens, and the location and
-/// basket over the food court. On wider screens: a top bar (home, location,
+/// orders, rewards, account) on the main screens. On wider screens: a top bar (home, location,
 /// basket, account menu). Guests who open an account-only screen get a
 /// sign-in prompt in place of it. Order updates pushed while the app is
 /// open show as a banner on top.

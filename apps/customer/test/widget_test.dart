@@ -42,16 +42,18 @@ void main() {
   setUp(() => AppHaptics.enabled = false);
 
   for (final width in [360.0, 1280.0]) {
-    testWidgets('shell shows the top bar and the screen at $width px', (tester) async {
+    testWidgets('shell shows the screen, with the top bar on wide screens, at $width px', (tester) async {
       await _setWidth(tester, width);
       await tester.pumpWidget(_app(location: '/', child: const Text('food court body')));
       await tester.pump();
 
-      expect(find.byType(AppTopBar), findsOneWidget);
-      expect(find.byType(LocationChip), findsOneWidget);
-      expect(find.byType(CartButton), findsOneWidget);
+      // On phones the food court draws its own header in place of the bar.
+      final wide = width >= 720;
+      expect(find.byType(AppTopBar), wide ? findsOneWidget : findsNothing);
+      expect(find.byType(LocationChip), wide ? findsOneWidget : findsNothing);
+      expect(find.byType(CartButton), wide ? findsOneWidget : findsNothing);
       // Phones keep the account in the bottom bar.
-      expect(find.byType(AccountButton), width < 720 ? findsNothing : findsOneWidget);
+      expect(find.byType(AccountButton), wide ? findsOneWidget : findsNothing);
       expect(find.text('food court body'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

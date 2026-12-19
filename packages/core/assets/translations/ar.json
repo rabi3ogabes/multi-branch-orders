@@ -909,7 +909,10 @@
       "popular_title": "الأكثر طلبًا بالقرب منك",
       "fee_line": "توصيل {}",
       "open_brand": "افتح {}",
-      "sort_filter": "الترتيب والتصفية"
+      "sort_filter": "الترتيب والتصفية",
+      "subtitle": "كل مطابخك المفضلة، على بُعد لمسة",
+      "all": "الكل",
+      "see_all": "عرض الكل"
     },
     "store": {
       "sold_out": "نفدت الكمية",
@@ -953,7 +956,23 @@
       "delivery_fee_line": "التوصيل {}",
       "add_item": "أضف {}",
       "share_title": "{} على سفرة",
-      "link_copied": "تم نسخ الرابط"
+      "link_copied": "تم نسخ الرابط",
+      "tab_menu": "القائمة",
+      "tab_info": "معلومات",
+      "verified": "مطبخ موثّق",
+      "out_of_range_short": "لا توصيل إلى موقعك · الاستلام فقط",
+      "set_location_short": "حدّد موقعك لمعرفة التوصيل",
+      "change": "تغيير",
+      "set": "تحديد",
+      "info_branch": "الفرع",
+      "info_hours": "اليوم",
+      "info_phone": "الهاتف",
+      "info_delivery": "التوصيل",
+      "info_min": "الحد الأدنى للطلب",
+      "info_pickup": "الاستلام",
+      "km_away": "على بُعد {} كم",
+      "delivery_unavailable": "غير متاح إلى موقعك",
+      "call": "اتصل بـ {}"
     },
     "item": {
       "prep": "تحضير {} د",

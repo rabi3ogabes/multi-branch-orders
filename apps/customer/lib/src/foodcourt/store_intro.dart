@@ -154,6 +154,44 @@ class StoreIntro extends ConsumerWidget {
   }
 }
 
+/// The home's slim event card: the live event's banner line on its deep
+/// colour, only while HQ runs an event (National Day, Ramadan, Eid…). Takes
+/// no space otherwise. The home no longer shows the big intro card, so this
+/// keeps the event visible there.
+class EventBanner extends ConsumerWidget {
+  const EventBanner({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final event = ref.watch(storeThemeProvider).value;
+    final headline = event != null && event.isEvent ? event.headline : null;
+    if (event == null || headline == null) return const SizedBox.shrink();
+    final primary = Theme.of(context).colorScheme.primary;
+    final deep = Color.lerp(primary, Colors.black, 0.5) ?? primary;
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpace.lg),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: FreshStyle.cardRadius,
+          gradient: LinearGradient(
+            begin: AlignmentDirectional.centerStart,
+            end: AlignmentDirectional.centerEnd,
+            colors: [primary, deep],
+          ),
+          boxShadow: [BoxShadow(color: primary.withValues(alpha: 0.2), blurRadius: 18, offset: const Offset(0, 8))],
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpace.md),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: _EventRibbon(headline: headline, accent: brandColor(event.accent)),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The live event's banner line (National Day, Ramadan, Eid…), set by HQ.
 class _EventRibbon extends StatelessWidget {
   const _EventRibbon({required this.headline, required this.accent});
