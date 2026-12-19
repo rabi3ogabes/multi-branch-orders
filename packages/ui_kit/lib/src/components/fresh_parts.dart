@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../motion/motion.dart';
+import '../motion/odometer_text.dart';
+import '../motion/sheen.dart';
 import '../theme/fresh_style.dart';
 import '../utils/app_haptics.dart';
 
@@ -46,7 +49,8 @@ class _PressableState extends State<Pressable> with SingleTickerProviderStateMix
   late final Animation<double> _s = CurvedAnimation(
     parent: _c,
     curve: Curves.easeOut,
-    reverseCurve: const ElasticOutCurve(0.7),
+    // Springs back past its size and settles, like the kit's buttons.
+    reverseCurve: Motion.settle.flipped,
   );
 
   // Read in didChangeDependencies: a press cancelled while the widget is
@@ -325,9 +329,15 @@ class FloatingTotalBar extends StatelessWidget {
     this.icon = Icons.shopping_bag_outlined,
     this.count,
     this.semanticLabel,
+    this.bump = 0,
+    this.iconTurn = 0,
+    this.sheen = 0,
+    this.iconKey,
   });
 
   final String label;
+
+  /// Rolls like an odometer when it changes.
   final String total;
   final VoidCallback? onTap;
   final IconData icon;
@@ -335,6 +345,18 @@ class FloatingTotalBar extends StatelessWidget {
   /// A small badge on the icon (items in the basket).
   final int? count;
   final String? semanticLabel;
+
+  /// Grows the bar by this share (an item landing in the basket).
+  final double bump;
+
+  /// Rocks the basket icon by this angle, in radians.
+  final double iconTurn;
+
+  /// A light sweeping across the bar, 0..1 (see [Sheen]).
+  final double sheen;
+
+  /// On the icon's circle, for a picture to fly into.
+  final Key? iconKey;
 
   @override
   Widget build(BuildContext context) {
@@ -344,7 +366,7 @@ class FloatingTotalBar extends StatelessWidget {
     final on = scheme.onPrimary;
     final deep = Color.lerp(scheme.primary, Colors.black, 0.22)!;
     final textStyle = theme.textTheme.titleMedium?.copyWith(color: on);
-    return Pressable(
+    final bar = Pressable(
       onTap: onTap,
       scale: 0.97,
       semanticLabel: semanticLabel ?? '$label $total',
@@ -363,6 +385,7 @@ class FloatingTotalBar extends StatelessWidget {
           child: Row(
             children: [
               Container(
+                key: iconKey,
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(color: deep, shape: BoxShape.circle),
@@ -372,19 +395,22 @@ class FloatingTotalBar extends StatelessWidget {
                   label: Text('${count ?? 0}'),
                   backgroundColor: scheme.secondary,
                   textColor: scheme.onSecondary,
-                  child: Icon(icon, color: on, size: 22),
+                  child: Transform.rotate(
+                    angle: iconTurn,
+                    alignment: Alignment.bottomCenter,
+                    child: Icon(icon, color: on, size: 22),
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: Text.rich(
-                  TextSpan(children: [
-                    TextSpan(text: '$label  ·  '),
-                    TextSpan(text: total, style: const TextStyle(fontWeight: FontWeight.w800)),
-                  ]),
-                  style: textStyle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text('$label  ·  ', style: textStyle, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ),
+                    OdometerText(total, style: textStyle?.copyWith(fontWeight: FontWeight.w800)),
+                  ],
                 ),
               ),
               // Material's forward arrow mirrors itself in right-to-left
@@ -393,6 +419,29 @@ class FloatingTotalBar extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+    // One shape in every frame, so a press in progress is never lost.
+    return Transform.scale(
+      scale: 1 + bump,
+      child: Stack(
+        children: [
+          bar,
+          if (sheen > 0 && sheen < 1)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: ClipRRect(
+                  borderRadius: FreshStyle.pill,
+                  child: CustomPaint(
+                    painter: SheenBandPainter(
+                      progress: sheen,
+                      rtl: Directionality.of(context) == TextDirection.rtl,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
