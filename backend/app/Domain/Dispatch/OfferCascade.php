@@ -28,7 +28,9 @@ use Illuminate\Support\Facades\DB;
  * within their cash limit. The lowest CandidateScorer score wins.
  *
  * Every 3 misses (declines and timeouts) widen the search radius by
- * radius_step_km, up to max_radius_km.
+ * radius_step_km, up to max_radius_km. With nobody inside the radius there
+ * is no one to miss, so the radius grows by time instead: a step for every
+ * offer window the trip has waited since dispatch.
  */
 final class OfferCascade
 {
@@ -62,6 +64,9 @@ final class OfferCascade
             }
 
             $best = $this->best($locked, $branch, array_values($orders->all()), $now);
+            if ($best === null && $this->widenEmptySearch($locked, $branch, $now)) {
+                $best = $this->best($locked, $branch, array_values($orders->all()), $now);
+            }
             if ($best === null) {
                 if ($locked->status === TripStatus::Offering) {
                     $locked->forceFill(['status' => TripStatus::Pending])->save();
@@ -195,6 +200,30 @@ final class OfferCascade
         }
 
         $trip->save();
+    }
+
+    /**
+     * Nobody inside the radius: it grows a radius_step_km for every offer
+     * window the trip has waited since dispatch, up to max_radius_km, as
+     * missed offers would have grown it. Saves the trip; true when it grew.
+     */
+    private function widenEmptySearch(Trip $trip, Branch $branch, CarbonImmutable $now): bool
+    {
+        $settings = DispatchSettings::for($branch);
+        if ($trip->search_radius_km >= $settings->maxRadiusKm) {
+            return false;
+        }
+
+        $waited = max(0, (int) $trip->dispatch_at->diffInSeconds($now));
+        $windows = intdiv($waited, $settings->offerTimeoutSeconds);
+        $radius = min($settings->maxRadiusKm, $settings->searchRadiusKm + $windows * $settings->radiusStepKm);
+        if ($radius <= $trip->search_radius_km) {
+            return false;
+        }
+
+        $trip->forceFill(['search_radius_km' => $radius])->save();
+
+        return true;
     }
 
     /**
