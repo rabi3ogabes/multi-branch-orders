@@ -59,10 +59,16 @@ class StatusChip extends StatelessWidget {
               Icon(icon, size: large ? 16 : 14, color: fg),
               const SizedBox(width: AppSpace.xs),
             ],
-            Text(
-              label,
-              style: (large ? theme.textTheme.labelLarge : theme.textTheme.labelMedium)
-                  ?.copyWith(color: fg),
+            // A long label (or a narrow card) ends in an ellipsis instead of
+            // overflowing.
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: (large ? theme.textTheme.labelLarge : theme.textTheme.labelMedium)
+                    ?.copyWith(color: fg),
+              ),
             ),
           ],
         ),

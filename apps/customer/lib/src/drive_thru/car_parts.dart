@@ -448,11 +448,11 @@ class SaveCarSwitch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: FreshStyle.of(context).tileHi,
-        borderRadius: FreshStyle.cardRadius,
-      ),
+    // Its own Material, so the tile's ink and background show on the tint.
+    return Material(
+      color: FreshStyle.of(context).tileHi,
+      shape: const RoundedRectangleBorder(borderRadius: FreshStyle.cardRadius),
+      clipBehavior: Clip.antiAlias,
       child: SwitchListTile.adaptive(
         key: CarKeys.save,
         contentPadding: const EdgeInsetsDirectional.only(start: AppSpace.md, end: AppSpace.sm),
