@@ -118,12 +118,15 @@ Map<String, Object?> orderJson({
 CustomerOrder order({String code = 'A1B2C3', bool isFinal = true, bool canRate = false}) =>
     CustomerOrder.fromJson(orderJson(code: code, isFinal: isFinal, canRate: canRate));
 
-/// A drive-thru order's `drive_thru` block.
+/// A drive-thru order's `drive_thru` block. [distanceM] is the distance
+/// from the last shared location; the branch is "close" within 1.5 km and
+/// checks the car in within 120 m.
 Map<String, Object?> driveThruJson({
   List<String> lanes = const ['Lane 1'],
   int? lane,
   String? onTheWayAt,
   String? arrivedAt,
+  int? distanceM,
 }) => {
   'vehicle': {'plate': '123456', 'color': 'White', 'make': 'Land Cruiser'},
   'lane': lane,
@@ -131,6 +134,10 @@ Map<String, Object?> driveThruJson({
   'lanes': lanes,
   'on_the_way_at': onTheWayAt,
   'arrived_at': arrivedAt,
+  'distance_m': distanceM,
+  'located_at': distanceM == null ? null : '2026-12-17T12:10:00Z',
+  'approach_m': 1500,
+  'arrival_m': 120,
 };
 
 /// An open drive-thru order as its owner sees it.
@@ -141,6 +148,7 @@ CustomerOrder driveThruOrder({
   int? lane,
   String? onTheWayAt,
   String? arrivedAt,
+  int? distanceM,
 }) => CustomerOrder.fromJson({
   ...orderJson(code: code, status: status, isFinal: false),
   'type': 'drive_thru',
@@ -150,6 +158,7 @@ CustomerOrder driveThruOrder({
     lane: lane,
     onTheWayAt: onTheWayAt,
     arrivedAt: arrivedAt,
+    distanceM: distanceM,
   ),
 });
 
@@ -303,6 +312,13 @@ class FakeCustomerApi implements CustomerApi {
   /// The lane the last "I'm here" named.
   int? lastLane;
 
+  /// What a shared location answers, in turn; the last one stays. The
+  /// order in [history] when empty.
+  final shareResults = <CustomerOrder>[];
+
+  /// Every position shared, in order.
+  final sharedPositions = <GeoPoint>[];
+
   StoreTheme themeResult = const StoreTheme(key: 'default', primary: '#8A1538', accent: '#D4A24E');
 
   @override
@@ -418,6 +434,18 @@ class FakeCustomerApi implements CustomerApi {
     calls.add('arrived:$code');
     lastLane = lane;
     return checkInResult ?? await order(code);
+  }
+
+  @override
+  Future<CustomerOrder> shareLocation(
+    String code, {
+    required double lat,
+    required double lng,
+  }) async {
+    calls.add('shareLocation:$code');
+    sharedPositions.add((lat: lat, lng: lng));
+    if (shareResults.isEmpty) return order(code);
+    return shareResults.length > 1 ? shareResults.removeAt(0) : shareResults.first;
   }
 
   @override
@@ -568,12 +596,56 @@ SessionState signedInSession({int ordersCount = 0}) => SessionState(
 // -----------------------------------------------------------------------------
 // Container and pump helpers.
 
-/// A container with the fakes wired in. Disposed at tear-down.
+/// The device position, moved by the test. [issue] makes `current` throw
+/// and `watch` fail with it, as when location is refused or off.
+class FakePositionSource implements PositionSource {
+  FakePositionSource({this.issue});
+
+  LocationIssue? issue;
+
+  /// What `current` answers.
+  GeoPoint here = (lat: 24.72, lng: 46.69);
+
+  final _moves = StreamController<GeoPoint>.broadcast();
+
+  /// How many times `watch` was called.
+  int watchCount = 0;
+
+  /// Someone follows the position right now.
+  bool get watched => _moves.hasListener;
+
+  @override
+  Future<GeoPoint> current() async {
+    final issue = this.issue;
+    if (issue != null) throw issue;
+    return here;
+  }
+
+  @override
+  Stream<GeoPoint> watch() {
+    watchCount++;
+    final issue = this.issue;
+    if (issue != null) return Stream<GeoPoint>.error(issue);
+    return _moves.stream;
+  }
+
+  /// The device moved to ([lat], [lng]).
+  void move(double lat, double lng) {
+    here = (lat: lat, lng: lng);
+    _moves.add(here);
+  }
+
+  Future<void> dispose() => _moves.close();
+}
+
+/// A container with the fakes wired in. Disposed at tear-down. Without
+/// [positions] the real position source stays (and finds no plugin).
 ProviderContainer featureContainer({
   required FakeCustomerApi api,
   FakeTrackingFeed? feed,
   SessionState session = const SessionState.signedOut(),
   KeyValueStore? store,
+  PositionSource? positions,
 }) {
   final container = ProviderContainer(
     overrides: [
@@ -583,6 +655,7 @@ ProviderContainer featureContainer({
       trackingFeedProvider.overrideWithValue(feed ?? FakeTrackingFeed()),
       mapTilesEnabledProvider.overrideWithValue(false),
       cartSwitchPromptProvider.overrideWithValue((current, next) async => true),
+      if (positions != null) positionSourceProvider.overrideWithValue(positions),
     ],
   );
   addTearDown(container.dispose);

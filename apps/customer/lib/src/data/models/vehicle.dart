@@ -53,7 +53,8 @@ class Vehicle {
 }
 
 /// The drive-thru side of an order: the car it is collected in, the lane
-/// the customer pulled into and their two check-ins.
+/// the customer pulled into, their two check-ins and, while they share their
+/// location, how far away they are.
 @immutable
 class DriveThruInfo {
   const DriveThruInfo({
@@ -63,6 +64,10 @@ class DriveThruInfo {
     this.lanes = const [],
     this.onTheWayAt,
     this.arrivedAt,
+    this.distanceM,
+    this.locatedAt,
+    this.approachM,
+    this.arrivalM,
   });
 
   factory DriveThruInfo.fromJson(Json json) {
@@ -77,6 +82,10 @@ class DriveThruInfo {
       ],
       onTheWayAt: optDateTime(json['on_the_way_at']),
       arrivedAt: optDateTime(json['arrived_at']),
+      distanceM: optInt(json['distance_m']),
+      locatedAt: optDateTime(json['located_at']),
+      approachM: optInt(json['approach_m']),
+      arrivalM: optInt(json['arrival_m']),
     );
   }
 
@@ -95,10 +104,33 @@ class DriveThruInfo {
   /// When the customer tapped "I'm on my way".
   final DateTime? onTheWayAt;
 
-  /// When the customer tapped "I'm here".
+  /// When the customer tapped "I'm here", or the shared location checked
+  /// them in.
   final DateTime? arrivedAt;
 
+  /// Metres to the branch from the last shared location; null when none
+  /// was shared in the last few minutes. Only the distance is kept.
+  final int? distanceM;
+
+  /// When the last location was shared.
+  final DateTime? locatedAt;
+
+  /// The branch's "close" distance in metres: inside it the kitchen hears
+  /// the car is coming.
+  final int? approachM;
+
+  /// The branch's arrival distance in metres: inside it the car is checked
+  /// in.
+  final int? arrivalM;
+
   bool get isOnTheWay => onTheWayAt != null;
+
+  /// The shared location is inside the branch's approach distance.
+  bool get isClose {
+    final distance = distanceM;
+    final approach = approachM;
+    return distance != null && approach != null && distance <= approach;
+  }
 
   bool get hasArrived => arrivedAt != null;
 

@@ -212,6 +212,23 @@ class CustomerApi {
     ),
   );
 
+  /// Drive-thru: the customer's position while they share it. The server
+  /// keeps only the distance to the branch, marks them on the way inside the
+  /// branch's approach distance and checks them in inside its arrival
+  /// distance. It ignores pings under 10 s apart (send one every 20 s at
+  /// most); a 409 means the order isn't drive-thru or is closed.
+  Future<CustomerOrder> shareLocation(
+    String code, {
+    required double lat,
+    required double lng,
+  }) => _run(
+    _client.post(
+      'orders/${Uri.encodeComponent(code)}/location',
+      data: {'lat': lat, 'lng': lng},
+      decode: (body) => CustomerOrder.fromJson(dataObject(body)),
+    ),
+  );
+
   /// C6: rebuilds the cart from a past order against today's menu.
   Future<ReorderDraft> reorder(String code) => _run(
     _client.post(
