@@ -20,6 +20,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use UnitEnum;
 
@@ -67,7 +68,10 @@ class CategoryResource extends Resource
         return $table
             ->defaultSort('sort')
             ->reorderable('sort')
-            ->defaultGroup('brand.name_en')
+            // Grouped by brand, named in the admin's language.
+            ->defaultGroup(Group::make('brand.name_en')
+                ->label(__('admin_common.brand'))
+                ->getTitleFromRecordUsing(fn (Category $record): string => $record->brand->localized('name')))
             ->columns([
                 TextColumn::make('name_en')->label(__('admin_common.category'))->description(fn (Category $record) => $record->name_ar)->searchable(['name_en', 'name_ar'])->weight('semibold'),
                 TextColumn::make('products_count')->counts('products')->label(__('admin_common.products'))->badge(),

@@ -98,6 +98,20 @@ it('shows the categories and products screens in Arabic', function () {
         ->assertDontSee('Price &amp; kitchen', false);
 });
 
+it('names the list groups in Arabic: category for products, brand for categories', function () {
+    $category = $this->kit->burger->category;
+    $category->forceFill(['name_en' => 'Burgers', 'name_ar' => 'برجر'])->save();
+    $this->kit->brand->forceFill(['name_en' => 'Burger House', 'name_ar' => 'بيت البرجر'])->save();
+
+    Livewire::test(ListProducts::class)->assertOk()
+        ->assertSeeInOrder(['القسم:', 'برجر'])
+        ->assertDontSee('Category:');
+
+    Livewire::test(ListCategories::class)->assertOk()
+        ->assertSeeInOrder(['العلامة:', 'بيت البرجر'])
+        ->assertDontSee('Brand:');
+});
+
 it('shows the coupons screens in Arabic', function () {
     Livewire::test(ListCoupons::class)->assertOk()
         ->assertSee('الكود')
