@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\WhatsAppTemplates;
 
 use App\Domain\Notifications\WhatsApp\Models\WhatsAppTemplate;
+use App\Filament\Navigation\AdminNavigationGroup;
 use App\Filament\Resources\WhatsAppTemplates\Pages\ListWhatsAppTemplates;
 use App\Filament\Resources\WhatsAppTemplates\Pages\ViewWhatsAppTemplate;
 use App\Models\User;
@@ -22,6 +23,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
+use UnitEnum;
 
 /**
  * The WhatsApp template manager: every template of the business account as Meta has it
@@ -30,6 +32,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 class WhatsAppTemplateResource extends Resource
 {
+    protected static string|UnitEnum|null $navigationGroup = AdminNavigationGroup::Settings;
+
     protected static ?string $model = WhatsAppTemplate::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedChatBubbleLeftRight;
@@ -37,11 +41,6 @@ class WhatsAppTemplateResource extends Resource
     protected static ?int $navigationSort = 20;
 
     protected static ?string $recordTitleAttribute = 'name';
-
-    public static function getNavigationGroup(): string
-    {
-        return __('whatsapp_admin.nav.group');
-    }
 
     public static function getNavigationLabel(): string
     {

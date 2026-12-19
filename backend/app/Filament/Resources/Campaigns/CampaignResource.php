@@ -7,6 +7,7 @@ use App\Domain\Marketing\Campaigns\CampaignTrigger;
 use App\Domain\Marketing\Campaigns\DatabaseCampaignCatalog;
 use App\Domain\Marketing\Campaigns\MarketingAccess;
 use App\Domain\Marketing\Models\Campaign;
+use App\Filament\Navigation\AdminNavigationGroup;
 use App\Filament\Resources\Campaigns\Pages\CreateCampaign;
 use App\Filament\Resources\Campaigns\Pages\EditCampaign;
 use App\Filament\Resources\Campaigns\Pages\ListCampaigns;
@@ -37,6 +38,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
+use UnitEnum;
 
 /**
  * The automatic campaigns: on/off, cooldown, the trigger's own knobs, the
@@ -46,6 +48,8 @@ use Illuminate\Validation\ValidationException;
  */
 class CampaignResource extends Resource
 {
+    protected static string|UnitEnum|null $navigationGroup = AdminNavigationGroup::Marketing;
+
     protected static ?string $model = Campaign::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedMegaphone;
@@ -53,11 +57,6 @@ class CampaignResource extends Resource
     protected static ?int $navigationSort = 2;
 
     protected static ?string $recordTitleAttribute = 'name';
-
-    public static function getNavigationGroup(): string
-    {
-        return __('marketing.admin.nav.group');
-    }
 
     public static function getNavigationLabel(): string
     {

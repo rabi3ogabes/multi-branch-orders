@@ -5,12 +5,14 @@ namespace App\Filament\Pages;
 use App\Domain\Notifications\Models\NotificationLog;
 use App\Domain\Notifications\Reports\NotificationCostReport;
 use App\Domain\Notifications\Reports\NotificationLogAccess;
+use App\Filament\Navigation\AdminNavigationGroup;
 use App\Models\User;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
+use UnitEnum;
 
 /**
  * What notifications cost: totals, per channel, WhatsApp per pricing
@@ -20,6 +22,8 @@ use Illuminate\Contracts\Support\Htmlable;
  */
 class NotificationCosts extends Page
 {
+    protected static string|UnitEnum|null $navigationGroup = AdminNavigationGroup::Insights;
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBanknotes;
 
     protected static ?int $navigationSort = 2;
@@ -36,11 +40,6 @@ class NotificationCosts extends Page
         $panel = filament()->getPanel('admin');
 
         return $user instanceof User && $panel !== null && $user->canAccessPanel($panel);
-    }
-
-    public static function getNavigationGroup(): string
-    {
-        return __('notifications.admin.nav.group');
     }
 
     public static function getNavigationLabel(): string

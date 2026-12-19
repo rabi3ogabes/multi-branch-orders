@@ -7,6 +7,7 @@ use App\Domain\Notifications\Enums\MessageCategory;
 use App\Domain\Notifications\Enums\NotificationChannel;
 use App\Domain\Notifications\Models\NotificationLog;
 use App\Domain\Notifications\Reports\NotificationLogAccess;
+use App\Filament\Navigation\AdminNavigationGroup;
 use App\Filament\Resources\NotificationLogs\Pages\ListNotificationLogs;
 use App\Filament\Resources\NotificationLogs\Pages\ViewNotificationLog;
 use App\Filament\Support\Money;
@@ -27,6 +28,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use UnitEnum;
 
 /**
  * Every notification decision, read-only: which channel was used, skipped
@@ -35,16 +37,13 @@ use Illuminate\Database\Eloquent\Model;
  */
 class NotificationLogResource extends Resource
 {
+    protected static string|UnitEnum|null $navigationGroup = AdminNavigationGroup::Settings;
+
     protected static ?string $model = NotificationLog::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBellAlert;
 
     protected static ?int $navigationSort = 1;
-
-    public static function getNavigationGroup(): string
-    {
-        return __('notifications.admin.nav.group');
-    }
 
     public static function getNavigationLabel(): string
     {

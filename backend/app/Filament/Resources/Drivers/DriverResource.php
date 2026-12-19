@@ -6,6 +6,7 @@ use App\Domain\Drivers\Enums\DriverStatus;
 use App\Domain\Drivers\Enums\Vehicle;
 use App\Domain\Drivers\Models\Driver;
 use App\Domain\Identity\Enums\UserType;
+use App\Filament\Navigation\AdminNavigationGroup;
 use App\Filament\Resources\Drivers\Pages\CreateDriver;
 use App\Filament\Resources\Drivers\Pages\EditDriver;
 use App\Filament\Resources\Drivers\Pages\ListDrivers;
@@ -29,6 +30,7 @@ use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use UnitEnum;
 
 /**
  * The company's drivers: status, vehicle, cash in hand and limit, and their
@@ -37,16 +39,13 @@ use Illuminate\Database\Eloquent\Model;
  */
 class DriverResource extends Resource
 {
+    protected static string|UnitEnum|null $navigationGroup = AdminNavigationGroup::Operations;
+
     protected static ?string $model = Driver::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedTruck;
 
     protected static ?int $navigationSort = 2;
-
-    public static function getNavigationGroup(): string
-    {
-        return __('dispatch_admin.nav.group');
-    }
 
     public static function getNavigationLabel(): string
     {

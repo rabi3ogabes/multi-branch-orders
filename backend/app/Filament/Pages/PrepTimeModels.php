@@ -7,6 +7,7 @@ use App\Domain\Analytics\PrepTime\PrepModelStatus;
 use App\Domain\Analytics\PrepTime\PrepModelTrainer;
 use App\Domain\Analytics\PrepTime\PrepSettings;
 use App\Domain\Branches\Models\Branch;
+use App\Filament\Navigation\AdminNavigationGroup;
 use App\Models\User;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -18,6 +19,7 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
+use UnitEnum;
 
 /**
  * HQ's read-only view of the v2 prep-time model: per branch, the model in
@@ -27,6 +29,8 @@ use Illuminate\Contracts\Support\Htmlable;
  */
 class PrepTimeModels extends Page implements HasTable
 {
+    protected static string|UnitEnum|null $navigationGroup = AdminNavigationGroup::Insights;
+
     use InteractsWithTable;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCpuChip;
@@ -45,11 +49,6 @@ class PrepTimeModels extends Page implements HasTable
 
         return $user instanceof User && $panel !== null && $user->canAccessPanel($panel)
             && $user->isHqAdmin() && $user->company_id !== null;
-    }
-
-    public static function getNavigationGroup(): string
-    {
-        return __('prep_time.nav.group');
     }
 
     public static function getNavigationLabel(): string
