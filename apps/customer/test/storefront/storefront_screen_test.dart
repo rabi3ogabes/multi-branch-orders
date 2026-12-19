@@ -214,7 +214,8 @@ void main() {
           .add(burger, 2, [burger.optionById(4)!], null, store: store),
     );
     await pumpFeature(tester, container, const StorefrontScreen(slug: 'burger-house'));
-    await settle(tester);
+    // Let the 1.3 s opening finish, so the total bar has sprung up before it is tapped.
+    await settle(tester, frames: 16);
 
     await tester.tap(find.byKey(StorefrontKeys.cartBar));
     await settle(tester);
