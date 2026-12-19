@@ -1,5 +1,6 @@
 import 'package:customer/src/data/models.dart';
 import 'package:customer/src/wallet/rewards_section.dart';
+import 'package:customer/src/wallet/stamps_section.dart';
 import 'package:customer/src/wallet/wallet_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -107,6 +108,53 @@ void main() {
     expect(api.calls, contains('claimReward:7'));
     expect(find.text("It's yours!"), findsOneWidget);
     expect(find.text('REWARD-7KQ2MX'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('shows stamp cards with their progress and earned codes', (tester) async {
+    final api = FakeCustomerApi()
+      ..stampsResult = StampWallet.fromJson(const {
+        'cards': [
+          {
+            'id': 4,
+            'name': 'Burger House stamps',
+            'description': 'Five orders, then the fries are on us',
+            'kind': 'free_item',
+            'required': 5,
+            'stamps': 3,
+            'filled': 1,
+            'min_subtotal': 3000,
+            'brand': {'id': 1, 'name': 'Burger House', 'slug': 'burger-house'},
+          },
+        ],
+        'codes': [
+          {'id': 9, 'code': 'STAMP-ABC123', 'name': 'Burger House stamps', 'kind': 'free_item', 'status': 'available'},
+        ],
+      });
+    final container = featureContainer(api: api, session: signedInSession(ordersCount: 3));
+    await pumpFeature(tester, container, const WalletScreen());
+    await settle(tester, frames: 20);
+
+    expect(api.calls, contains('stamps'));
+    await tester.ensureVisible(find.byKey(StampKeys.section));
+    expect(find.byKey(StampKeys.card(4)), findsOneWidget);
+    expect(find.text('Burger House stamps'), findsNWidgets(2));
+    expect(find.text('2 more orders to go'), findsOneWidget);
+    expect(find.text('Filled ×1'), findsOneWidget);
+    for (var i = 0; i < 5; i++) {
+      expect(find.byKey(StampKeys.stamp(4, i)), findsOneWidget);
+    }
+    expect(find.byKey(StampKeys.use(9)), findsOneWidget);
+    expect(find.text('STAMP-ABC123'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('hides stamp cards when there are none', (tester) async {
+    final api = FakeCustomerApi();
+    final container = featureContainer(api: api, session: signedInSession(ordersCount: 3));
+    await pumpFeature(tester, container, const WalletScreen());
+    await settle(tester, frames: 12);
+    expect(find.byKey(StampKeys.section), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

@@ -18,6 +18,7 @@ import '../shared/soft_section.dart';
 import '../shared/web_bridge.dart';
 import '../storefront/feature_kit.dart';
 import 'rewards_section.dart';
+import 'stamps_section.dart';
 
 /// C8 for the signed-in customer.
 /// Reloads when the customer signs in or out.
@@ -68,7 +69,8 @@ class WalletScreen extends ConsumerWidget {
         onRefresh: () async {
           ref
             ..invalidate(loyaltyProvider)
-            ..invalidate(rewardsProvider);
+            ..invalidate(rewardsProvider)
+            ..invalidate(stampsProvider);
           await ref.read(loyaltyProvider.future);
         },
         child: switch (loyalty) {
@@ -116,6 +118,7 @@ class _WalletBody extends StatelessWidget {
         LoyaltyTierCard(tier: tier),
       ],
       RewardsSection(onClaimed: onRewardClaimed),
+      const StampsSection(),
       const SizedBox(height: AppSpace.lg),
       _ReferralCard(loyalty: loyalty),
     ];

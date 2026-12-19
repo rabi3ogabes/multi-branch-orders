@@ -1209,6 +1209,16 @@
       "applied": "Code added to your order",
       "saved_for_basket": "Code saved: it applies when you check out"
     },
+    "stamps": {
+      "title": "Stamp cards",
+      "subtitle": "Every delivered order fills a stamp. A full card gives you a treat.",
+      "my_codes": "Your stamp treats",
+      "to_go": "{} more orders to go",
+      "one_to_go": "One more order and it's yours",
+      "min_order": "Orders from {} count",
+      "filled": "Filled ×{}",
+      "progress_label": "{} of {} stamps"
+    },
     "wallet": {
       "title": "Wallet",
       "signed_out_title": "Sign in to see your points",
