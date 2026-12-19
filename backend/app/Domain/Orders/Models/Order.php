@@ -78,6 +78,10 @@ use Illuminate\Support\Str;
  * @property int $escalation_level
  * @property int $reroute_count
  * @property string|null $notes
+ * @property array{plate: string, color: string, make: string|null}|null $vehicle drive-thru: the car to look for
+ * @property int|null $lane drive-thru: the lane the customer pulled into (1 = first)
+ * @property CarbonImmutable|null $customer_on_way_at drive-thru: the customer set off
+ * @property CarbonImmutable|null $customer_arrived_at drive-thru: the customer is at the branch
  * @property string|null $cancel_reason
  * @property string $idempotency_key
  * @property string $request_hash
@@ -123,6 +127,10 @@ class Order extends Model implements TenantOwned
             // Personal data, encrypted at rest (never searched by value).
             'delivery_address' => 'encrypted:array',
             'notes' => 'encrypted',
+            'vehicle' => 'encrypted:array',
+            'lane' => 'integer',
+            'customer_on_way_at' => 'immutable_datetime',
+            'customer_arrived_at' => 'immutable_datetime',
             'distance_km' => 'float',
             'predicted_prep_min' => 'integer',
             'actual_prep_min' => 'integer',

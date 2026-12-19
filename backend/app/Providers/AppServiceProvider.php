@@ -41,6 +41,7 @@ use App\Domain\Notifications\Push\LogPushSender;
 use App\Domain\Notifications\Push\PushSender;
 use App\Domain\Notifications\Push\PushTopics;
 use App\Domain\Notifications\WhatsApp\WhatsAppGateway;
+use App\Domain\Orders\Events\CustomerCheckedIn;
 use App\Domain\Orders\Events\OrderAcceptanceEscalated;
 use App\Domain\Orders\Events\OrderRerouted;
 use App\Domain\Orders\Events\OrderStatusChanged;
@@ -162,7 +163,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Order events drive the automations (see Domain\Orders\Events).
         Event::listen(OrderStatusChanged::class, ReevaluateBranchLoad::class);
-        Event::listen([OrderStatusChanged::class, OrderAcceptanceEscalated::class, OrderRerouted::class], SendBranchOrderPush::class);
+        Event::listen([OrderStatusChanged::class, OrderAcceptanceEscalated::class, OrderRerouted::class, CustomerCheckedIn::class], SendBranchOrderPush::class);
 
         // Dispatch: trips follow their orders; drivers get pushed.
         Event::listen(OrderStatusChanged::class, SyncTripWithOrder::class);

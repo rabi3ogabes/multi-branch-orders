@@ -34,6 +34,13 @@ class CheckoutRequest extends QuoteRequest
             'address.floor' => ['sometimes', 'nullable', 'string', 'max:20'],
             'address.apartment' => ['sometimes', 'nullable', 'string', 'max:20'],
             'address.directions' => ['sometimes', 'nullable', 'string', 'max:500'],
+            // Drive-thru: a saved car, or one typed now (kept when save_vehicle).
+            'vehicle_id' => ['exclude_unless:type,drive_thru', 'sometimes', 'integer'],
+            'vehicle' => ['exclude_unless:type,drive_thru', 'exclude_with:vehicle_id', 'required', 'array'],
+            'vehicle.plate' => ['exclude_unless:type,drive_thru', 'exclude_with:vehicle_id', 'required', 'string', 'max:15'],
+            'vehicle.color' => ['exclude_unless:type,drive_thru', 'exclude_with:vehicle_id', 'required', 'string', 'max:30'],
+            'vehicle.make' => ['exclude_unless:type,drive_thru', 'exclude_with:vehicle_id', 'sometimes', 'nullable', 'string', 'max:40'],
+            'save_vehicle' => ['exclude_unless:type,drive_thru', 'sometimes', 'boolean'],
             // A friend's code, honoured on the customer's first order only.
             'referral_code' => ['sometimes', 'nullable', 'string', 'max:12'],
             'idempotency_key' => ['required', 'string', 'min:8', 'max:80'],

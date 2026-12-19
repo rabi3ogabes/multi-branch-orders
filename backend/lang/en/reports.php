@@ -131,6 +131,7 @@ return [
     'types' => [
         'delivery' => 'Delivery',
         'pickup' => 'Pickup',
+        'drive_thru' => 'Drive-thru',
         'unspecified' => 'Unknown',
     ],
 

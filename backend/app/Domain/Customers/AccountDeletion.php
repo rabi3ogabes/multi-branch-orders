@@ -50,6 +50,7 @@ final class AccountDeletion
 
             if ($customer !== null) {
                 DB::table('addresses')->where('customer_id', $customer->id)->delete();
+                DB::table('customer_vehicles')->where('customer_id', $customer->id)->delete();
                 DB::table('cart_snapshots')->where('customer_id', $customer->id)->delete();
                 $customer->forceFill([
                     'birthday' => null,

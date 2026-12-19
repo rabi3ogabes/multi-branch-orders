@@ -2,6 +2,7 @@
 
 namespace App\Domain\Tracking;
 
+use App\Domain\Orders\Enums\OrderType;
 use App\Domain\Orders\Models\Order;
 use App\Domain\Orders\Models\OrderEvent;
 use Carbon\CarbonImmutable;
@@ -39,6 +40,9 @@ final class TrackingPresenter
             ],
             'destination' => $order->isDelivery() && $order->delivery_lat !== null && $order->delivery_lng !== null
                 ? ['lat' => $order->delivery_lat, 'lng' => $order->delivery_lng]
+                : null,
+            'drive_thru' => $order->type === OrderType::DriveThru
+                ? ['on_the_way' => $order->customer_on_way_at !== null, 'arrived' => $order->customer_arrived_at !== null]
                 : null,
             'eta' => self::eta($order, $now),
             'driver' => DriverCard::for($order, withRating: false),

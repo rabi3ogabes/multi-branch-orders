@@ -117,6 +117,12 @@ class Customer extends Model
         return $this->hasMany(Address::class);
     }
 
+    /** @return HasMany<Vehicle, $this> */
+    public function vehicles(): HasMany
+    {
+        return $this->hasMany(Vehicle::class);
+    }
+
     /** @return HasMany<Order, $this> */
     public function orders(): HasMany
     {

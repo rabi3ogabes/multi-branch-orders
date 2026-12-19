@@ -131,6 +131,7 @@ return [
     'types' => [
         'delivery' => 'توصيل',
         'pickup' => 'استلام',
+        'drive_thru' => 'خدمة السيارات',
         'unspecified' => 'غير معروف',
     ],
 

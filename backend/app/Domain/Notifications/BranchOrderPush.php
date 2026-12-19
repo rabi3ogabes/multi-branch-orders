@@ -2,6 +2,7 @@
 
 namespace App\Domain\Notifications;
 
+use App\Domain\Branches\Models\Branch;
 use App\Domain\Identity\Enums\ClientApp;
 use App\Domain\Identity\Models\Device;
 use App\Domain\Notifications\Push\PushMessage;
@@ -21,6 +22,9 @@ final class BranchOrderPush
     public const ESCALATED = 'order.escalated';
 
     public const CANCELLED = 'order.cancelled';
+
+    /** A drive-thru customer is at the branch: take the bag out. */
+    public const ARRIVED = 'order.customer_arrived';
 
     public function __construct(private readonly PushSender $sender) {}
 
@@ -58,9 +62,13 @@ final class BranchOrderPush
         $titleKey = match ($type) {
             self::ESCALATED => 'restaurant.push.escalated_title',
             self::CANCELLED => 'restaurant.push.cancelled_title',
+            self::ARRIVED => 'restaurant.push.arrived_title',
             default => 'restaurant.push.new_title',
         };
         $total = $order->currency.' '.number_format($order->total / 100, 2, '.', '');
+        $body = $type === self::ARRIVED
+            ? $this->arrival($order, $branchId, $locale)
+            : trans_choice('restaurant.push.body', $itemCount, ['count' => $itemCount, 'total' => $total], $locale);
 
         return new PushMessage([
             'type' => $type,
@@ -68,7 +76,20 @@ final class BranchOrderPush
             'branch_id' => (string) $branchId,
             'level' => (string) $level,
             'title' => __($titleKey, ['code' => $order->code], $locale),
-            'body' => trans_choice('restaurant.push.body', $itemCount, ['count' => $itemCount, 'total' => $total], $locale),
+            'body' => $body,
         ]);
+    }
+
+    /** "White Land Cruiser · 123456 · Lane 2": what the window looks for. */
+    private function arrival(Order $order, int $branchId, string $locale): string
+    {
+        $car = is_array($order->vehicle) ? $order->vehicle : [];
+        $parts = [trim(($car['color'] ?? '').' '.($car['make'] ?? '')), (string) ($car['plate'] ?? '')];
+        if ($order->lane !== null) {
+            $branch = Branch::withoutGlobalScopes()->find($branchId);
+            $parts[] = $branch?->laneNames($locale)[$order->lane - 1] ?? __('orders.drive_thru.lane', ['number' => $order->lane], $locale);
+        }
+
+        return implode(' · ', array_filter($parts, fn (string $p): bool => $p !== ''));
     }
 }

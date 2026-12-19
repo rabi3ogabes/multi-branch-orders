@@ -39,4 +39,9 @@ return [
         'reward_claim' => 'Reward: :reward',
         'badge_bonus' => 'Badge: :badge',
     ],
+
+    'vehicles' => [
+        'duplicate' => 'You already saved a car with this plate.',
+        'too_many' => 'You can keep up to :max cars.',
+    ],
 ];

@@ -38,6 +38,7 @@ use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\Partner\PartnerLoyaltyController;
 use App\Http\Controllers\Api\V1\QuoteController;
 use App\Http\Controllers\Api\V1\StaffBranchController;
+use App\Http\Controllers\Api\V1\VehicleController;
 use App\Http\Controllers\Api\V1\ZoneController;
 use App\Http\Middleware\AuthenticateLoyaltyPartner;
 use App\Http\Middleware\EnsureClientApp;
@@ -109,6 +110,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('orders', [OrderController::class, 'store'])->middleware('throttle:10,1')->name('orders.store');
         Route::get('orders/{order:code}', [OrderController::class, 'show'])->name('orders.show');
         Route::post('orders/{order:code}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
+        Route::post('orders/{order:code}/on-the-way', [OrderController::class, 'onTheWay'])->middleware('throttle:20,1')->name('orders.on_the_way');
+        Route::post('orders/{order:code}/arrived', [OrderController::class, 'arrived'])->middleware('throttle:20,1')->name('orders.arrived');
 
         // Customer app only (token ability app:customer): profile, wallet,
         // notification preferences, reorder and ratings.
@@ -120,6 +123,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::post('me/rewards/{reward}/claim', [RewardController::class, 'claim'])->whereNumber('reward')->middleware('throttle:20,1')->name('me.rewards.claim');
             Route::get('me/stamps', StampCardController::class)->name('me.stamps');
             Route::get('me/badges', BadgeController::class)->name('me.badges');
+            Route::get('me/vehicles', [VehicleController::class, 'index'])->name('vehicles.index');
+            Route::post('me/vehicles', [VehicleController::class, 'store'])->middleware('throttle:20,1')->name('vehicles.store');
+            Route::delete('me/vehicles/{vehicle}', [VehicleController::class, 'destroy'])->whereNumber('vehicle')->name('vehicles.destroy');
             Route::get('me/notification-preferences', [NotificationPreferencesController::class, 'show'])->name('me.notification_preferences');
             Route::put('me/notification-preferences', [NotificationPreferencesController::class, 'update'])->name('me.notification_preferences.update');
             Route::post('orders/{order:code}/reorder', ReorderController::class)->name('orders.reorder');
