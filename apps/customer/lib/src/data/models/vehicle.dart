@@ -52,6 +52,24 @@ class Vehicle {
   final bool isDefault;
 }
 
+/// Drive-thru "Start cooking": when the kitchen starts the order.
+enum DriveThruStart {
+  /// Right away, as soon as the branch accepts it.
+  now('now'),
+
+  /// Held until the customer sets off ("I'm on my way", a first shared
+  /// location or "I'm here").
+  onTheWay('on_the_way'),
+
+  /// In time for a pickup time the customer chose (checkout's `pickup_at`).
+  scheduled('scheduled');
+
+  const DriveThruStart(this.apiValue);
+
+  /// Checkout's `start`.
+  final String apiValue;
+}
+
 /// The drive-thru side of an order: the car it is collected in, the lane
 /// the customer pulled into, their two check-ins and, while they share their
 /// location, how far away they are.
@@ -70,6 +88,9 @@ class DriveThruInfo {
     this.arrivalM,
     this.startOnWay = false,
     this.held = false,
+    this.pickupAt,
+    this.kitchenStartAt,
+    this.scheduled = false,
   });
 
   factory DriveThruInfo.fromJson(Json json) {
@@ -90,6 +111,9 @@ class DriveThruInfo {
       arrivalM: optInt(json['arrival_m']),
       startOnWay: boolOr(json['start_on_way']),
       held: boolOr(json['held']),
+      pickupAt: optDateTime(json['pickup_at']),
+      kitchenStartAt: optDateTime(json['kitchen_start_at']),
+      scheduled: boolOr(json['scheduled']),
     );
   }
 
@@ -133,6 +157,21 @@ class DriveThruInfo {
   /// The kitchen is still waiting for the customer to set off: "I'm on my
   /// way", a first shared location or "I'm here" releases it.
   final bool held;
+
+  /// The pickup time the customer chose at checkout ("At a time I choose"),
+  /// in UTC; null for the other two starts.
+  final DateTime? pickupAt;
+
+  /// When the kitchen starts a pickup-time order (the pickup time less its
+  /// prep time), in UTC; null until the branch accepts it.
+  final DateTime? kitchenStartAt;
+
+  /// A pickup-time order the kitchen has not started yet: it starts at
+  /// [kitchenStartAt], or at once when the customer taps "I'm here".
+  final bool scheduled;
+
+  /// The kitchen is waiting before it starts: [held] or [scheduled].
+  bool get isWaiting => held || scheduled;
 
   bool get isOnTheWay => onTheWayAt != null;
 

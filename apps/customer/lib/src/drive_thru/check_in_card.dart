@@ -7,11 +7,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import '../data/models.dart';
+import '../orders/orders_providers.dart';
 import '../shared/failure_text.dart';
+import '../shared/formatters.dart';
 import '../shared/soft_section.dart';
+import '../tracking/tracking_controller.dart';
 import 'car_parts.dart';
 import 'check_in_controller.dart';
 import 'location_share.dart';
+import 'pickup_time_sheet.dart';
 
 /// Stable keys for tests.
 abstract final class CheckInKeys {
@@ -32,6 +36,10 @@ abstract final class CheckInKeys {
   /// "Waiting for you to set off": the kitchen holds a "When I set off"
   /// order until "I'm on my way", a shared location or "I'm here".
   static const held = ValueKey('check_in.held');
+
+  /// "Pickup at 19:30": the kitchen starts an "At a time I choose" order in
+  /// time for its pickup time, or when the customer taps "I'm here".
+  static const scheduled = ValueKey('check_in.scheduled');
 
   /// The lane tiles on the card, after the shared location checked the
   /// customer in without knowing the lane.
@@ -59,16 +67,27 @@ String driveThruDistance(int meters) {
 /// the location on the way (the distance, then "you're close"), "I'm on my
 /// way" and "I'm here" (asking which lane when there are several), then the
 /// promise that the bag is coming out. A "When I set off" order the kitchen
-/// is still holding says so above the actions, and says once when the
-/// kitchen starts it. Draws nothing until the order is loaded, or when it
-/// isn't the customer's own.
+/// is still holding, or an "At a time I choose" order waiting for its
+/// kitchen start, says so above the actions, and says once when the kitchen
+/// starts it. Draws nothing until the order is loaded, or when it isn't the
+/// customer's own.
 class DriveThruCheckInCard extends ConsumerStatefulWidget {
-  const DriveThruCheckInCard({super.key, required this.code, this.arrived = false});
+  const DriveThruCheckInCard({
+    super.key,
+    required this.code,
+    this.arrived = false,
+    this.tracking,
+  });
 
   final String code;
 
   /// The public tracking already says the customer is here.
   final bool arrived;
+
+  /// The tracking page the card sits on. While the kitchen waits, what the
+  /// page hears (a new status, the kitchen start of a pickup time) re-reads
+  /// the order, so a start the customer didn't trigger shows too.
+  final TrackingKey? tracking;
 
   @override
   ConsumerState<DriveThruCheckInCard> createState() => _DriveThruCheckInCardState();
@@ -121,15 +140,34 @@ class _DriveThruCheckInCardState extends ConsumerState<DriveThruCheckInCard> {
     await _run(_Busy.here, () => _controller.arrived(lane: lane));
   }
 
-  /// A held order was released while the page is open: say so, once.
+  /// A held or scheduled order was started while the page is open (the
+  /// customer set off or pulled in, or its kitchen start came): say so, once.
   void _onOrder(AsyncValue<CustomerOrder>? previous, AsyncValue<CustomerOrder> next) {
-    final wasHeld = previous?.value?.driveThru?.held ?? false;
-    final info = next.value?.driveThru;
-    if (_startedShown || !wasHeld || info == null || info.held) return;
+    final wasWaiting = previous?.value?.driveThru?.isWaiting ?? false;
+    final order = next.value;
+    final info = order?.driveThru;
+    if (_startedShown || !wasWaiting || order == null || info == null) return;
+    // Still waiting, or closed (rejected, cancelled) rather than started.
+    if (info.isWaiting || order.isFinal) return;
     _startedShown = true;
     ScaffoldMessenger.maybeOf(context)
       ?..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text('customer.drive_thru.started'.tr())));
+  }
+
+  /// The tracking page heard of the order. While the kitchen waits, re-read
+  /// it on a new status (accepting sets the kitchen start) and once the
+  /// kitchen start is due (the server starts it then; two minutes' grace for
+  /// the phone's clock).
+  void _onTracking(AsyncValue<Tracking>? previous, AsyncValue<Tracking> next) {
+    final info = ref.read(checkInProvider(widget.code)).value?.driveThru;
+    if (info == null || !info.isWaiting) return;
+    final moved = previous?.value?.status != next.value?.status;
+    final start = info.kitchenStartAt;
+    final due =
+        start != null &&
+        DateTime.now().toUtc().isAfter(start.subtract(const Duration(minutes: 2)));
+    if (moved || due) ref.invalidate(orderDetailProvider(widget.code));
   }
 
   void _startSharing() {
@@ -141,6 +179,9 @@ class _DriveThruCheckInCardState extends ConsumerState<DriveThruCheckInCard> {
   @override
   Widget build(BuildContext context) {
     ref.listen(checkInProvider(widget.code), _onOrder);
+    if (widget.tracking case final tracking?) {
+      ref.listen(trackingControllerProvider(tracking), _onTracking);
+    }
     final order = ref.watch(checkInProvider(widget.code)).value;
     final share = ref.watch(locationShareProvider(widget.code));
     final info = order?.driveThru;
@@ -153,6 +194,7 @@ class _DriveThruCheckInCardState extends ConsumerState<DriveThruCheckInCard> {
     final car = info.vehicle;
     final arrived = info.hasArrived || widget.arrived;
     final held = info.held && !arrived;
+    final scheduled = info.scheduled && !arrived && !held;
     final error = _error;
 
     final Widget actions;
@@ -293,7 +335,20 @@ class _DriveThruCheckInCardState extends ConsumerState<DriveThruCheckInCard> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (held) ...[
-                    const _HeldBanner(key: CheckInKeys.held),
+                    _WaitingBanner(
+                      key: CheckInKeys.held,
+                      icon: Icons.hourglass_top_rounded,
+                      title: 'customer.drive_thru.held_title'.tr(),
+                      body: 'customer.drive_thru.held_body'.tr(),
+                    ),
+                    const SizedBox(height: AppSpace.lg),
+                  ] else if (scheduled) ...[
+                    _WaitingBanner(
+                      key: CheckInKeys.scheduled,
+                      icon: Icons.schedule_rounded,
+                      title: scheduledTitle(info),
+                      body: scheduledBody(info),
+                    ),
                     const SizedBox(height: AppSpace.lg),
                   ],
                   actions,
@@ -354,10 +409,36 @@ class _Promise extends StatelessWidget {
   }
 }
 
-/// "Waiting for you to set off": a calm, gold-tinted note that the kitchen
-/// holds the order until the customer is on the way.
-class _HeldBanner extends StatelessWidget {
-  const _HeldBanner({super.key});
+/// "Pickup at 19:30" ("Pickup at Tomorrow · 19:30" for another day), on
+/// the phone's clock.
+String scheduledTitle(DriveThruInfo info) {
+  final at = info.pickupAt;
+  if (at == null) return 'customer.drive_thru.start_scheduled'.tr();
+  final when = pickupDayOffset(at) == 0 ? clockTime(at) : pickupTimeLabel(at);
+  return 'customer.drive_thru.scheduled_title'.tr(args: [when]);
+}
+
+/// When the kitchen starts it, once the branch has accepted the order.
+String scheduledBody(DriveThruInfo info) {
+  final start = info.kitchenStartAt;
+  return start == null
+      ? 'customer.drive_thru.scheduled_body_pending'.tr()
+      : 'customer.drive_thru.scheduled_body'.tr(args: [clockTime(start)]);
+}
+
+/// The kitchen is waiting: "Waiting for you to set off", or "Pickup at
+/// 19:30" with when it starts. A calm, gold-tinted note above the actions.
+class _WaitingBanner extends StatelessWidget {
+  const _WaitingBanner({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.body,
+  });
+
+  final IconData icon;
+  final String title;
+  final String body;
 
   @override
   Widget build(BuildContext context) {
@@ -377,7 +458,7 @@ class _HeldBanner extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SoftIconDisc(
-              icon: Icons.hourglass_top_rounded,
+              icon: icon,
               size: 40,
               color: Color.lerp(gold, Colors.black, 0.3),
               background: gold.withValues(alpha: 0.2),
@@ -388,15 +469,16 @@ class _HeldBanner extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'customer.drive_thru.held_title'.tr(),
+                    title,
                     style: theme.textTheme.titleSmall?.copyWith(
                       color: fresh.ink,
                       fontWeight: FontWeight.w800,
+                      fontFeatures: AppTypography.tabular,
                     ),
                   ),
                   const SizedBox(height: AppSpace.xxs),
                   Text(
-                    'customer.drive_thru.held_body'.tr(),
+                    body,
                     style: theme.textTheme.bodySmall?.copyWith(color: fresh.sub),
                   ),
                 ],

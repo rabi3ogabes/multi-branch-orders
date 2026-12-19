@@ -110,8 +110,10 @@ class CustomerApi {
   ///
   /// A drive-thru order needs its car: a saved one ([vehicleId]) or one
   /// typed at checkout ([vehicle]), kept for next time when [saveVehicle].
-  /// With [startOnWay] the kitchen holds it until the customer sets off
-  /// ("I'm on my way", a first shared location or "I'm here").
+  /// [start] says when the kitchen starts it: right away, held until the
+  /// customer sets off ("I'm on my way", a first shared location or "I'm
+  /// here"), or in time for [pickupAt], one of [pickupTimes]. A pickup time
+  /// the branch no longer offers comes back as a 422 on `pickup_at`.
   Future<CustomerOrder> placeOrder({
     required int brandId,
     required OrderType type,
@@ -129,7 +131,8 @@ class CustomerApi {
     int? vehicleId,
     CarDetails? vehicle,
     bool saveVehicle = false,
-    bool startOnWay = false,
+    DriveThruStart start = DriveThruStart.now,
+    DateTime? pickupAt,
     required String idempotencyKey,
   }) {
     final address = <String, String>{
@@ -163,7 +166,11 @@ class CustomerApi {
             'vehicle': vehicle.toJson(),
             if (saveVehicle) 'save_vehicle': true,
           },
-          if (type == OrderType.driveThru) 'start': startOnWay ? 'on_the_way' : 'now',
+          if (type == OrderType.driveThru) ...{
+            'start': start.apiValue,
+            if (start == DriveThruStart.scheduled && pickupAt != null)
+              'pickup_at': isoUtc(pickupAt),
+          },
           if (referral != null && referral.isNotEmpty) 'referral_code': referral,
           if (note != null && note.isNotEmpty) 'notes': note,
         },
@@ -171,6 +178,16 @@ class CustomerApi {
       ),
     );
   }
+
+  /// Drive-thru "At a time I choose": the pickup times [branchId] offers
+  /// right now. A 404 means the branch has no drive-thru.
+  Future<PickupTimes> pickupTimes(int branchId) => _run(
+    _client.get(
+      'branches/$branchId/pickup-times',
+      auth: false,
+      decode: (body) => PickupTimes.fromJson(dataObject(body)),
+    ),
+  );
 
   /// Order history, newest first (20 per page).
   Future<List<CustomerOrder>> orders({int page = 1}) => _run(
