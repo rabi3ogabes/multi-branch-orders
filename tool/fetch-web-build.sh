@@ -17,5 +17,14 @@ if ! tar -xzf "$tmp/web.tar.gz" -C "$tmp/web"; then
   exit 0
 fi
 rm -f "$tmp/web/index.html"
+# Browsers (and Cloudflare's browser-cache default) may keep main.dart.js for
+# hours, and its name is the same in every build. Give it the build's name so
+# a new build always loads fresh; the shell versions flutter_bootstrap.js.
+version=$(tr -cd 'a-zA-Z0-9' < "$tmp/web/build-commit.txt" 2>/dev/null)
+if [ -n "$version" ] && [ -f "$tmp/web/main.dart.js" ]; then
+  mv "$tmp/web/main.dart.js" "$tmp/web/main.$version.dart.js"
+  sed -i "s/main\.dart\.js/main.$version.dart.js/g" "$tmp/web/flutter_bootstrap.js"
+  rm -f "$public"/main.*.dart.js
+fi
 cp -R "$tmp/web/." "$public/"
 echo "customer web app in place (build $(cat "$public/build-commit.txt" 2>/dev/null || echo unknown))"

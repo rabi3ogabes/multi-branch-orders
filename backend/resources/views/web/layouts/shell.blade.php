@@ -57,7 +57,7 @@
 <div id="app"></div>
 <script>window.__appReady = () => document.getElementById('seo')?.remove();</script>
 @if ($appBuilt)
-<script src="/flutter_bootstrap.js" defer></script>
+<script src="/flutter_bootstrap.js?v={{ app(\App\Domain\Seo\AppShell::class)->version() }}" defer></script>
 @else
 <!-- The customer app isn't built yet: run `flutter build web --release` in apps/customer and copy build/web/* (except index.html) into backend/public/. -->
 @endif
