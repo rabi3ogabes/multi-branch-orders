@@ -16,6 +16,7 @@ import '../shared/formatters.dart';
 import '../shared/ltr.dart';
 import '../shared/web_bridge.dart';
 import '../storefront/feature_kit.dart';
+import 'rewards_section.dart';
 
 /// C8 for the signed-in customer.
 /// Reloads when the customer signs in or out.
@@ -64,11 +65,16 @@ class WalletScreen extends ConsumerWidget {
     return Scaffold(
       body: RefreshIndicator(
         onRefresh: () async {
-          ref.invalidate(loyaltyProvider);
+          ref
+            ..invalidate(loyaltyProvider)
+            ..invalidate(rewardsProvider);
           await ref.read(loyaltyProvider.future);
         },
         child: switch (loyalty) {
-          AsyncData(:final value) => _WalletBody(loyalty: value),
+          AsyncData(:final value) => _WalletBody(
+            loyalty: value,
+            onRewardClaimed: () => ref.invalidate(loyaltyProvider),
+          ),
           AsyncError(:final error) => ListView(
             children: [
               const SizedBox(height: AppSpace.huge),
@@ -88,9 +94,10 @@ class WalletScreen extends ConsumerWidget {
 }
 
 class _WalletBody extends StatelessWidget {
-  const _WalletBody({required this.loyalty});
+  const _WalletBody({required this.loyalty, required this.onRewardClaimed});
 
   final Loyalty loyalty;
+  final VoidCallback onRewardClaimed;
 
   @override
   Widget build(BuildContext context) {
@@ -107,6 +114,7 @@ class _WalletBody extends StatelessWidget {
         const SizedBox(height: AppSpace.lg),
         LoyaltyTierCard(tier: tier),
       ],
+      RewardsSection(onClaimed: onRewardClaimed),
       const SizedBox(height: AppSpace.lg),
       _ReferralCard(loyalty: loyalty),
     ];
@@ -609,6 +617,7 @@ class _LedgerRow extends StatelessWidget {
     'redeem' => Icons.redeem_rounded,
     'referral_bonus' || 'welcome_bonus' => Icons.card_giftcard_rounded,
     'reversal' => Icons.undo_rounded,
+    'reward_claim' => Icons.redeem_rounded,
     _ => Icons.tune_rounded,
   };
 

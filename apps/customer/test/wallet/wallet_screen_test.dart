@@ -1,4 +1,5 @@
 import 'package:customer/src/data/models.dart';
+import 'package:customer/src/wallet/rewards_section.dart';
 import 'package:customer/src/wallet/wallet_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -71,6 +72,41 @@ void main() {
     expect(find.text('2× points'), findsOneWidget);
     expect(find.text("You've reached our top tier. Enjoy every perk."), findsOneWidget);
     expect(find.byKey(WalletKeys.tierProgress), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('lists rewards and swaps points for a code', (tester) async {
+    final api = FakeCustomerApi()
+      ..rewardsResult = RewardsWallet.fromJson(const {
+        'balance': 1240,
+        'currency': 'QAR',
+        'rewards': [
+          {'id': 7, 'kind': 'amount', 'name': 'QAR 10 off', 'points': 400, 'value': 1000, 'can_claim': true},
+          {'id': 8, 'kind': 'free_item', 'name': 'Free karak', 'points': 2000, 'can_claim': false},
+        ],
+        'codes': [
+          {'id': 3, 'code': 'REWARD-OLD111', 'name': 'Free delivery', 'kind': 'free_delivery', 'status': 'used'},
+        ],
+      });
+    final container = featureContainer(api: api, session: signedInSession(ordersCount: 3));
+    await pumpFeature(tester, container, const WalletScreen());
+    await settle(tester, frames: 12);
+
+    expect(find.byKey(RewardKeys.section), findsOneWidget);
+    expect(find.text('QAR 10 off'), findsOneWidget);
+    expect(find.text('760 more points to go'), findsOneWidget);
+    expect(find.text('Used'), findsOneWidget);
+    expect(find.byKey(RewardKeys.use(3)), findsNothing);
+
+    await tester.ensureVisible(find.byKey(RewardKeys.claim(7)));
+    await tester.tap(find.byKey(RewardKeys.claim(7)));
+    await settle(tester, frames: 12);
+    await tester.tap(find.byKey(RewardKeys.confirm));
+    await settle(tester, frames: 12);
+
+    expect(api.calls, contains('claimReward:7'));
+    expect(find.text("It's yours!"), findsOneWidget);
+    expect(find.text('REWARD-7KQ2MX'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

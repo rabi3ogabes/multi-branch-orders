@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\V1\Customer\NotificationPreferencesController;
 use App\Http\Controllers\Api\V1\Customer\ProfileController;
 use App\Http\Controllers\Api\V1\Customer\RatingController;
 use App\Http\Controllers\Api\V1\Customer\ReorderController;
+use App\Http\Controllers\Api\V1\Customer\RewardController;
 use App\Http\Controllers\Api\V1\Customer\StorefrontController;
 use App\Http\Controllers\Api\V1\Customer\TrackingController;
 use App\Http\Controllers\Api\V1\DemoAccountsController;
@@ -113,6 +114,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::patch('me', ProfileController::class)->name('me.update');
             Route::delete('me', DeleteAccountController::class)->middleware('throttle:5,1')->name('me.destroy');
             Route::get('me/loyalty', LoyaltyController::class)->name('me.loyalty');
+            Route::get('me/rewards', [RewardController::class, 'index'])->name('me.rewards');
+            Route::post('me/rewards/{reward}/claim', [RewardController::class, 'claim'])->whereNumber('reward')->middleware('throttle:20,1')->name('me.rewards.claim');
             Route::get('me/notification-preferences', [NotificationPreferencesController::class, 'show'])->name('me.notification_preferences');
             Route::put('me/notification-preferences', [NotificationPreferencesController::class, 'update'])->name('me.notification_preferences.update');
             Route::post('orders/{order:code}/reorder', ReorderController::class)->name('orders.reorder');

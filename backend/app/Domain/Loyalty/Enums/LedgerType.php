@@ -37,6 +37,9 @@ enum LedgerType: string
     /** Points spent at a loyalty partner's checkout (negative). */
     case PartnerRedeem = 'partner_redeem';
 
+    /** Points swapped for a reward in the rewards wallet (negative). */
+    case RewardClaim = 'reward_claim';
+
     /**
      * @param  array<string, string>  $replace  e.g. the partner's name for partner rows
      */
