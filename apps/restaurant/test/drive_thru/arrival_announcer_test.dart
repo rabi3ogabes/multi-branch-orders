@@ -146,6 +146,24 @@ void main() {
       expect(chime.plays, 2);
     });
 
+    test('a pickup-time order\'s kitchen start is told the same way, marked as such', () {
+      final notice = announcer.release('DT46KQ', scheduled: true);
+
+      expect(notice, isNotNull);
+      expect(notice!.isRelease, isTrue);
+      expect(notice.scheduled, isTrue);
+      expect(notice.distanceM, isNull);
+      expect(chime.plays, 1);
+      expect(announcer.release('DT46KQ', scheduled: true), isNull, reason: 'once per order');
+      expect(chime.plays, 1);
+
+      final opened = announcer.release('DT47KQ', scheduled: true, opened: true);
+      expect(opened!.scheduled, isTrue);
+      expect(opened.opened, isTrue);
+      expect(chime.plays, 1);
+      expect(announcer.release('DT42KQ')!.scheduled, isFalse);
+    });
+
     test('two released orders both chime', () {
       expect(announcer.release('DT42KQ'), isNotNull);
       expect(announcer.release('DT43KQ'), isNotNull);

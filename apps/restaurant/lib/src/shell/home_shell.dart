@@ -168,7 +168,9 @@ class HomeShell extends ConsumerWidget {
   /// A car at the window: a toast with the car to look for (the chime has
   /// already played), with a way to the board from other tabs. A tapped
   /// arrival notification opens the board. A held order whose car set off
-  /// ("Start #K7Q4MZ · the car set off") is told the same way: it chimed.
+  /// ("Start #K7Q4MZ · the car set off"), or a pickup-time order whose
+  /// kitchen start came ("Start #K7Q4MZ · pickup at 19:30"), is told the
+  /// same way: it chimed.
   ///
   /// A car coming close gets a softer toast: a light tap instead of the
   /// warning buzz, and it waits its turn instead of replacing a toast on

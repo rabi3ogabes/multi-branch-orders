@@ -16,8 +16,9 @@ enum AlarmPushType {
   customerArrived('order.customer_arrived'),
 
   /// `order.start_now`: a held drive-thru order ("start when I set off")
-  /// whose car has set off. Start cooking: one chime, never the looping
-  /// alarm.
+  /// whose car has set off, or a pickup-time order ("at a time I choose")
+  /// whose kitchen start came ("Start #K7Q4MZ · pickup at 19:30"). Start
+  /// cooking: one chime, never the looping alarm.
   startNow('order.start_now');
 
   const AlarmPushType(this.wire);

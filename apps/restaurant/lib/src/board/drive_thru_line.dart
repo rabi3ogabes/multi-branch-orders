@@ -4,6 +4,7 @@ import 'package:ui_kit/ui_kit.dart';
 
 import '../data/models.dart';
 import '../shared/ltr.dart';
+import '../shell/branch_status_pill.dart';
 import 'order_summary.dart';
 
 /// Keys the widget tests look for.
@@ -15,6 +16,7 @@ abstract final class DriveThruKeys {
   static const close = Key('drive-thru-close');
   static const arrived = Key('drive-thru-arrived');
   static const held = Key('drive-thru-held');
+  static const scheduled = Key('drive-thru-scheduled');
   static const startNow = Key('drive-thru-start-now');
 }
 
@@ -36,7 +38,8 @@ enum DriveThruStage {
 }
 
 /// Whether the kitchen holds a drive-thru order until its car sets off
-/// ("start when I set off"). Pure, so the card and its tests agree.
+/// ("start when I set off") or until its pickup time's kitchen start ("at
+/// a time I choose"). Pure, so the card and its tests agree.
 enum DriveThruHold {
   /// Not held, or already cooking.
   none,
@@ -44,15 +47,50 @@ enum DriveThruHold {
   /// Waiting for the car to set off: accept it, but don't cook yet.
   held,
 
-  /// The car set off and the order is accepted but not started: start it
-  /// now.
+  /// Waiting for the kitchen start of the customer's pickup time: accept
+  /// it, but don't cook yet.
+  scheduled,
+
+  /// The car set off, or the pickup time's kitchen start came, and the
+  /// order is accepted but not started: start it now.
   startNow;
 
   static DriveThruHold of(Order order) {
     if (order.isHeldForCar) return held;
+    if (order.isWaitingForPickupTime) return scheduled;
     if (order.startsNow) return startNow;
     return none;
   }
+}
+
+/// The pickup-time pill's translation key and its times, in device local
+/// time (`HH:mm`): "Pickup 19:30 · start 19:15", or "Pickup 19:30" until the
+/// kitchen start is planned (on accepting). Null without a pickup time.
+/// Pure, so it is unit tested.
+({String key, List<String> args})? driveThruPickupText(DriveThru driveThru) {
+  final pickupAt = driveThru.pickupAt;
+  if (pickupAt == null) return null;
+  return switch (driveThru.kitchenStartAt) {
+    final startAt? => (
+      key: 'restaurant.drive_thru.scheduled',
+      args: [clockTime(pickupAt), clockTime(startAt)],
+    ),
+    null => (key: 'restaurant.drive_thru.scheduled_short', args: [clockTime(pickupAt)]),
+  };
+}
+
+/// The hold pill's text: "Starts when the car sets off", "Pickup 19:30 ·
+/// start 19:15" (waiting, or, on the solid pill, time to start it) or
+/// "Start now · car on its way". Null when nothing is held.
+String? driveThruHoldLabel(DriveThruHold hold, DriveThru driveThru) {
+  final pickup = driveThruPickupText(driveThru);
+  final pickupLabel = pickup == null ? null : pickup.key.tr(args: pickup.args);
+  return switch (hold) {
+    DriveThruHold.held => 'restaurant.drive_thru.held'.tr(),
+    DriveThruHold.scheduled => pickupLabel,
+    DriveThruHold.startNow => pickupLabel ?? 'restaurant.drive_thru.start_now'.tr(),
+    DriveThruHold.none => null,
+  };
 }
 
 /// [meters] as the number and unit the card shows: metres rounded to 10 m
@@ -107,7 +145,9 @@ String? driveThruStageLabel(DriveThru driveThru) => switch (DriveThruStage.of(dr
 ///
 /// A held order ("start when I set off") adds a gold-outlined "Starts when
 /// the car sets off"; once its car sets off, a solid "Start now · car on
-/// its way" until the kitchen starts it.
+/// its way" until the kitchen starts it. A pickup-time order ("at a time I
+/// choose") shows the same gold outline with "Pickup 19:30 · start 19:15",
+/// turning solid when its kitchen start comes.
 class DriveThruLine extends StatelessWidget {
   const DriveThruLine({
     super.key,
@@ -139,11 +179,7 @@ class DriveThruLine extends StatelessWidget {
     final distanceLabel = driveThruDistanceLabel(driveThru);
     final distance = driveThru.distanceM;
     final arrived = stage == DriveThruStage.arrived;
-    final holdLabel = switch (hold) {
-      DriveThruHold.held => 'restaurant.drive_thru.held'.tr(),
-      DriveThruHold.startNow => 'restaurant.drive_thru.start_now'.tr(),
-      DriveThruHold.none => null,
-    };
+    final holdLabel = driveThruHoldLabel(hold, driveThru);
 
     final semanticsLabel = [
       typeLabelKey(OrderType.driveThru).tr(),
@@ -222,6 +258,11 @@ class DriveThruLine extends StatelessWidget {
             switch (hold) {
               DriveThruHold.startNow => _StartNowPill(
                 key: DriveThruKeys.startNow,
+                label: holdLabel,
+                large: large,
+              ),
+              DriveThruHold.scheduled => _HeldPill(
+                key: DriveThruKeys.scheduled,
                 label: holdLabel,
                 large: large,
               ),
@@ -384,9 +425,10 @@ class _CloseByPill extends StatelessWidget {
   }
 }
 
-/// "Starts when the car sets off": the kitchen holds the order until the
-/// customer is on their way. An outline of the brand accent (gold for
-/// Sufra), the quietest pill on the card: nothing to cook yet.
+/// "Starts when the car sets off" (the kitchen holds the order until the
+/// customer is on their way) or "Pickup 19:30 · start 19:15" (until the
+/// kitchen start of the pickup time). An outline of the brand accent (gold
+/// for Sufra), the quietest pill on the card: nothing to cook yet.
 class _HeldPill extends StatelessWidget {
   const _HeldPill({super.key, required this.label, required this.large});
 
@@ -432,9 +474,10 @@ class _HeldPill extends StatelessWidget {
   }
 }
 
-/// "Start now · car on its way": a held order's car set off and the
-/// kitchen hasn't started it. The brand colour (maroon for Sufra), solid,
-/// until the order moves to preparing.
+/// "Start now · car on its way": a held order's car set off (or a
+/// pickup-time order's kitchen start came: "Pickup 19:30 · start 19:15")
+/// and the kitchen hasn't started it. The brand colour (maroon for Sufra),
+/// solid, until the order moves to preparing.
 class _StartNowPill extends StatelessWidget {
   const _StartNowPill({super.key, required this.label, required this.large});
 

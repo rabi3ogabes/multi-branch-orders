@@ -14,7 +14,8 @@ enum ArrivalKind {
   close,
 
   /// The kitchen was holding the order until the car set off ("start when
-  /// I set off"), and it just did: start cooking. Chimes once.
+  /// I set off"), and it just did, or until its pickup time's kitchen start
+  /// ("at a time I choose"), and that came: start cooking. Chimes once.
   released,
 }
 
@@ -27,6 +28,7 @@ class ArrivalNotice {
     this.kind = ArrivalKind.arrived,
     this.lane,
     this.distanceM,
+    this.scheduled = false,
     this.opened = false,
   });
 
@@ -43,6 +45,10 @@ class ArrivalNotice {
   /// [ArrivalKind.released] one, when it shares its location).
   final int? distanceM;
 
+  /// A [ArrivalKind.released] order started by its pickup time's kitchen
+  /// start, not by its car: say the pickup time, never that the car set off.
+  final bool scheduled;
+
   /// Staff tapped the arrival notification to get here: open the board,
   /// no chime (they are already looking).
   final bool opened;
@@ -50,7 +56,8 @@ class ArrivalNotice {
   /// The car is close, not at the window yet.
   bool get isClose => kind == ArrivalKind.close;
 
-  /// A held order's car set off: start cooking it now.
+  /// A held order's car set off, or a pickup-time order's kitchen start
+  /// came: start cooking it now.
   bool get isRelease => kind == ArrivalKind.released;
 }
 
@@ -62,8 +69,9 @@ class ArrivalNotice {
 /// chimes once. The same car announced again after [repeatAfter] (the
 /// customer tapped "I'm here" a second time, still waiting) chimes again.
 /// A car coming close is told once per order, silently. A held order
-/// released by its car setting off is told once per order, with one chime
-/// (the socket event and the `order.start_now` push chime once together).
+/// released by its car setting off, or a pickup-time order whose kitchen
+/// start came, is told once per order, with one chime (the socket event and
+/// the `order.start_now` push chime once together).
 class ArrivalAnnouncer {
   ArrivalAnnouncer({
     required ChimeSound chime,
@@ -127,12 +135,18 @@ class ArrivalAnnouncer {
     );
   }
 
-  /// The held order [orderCode] was released (its car set off): chimes once
-  /// and returns the notice to show, once per order. Null when this order
-  /// was already told to start, or its car is already at the window (the
+  /// The held order [orderCode] was released (its car set off, or, when
+  /// [scheduled], its pickup time's kitchen start came): chimes once and
+  /// returns the notice to show, once per order. Null when this order was
+  /// already told to start, or its car is already at the window (the
   /// arrival chimed). An [opened] notification never chimes but returns a
   /// notice, and counts.
-  ArrivalNotice? release(String orderCode, {int? distanceM, bool opened = false}) {
+  ArrivalNotice? release(
+    String orderCode, {
+    int? distanceM,
+    bool scheduled = false,
+    bool opened = false,
+  }) {
     final repeat = _released.contains(orderCode);
     _remember(_released, orderCode);
     if (opened) {
@@ -140,6 +154,7 @@ class ArrivalAnnouncer {
         id: ++_count,
         orderCode: orderCode,
         kind: ArrivalKind.released,
+        scheduled: scheduled,
         opened: true,
       );
     }
@@ -150,6 +165,7 @@ class ArrivalAnnouncer {
       orderCode: orderCode,
       kind: ArrivalKind.released,
       distanceM: distanceM,
+      scheduled: scheduled,
     );
   }
 

@@ -145,8 +145,23 @@ class Order {
       (driveThru?.held ?? false) &&
       (status.awaitsAcceptance || status == OrderStatus.accepted);
 
-  /// A held drive-thru order whose car has set off, accepted but not
-  /// started yet: the kitchen should start it now.
+  /// A drive-thru order for a pickup time the kitchen has not started yet
+  /// ("at a time I choose"): it can be accepted, but cooking waits for its
+  /// kitchen start (pickup time minus prep time). Only before cooking
+  /// starts, so an optimistic "start preparing" ends the wait.
+  bool get isWaitingForPickupTime =>
+      isDriveThru &&
+      (driveThru?.scheduled ?? false) &&
+      (status.awaitsAcceptance || status == OrderStatus.accepted);
+
+  /// The kitchen holds this drive-thru order: until its car sets off
+  /// ([isHeldForCar]) or until its pickup time's kitchen start
+  /// ([isWaitingForPickupTime]). Nothing to cook yet, never late.
+  bool get isOnHold => isHeldForCar || isWaitingForPickupTime;
+
+  /// A held drive-thru order whose car has set off, or a pickup-time order
+  /// whose kitchen start came (or whose car arrived first), accepted but
+  /// not started yet: the kitchen should start it now.
   bool get startsNow =>
       isDriveThru && status == OrderStatus.accepted && (driveThru?.isReleased ?? false);
 
@@ -315,13 +330,18 @@ class DeliveryAddress {
 
 /// A drive-thru order's car, the lane it pulled into and the customer's
 /// check-ins ("on my way", "I'm here"), and whether the kitchen holds the
-/// order until the car sets off ("start when I set off").
+/// order until the car sets off ("start when I set off") or until the
+/// kitchen start of the pickup time the customer chose ("at a time I
+/// choose").
 @immutable
 class DriveThru {
   const DriveThru({
     this.vehicle,
     this.startOnWay = false,
     this.held = false,
+    this.pickupAt,
+    this.kitchenStartAt,
+    this.scheduled = false,
     this.lane,
     this.laneName,
     this.lanes = const [],
@@ -340,6 +360,9 @@ class DriveThru {
     },
     startOnWay: boolOr(json['start_on_way']),
     held: boolOr(json['held']),
+    pickupAt: optDateTime(json['pickup_at']),
+    kitchenStartAt: optDateTime(json['kitchen_start_at']),
+    scheduled: boolOr(json['scheduled']),
     lane: optInt(json['lane']),
     laneName: optText(json['lane_name']),
     lanes: [
@@ -364,6 +387,19 @@ class DriveThru {
   /// cooking yet. False once the customer's "on my way", shared location or
   /// arrival released it.
   final bool held;
+
+  /// The pickup time the customer chose ("at a time I choose"). UTC. Null
+  /// for every other order.
+  final DateTime? pickupAt;
+
+  /// When the kitchen should start a pickup-time order: the pickup time
+  /// minus the prep time. UTC. Null until the order is accepted.
+  final DateTime? kitchenStartAt;
+
+  /// A pickup-time order still waiting for its kitchen start: accept it,
+  /// but don't start cooking yet. False once the start came, or the car
+  /// arrived first.
+  final bool scheduled;
 
   /// 1-based lane number. Null until the customer says which lane.
   final int? lane;
@@ -395,9 +431,13 @@ class DriveThru {
 
   bool get hasArrived => arrivedAt != null;
 
-  /// A "start when I set off" order whose car has set off: the kitchen
-  /// should be cooking it now.
-  bool get isReleased => startOnWay && !held;
+  /// The customer chose a pickup time.
+  bool get hasPickupTime => pickupAt != null;
+
+  /// A "start when I set off" order whose car has set off, or a pickup-time
+  /// order whose kitchen start came (or whose car arrived first): the
+  /// kitchen should be cooking it now.
+  bool get isReleased => (startOnWay && !held) || (hasPickupTime && !scheduled);
 
   /// On the road, not at the branch yet.
   bool get isOnTheWay => onTheWayAt != null && arrivedAt == null;

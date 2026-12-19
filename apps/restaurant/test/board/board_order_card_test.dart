@@ -438,6 +438,166 @@ void main() {
       expect(DriveThruHold.of(testOrder('Q', status: OrderStatus.accepted)), DriveThruHold.none);
     });
 
+    // "At a time I choose": pickup at t0 + 60, the kitchen starts at t0 + 45.
+    for (final direction in [TextDirection.ltr, TextDirection.rtl]) {
+      testWidgets('a pickup-time order: a gold outline "Pickup · start" pill, and its timer '
+          'never turns red (${direction.name})', (tester) async {
+        await tester.pumpWidget(
+          _host(
+            BoardOrderCard(
+              entry: BoardEntry(order: testPickupTimeOrder('DT46KQ'), receivedAt: t0),
+              now: t0.add(const Duration(minutes: 90)),
+            ),
+            direction: direction,
+          ),
+        );
+
+        final pill = find.byKey(DriveThruKeys.scheduled);
+        expect(pill, findsOneWidget);
+        expect(
+          find.descendant(of: pill, matching: find.text('restaurant.drive_thru.scheduled')),
+          findsOneWidget,
+        );
+        expect(find.byKey(DriveThruKeys.held), findsNothing);
+        expect(find.byKey(DriveThruKeys.startNow), findsNothing);
+
+        // The held pill's gold outline, no fill: nothing to cook yet.
+        final scheme = Theme.of(tester.element(pill)).colorScheme;
+        final container = find.descendant(of: pill, matching: find.byType(Container)).first;
+        final decoration = tester.widget<Container>(container).decoration! as BoxDecoration;
+        expect(decoration.color, isNull);
+        expect((decoration.border! as Border).top.color.r, scheme.secondary.r);
+
+        // Waiting for its kitchen start is not late, even past the pickup time.
+        final tokens = AppTokens.of(tester.element(find.byType(BoardOrderCard)));
+        final timer = tester.widget<Text>(find.byKey(BoardCardKeys.timer));
+        expect(timer.style?.color, tokens.textMuted);
+        expect((cardDecoration(tester).border! as Border).top.color, tokens.border);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('its kitchen start came: the pill turns solid, with a brand border '
+          '(${direction.name})', (tester) async {
+        await tester.pumpWidget(
+          _host(
+            BoardOrderCard(
+              entry: BoardEntry(
+                order: testPickupTimeOrder('DT46KQ', scheduled: false),
+                receivedAt: t0,
+              ),
+              now: t0.add(const Duration(minutes: 46)),
+            ),
+            direction: direction,
+          ),
+        );
+
+        final pill = find.byKey(DriveThruKeys.startNow);
+        expect(pill, findsOneWidget);
+        expect(
+          find.descendant(of: pill, matching: find.text('restaurant.drive_thru.scheduled')),
+          findsOneWidget,
+          reason: 'the pickup time, never "car on its way"',
+        );
+        expect(find.text('restaurant.drive_thru.start_now'), findsNothing);
+        expect(find.byKey(DriveThruKeys.scheduled), findsNothing);
+        expect(find.byKey(DriveThruKeys.onTheWay), findsNothing);
+
+        final scheme = Theme.of(tester.element(pill)).colorScheme;
+        final container = find.descendant(of: pill, matching: find.byType(Container)).first;
+        final decoration = tester.widget<Container>(container).decoration! as BoxDecoration;
+        expect(decoration.color, scheme.primary);
+        expect((cardDecoration(tester).border! as Border).top.color, scheme.primary);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('before accepting, the pill shows only the pickup time', (tester) async {
+      await tester.pumpWidget(
+        _host(
+          BoardOrderCard(
+            entry: BoardEntry(
+              order: testPickupTimeOrder(
+                'DT46KQ',
+                status: OrderStatus.pendingAcceptance,
+                planned: false,
+              ),
+              receivedAt: t0,
+            ),
+            now: t0.add(const Duration(minutes: 2)),
+          ),
+          direction: TextDirection.ltr,
+        ),
+      );
+
+      final pill = find.byKey(DriveThruKeys.scheduled);
+      expect(pill, findsOneWidget);
+      expect(
+        find.descendant(of: pill, matching: find.text('restaurant.drive_thru.scheduled_short')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('the screen reader hears the pickup time', (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        _host(
+          DriveThruLine(
+            driveThru: testPickupTimeOrder('DT46KQ').driveThru!,
+            hold: DriveThruHold.scheduled,
+          ),
+          direction: TextDirection.ltr,
+        ),
+      );
+
+      final label = tester.getSemantics(find.byKey(DriveThruKeys.line)).label;
+      expect(label, contains('restaurant.drive_thru.scheduled'));
+      handle.dispose();
+    });
+
+    test('a pickup-time hold follows the order: scheduled, start now, then nothing', () {
+      final waiting = testPickupTimeOrder('DT46KQ');
+      expect(DriveThruHold.of(waiting), DriveThruHold.scheduled);
+      expect(
+        DriveThruHold.of(testPickupTimeOrder('DT46KQ', status: OrderStatus.pendingAcceptance)),
+        DriveThruHold.scheduled,
+      );
+      final started = testPickupTimeOrder('DT46KQ', scheduled: false);
+      expect(DriveThruHold.of(started), DriveThruHold.startNow);
+      expect(DriveThruHold.of(started.withStatus(OrderStatus.preparing)), DriveThruHold.none);
+      expect(DriveThruHold.of(waiting.withStatus(OrderStatus.preparing)), DriveThruHold.none);
+    });
+
+    test('the pickup pill says the pickup time and the kitchen start, in local time', () {
+      // Built in local time, so the expected clock reads the same in any zone.
+      final pickupAt = DateTime(2026, 12, 16, 19, 30).toUtc();
+      final startAt = DateTime(2026, 12, 16, 19, 15).toUtc();
+
+      final full = driveThruPickupText(
+        testDriveThru(pickupAt: pickupAt, kitchenStartAt: startAt, scheduled: true),
+      )!;
+      expect(full.key, 'restaurant.drive_thru.scheduled');
+      expect(full.args, ['19:30', '19:15']);
+
+      final short = driveThruPickupText(testDriveThru(pickupAt: pickupAt, scheduled: true))!;
+      expect(short.key, 'restaurant.drive_thru.scheduled_short');
+      expect(short.args, ['19:30']);
+
+      expect(driveThruPickupText(testDriveThru()), isNull);
+    });
+
+    test('the hold label: held, pickup time, or start now for a car that set off', () {
+      final car = testDriveThru(startOnWay: true);
+      expect(driveThruHoldLabel(DriveThruHold.held, car), 'restaurant.drive_thru.held');
+      expect(driveThruHoldLabel(DriveThruHold.startNow, car), 'restaurant.drive_thru.start_now');
+      expect(driveThruHoldLabel(DriveThruHold.none, car), isNull);
+      expect(driveThruHoldLabel(DriveThruHold.scheduled, car), isNull, reason: 'no pickup time');
+
+      final pickup = testPickupTimeOrder('DT46KQ').driveThru!;
+      const pickupLabel = 'restaurant.drive_thru.scheduled';
+      expect(driveThruHoldLabel(DriveThruHold.scheduled, pickup), pickupLabel);
+      expect(driveThruHoldLabel(DriveThruHold.startNow, pickup), pickupLabel);
+    });
+
     testWidgets('the screen reader hears how far the car is', (tester) async {
       final handle = tester.ensureSemantics();
       await tester.pumpWidget(

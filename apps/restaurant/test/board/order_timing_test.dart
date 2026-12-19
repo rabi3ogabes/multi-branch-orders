@@ -112,6 +112,32 @@ void main() {
     });
   });
 
+  group('a drive-thru order waiting for its pickup time', () {
+    test('never turns amber or red while it waits for its kitchen start', () {
+      // Placed at t0 for a pickup at t0 + 30 with a 15 min prediction: past
+      // its pickup time it would be red, but the kitchen hasn't started it.
+      final waiting = testPickupTimeOrder('DT46KQ', pickupAt: t0.add(min(30)));
+      expect(urgencyOf(waiting, t0.add(min(14))), OrderUrgency.onTrack);
+      expect(urgencyOf(waiting, t0.add(min(45))), OrderUrgency.onTrack);
+      final pending = testPickupTimeOrder(
+        'DT47KQ',
+        status: OrderStatus.pendingAcceptance,
+        planned: false,
+      );
+      expect(urgencyOf(pending, t0.add(min(45))), OrderUrgency.onTrack);
+    });
+
+    test('once its kitchen start came, it races the clock like any order', () {
+      final started = testPickupTimeOrder(
+        'DT46KQ',
+        pickupAt: t0.add(min(30)),
+        scheduled: false,
+      );
+      expect(urgencyOf(started, t0.add(min(27))), OrderUrgency.atRisk);
+      expect(urgencyOf(started, t0.add(min(45))), OrderUrgency.late);
+    });
+  });
+
   test('elapsed is never negative', () {
     expect(elapsedSincePlaced(testOrder('A'), t0.subtract(min(1))), Duration.zero);
   });

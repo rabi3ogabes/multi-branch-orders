@@ -120,7 +120,8 @@ final class OrderRerouted extends BranchEvent {
   final DateTime? promisedAt;
 }
 
-/// What a drive-thru customer told the branch.
+/// What a drive-thru customer told the branch (or, for [start], what the
+/// clock did for their pickup time).
 enum CheckInKind {
   /// "I'm on my way".
   onTheWay('on_the_way'),
@@ -136,6 +137,12 @@ enum CheckInKind {
   /// The car moved (shared location, at most every 45 s). Refresh only.
   located('located'),
 
+  /// Not the customer: the kitchen start of their pickup-time order ("at a
+  /// time I choose") came. Always [CustomerCheckedIn.released], with no
+  /// lane or distance: start cooking. Never a car arrival, close or on the
+  /// way.
+  start('start'),
+
   /// A kind this build doesn't know.
   unknown('unknown');
 
@@ -147,9 +154,10 @@ enum CheckInKind {
 }
 
 /// `order.customer_checked_in`: a drive-thru customer set off, came close,
-/// moved or pulled in. An arrival chimes once and tells the kitchen which
-/// car to look for; a car coming close gets a quiet toast; a check-in that
-/// [released] a held order chimes once: start cooking.
+/// moved or pulled in, or their pickup time's kitchen start came. An
+/// arrival chimes once and tells the kitchen which car to look for; a car
+/// coming close gets a quiet toast; a check-in that [released] a held order,
+/// or a kitchen start, chimes once: start cooking.
 final class CustomerCheckedIn extends BranchEvent {
   const CustomerCheckedIn({
     required this.code,
@@ -189,7 +197,8 @@ final class CustomerCheckedIn extends BranchEvent {
   final int? distanceM;
 
   /// The kitchen was holding this order until the car set off ("start when
-  /// I set off"), and this check-in released it: start it now.
+  /// I set off") or until its pickup time's kitchen start, and this
+  /// check-in released it: start it now.
   final bool released;
 
   /// When the customer checked in. UTC.
@@ -200,6 +209,10 @@ final class CustomerCheckedIn extends BranchEvent {
 
   /// The car came within the branch's approach distance.
   bool get isClose => kind == CheckInKind.close;
+
+  /// The kitchen start of a pickup-time order came: start cooking. Not a
+  /// car signal.
+  bool get isKitchenStart => kind == CheckInKind.start;
 }
 
 /// `branch.status_changed`: open / busy / paused / closed changed

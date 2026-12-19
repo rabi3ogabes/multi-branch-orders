@@ -16,6 +16,7 @@ import '../realtime/branch_event.dart';
 import '../realtime/branch_feed.dart';
 import '../session/push_registrar.dart';
 import '../session/session_controller.dart';
+import '../shell/branch_status_pill.dart';
 import 'arrival_announcer.dart';
 
 export 'arrival_announcer.dart';
@@ -38,7 +39,10 @@ final arrivalChimeProvider = Provider<ChimeSound>((ref) {
 ///
 /// A held order ("start when I set off") released by a check-in
 /// (`released: true`, any kind but `arrived`, which chimes anyway) or by
-/// the `order.start_now` push chimes once per order: start cooking.
+/// the `order.start_now` push chimes once per order: start cooking. So does
+/// a pickup-time order ("at a time I choose") whose kitchen start came
+/// (kind `start`, always released): never a car arrival, close or on the
+/// way, and its toast says the pickup time.
 class ArrivalAlerts extends Notifier<ArrivalNotice?> {
   late ArrivalAnnouncer _announcer;
 
@@ -50,7 +54,7 @@ class ArrivalAlerts extends Notifier<ArrivalNotice?> {
         if (event.isArrival) {
           _announce(event.code, lane: event.lane);
         } else if (event.released) {
-          _release(event.code, distanceM: event.distanceM);
+          _release(event.code, distanceM: event.distanceM, scheduled: event.isKitchenStart);
         } else if (event.isClose) {
           _approach(event.code, distanceM: event.distanceM);
         }
@@ -84,8 +88,13 @@ class ArrivalAlerts extends Notifier<ArrivalNotice?> {
     if (notice != null && ref.mounted) state = notice;
   }
 
-  void _release(String code, {int? distanceM, bool opened = false}) {
-    final notice = _announcer.release(code, distanceM: distanceM, opened: opened);
+  void _release(String code, {int? distanceM, bool scheduled = false, bool opened = false}) {
+    final notice = _announcer.release(
+      code,
+      distanceM: distanceM,
+      scheduled: scheduled,
+      opened: opened,
+    );
     if (notice != null && ref.mounted) state = notice;
   }
 }
@@ -94,11 +103,38 @@ final arrivalAlertsProvider = NotifierProvider<ArrivalAlerts, ArrivalNotice?>(
   ArrivalAlerts.new,
 );
 
-/// The toast's content: "Car at the window · #K7Q4MZ" (or, softer, "Car
-/// close · #K7Q4MZ", or for a held order whose car set off, "Start #K7Q4MZ
-/// · the car set off") and, when the board knows the order, the car to look
-/// for ("White Land Cruiser · 123456 · Lane 2"; a close or released car
-/// adds how far it is).
+/// The toast's title: "Car at the window · #K7Q4MZ", "Car close ·
+/// #K7Q4MZ", "Start #K7Q4MZ · the car set off" for a held order whose car
+/// set off, or "Start #K7Q4MZ · pickup at 19:30" (device local time) for a
+/// pickup-time order whose kitchen start came. [driveThru] is the order as
+/// the board knows it: it holds the pickup time, so a `order.start_now`
+/// push for a pickup-time order says it too.
+String arrivalTitle(ArrivalNotice notice, {DriveThru? driveThru}) {
+  final code = notice.orderCode;
+  switch (notice.kind) {
+    case ArrivalKind.close:
+      return 'restaurant.drive_thru.close_alert'.tr(args: [code]);
+    case ArrivalKind.arrived:
+      return 'restaurant.drive_thru.arrived_alert'.tr(args: [code]);
+    case ArrivalKind.released:
+      final pickupAt = driveThru?.pickupAt;
+      if (pickupAt != null) {
+        return 'restaurant.drive_thru.start_scheduled_alert'.tr(
+          args: [code, clockTime(pickupAt)],
+        );
+      }
+      // A kitchen start the board hasn't loaded yet: start it, but never
+      // claim the car set off.
+      if (notice.scheduled) {
+        return '${'restaurant.board.actions.start_preparing'.tr()} · #$code';
+      }
+      return 'restaurant.drive_thru.start_alert'.tr(args: [code]);
+  }
+}
+
+/// The toast's content: its [arrivalTitle] and, when the board knows the
+/// order, the car to look for ("White Land Cruiser · 123456 · Lane 2"; a
+/// close car, or a released one that set off, adds how far it is).
 class ArrivalSnackContent extends StatelessWidget {
   const ArrivalSnackContent({super.key, required this.notice, this.driveThru});
 
@@ -114,19 +150,18 @@ class ArrivalSnackContent extends StatelessWidget {
     final details = driveThru;
     final close = notice.isClose;
     final release = notice.isRelease;
+    // Started by its pickup time, not by its car: no distance to tell.
+    final kitchenStart = release && (notice.scheduled || (details?.hasPickupTime ?? false));
     // The accent as ink, pulled toward the toast's text colour so it keeps
     // its contrast on the toast (light in dark mode, dark in light mode).
     final ink = Color.lerp(scheme.secondary, base.color, 0.35) ?? scheme.secondary;
     final distance = notice.distanceM ?? details?.distanceM;
     final detail = [
       if (details != null) ?driveThruSummary(details, lane: notice.lane),
-      if ((close || release) && distance != null) formatDriveThruDistance(distance),
+      if ((close || release) && !kitchenStart && distance != null)
+        formatDriveThruDistance(distance),
     ].join(' · ');
-    final title = switch (notice.kind) {
-      ArrivalKind.close => 'restaurant.drive_thru.close_alert'.tr(args: [notice.orderCode]),
-      ArrivalKind.released => 'restaurant.drive_thru.start_alert'.tr(args: [notice.orderCode]),
-      ArrivalKind.arrived => 'restaurant.drive_thru.arrived_alert'.tr(args: [notice.orderCode]),
-    };
+    final title = arrivalTitle(notice, driveThru: details);
     final icon = switch (notice.kind) {
       ArrivalKind.close => Icons.near_me_rounded,
       ArrivalKind.released => Icons.local_fire_department_rounded,

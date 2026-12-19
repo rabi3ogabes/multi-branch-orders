@@ -120,6 +120,30 @@ void main() {
       expect(checkIn.isArrival, isFalse);
     });
 
+    test('a pickup-time order\'s kitchen start: released, and never a car signal', () {
+      final event = BranchEvent.parse(
+        _event('order.customer_checked_in', const {
+          'code': 'DT46KQ',
+          'kind': 'start',
+          'lane': null,
+          'distance_m': null,
+          'released': true,
+          'at': '2026-12-16T16:15:00Z',
+        }),
+      );
+
+      final checkIn = event as CustomerCheckedIn;
+      expect(checkIn.kind, CheckInKind.start);
+      expect(checkIn.released, isTrue);
+      expect(checkIn.isKitchenStart, isTrue);
+      expect(checkIn.isArrival, isFalse);
+      expect(checkIn.isClose, isFalse);
+      expect(checkIn.lane, isNull);
+      expect(checkIn.distanceM, isNull);
+      expect(checkIn.at, DateTime.utc(2026, 12, 16, 16, 15));
+      expect(CheckInKind.fromJson('start'), CheckInKind.start);
+    });
+
     test('"released" is false when absent (older backends) or false', () {
       final absent = BranchEvent.parse(
         _event('order.customer_checked_in', const {'code': 'DT42KQ', 'kind': 'on_the_way'}),
