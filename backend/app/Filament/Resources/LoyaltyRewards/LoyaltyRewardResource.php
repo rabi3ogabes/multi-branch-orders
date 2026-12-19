@@ -91,15 +91,27 @@ class LoyaltyRewardResource extends Resource
     /** @return array<int, string> */
     private static function brands(): array
     {
-        /** @var array<int, string> */
-        return Brand::withoutGlobalScopes()->where('company_id', self::user()->company_id ?? 0)
-            ->orderBy('sort')->pluck('name_en', 'id')->all();
+        return self::brandOptions(self::user());
     }
 
     /** @return array<int, string> the company's dishes, "Brand · Dish" */
     private static function products(): array
     {
-        $brands = self::brands();
+        return self::productOptions(self::user());
+    }
+
+    /** @return array<int, string> the user's company's brands (also used by stamp cards) */
+    public static function brandOptions(?User $user): array
+    {
+        /** @var array<int, string> */
+        return Brand::withoutGlobalScopes()->where('company_id', $user->company_id ?? 0)
+            ->orderBy('sort')->pluck('name_en', 'id')->all();
+    }
+
+    /** @return array<int, string> the company's dishes, "Brand · Dish" (also used by stamp cards) */
+    public static function productOptions(?User $user): array
+    {
+        $brands = self::brandOptions($user);
         $categories = Category::withoutGlobalScopes()->whereIn('brand_id', array_keys($brands) ?: [0])->pluck('brand_id', 'id');
 
         /** @var array<int, string> */

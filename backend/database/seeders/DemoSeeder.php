@@ -19,6 +19,7 @@ use App\Domain\Loyalty\LoyaltyService;
 use App\Domain\Loyalty\Models\LoyaltyEntry;
 use App\Domain\Loyalty\Rewards\LoyaltyReward;
 use App\Domain\Loyalty\Rewards\RewardKind;
+use App\Domain\Loyalty\Stamps\StampCard;
 use App\Domain\Marketing\Models\Coupon;
 use App\Domain\Menu\Models\BranchProduct;
 use App\Domain\Menu\Models\Category;
@@ -116,6 +117,7 @@ class DemoSeeder extends Seeder
             $this->seedCustomerHistory($company);
             $this->seedOffers($company, $brands);
             $this->seedRewards($company, $brands);
+            $this->seedStampCards($company, $brands);
             AppTheme::planYear();
             $this->call(DemoPhotos::class);
         });
@@ -410,6 +412,37 @@ class DemoSeeder extends Seeder
                 [...$reward, 'valid_days' => 30, 'is_active' => true],
             );
         }
+    }
+
+    /**
+     * Two stamp cards: fries at Burger House after five orders, and QAR 15
+     * off after eight orders from any brand.
+     *
+     * @param  array<string, Brand>  $brands
+     */
+    private function seedStampCards(Company $company, array $brands): void
+    {
+        $burger = $brands['burger-house'] ?? null;
+        $fries = $burger === null ? null : Product::withoutGlobalScopes()->where('brand_id', $burger->id)
+            ->whereRaw('lower(name_en) like ?', ['%fries%'])->orderBy('base_price')->first();
+        if ($burger !== null && $fries !== null) {
+            StampCard::query()->updateOrCreate(
+                ['company_id' => $company->id, 'name_en' => 'Burger House stamps'],
+                ['name_ar' => 'أختام برجر هاوس', 'brand_id' => $burger->id, 'product_id' => $fries->id,
+                    'description_en' => 'Five orders from QAR 30, then the fries are on us',
+                    'description_ar' => 'خمسة طلبات من 30 ريال، ثم البطاطس علينا',
+                    'stamps_required' => 5, 'min_subtotal' => 3000, 'kind' => RewardKind::FreeItem, 'value' => 0,
+                    'valid_days' => 30, 'is_active' => true, 'sort' => 1],
+            );
+        }
+        StampCard::query()->updateOrCreate(
+            ['company_id' => $company->id, 'name_en' => 'Sufra regulars'],
+            ['name_ar' => 'زبائن سفرة الدائمون', 'brand_id' => null, 'product_id' => null,
+                'description_en' => 'Eight orders from any of our kitchens, then QAR 15 off',
+                'description_ar' => 'ثمانية طلبات من أي من مطابخنا، ثم خصم 15 ريال',
+                'stamps_required' => 8, 'min_subtotal' => 2500, 'kind' => RewardKind::Amount, 'value' => 1500,
+                'valid_days' => 30, 'is_active' => true, 'sort' => 2],
+        );
     }
 
     /**
