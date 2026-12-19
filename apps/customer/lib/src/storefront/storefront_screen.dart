@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:core/core.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -16,6 +17,7 @@ import '../location/location_picker_sheet.dart';
 import '../shared/brand_theme.dart';
 import '../shared/failure_text.dart';
 import '../shared/formatters.dart';
+import '../shared/web_bridge.dart';
 import '../shell/app_routes.dart';
 import 'cart_drawer.dart';
 import 'feature_kit.dart';
@@ -34,6 +36,9 @@ abstract final class StorefrontKeys {
   static ValueKey<String> quickAdd(int productId) => ValueKey('store.quick_add.$productId');
   static const popular = ValueKey('store.popular');
   static ValueKey<String> popularItem(int productId) => ValueKey('store.popular.$productId');
+  static const back = ValueKey('store.back');
+  static const share = ValueKey('store.share');
+  static const fee = ValueKey('store.fee');
 }
 
 /// `/b/:slug`: a brand's own storefront, themed in its colours.
@@ -179,10 +184,14 @@ class _StorefrontScreenState extends ConsumerState<StorefrontScreen> {
     final cart = ref.watch(cartControllerProvider);
     final ownCart = cart.isNotEmpty && cart.brandId == store.brand.id;
     final wide = isWideLayout(context);
-    final columns = math.max(1, math.min(3, (MediaQuery.sizeOf(context).width / 380).floor()));
+    // Menu rows read best at 380–540 pt: one column on phones, two on wide
+    // screens.
+    final columns = math.min(MediaQuery.sizeOf(context).width, kContentMaxWidth) >= 760 ? 2 : 1;
     final activeId = view.activeCategoryId ?? (sections.isEmpty ? null : sections.first.category.id);
 
     return Scaffold(
+      // The cart pill floats over the menu's foot.
+      extendBody: true,
       body: RefreshIndicator(
         onRefresh: () async {
           ref.invalidate(storefrontProvider(_slug));
@@ -247,23 +256,26 @@ class _StorefrontScreenState extends ConsumerState<StorefrontScreen> {
                     onQuickAdd: (product) => unawaited(_quickAdd(store, product)),
                   ),
                 ),
-              for (final section in sections)
+              for (final (index, section) in sections.indexed)
                 SliverToBoxAdapter(
-                  child: ContentFrame(
-                    child: _SectionBlock(
-                      key: _sectionKeys.putIfAbsent(section.category.id, AnchorKey.new),
-                      section: section,
-                      columns: columns,
-                      cart: cart,
-                      store: store,
-                      onOpen: (product) =>
-                          unawaited(showItemSheet(context, store: store, product: product)),
-                      onQuickAdd: (product) => unawaited(_quickAdd(store, product)),
+                  child: StaggerIn(
+                    index: index + 1,
+                    child: ContentFrame(
+                      child: _SectionBlock(
+                        key: _sectionKeys.putIfAbsent(section.category.id, AnchorKey.new),
+                        section: section,
+                        columns: columns,
+                        cart: cart,
+                        store: store,
+                        onOpen: (product) =>
+                            unawaited(showItemSheet(context, store: store, product: product)),
+                        onQuickAdd: (product) => unawaited(_quickAdd(store, product)),
+                      ),
                     ),
                   ),
                 ),
             ],
-            SliverToBoxAdapter(child: SizedBox(height: ownCart ? 120 : AppSpace.xxl)),
+            SliverToBoxAdapter(child: SizedBox(height: ownCart ? 132 : AppSpace.xxl)),
           ],
         ),
       ),
@@ -293,22 +305,43 @@ class _StoreHeader extends ConsumerWidget {
 
   final Storefront store;
 
+  /// Shares the store's page (the browser's share sheet, or a copied link).
+  Future<void> _share(BuildContext context) async {
+    final url = Uri.base.resolve(AppRoutes.storefrontPath(store.brand.slug)).toString();
+    final outcome = await shareOrCopy(url, 'customer.store.share_title'.tr(args: [store.brand.name]));
+    if (!context.mounted) return;
+    final message = switch (outcome) {
+      ShareOutcome.copied => 'customer.store.link_copied'.tr(),
+      ShareOutcome.failed => 'customer.common.share_failed'.tr(),
+      ShareOutcome.shared || ShareOutcome.dismissed => null,
+    };
+    if (message == null) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final tokens = AppTokens.of(context);
+    final fresh = FreshStyle.of(context);
     final primary = theme.colorScheme.primary;
-    final deep = Color.lerp(primary, Colors.black, 0.45) ?? primary;
     final brand = store.brand;
     final branch = store.branch;
     final delivery = store.delivery;
     final hasPoint = ref.watch(locationControllerProvider.select((l) => l != null));
-    final cover = brand.coverUrl;
     final wide = isWideLayout(context);
-    final logoSize = wide ? 88.0 : 76.0;
-    final coverHeight = wide ? 280.0 : 210.0;
+    const logoSize = 56.0;
 
-    // The secondary facts: open state, pickup and distance.
+    // "28 min · 2.4 km · From Olaya": the line people scan first.
+    final details = <String>[
+      if (delivery.available && delivery.etaMin != null)
+        'customer.common.minutes'.tr(args: ['${delivery.etaMin}']),
+      if (branch.distanceKm != null) 'customer.common.km'.tr(args: [formatKm(branch.distanceKm!)]),
+      'customer.store.branch'.tr(args: [branch.name]),
+    ];
+
+    // The open state and pickup, as quiet pills.
     final chips = <Widget>[
       StatusChip(
         tone: branch.isOpen ? StatusTone.success : StatusTone.warning,
@@ -326,90 +359,30 @@ class _StoreHeader extends ConsumerWidget {
               ? 'customer.store.pickup'.tr()
               : 'customer.store.pickup_in'.tr(args: ['${store.pickup.prepMin}']),
         ),
-      if (branch.distanceKm != null)
-        StatusChip(
-          icon: Icons.near_me_outlined,
-          label: 'customer.common.km'.tr(args: [formatKm(branch.distanceKm!)]),
-        ),
     ];
 
     return Column(
       key: StorefrontKeys.header,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Stack(
-          clipBehavior: Clip.none,
-          children: [
-            SizedBox(
-              height: coverHeight,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: AlignmentDirectional.topStart,
-                        end: AlignmentDirectional.bottomEnd,
-                        colors: [primary, deep],
-                      ),
-                    ),
-                  ),
-                  if (cover != null)
-                    Image.network(
-                      cover,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                    ),
-                  // A shade at the top for the back button and one at the
-                  // foot for the logo; the photo stays bright between them.
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        stops: [0, 0.3, 0.65, 1],
-                        colors: [
-                          Color(0x66000000),
-                          Color(0x00000000),
-                          Color(0x00000000),
-                          Color(0x4D000000),
-                        ],
-                      ),
-                    ),
-                  ),
-                  ContentFrame(
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: Align(
-                        alignment: AlignmentDirectional.topStart,
-                        child: Padding(
-                          padding: const EdgeInsets.only(top: AppSpace.md),
-                          child: _GlassButton(
-                            tooltip: 'customer.store.all_brands'.tr(),
-                            icon: Icons.arrow_back_rounded,
-                            onPressed: () => goBackOr(context, AppRoutes.foodCourt),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            PositionedDirectional(
-              start: 0,
-              end: 0,
-              bottom: -logoSize / 2,
-              child: ContentFrame(
-                child: SizedBox(
-                  width: double.infinity,
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: DecoratedBox(
+        _StoreHero(
+          brand: brand,
+          height: wide ? 320 : 240,
+          onShare: kIsWeb ? () => unawaited(_share(context)) : null,
+        ),
+        ContentFrame(
+          child: SizedBox(
+            width: double.infinity,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: AppSpace.sm),
+                Row(
+                  children: [
+                    DecoratedBox(
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(logoSize * 0.3),
-                        border: Border.all(color: tokens.surfaceRaised, width: 4),
-                        boxShadow: AppShadows.lg,
+                        borderRadius: BorderRadius.circular(logoSize * 0.28),
+                        boxShadow: fresh.cardShadow,
                       ),
                       child: BrandMark(
                         name: brand.name,
@@ -418,78 +391,39 @@ class _StoreHeader extends ConsumerWidget {
                         size: logoSize,
                       ),
                     ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-        SizedBox(height: logoSize / 2 + AppSpace.md),
-        ContentFrame(
-          child: SizedBox(
-            width: double.infinity,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  brand.name,
-                  style: theme.textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.6,
-                  ),
-                ),
-                if (brand.tagline != null) ...[
-                  const SizedBox(height: AppSpace.xxs),
-                  Text(
-                    brand.tagline!,
-                    style: theme.textTheme.bodyLarge?.copyWith(color: tokens.textMuted),
-                  ),
-                ],
-                const SizedBox(height: AppSpace.xs),
-                Row(
-                  children: [
-                    Icon(Icons.place_outlined, size: 16, color: tokens.textMuted),
-                    const SizedBox(width: AppSpace.xxs),
-                    Flexible(
-                      child: Text(
-                        'customer.store.branch'.tr(args: [branch.name]),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(color: tokens.textMuted),
+                    const SizedBox(width: AppSpace.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              brand.name,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.headlineLarge?.copyWith(height: 1.1),
+                            ),
+                          ),
+                          if (brand.tagline case final tagline?)
+                            Text(
+                              tagline,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodyMedium?.copyWith(color: fresh.sub),
+                            ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: AppSpace.lg),
+                const SizedBox(height: AppSpace.md),
+                RatingLine(details: details),
                 if (delivery.available) ...[
-                  _FactStrip(
-                    facts: [
-                      if (delivery.etaMin != null)
-                        (
-                          Icons.schedule_rounded,
-                          'customer.store.fact_time'.tr(),
-                          'customer.common.minutes'.tr(args: ['${delivery.etaMin}']),
-                          false,
-                        ),
-                      (
-                        Icons.delivery_dining_rounded,
-                        'customer.store.fact_fee'.tr(),
-                        delivery.deliveryFee == 0
-                            ? 'customer.store.free'.tr()
-                            : moneyLabel(context, delivery.deliveryFee, store.currency),
-                        delivery.deliveryFee == 0,
-                      ),
-                      if (delivery.minOrder > 0)
-                        (
-                          Icons.shopping_basket_outlined,
-                          'customer.store.fact_min'.tr(),
-                          moneyLabel(context, delivery.minOrder, store.currency),
-                          false,
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpace.md),
+                  const SizedBox(height: AppSpace.xs),
+                  _FeeLine(store: store),
                 ],
+                const SizedBox(height: AppSpace.md),
                 Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: chips),
                 OffersStrip(brandSlug: brand.slug),
                 if (!delivery.available) ...[
@@ -506,91 +440,158 @@ class _StoreHeader extends ConsumerWidget {
   }
 }
 
-/// A round, frosted button that reads on any photo.
-class _GlassButton extends StatelessWidget {
-  const _GlassButton({required this.tooltip, required this.icon, required this.onPressed});
+/// The cover photo, edge to edge, with round back and share buttons over
+/// it. It settles from a slight zoom on arrival and fades into the page at
+/// its foot.
+class _StoreHero extends StatelessWidget {
+  const _StoreHero({required this.brand, required this.height, this.onShare});
 
-  final String tooltip;
-  final IconData icon;
-  final VoidCallback onPressed;
+  final BrandSummary brand;
+  final double height;
+  final VoidCallback? onShare;
 
   @override
   Widget build(BuildContext context) {
-    final tokens = AppTokens.of(context);
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: tokens.surfaceRaised.withValues(alpha: 0.92),
-        shape: const CircleBorder(),
-        elevation: 2,
-        shadowColor: Colors.black26,
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onPressed,
-          child: SizedBox.square(
-            dimension: 44,
-            child: Icon(icon, size: 22, color: Theme.of(context).colorScheme.onSurface),
+    final theme = Theme.of(context);
+    final fresh = FreshStyle.of(context);
+    final primary = theme.colorScheme.primary;
+    final deep = Color.lerp(primary, Colors.black, 0.45) ?? primary;
+    final cover = brand.coverUrl;
+    final still = MediaQuery.disableAnimationsOf(context);
+    final onShare = this.onShare;
+
+    final photo = Stack(
+      fit: StackFit.expand,
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: AlignmentDirectional.topStart,
+              end: AlignmentDirectional.bottomEnd,
+              colors: [primary, deep],
+            ),
           ),
         ),
+        if (cover != null)
+          Image.network(cover, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink())
+        else
+          Center(
+            child: Opacity(
+              opacity: 0.9,
+              child: BrandMark(name: brand.name, logoUrl: brand.logoUrl, color: primary, size: 88),
+            ),
+          ),
+      ],
+    );
+
+    return SizedBox(
+      height: height,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          ClipRect(
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: still ? 1.0 : 1.08, end: 1.0),
+              duration: const Duration(milliseconds: 900),
+              curve: Curves.easeOutCubic,
+              builder: (context, zoom, child) => Transform.scale(scale: zoom, child: child),
+              child: photo,
+            ),
+          ),
+          // A shade at the top for the buttons; the page rises at the foot.
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: const [0, 0.3, 0.72, 1],
+                colors: [
+                  const Color(0x59000000),
+                  const Color(0x00000000),
+                  fresh.page.withValues(alpha: 0),
+                  fresh.page,
+                ],
+              ),
+            ),
+          ),
+          ContentFrame(
+            child: Padding(
+              padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top + AppSpace.md),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  RoundIconButton(
+                    key: StorefrontKeys.back,
+                    icon: Icons.arrow_back_rounded,
+                    tooltip: 'customer.store.all_brands'.tr(),
+                    fill: fresh.card,
+                    shadow: true,
+                    onTap: () => goBackOr(context, AppRoutes.foodCourt),
+                  ),
+                  const Spacer(),
+                  if (onShare != null)
+                    RoundIconButton(
+                      key: StorefrontKeys.share,
+                      icon: Icons.ios_share_rounded,
+                      tooltip: 'customer.common.share'.tr(),
+                      fill: fresh.card,
+                      shadow: true,
+                      onTap: onShare,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// The three numbers people decide on (delivery time, fee, minimum), side
-/// by side in one calm card instead of a cloud of chips.
-class _FactStrip extends StatelessWidget {
-  const _FactStrip({required this.facts});
+/// The delivery fee in the brand's colour: "Free delivery" only when it is
+/// free, otherwise the fee itself, then the minimum order.
+class _FeeLine extends StatelessWidget {
+  const _FeeLine({required this.store});
 
-  /// (icon, label, value, good news).
-  final List<(IconData, String, String, bool)> facts;
+  final Storefront store;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final tokens = AppTokens.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: tokens.surfaceRaised,
-        borderRadius: AppRadius.lgAll,
-        border: Border.all(color: tokens.border.withValues(alpha: 0.6)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
-        child: IntrinsicHeight(
-          child: Row(
-            children: [
-              for (final (i, (icon, label, value, good)) in facts.indexed) ...[
-                if (i > 0) VerticalDivider(width: 1, color: tokens.border.withValues(alpha: 0.7)),
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(icon, size: 18, color: good ? tokens.success : tokens.textMuted),
-                      const SizedBox(height: AppSpace.xs),
-                      Text(
-                        value,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: good ? tokens.success : null,
+    final fresh = FreshStyle.of(context);
+    final primary = theme.colorScheme.primary;
+    final delivery = store.delivery;
+    final free = delivery.deliveryFee == 0;
+    return Row(
+      key: StorefrontKeys.fee,
+      children: [
+        Icon(Icons.delivery_dining_rounded, size: 21, color: primary),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: free
+                      ? 'customer.store.free_delivery'.tr()
+                      : 'customer.store.delivery_fee_line'.tr(
+                          args: [moneyLabel(context, delivery.deliveryFee, store.currency)],
                         ),
-                      ),
-                      Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelSmall?.copyWith(color: tokens.textMuted),
-                      ),
-                    ],
-                  ),
+                  style: theme.textTheme.titleSmall?.copyWith(color: primary, fontWeight: FontWeight.w700),
                 ),
+                if (delivery.minOrder > 0)
+                  TextSpan(
+                    text:
+                        '  ·  ${'customer.store.min_order'.tr(args: [moneyLabel(context, delivery.minOrder, store.currency)])}',
+                    style: theme.textTheme.bodyMedium?.copyWith(color: fresh.sub),
+                  ),
               ],
-            ],
+            ),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
           ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -604,28 +605,31 @@ class _DeliveryHint extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final tokens = AppTokens.of(context);
+    final fresh = FreshStyle.of(context);
+    final primary = theme.colorScheme.primary;
     return DecoratedBox(
-      decoration: BoxDecoration(color: tokens.infoSoft, borderRadius: AppRadius.mdAll),
+      decoration: BoxDecoration(color: fresh.card, borderRadius: FreshStyle.cardRadius, boxShadow: fresh.cardShadow),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
+        padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.sm, AppSpace.xs, AppSpace.sm),
         child: Row(
           children: [
-            Icon(Icons.location_on_outlined, color: tokens.info, size: 20),
-            const SizedBox(width: AppSpace.sm),
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(color: fresh.tile, shape: BoxShape.circle),
+              alignment: Alignment.center,
+              child: Icon(Icons.location_on_outlined, color: primary, size: 20),
+            ),
+            const SizedBox(width: AppSpace.md),
             Expanded(
               child: Text(
-                hasPoint
-                    ? 'customer.store.out_of_range'.tr()
-                    : 'customer.store.set_location'.tr(),
+                hasPoint ? 'customer.store.out_of_range'.tr() : 'customer.store.set_location'.tr(),
                 style: theme.textTheme.bodyMedium,
               ),
             ),
             TextButton(
               onPressed: () => unawaited(showLocationPicker(context)),
-              child: Text(
-                hasPoint ? 'customer.store.change_location'.tr() : 'customer.store.pick'.tr(),
-              ),
+              child: Text(hasPoint ? 'customer.store.change_location'.tr() : 'customer.store.pick'.tr()),
             ),
           ],
         ),
@@ -661,50 +665,49 @@ class _TabsHeader extends SliverPersistentHeaderDelegate {
 
   @override
   bool shouldRebuild(_TabsHeader old) =>
-      old.extent != extent ||
-      old.wide != wide ||
-      old.activeId != activeId ||
-      old.sections != sections;
+      old.extent != extent || old.wide != wide || old.activeId != activeId || old.sections != sections;
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
-    final tokens = AppTokens.of(context);
+    final fresh = FreshStyle.of(context);
+    final lifted = overlapsContent || shrinkOffset > 0;
     final field = _SearchField(controller: search, onChanged: onSearch);
     final tabs = _CategoryTabs(sections: sections, activeId: activeId, onTab: onTab);
-    return Material(
-      color: Theme.of(context).scaffoldBackgroundColor,
-      elevation: overlapsContent || shrinkOffset > 0 ? 2 : 0,
-      shadowColor: Colors.black26,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: tokens.border.withValues(alpha: 0.6))),
-        ),
-        child: ContentFrame(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
-            child: wide
-                ? Row(
-                    children: [
-                      Expanded(child: tabs),
-                      const SizedBox(width: AppSpace.lg),
-                      SizedBox(width: 300, child: field),
-                    ],
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      field,
-                      const SizedBox(height: AppSpace.sm),
-                      Expanded(child: tabs),
-                    ],
-                  ),
-          ),
+    return AnimatedContainer(
+      duration: AppMotion.fast,
+      decoration: BoxDecoration(
+        color: Theme.of(context).scaffoldBackgroundColor,
+        border: Border(bottom: BorderSide(color: lifted ? fresh.line : fresh.line.withValues(alpha: 0))),
+        boxShadow: lifted
+            ? const [BoxShadow(color: Color(0x0F000000), blurRadius: 12, offset: Offset(0, 4))]
+            : null,
+      ),
+      child: ContentFrame(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+          child: wide
+              ? Row(
+                  children: [
+                    Expanded(child: tabs),
+                    const SizedBox(width: AppSpace.lg),
+                    SizedBox(width: 320, child: field),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    field,
+                    const SizedBox(height: AppSpace.sm),
+                    Expanded(child: tabs),
+                  ],
+                ),
         ),
       ),
     );
   }
 }
 
+/// The menu search, as a lifted white pill.
 class _SearchField extends StatefulWidget {
   const _SearchField({required this.controller, required this.onChanged});
 
@@ -732,34 +735,17 @@ class _SearchFieldState extends State<_SearchField> {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = AppTokens.of(context);
-    final hasText = widget.controller.text.isNotEmpty;
-    return TextField(
-      key: StorefrontKeys.search,
+    return FreshSearchField(
+      fieldKey: StorefrontKeys.search,
       controller: widget.controller,
+      hint: 'customer.store.search_hint'.tr(),
+      clearTooltip: 'customer.store.clear_search'.tr(),
+      dense: true,
       onChanged: widget.onChanged,
-      textInputAction: TextInputAction.search,
-      decoration: InputDecoration(
-        isDense: true,
-        filled: true,
-        fillColor: tokens.surfaceSunken,
-        hintText: 'customer.store.search_hint'.tr(),
-        prefixIcon: const Icon(Icons.search_rounded),
-        suffixIcon: hasText
-            ? IconButton(
-                tooltip: 'customer.store.clear_search'.tr(),
-                onPressed: () {
-                  widget.controller.clear();
-                  widget.onChanged('');
-                },
-                icon: const Icon(Icons.close_rounded),
-              )
-            : null,
-        border: const OutlineInputBorder(
-          borderRadius: AppRadius.pillAll,
-          borderSide: BorderSide.none,
-        ),
-      ),
+      onClear: () {
+        widget.controller.clear();
+        widget.onChanged('');
+      },
     );
   }
 }
@@ -800,31 +786,19 @@ class _CategoryTabsState extends State<_CategoryTabs> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final primary = theme.colorScheme.primary;
     return ListView.separated(
       scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
       itemCount: widget.sections.length,
       separatorBuilder: (_, _) => const SizedBox(width: AppSpace.sm),
       itemBuilder: (context, index) {
         final category = widget.sections[index].category;
-        final selected = category.id == widget.activeId;
         return Center(
-          child: ChoiceChip(
+          child: FreshPill(
             key: _chipKeys.putIfAbsent(category.id, AnchorKey.new),
-            label: Text(
-              category.name,
-              key: StorefrontKeys.tab(category.id),
-            ),
-            selected: selected,
-            showCheckmark: false,
-            selectedColor: primary,
-            labelStyle: theme.textTheme.labelLarge?.copyWith(
-              color: selected ? theme.colorScheme.onPrimary : theme.colorScheme.onSurface,
-            ),
-            shape: const StadiumBorder(),
-            materialTapTargetSize: MaterialTapTargetSize.padded,
-            onSelected: (_) => widget.onTab(category.id),
+            selected: category.id == widget.activeId,
+            onTap: () => widget.onTab(category.id),
+            child: Text(category.name, key: StorefrontKeys.tab(category.id)),
           ),
         );
       },
@@ -856,62 +830,58 @@ class _PopularRow extends StatelessWidget {
     ];
     if (popular.length < 2) return const SizedBox.shrink();
     final theme = Theme.of(context);
-    final tokens = AppTokens.of(context);
+    final fresh = FreshStyle.of(context);
     final gutter = ContentFrame.gutterFor(MediaQuery.sizeOf(context).width);
+    final scale = math.max(1.0, MediaQuery.textScalerOf(context).scale(16) / 16);
     final ownCart = cart.brandId == store.brand.id;
     return Padding(
       key: StorefrontKeys.popular,
-      padding: const EdgeInsets.only(top: AppSpace.xl),
+      padding: const EdgeInsets.only(top: AppSpace.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ContentFrame(
             child: Row(
               children: [
-                const Icon(Icons.local_fire_department_rounded, color: AppPalette.gold, size: 22),
+                Icon(Icons.local_fire_department_rounded, color: theme.colorScheme.secondary, size: 24),
                 const SizedBox(width: AppSpace.xs),
-                Text(
-                  'customer.store.popular_title'.tr(),
-                  style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text('customer.store.popular_title'.tr(), style: theme.textTheme.headlineSmall),
+                  ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: AppSpace.md),
           SizedBox(
-            height: 232,
+            height: 256 + (scale - 1) * 64,
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: kContentMaxWidth),
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
-                  padding: EdgeInsets.symmetric(horizontal: gutter),
+                  clipBehavior: Clip.none,
+                  padding: EdgeInsets.fromLTRB(gutter, AppSpace.md, gutter, AppSpace.lg),
                   itemCount: popular.length,
                   separatorBuilder: (_, _) => const SizedBox(width: AppSpace.md),
                   itemBuilder: (context, i) {
                     final product = popular[i];
                     final inCart = ownCart ? cart.quantityOf(product.id) : 0;
-                    return SizedBox(
-                      width: 176,
-                      child: Material(
-                        color: tokens.surfaceRaised,
-                        clipBehavior: Clip.antiAlias,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: AppRadius.lgAll,
-                          side: BorderSide(
-                            color: inCart > 0
-                                ? theme.colorScheme.primary.withValues(alpha: 0.6)
-                                : tokens.border.withValues(alpha: 0.6),
-                          ),
-                        ),
-                        child: InkWell(
+                    return StaggerIn(
+                      index: i,
+                      child: SizedBox(
+                        width: 176,
+                        child: SoftCard(
                           key: StorefrontKeys.popularItem(product.id),
+                          padding: EdgeInsets.zero,
+                          semanticLabel: product.name,
                           onTap: () => onOpen(product),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               SizedBox(
-                                height: 132,
+                                height: 128,
                                 child: Stack(
                                   fit: StackFit.expand,
                                   children: [
@@ -920,47 +890,55 @@ class _PopularRow extends StatelessWidget {
                                       PositionedDirectional(
                                         top: AppSpace.sm,
                                         start: AppSpace.sm,
-                                        child: StatusChip(
-                                          tone: StatusTone.brand,
-                                          icon: Icons.shopping_bag_outlined,
-                                          label: '× $inCart',
-                                        ),
-                                      ),
-                                    if (!product.hasOptions)
-                                      PositionedDirectional(
-                                        end: AppSpace.sm,
-                                        bottom: AppSpace.sm,
-                                        child: _QuickAddButton(
-                                          onPressed: () => onQuickAdd(product),
-                                        ),
+                                        child: _InCartBadge(count: inCart),
                                       ),
                                   ],
                                 ),
                               ),
-                              Padding(
-                                padding: const EdgeInsets.all(AppSpace.md),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      product.name,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.titleSmall?.copyWith(
-                                        fontWeight: FontWeight.w700,
-                                        height: 1.2,
+                              Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsetsDirectional.fromSTEB(
+                                    AppSpace.md,
+                                    AppSpace.sm,
+                                    AppSpace.xxs,
+                                    AppSpace.sm,
+                                  ),
+                                  child: Row(
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            Text(
+                                              product.name,
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: theme.textTheme.titleSmall?.copyWith(
+                                                fontWeight: FontWeight.w700,
+                                                height: 1.2,
+                                              ),
+                                            ),
+                                            MoneyText(
+                                              product.price,
+                                              currency: store.currency,
+                                              style: theme.textTheme.titleSmall?.copyWith(
+                                                color: fresh.ink,
+                                                fontWeight: FontWeight.w800,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                       ),
-                                    ),
-                                    const SizedBox(height: AppSpace.xs),
-                                    MoneyText(
-                                      product.price,
-                                      currency: store.currency,
-                                      style: theme.textTheme.titleSmall?.copyWith(
-                                        color: theme.colorScheme.primary,
-                                        fontWeight: FontWeight.w800,
+                                      PlusButton(
+                                        tooltip: 'customer.store.add_item'.tr(args: [product.name]),
+                                        size: 32,
+                                        onTap: () =>
+                                            product.hasOptions ? onOpen(product) : onQuickAdd(product),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ),
                             ],
@@ -1000,12 +978,22 @@ class _SectionBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final fresh = FreshStyle.of(context);
     final products = section.products;
     final rows = <List<MenuProduct>>[
       for (var i = 0; i < products.length; i += columns)
         products.sublist(i, math.min(i + columns, products.length)),
     ];
     final ownCart = cart.brandId == store.brand.id;
+
+    Widget tile(MenuProduct product) => _MenuRow(
+      product: product,
+      currency: store.currency,
+      inCart: ownCart ? cart.quantityOf(product.id) : 0,
+      onOpen: () => onOpen(product),
+      onQuickAdd: product.hasOptions ? null : () => onQuickAdd(product),
+    );
+
     return Padding(
       padding: const EdgeInsets.only(top: AppSpace.xl),
       child: Column(
@@ -1016,53 +1004,46 @@ class _SectionBlock extends StatelessWidget {
             textBaseline: TextBaseline.alphabetic,
             children: [
               Expanded(
-                child: Text(
-                  section.category.name,
-                  style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                child: Semantics(
+                  header: true,
+                  child: Text(section.category.name, style: theme.textTheme.headlineSmall),
                 ),
               ),
               Text(
                 'customer.store.items'.plural(products.length),
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: AppTokens.of(context).textMuted,
-                ),
+                style: theme.textTheme.labelMedium?.copyWith(color: fresh.sub),
               ),
             ],
           ),
-          const SizedBox(height: AppSpace.md),
-          for (final row in rows)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpace.md),
-              child: IntrinsicHeight(
+          const SizedBox(height: AppSpace.xs),
+          for (final (r, row) in rows.indexed) ...[
+            if (r > 0) Divider(height: 1, thickness: 1, color: fresh.line),
+            if (columns == 1)
+              tile(row.first)
+            else
+              IntrinsicHeight(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     for (var i = 0; i < columns; i++) ...[
-                      if (i > 0) const SizedBox(width: AppSpace.md),
-                      Expanded(
-                        child: i < row.length
-                            ? _ProductTile(
-                                product: row[i],
-                                currency: store.currency,
-                                inCart: ownCart ? cart.quantityOf(row[i].id) : 0,
-                                onOpen: () => onOpen(row[i]),
-                                onQuickAdd: row[i].hasOptions ? null : () => onQuickAdd(row[i]),
-                              )
-                            : const SizedBox.shrink(),
-                      ),
+                      if (i > 0) const SizedBox(width: AppSpace.xl),
+                      Expanded(child: i < row.length ? tile(row[i]) : const SizedBox.shrink()),
                     ],
                   ],
                 ),
               ),
-            ),
+          ],
         ],
       ),
     );
   }
 }
 
-class _ProductTile extends StatelessWidget {
-  const _ProductTile({
+/// One dish, the way delivery apps list them: a rounded photo, the name,
+/// two lines of description, the price in bold and a round "+" that adds it
+/// (or opens its options). Sold-out dishes are greyed and can't be opened.
+class _MenuRow extends StatelessWidget {
+  const _MenuRow({
     required this.product,
     required this.currency,
     required this.inCart,
@@ -1074,112 +1055,97 @@ class _ProductTile extends StatelessWidget {
   final String currency;
   final int inCart;
   final VoidCallback onOpen;
+
+  /// Adds one at once; null when the dish has options (the "+" opens it).
   final VoidCallback? onQuickAdd;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final tokens = AppTokens.of(context);
-    final primary = theme.colorScheme.primary;
+    final fresh = FreshStyle.of(context);
     final available = product.available;
-    final image = product.imageUrl;
+    final description = product.description;
 
-    final tile = Material(
-      color: tokens.surfaceRaised,
-      shape: RoundedRectangleBorder(
-        borderRadius: AppRadius.lgAll,
-        side: BorderSide(
-          color: inCart > 0 ? primary.withValues(alpha: 0.6) : tokens.border.withValues(alpha: 0.7),
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        key: StorefrontKeys.product(product.id),
-        onTap: available ? onOpen : null,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpace.md),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+    final row = Pressable(
+      key: StorefrontKeys.product(product.id),
+      onTap: available ? onOpen : null,
+      scale: 0.98,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 114,
+              height: 96,
+              child: ClipRRect(
+                borderRadius: FreshStyle.thumbRadius,
+                child: Stack(
+                  fit: StackFit.expand,
                   children: [
+                    DishImage(name: product.name, url: product.imageUrl),
+                    if (inCart > 0)
+                      PositionedDirectional(top: 6, start: 6, child: _InCartBadge(count: inCart)),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    product.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700, height: 1.2),
+                  ),
+                  if (description != null) ...[
+                    const SizedBox(height: 3),
                     Text(
-                      product.name,
+                      description,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                      style: theme.textTheme.bodySmall?.copyWith(color: fresh.sub, height: 1.3),
                     ),
-                    if (product.description != null) ...[
-                      const SizedBox(height: AppSpace.xs),
-                      Text(
-                        product.description!,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(color: tokens.textMuted),
+                  ],
+                  const SizedBox(height: AppSpace.sm),
+                  Wrap(
+                    spacing: AppSpace.sm,
+                    runSpacing: AppSpace.xs,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      MoneyText(
+                        product.price,
+                        currency: currency,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: fresh.ink,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
+                      if (!available)
+                        StatusChip(label: 'customer.store.sold_out'.tr())
+                      else if (product.isFeatured)
+                        StatusChip(
+                          tone: StatusTone.warning,
+                          icon: Icons.local_fire_department_rounded,
+                          label: 'customer.store.popular'.tr(),
+                        ),
                     ],
-                    const SizedBox(height: AppSpace.sm),
-                    Wrap(
-                      spacing: AppSpace.sm,
-                      runSpacing: AppSpace.xs,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        MoneyText(
-                          product.price,
-                          currency: currency,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            color: primary,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        if (!available)
-                          StatusChip(label: 'customer.store.sold_out'.tr())
-                        else if (inCart > 0)
-                          StatusChip(
-                            tone: StatusTone.brand,
-                            icon: Icons.shopping_bag_outlined,
-                            label: '× $inCart',
-                          )
-                        else if (product.isFeatured)
-                          StatusChip(
-                            tone: StatusTone.warning,
-                            icon: Icons.local_fire_department_rounded,
-                            label: 'customer.store.popular'.tr(),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              const SizedBox(width: AppSpace.md),
-              SizedBox(
-                width: 108,
-                height: 108,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Positioned.fill(
-                      child: ClipRRect(
-                        borderRadius: AppRadius.mdAll,
-                        child: DishImage(name: product.name, url: image),
-                      ),
-                    ),
-                    if (onQuickAdd != null && available)
-                      PositionedDirectional(
-                        end: -6,
-                        bottom: -6,
-                        child: _QuickAddButton(
-                          key: StorefrontKeys.quickAdd(product.id),
-                          onPressed: onQuickAdd!,
-                        ),
-                      ),
-                  ],
-                ),
+            ),
+            if (available) ...[
+              const SizedBox(width: AppSpace.xxs),
+              PlusButton(
+                key: onQuickAdd == null ? null : StorefrontKeys.quickAdd(product.id),
+                tooltip: 'customer.store.add_item'.tr(args: [product.name]),
+                size: 32,
+                onTap: onQuickAdd ?? onOpen,
               ),
             ],
-          ),
+          ],
         ),
       ),
     );
@@ -1189,7 +1155,7 @@ class _ProductTile extends StatelessWidget {
       child: AnimatedOpacity(
         duration: AppMotion.base,
         opacity: available ? 1 : 0.5,
-        child: available ? tile : ColorFiltered(colorFilter: _greyscale, child: tile),
+        child: available ? row : ColorFiltered(colorFilter: _greyscale, child: row),
       ),
     );
   }
@@ -1202,35 +1168,44 @@ const ColorFilter _greyscale = ColorFilter.matrix(<double>[
   0, 0, 0, 1, 0, //
 ]);
 
-class _QuickAddButton extends StatelessWidget {
-  const _QuickAddButton({super.key, required this.onPressed});
+/// "× 2" on a dish photo: how many are already in the cart.
+class _InCartBadge extends StatelessWidget {
+  const _InCartBadge({required this.count});
 
-  final VoidCallback onPressed;
+  final int count;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final tokens = AppTokens.of(context);
-    return Material(
-      color: tokens.surfaceRaised,
-      shape: CircleBorder(side: BorderSide(color: tokens.border.withValues(alpha: 0.6))),
-      elevation: 3,
-      shadowColor: Colors.black38,
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: onPressed,
-        child: SizedBox.square(
-          dimension: 44,
-          child: Tooltip(
-            message: 'customer.store.quick_add'.tr(),
-            child: Icon(Icons.add_rounded, color: scheme.primary, size: 26),
-          ),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.primary,
+        borderRadius: FreshStyle.pill,
+        boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 6, offset: Offset(0, 2))],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: 3),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.shopping_bag_outlined, size: 13, color: scheme.onPrimary),
+            const SizedBox(width: 3),
+            Text(
+              '× $count',
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: scheme.onPrimary,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
+/// The floating cart pill at the foot of the store, with the minimum-order
+/// gap above it while there is one.
 class _CartBar extends StatelessWidget {
   const _CartBar({super.key, required this.cart, required this.minOrder, required this.onOpen});
 
@@ -1241,82 +1216,55 @@ class _CartBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final fresh = FreshStyle.of(context);
     final gap = minimumOrderGap(subtotal: cart.subtotal, minOrder: minOrder);
     return SafeArea(
       top: false,
       child: ContentFrame(
+        maxWidth: 640,
         child: Padding(
           padding: const EdgeInsets.only(bottom: AppSpace.lg, top: AppSpace.sm),
-          child: Material(
-            color: scheme.primary,
-            borderRadius: AppRadius.lgAll,
-            elevation: 6,
-            shadowColor: scheme.primary.withValues(alpha: 0.4),
-            child: InkWell(
-              borderRadius: AppRadius.lgAll,
-              onTap: onOpen,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 60),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpace.lg,
-                    vertical: AppSpace.sm,
-                  ),
-                  child: Row(
-                    children: [
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: scheme.onPrimary.withValues(alpha: 0.18),
-                          borderRadius: AppRadius.smAll,
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpace.sm,
-                            vertical: AppSpace.xs,
-                          ),
-                          child: Text(
-                            '${cart.itemCount}',
-                            style: theme.textTheme.titleSmall?.copyWith(color: scheme.onPrimary),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: AppSpace.md),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              'customer.store.view_cart'.tr(),
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                color: scheme.onPrimary,
-                              ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (gap > 0) ...[
+                Center(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: fresh.card,
+                      borderRadius: FreshStyle.pill,
+                      boxShadow: fresh.floatShadow,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: 6),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.info_outline_rounded, size: 16, color: theme.colorScheme.primary),
+                          const SizedBox(width: AppSpace.xs),
+                          Flexible(
+                            child: Text(
+                              'customer.cart_drawer.min_gap'.tr(args: [moneyLabel(context, gap, cart.currency)]),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelMedium?.copyWith(color: fresh.ink),
                             ),
-                            if (gap > 0)
-                              Text(
-                                'customer.cart_drawer.min_gap'.tr(
-                                  args: [moneyLabel(context, gap, cart.currency)],
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: scheme.onPrimary.withValues(alpha: 0.85),
-                                ),
-                              ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                      MoneyText(
-                        cart.subtotal,
-                        currency: cart.currency,
-                        style: theme.textTheme.titleMedium?.copyWith(color: scheme.onPrimary),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
+                const SizedBox(height: AppSpace.sm),
+              ],
+              FloatingTotalBar(
+                label: 'customer.store.view_cart'.tr(),
+                total: moneyLabel(context, cart.subtotal, cart.currency),
+                count: cart.itemCount,
+                onTap: onOpen,
               ),
-            ),
+            ],
           ),
         ),
       ),
@@ -1362,7 +1310,7 @@ class _StoreSkeleton extends StatelessWidget {
     return SkeletonScope(
       child: ListView(
         children: [
-          const Skeleton(height: 148, radius: 0),
+          const Skeleton(height: 240, radius: 0),
           const SizedBox(height: AppSpace.xl),
           ContentFrame(
             child: Column(
@@ -1373,8 +1321,25 @@ class _StoreSkeleton extends StatelessWidget {
                 const Skeleton.line(width: 260),
                 const SizedBox(height: AppSpace.xl),
                 for (var i = 0; i < 4; i++) ...[
-                  const Skeleton(height: 112, radius: AppRadius.lg),
-                  const SizedBox(height: AppSpace.md),
+                  const Row(
+                    children: [
+                      Skeleton(width: 114, height: 96, radius: 14),
+                      SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Skeleton.line(width: 160, height: 18),
+                            SizedBox(height: AppSpace.sm),
+                            Skeleton.line(width: 200),
+                            SizedBox(height: AppSpace.sm),
+                            Skeleton.line(width: 72, height: 18),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpace.xl),
                 ],
               ],
             ),

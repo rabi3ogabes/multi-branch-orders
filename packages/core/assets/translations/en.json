@@ -900,7 +900,13 @@
       "sort_nearest": "Nearest",
       "sort_lowestFee": "Lowest delivery fee",
       "filter_rated": "Rating 4.0+",
-      "new_badge": "New"
+      "new_badge": "New",
+      "greet_line": "{},",
+      "hungry": "hungry?",
+      "popular_title": "Popular near you",
+      "fee_line": "{} delivery",
+      "open_brand": "Open {}",
+      "sort_filter": "Sort and filter"
     },
     "store": {
       "sold_out": "Sold out",
@@ -936,7 +942,11 @@
         "other": "{} items"
       },
       "free": "Free",
-      "popular_title": "Most loved"
+      "popular_title": "Most loved",
+      "delivery_fee_line": "Delivery {}",
+      "add_item": "Add {}",
+      "share_title": "{} on Sufra",
+      "link_copied": "Link copied"
     },
     "item": {
       "prep": "{} min prep",
@@ -971,7 +981,11 @@
       "min_gap": "Add {} more to reach the minimum",
       "estimated_total": "Estimated total",
       "delivery_fee": "Delivery fee",
-      "free": "Free"
+      "free": "Free",
+      "coupon_hint": "Promo code",
+      "coupon_apply": "Apply",
+      "coupon_remove": "Remove code",
+      "coupon_saved": "Applied at checkout"
     },
     "reorder": {
       "unavailable_title": "Some items couldn't come back",

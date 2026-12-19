@@ -49,90 +49,105 @@ class StoreIntro extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final event = ref.watch(storeThemeProvider).value;
     final theme = Theme.of(context);
-    final primary = theme.colorScheme.primary;
-    final deep = Color.lerp(primary, Colors.black, 0.45) ?? primary;
+    final scheme = theme.colorScheme;
+    final primary = scheme.primary;
+    final deep = Color.lerp(primary, Colors.black, 0.5) ?? primary;
     final live = (event != null && event.isEvent) ? event : null;
-    final accent = live == null ? AppPalette.gold : brandColor(live.accent);
+    final accent = live == null ? scheme.secondary : brandColor(live.accent);
     final headline = live?.headline;
+    final hero = action != null;
+    final wide = MediaQuery.sizeOf(context).width >= 760;
     const onHero = Colors.white;
 
-    return ClipRRect(
+    final titleStyle = (hero ? theme.textTheme.displaySmall : theme.textTheme.headlineSmall)?.copyWith(
+      color: onHero,
+      fontWeight: FontWeight.w800,
+      letterSpacing: hero ? -1 : -0.4,
+      height: hero ? 1.06 : 1.15,
+      fontSize: hero && wide ? 44 : null,
+    );
+
+    return DecoratedBox(
       key: StoreIntroKeys.intro,
-      borderRadius: AppRadius.xlAll,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: AlignmentDirectional.topStart,
-            end: AlignmentDirectional.bottomEnd,
-            colors: [primary, deep],
+      decoration: BoxDecoration(
+        borderRadius: const BorderRadius.all(Radius.circular(28)),
+        boxShadow: [BoxShadow(color: primary.withValues(alpha: 0.22), blurRadius: 28, offset: const Offset(0, 12))],
+      ),
+      child: ClipRRect(
+        borderRadius: const BorderRadius.all(Radius.circular(28)),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: AlignmentDirectional.topStart,
+              end: AlignmentDirectional.bottomEnd,
+              colors: [primary, deep],
+            ),
           ),
-        ),
-        child: Stack(
-          children: [
-            // The Sufra plate, large and quiet, in the corner.
-            PositionedDirectional(
-              end: -48,
-              bottom: -56,
-              child: Opacity(
-                opacity: 0.16,
-                child: SufraMark(size: 210, plate: onHero, rim: accent, semanticLabel: null),
+          child: Stack(
+            children: [
+              // A warm glow behind the words, in the accent colour.
+              PositionedDirectional(
+                top: -120,
+                start: -80,
+                child: IgnorePointer(
+                  child: Container(
+                    width: 320,
+                    height: 320,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(
+                        colors: [accent.withValues(alpha: 0.28), accent.withValues(alpha: 0)],
+                      ),
+                    ),
+                  ),
+                ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(AppSpace.xl),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (headline != null) ...[
-                    _EventRibbon(headline: headline, accent: accent),
-                    const SizedBox(height: AppSpace.lg),
-                  ],
-                  Text(
-                    title ?? 'customer.intro.title'.tr(),
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      color: onHero,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.4,
-                      height: 1.15,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpace.sm),
-                  Text(
-                    body ?? 'customer.intro.body'.tr(),
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: onHero.withValues(alpha: 0.78),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpace.lg),
-                  Wrap(
-                    spacing: AppSpace.sm,
-                    runSpacing: AppSpace.sm,
-                    children: [
-                      _Perk(
-                        icon: Icons.bolt_rounded,
-                        label: 'customer.intro.perk_fast'.tr(),
-                        accent: accent,
-                      ),
-                      _Perk(
-                        icon: Icons.near_me_rounded,
-                        label: 'customer.intro.perk_live'.tr(),
-                        accent: accent,
-                      ),
-                      _Perk(
-                        icon: Icons.stars_rounded,
-                        label: 'customer.intro.perk_points'.tr(),
-                        accent: accent,
-                      ),
+              // The Sufra plate, large and quiet, in the corner.
+              PositionedDirectional(
+                end: -48,
+                bottom: -56,
+                child: Opacity(
+                  opacity: 0.14,
+                  child: SufraMark(size: hero ? 260 : 190, plate: onHero, rim: accent, semanticLabel: null),
+                ),
+              ),
+              Padding(
+                padding: EdgeInsets.all(hero ? AppSpace.xl : AppSpace.lg + 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (headline != null) ...[
+                      _EventRibbon(headline: headline, accent: accent),
+                      const SizedBox(height: AppSpace.lg),
                     ],
-                  ),
-                  if (action case final action?) ...[
-                    const SizedBox(height: AppSpace.xl),
-                    action,
+                    Text(title ?? 'customer.intro.title'.tr(), style: titleStyle),
+                    const SizedBox(height: AppSpace.sm),
+                    Text(
+                      body ?? 'customer.intro.body'.tr(),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: onHero.withValues(alpha: 0.82),
+                        height: 1.45,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpace.lg),
+                    Wrap(
+                      spacing: AppSpace.sm,
+                      runSpacing: AppSpace.sm,
+                      children: [
+                        _Perk(icon: Icons.bolt_rounded, label: 'customer.intro.perk_fast'.tr(), accent: accent),
+                        _Perk(icon: Icons.near_me_rounded, label: 'customer.intro.perk_live'.tr(), accent: accent),
+                        _Perk(icon: Icons.stars_rounded, label: 'customer.intro.perk_points'.tr(), accent: accent),
+                      ],
+                    ),
+                    if (action case final action?) ...[
+                      const SizedBox(height: AppSpace.xl),
+                      action,
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -152,7 +167,7 @@ class _EventRibbon extends StatelessWidget {
       key: StoreIntroKeys.event,
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.12),
-        borderRadius: AppRadius.pillAll,
+        borderRadius: FreshStyle.pill,
         border: Border.all(color: accent.withValues(alpha: 0.7)),
       ),
       child: Padding(
@@ -180,7 +195,7 @@ class _EventRibbon extends StatelessWidget {
   }
 }
 
-/// One reason to order here, as a soft chip on the hero.
+/// One reason to order here, as a soft glass pill on the hero.
 class _Perk extends StatelessWidget {
   const _Perk({required this.icon, required this.label, required this.accent});
 
@@ -193,11 +208,12 @@ class _Perk extends StatelessWidget {
     final theme = Theme.of(context);
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.1),
-        borderRadius: AppRadius.pillAll,
+        color: Colors.white.withValues(alpha: 0.12),
+        borderRadius: FreshStyle.pill,
+        border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs + 2),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs + 3),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -208,7 +224,7 @@ class _Perk extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelLarge?.copyWith(color: Colors.white),
+                style: theme.textTheme.labelLarge?.copyWith(color: Colors.white, fontWeight: FontWeight.w600),
               ),
             ),
           ],
@@ -236,18 +252,19 @@ class OffersStrip extends ConsumerWidget {
         : [for (final o in all) if (o.brandSlug == null || o.brandSlug == slug) o];
     if (offers.isEmpty) return const SizedBox.shrink();
 
-    final theme = Theme.of(context);
+    final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
     return Padding(
-      padding: const EdgeInsets.only(top: AppSpace.lg),
+      padding: const EdgeInsets.only(top: AppSpace.xl),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('customer.intro.offers_title'.tr(), style: theme.textTheme.titleMedium),
-          const SizedBox(height: AppSpace.sm),
+          SectionHeader(title: 'customer.intro.offers_title'.tr()),
           SizedBox(
-            height: 148,
+            height: 164 + (scale > 1 ? (scale - 1) * 48 : 0),
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
+              padding: const EdgeInsets.only(top: AppSpace.md, bottom: AppSpace.md),
               itemCount: offers.length,
               separatorBuilder: (_, _) => const SizedBox(width: AppSpace.md),
               itemBuilder: (context, i) => _OfferCard(offer: offers[i]),
@@ -286,85 +303,107 @@ class _OfferCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final tokens = AppTokens.of(context);
+    final fresh = FreshStyle.of(context);
     final accent = brandColor(offer.brandColor);
     final slug = offer.brandSlug;
 
     return SizedBox(
       key: StoreIntroKeys.offer(offer.code),
       width: 280,
-      child: Material(
-        color: tokens.surfaceRaised,
-        shape: RoundedRectangleBorder(
-          borderRadius: AppRadius.lgAll,
-          side: BorderSide(color: accent.withValues(alpha: 0.35)),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: slug == null ? null : () => context.go(AppRoutes.storefrontPath(slug)),
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpace.lg),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+      child: SoftCard(
+        padding: EdgeInsets.zero,
+        onTap: slug == null ? null : () => context.go(AppRoutes.storefrontPath(slug)),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // A strip of the brand's colour down the leading edge.
+            Container(
+              width: 6,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [accent, Color.lerp(accent, Colors.black, 0.3) ?? accent],
+                ),
+              ),
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.lg, AppSpace.md, AppSpace.md, AppSpace.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.local_offer_rounded, size: 18, color: accent),
-                    const SizedBox(width: AppSpace.xs),
+                    Row(
+                      children: [
+                        Container(
+                          width: 26,
+                          height: 26,
+                          decoration: BoxDecoration(color: accent.withValues(alpha: 0.12), shape: BoxShape.circle),
+                          alignment: Alignment.center,
+                          child: Icon(Icons.local_offer_rounded, size: 14, color: accent),
+                        ),
+                        const SizedBox(width: AppSpace.sm),
+                        Expanded(
+                          child: Text(
+                            _detail(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelMedium?.copyWith(color: fresh.sub),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpace.sm),
                     Expanded(
                       child: Text(
-                        _detail(),
-                        maxLines: 1,
+                        offer.headline,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelMedium?.copyWith(color: tokens.textMuted),
+                        style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, height: 1.2),
+                      ),
+                    ),
+                    Tooltip(
+                      message: 'customer.intro.copy'.tr(),
+                      child: Pressable(
+                        scale: 0.94,
+                        semanticLabel: 'customer.intro.copy'.tr(),
+                        onTap: () => unawaited(_copy(context)),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 36),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: accent.withValues(alpha: 0.1),
+                              borderRadius: FreshStyle.pill,
+                              border: Border.all(color: accent.withValues(alpha: 0.4)),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs + 2),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    offer.code,
+                                    textDirection: kLtr,
+                                    style: theme.textTheme.labelLarge?.copyWith(
+                                      color: accent,
+                                      letterSpacing: 1.2,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  const SizedBox(width: AppSpace.xs),
+                                  Icon(Icons.copy_rounded, size: 16, color: accent),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: AppSpace.sm),
-                Expanded(
-                  child: Text(
-                    offer.headline,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium,
-                  ),
-                ),
-                Tooltip(
-                  message: 'customer.intro.copy'.tr(),
-                  child: InkWell(
-                    borderRadius: AppRadius.pillAll,
-                    onTap: () => unawaited(_copy(context)),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: accent.withValues(alpha: 0.12),
-                        borderRadius: AppRadius.pillAll,
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              offer.code,
-                              textDirection: kLtr,
-                              style: theme.textTheme.labelLarge?.copyWith(
-                                color: accent,
-                                letterSpacing: 1.2,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const SizedBox(width: AppSpace.xs),
-                            Icon(Icons.copy_rounded, size: 16, color: accent),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );

@@ -19,6 +19,9 @@ abstract final class CartDrawerKeys {
   static const gap = ValueKey('cart.gap');
   static const total = ValueKey('cart.total');
   static const unavailable = ValueKey('cart.unavailable');
+  static const coupon = ValueKey('cart.coupon');
+  static const couponApply = ValueKey('cart.coupon.apply');
+  static const couponRemove = ValueKey('cart.coupon.remove');
   static ValueKey<String> line(String key) => ValueKey('cart.line.$key');
 }
 
@@ -56,6 +59,7 @@ Future<void> showCartDrawer(
           height: double.infinity,
           child: Material(
             elevation: 12,
+            color: FreshStyle.of(dialogContext).card,
             child: SafeArea(child: panel(dialogContext)),
           ),
         ),
@@ -90,7 +94,7 @@ class CartPanel extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final tokens = AppTokens.of(context);
+    final fresh = FreshStyle.of(context);
     final cart = ref.watch(cartControllerProvider);
     final slug = cart.brandSlug;
     final known = store;
@@ -113,32 +117,41 @@ class CartPanel extends ConsumerWidget {
       router.go(AppRoutes.checkout);
     }
 
+    final total = cart.subtotal + (fee ?? 0);
     return Column(
       key: CartDrawerKeys.panel,
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(AppSpace.xl, AppSpace.lg, AppSpace.sm, AppSpace.sm),
+          padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.xl, AppSpace.lg, AppSpace.lg, AppSpace.sm),
           child: Row(
             children: [
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('customer.cart_drawer.title'.tr(), style: theme.textTheme.headlineSmall),
+                    Semantics(
+                      header: true,
+                      child: Text('customer.cart_drawer.title'.tr(), style: theme.textTheme.headlineLarge),
+                    ),
                     if (cart.brandName != null && cart.isNotEmpty)
                       Text(
-                        cart.brandName!,
-                        style: theme.textTheme.bodyMedium?.copyWith(color: tokens.textMuted),
+                        cart.itemCount > 0
+                            ? '${cart.brandName!}  ·  ${'customer.store.items'.plural(cart.itemCount)}'
+                            : cart.brandName!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(color: fresh.sub),
                       ),
                   ],
                 ),
               ),
-              IconButton(
+              const SizedBox(width: AppSpace.sm),
+              RoundIconButton(
+                icon: Icons.close_rounded,
                 tooltip: 'customer.common.close'.tr(),
-                onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.close_rounded),
+                onTap: () => Navigator.of(context).pop(),
               ),
             ],
           ),
@@ -158,27 +171,35 @@ class CartPanel extends ConsumerWidget {
                     message: 'customer.cart_drawer.empty_body'.tr(),
                   ),
                 )
-              else
+              else ...[
                 for (final (index, line) in cart.lines.indexed) ...[
-                  if (index > 0) const Divider(height: 1),
-                  _LineRow(
-                    key: CartDrawerKeys.line(line.key),
-                    line: line,
-                    currency: currency,
-                    onQuantity: (q) => controller.setQuantity(line.key, q),
+                  if (index > 0) Divider(height: 1, thickness: 1, color: fresh.line),
+                  StaggerIn(
+                    index: index,
+                    offset: 10,
+                    child: _LineRow(
+                      key: CartDrawerKeys.line(line.key),
+                      line: line,
+                      currency: currency,
+                      onQuantity: (q) => controller.setQuantity(line.key, q),
+                    ),
                   ),
                 ],
+                const SizedBox(height: AppSpace.md),
+                _CouponField(applied: cart.couponCode, onApply: controller.setCoupon),
+                const SizedBox(height: AppSpace.lg),
+              ],
             ],
           ),
         ),
         if (cart.isNotEmpty)
           DecoratedBox(
             decoration: BoxDecoration(
-              color: tokens.surfaceRaised,
-              border: Border(top: BorderSide(color: tokens.border)),
+              color: fresh.card,
+              border: Border(top: BorderSide(color: fresh.line)),
             ),
             child: Padding(
-              padding: const EdgeInsets.all(AppSpace.xl),
+              padding: const EdgeInsets.fromLTRB(AppSpace.xl, AppSpace.lg, AppSpace.xl, AppSpace.lg),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -188,21 +209,24 @@ class CartPanel extends ConsumerWidget {
                       amount: cart.subtotal,
                       currency: currency,
                       emphasis: true,
+                      animate: true,
                     )
                   else ...[
                     SummaryRow(
                       label: 'customer.cart_drawer.subtotal'.tr(),
                       amount: cart.subtotal,
                       currency: currency,
+                      animate: true,
                     ),
                     _FeeRow(fee: fee, currency: currency),
-                    const Divider(height: AppSpace.lg),
+                    Divider(height: AppSpace.lg, color: fresh.line),
                     SummaryRow(
                       key: CartDrawerKeys.total,
                       label: 'customer.cart_drawer.estimated_total'.tr(),
-                      amount: cart.subtotal + fee,
+                      amount: total,
                       currency: currency,
                       emphasis: true,
+                      animate: true,
                     ),
                   ],
                   if (minOrder > 0) ...[
@@ -215,13 +239,12 @@ class CartPanel extends ConsumerWidget {
                     ),
                   ],
                   const SizedBox(height: AppSpace.lg),
-                  AppButton(
+                  FloatingTotalBar(
                     key: CartDrawerKeys.checkout,
                     label: 'customer.cart_drawer.checkout'.tr(),
-                    icon: Icons.arrow_forward_rounded,
-                    size: AppButtonSize.large,
-                    expand: true,
-                    onPressed: goCheckout,
+                    total: moneyLabel(context, total, currency),
+                    count: cart.itemCount,
+                    onTap: goCheckout,
                   ),
                   if (gap > 0 && (resolved?.pickup.available ?? false))
                     Padding(
@@ -229,7 +252,7 @@ class CartPanel extends ConsumerWidget {
                       child: Text(
                         'customer.cart_drawer.pickup_hint'.tr(),
                         textAlign: TextAlign.center,
-                        style: theme.textTheme.bodySmall?.copyWith(color: tokens.textMuted),
+                        style: theme.textTheme.bodySmall?.copyWith(color: fresh.sub),
                       ),
                     ),
                 ],
@@ -237,6 +260,140 @@ class CartPanel extends ConsumerWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// A promo code for the order. It is kept with the cart; checkout checks it
+/// with the server and shows the discount.
+class _CouponField extends StatefulWidget {
+  const _CouponField({required this.applied, required this.onApply});
+
+  final String? applied;
+  final ValueChanged<String?> onApply;
+
+  @override
+  State<_CouponField> createState() => _CouponFieldState();
+}
+
+class _CouponFieldState extends State<_CouponField> {
+  final _code = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _code.addListener(_onText);
+  }
+
+  @override
+  void dispose() {
+    _code
+      ..removeListener(_onText)
+      ..dispose();
+    super.dispose();
+  }
+
+  void _onText() => setState(() {});
+
+  void _apply() {
+    final code = _code.text.trim();
+    if (code.isEmpty) return;
+    widget.onApply(code.toUpperCase());
+    _code.clear();
+    FocusScope.of(context).unfocus();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final fresh = FreshStyle.of(context);
+    final applied = widget.applied;
+    final still = MediaQuery.disableAnimationsOf(context);
+
+    final Widget body;
+    if (applied != null) {
+      body = DecoratedBox(
+        key: const ValueKey('applied'),
+        decoration: BoxDecoration(
+          color: scheme.primary.withValues(alpha: 0.08),
+          borderRadius: FreshStyle.pill,
+          border: Border.all(color: scheme.primary.withValues(alpha: 0.35)),
+        ),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.only(start: AppSpace.lg),
+          child: Row(
+            children: [
+              Icon(Icons.local_offer_rounded, size: 18, color: scheme.primary),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      applied,
+                      textDirection: kLtr,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: scheme.primary,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.1,
+                      ),
+                    ),
+                    Text(
+                      'customer.cart_drawer.coupon_saved'.tr(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(color: fresh.sub),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                key: CartDrawerKeys.couponRemove,
+                tooltip: 'customer.cart_drawer.coupon_remove'.tr(),
+                onPressed: () => widget.onApply(null),
+                icon: const Icon(Icons.close_rounded),
+              ),
+            ],
+          ),
+        ),
+      );
+    } else {
+      const none = OutlineInputBorder(borderRadius: FreshStyle.pill, borderSide: BorderSide.none);
+      body = TextField(
+        key: CartDrawerKeys.coupon,
+        controller: _code,
+        textCapitalization: TextCapitalization.characters,
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) => _apply(),
+        decoration: InputDecoration(
+          isDense: true,
+          filled: true,
+          fillColor: fresh.tile,
+          hintText: 'customer.cart_drawer.coupon_hint'.tr(),
+          prefixIcon: Icon(Icons.local_offer_outlined, color: fresh.sub),
+          contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: 14),
+          border: none,
+          enabledBorder: none,
+          focusedBorder: OutlineInputBorder(
+            borderRadius: FreshStyle.pill,
+            borderSide: BorderSide(color: scheme.primary, width: 1.6),
+          ),
+          suffixIcon: Padding(
+            padding: const EdgeInsetsDirectional.only(end: AppSpace.xs),
+            child: TextButton(
+              key: CartDrawerKeys.couponApply,
+              onPressed: _code.text.trim().isEmpty ? null : _apply,
+              child: Text('customer.cart_drawer.coupon_apply'.tr()),
+            ),
+          ),
+        ),
+      );
+    }
+    return AnimatedSwitcher(
+      duration: still ? Duration.zero : AppMotion.base,
+      child: body,
     );
   }
 }
@@ -359,7 +516,7 @@ class _LineRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final tokens = AppTokens.of(context);
+    final fresh = FreshStyle.of(context);
     final details = [
       if (line.optionNames.isNotEmpty) line.optionNames.join('، '),
       ?line.notes,
@@ -369,9 +526,9 @@ class _LineRow extends StatelessWidget {
       child: Row(
         children: [
           SizedBox.square(
-            dimension: 56,
+            dimension: 64,
             child: ClipRRect(
-              borderRadius: AppRadius.mdAll,
+              borderRadius: FreshStyle.thumbRadius,
               child: DishImage(name: line.product.name, url: line.product.imageUrl),
             ),
           ),
@@ -391,21 +548,20 @@ class _LineRow extends StatelessWidget {
                     detail,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(color: tokens.textMuted),
+                    style: theme.textTheme.bodySmall?.copyWith(color: fresh.sub),
                   ),
                 const SizedBox(height: AppSpace.xs),
-                MoneyText(
-                  line.lineTotal,
-                  currency: currency,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.primary,
-                    fontWeight: FontWeight.w800,
+                AmountSwitcher(
+                  child: MoneyText(
+                    line.lineTotal,
+                    key: ValueKey(line.lineTotal),
+                    currency: currency,
+                    style: theme.textTheme.titleSmall?.copyWith(color: fresh.ink, fontWeight: FontWeight.w800),
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(width: AppSpace.sm),
           Ltr(
             child: QtyStepper(
               value: line.quantity,
@@ -434,7 +590,7 @@ class _UnavailableNotice extends StatelessWidget {
       key: CartDrawerKeys.unavailable,
       padding: const EdgeInsets.only(bottom: AppSpace.md),
       child: DecoratedBox(
-        decoration: BoxDecoration(color: tokens.warningSoft, borderRadius: AppRadius.mdAll),
+        decoration: BoxDecoration(color: tokens.warningSoft, borderRadius: const BorderRadius.all(Radius.circular(16))),
         child: Padding(
           padding: const EdgeInsets.all(AppSpace.md),
           child: Column(

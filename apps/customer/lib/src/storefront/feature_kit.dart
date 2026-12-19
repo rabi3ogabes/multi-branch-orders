@@ -3,6 +3,9 @@
 /// money labels, the brand mark, cards, steppers and summary rows.
 library;
 
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:core/core.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -101,8 +104,9 @@ class BrandMark extends StatelessWidget {
   }
 }
 
-/// A raised surface with an optional title row: the section container of
-/// checkout, tracking and the wallet.
+/// A lifted surface with an optional title row: the section container of
+/// checkout, tracking and the wallet. No border, a soft shadow and 20 pt
+/// corners, like every card in the fresh look.
 class FeatureCard extends StatelessWidget {
   const FeatureCard({
     super.key,
@@ -122,14 +126,13 @@ class FeatureCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final tokens = AppTokens.of(context);
+    final fresh = FreshStyle.of(context);
     final heading = title;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: tokens.surfaceRaised,
-        borderRadius: AppRadius.lgAll,
-        border: Border.all(color: tokens.border.withValues(alpha: 0.7)),
-        boxShadow: AppShadows.sm,
+        color: fresh.card,
+        borderRadius: FreshStyle.cardRadius,
+        boxShadow: fresh.cardShadow,
       ),
       child: Padding(
         padding: padding,
@@ -158,7 +161,9 @@ class FeatureCard extends StatelessWidget {
   }
 }
 
-/// − n + with 48 px targets. [min] 0 lets the minus remove the line.
+/// − n + as two round buttons with the count between them: a quiet minus
+/// and a brand-colour plus, each a 44 pt target. [min] 0 lets the minus
+/// remove the line (it turns into a bin at 1).
 class QtyStepper extends StatelessWidget {
   const QtyStepper({
     super.key,
@@ -178,45 +183,99 @@ class QtyStepper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final tokens = AppTokens.of(context);
-    final size = compact ? 40.0 : AppTouch.min;
-    Widget button(IconData icon, String tooltip, VoidCallback? onTap) => SizedBox.square(
-      dimension: size,
-      child: IconButton(
-        tooltip: tooltip,
-        onPressed: onTap,
-        padding: EdgeInsets.zero,
-        iconSize: compact ? 18 : 22,
-        icon: Icon(icon),
-      ),
-    );
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: tokens.surfaceSunken,
-        borderRadius: AppRadius.pillAll,
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          button(
-            value <= 1 && min == 0 ? Icons.delete_outline_rounded : Icons.remove_rounded,
-            'customer.common.decrease'.tr(),
-            value > min ? () => onChanged(value - 1) : null,
-          ),
-          ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 28),
+    final disc = compact ? 32.0 : 40.0;
+    final still = MediaQuery.disableAnimationsOf(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _StepButton(
+          icon: value <= 1 && min == 0 ? Icons.delete_outline_rounded : Icons.remove_rounded,
+          tooltip: 'customer.common.decrease'.tr(),
+          disc: disc,
+          onTap: value > min ? () => onChanged(value - 1) : null,
+        ),
+        ConstrainedBox(
+          constraints: BoxConstraints(minWidth: compact ? 22 : 30),
+          child: AnimatedSwitcher(
+            duration: still ? Duration.zero : AppMotion.fast,
+            transitionBuilder: (child, animation) => FadeTransition(
+              opacity: animation,
+              child: ScaleTransition(scale: Tween(begin: 0.6, end: 1.0).animate(animation), child: child),
+            ),
             child: Text(
               '$value',
+              key: ValueKey(value),
               textAlign: TextAlign.center,
-              style: theme.textTheme.titleMedium?.copyWith(fontFeatures: AppTypography.tabular),
+              style: (compact ? theme.textTheme.titleSmall : theme.textTheme.titleMedium)?.copyWith(
+                fontWeight: FontWeight.w800,
+                fontFeatures: AppTypography.tabular,
+              ),
             ),
           ),
-          button(
-            Icons.add_rounded,
-            'customer.common.increase'.tr(),
-            value < max ? () => onChanged(value + 1) : null,
+        ),
+        _StepButton(
+          icon: Icons.add_rounded,
+          tooltip: 'customer.common.increase'.tr(),
+          disc: disc,
+          filled: true,
+          onTap: value < max ? () => onChanged(value + 1) : null,
+        ),
+      ],
+    );
+  }
+}
+
+/// One of the stepper's round buttons: a [disc] inside a 44 pt target.
+class _StepButton extends StatelessWidget {
+  const _StepButton({
+    required this.icon,
+    required this.tooltip,
+    required this.disc,
+    required this.onTap,
+    this.filled = false,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final double disc;
+  final VoidCallback? onTap;
+  final bool filled;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final fresh = FreshStyle.of(context);
+    final enabled = onTap != null;
+    final fill = filled ? scheme.primary : fresh.tile;
+    final ink = filled ? scheme.onPrimary : fresh.ink;
+    return Tooltip(
+      message: tooltip,
+      excludeFromSemantics: true,
+      child: Pressable(
+        onTap: onTap,
+        scale: 0.86,
+        semanticLabel: tooltip,
+        child: SizedBox.square(
+          dimension: math.max(44, disc),
+          child: Center(
+            child: AnimatedOpacity(
+              duration: AppMotion.fast,
+              opacity: enabled ? 1 : 0.4,
+              child: Container(
+                width: disc,
+                height: disc,
+                decoration: BoxDecoration(
+                  color: fill,
+                  shape: BoxShape.circle,
+                  boxShadow: filled && enabled
+                      ? [BoxShadow(color: scheme.primary.withValues(alpha: 0.28), blurRadius: 8, offset: const Offset(0, 3))]
+                      : null,
+                ),
+                child: Icon(icon, size: disc * 0.56, color: ink),
+              ),
+            ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -231,6 +290,7 @@ class SummaryRow extends StatelessWidget {
     required this.currency,
     this.emphasis = false,
     this.negative = false,
+    this.animate = false,
   });
 
   final String label;
@@ -239,18 +299,27 @@ class SummaryRow extends StatelessWidget {
   final bool emphasis;
   final bool negative;
 
+  /// Cross-fades the amount when it changes (the basket total).
+  final bool animate;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final style = emphasis ? theme.textTheme.titleLarge : theme.textTheme.bodyLarge;
     final color = negative ? AppTokens.of(context).success : null;
+    final money = MoneyText(
+      amount,
+      key: ValueKey(amount),
+      currency: currency,
+      style: style?.copyWith(color: color, fontWeight: emphasis ? FontWeight.w800 : null),
+    );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
       child: Row(
         children: [
           Expanded(child: Text(label, style: style?.copyWith(color: color))),
           if (negative) Text('−', style: style?.copyWith(color: color)),
-          MoneyText(amount, currency: currency, style: style?.copyWith(color: color)),
+          if (animate) AmountSwitcher(child: money) else money,
         ],
       ),
     );
@@ -287,6 +356,7 @@ class _DishMonogram extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final primary = theme.colorScheme.primary;
+    final fresh = FreshStyle.of(context);
     final trimmed = name.trim();
     final letter = trimmed.isEmpty ? '' : String.fromCharCode(trimmed.runes.first).toUpperCase();
     return ExcludeSemantics(
@@ -295,7 +365,7 @@ class _DishMonogram extends StatelessWidget {
           gradient: LinearGradient(
             begin: AlignmentDirectional.topStart,
             end: AlignmentDirectional.bottomEnd,
-            colors: [primary.withValues(alpha: 0.16), primary.withValues(alpha: 0.05)],
+            colors: [Color.alphaBlend(primary.withValues(alpha: 0.08), fresh.tile), fresh.tileHi],
           ),
         ),
         child: Center(
@@ -308,6 +378,246 @@ class _DishMonogram extends StatelessWidget {
                   color: primary.withValues(alpha: 0.55),
                   fontWeight: FontWeight.w800,
                 ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Cross-fades and lifts a changing amount (a basket total) so the eye
+/// catches the change. Give [child] a key that changes with the amount.
+class AmountSwitcher extends StatelessWidget {
+  const AmountSwitcher({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    return AnimatedSwitcher(
+      duration: still ? Duration.zero : AppMotion.base,
+      switchInCurve: AppMotion.standard,
+      switchOutCurve: AppMotion.exit,
+      layoutBuilder: (current, previous) => Stack(
+        alignment: AlignmentDirectional.centerEnd,
+        children: [...previous, ?current],
+      ),
+      transitionBuilder: (child, animation) => FadeTransition(
+        opacity: animation,
+        child: SlideTransition(
+          position: Tween(begin: const Offset(0, 0.35), end: Offset.zero).animate(animation),
+          child: child,
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Fades [child] in and lifts it a little on first build, [index] beats
+/// after the first, so a run of cards arrives one after another. Reduced
+/// motion shows it at once. Runs on its own controller, so no timer is left
+/// behind when the screen closes early.
+class StaggerIn extends StatefulWidget {
+  const StaggerIn({super.key, required this.child, this.index = 0, this.offset = 18});
+
+  final Widget child;
+
+  /// Position in the run; beats after the sixth all start together.
+  final int index;
+
+  /// How far below its place it starts, in points.
+  final double offset;
+
+  @override
+  State<StaggerIn> createState() => _StaggerInState();
+}
+
+class _StaggerInState extends State<StaggerIn> with SingleTickerProviderStateMixin {
+  static const int _beatMs = 60;
+  static const int _runMs = 380;
+  static const int _maxBeats = 6;
+
+  late final int _delayMs = math.min(math.max(widget.index, 0), _maxBeats) * _beatMs;
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: Duration(milliseconds: _delayMs + _runMs),
+  );
+  late final Animation<double> _t = CurvedAnimation(
+    parent: _controller,
+    curve: Interval(_delayMs / (_delayMs + _runMs), 1, curve: Curves.easeOutCubic),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_controller.status != AnimationStatus.dismissed) return;
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      _controller.value = 1;
+    } else {
+      unawaited(_controller.forward());
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _t,
+      child: AnimatedBuilder(
+        animation: _t,
+        builder: (context, child) =>
+            Transform.translate(offset: Offset(0, widget.offset * (1 - _t.value)), child: child),
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// A search field as a lifted white pill (home and menu search). Shows a
+/// clear button while [controller] has text; the caller rebuilds on change.
+class FreshSearchField extends StatelessWidget {
+  const FreshSearchField({
+    super.key,
+    required this.controller,
+    required this.hint,
+    required this.clearTooltip,
+    required this.onChanged,
+    required this.onClear,
+    this.fieldKey,
+    this.dense = false,
+  });
+
+  final TextEditingController controller;
+  final String hint;
+  final String clearTooltip;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onClear;
+
+  /// The key on the text field itself (tests type into it).
+  final Key? fieldKey;
+
+  /// 44 pt tall instead of 52.
+  final bool dense;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final fresh = FreshStyle.of(context);
+    const none = OutlineInputBorder(borderRadius: FreshStyle.pill, borderSide: BorderSide.none);
+    return DecoratedBox(
+      decoration: BoxDecoration(borderRadius: FreshStyle.pill, boxShadow: fresh.cardShadow),
+      child: TextField(
+        key: fieldKey,
+        controller: controller,
+        onChanged: onChanged,
+        textInputAction: TextInputAction.search,
+        decoration: InputDecoration(
+          isDense: dense,
+          filled: true,
+          fillColor: fresh.field,
+          hintText: hint,
+          contentPadding: EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: dense ? 12 : 16),
+          prefixIcon: Icon(Icons.search_rounded, color: fresh.ink),
+          suffixIcon: controller.text.isEmpty
+              ? null
+              : IconButton(tooltip: clearTooltip, onPressed: onClear, icon: const Icon(Icons.close_rounded)),
+          border: none,
+          enabledBorder: none,
+          focusedBorder: OutlineInputBorder(
+            borderRadius: FreshStyle.pill,
+            borderSide: BorderSide(color: scheme.primary, width: 1.6),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A pill chip: white with a hairline at rest, the brand colour with a soft
+/// glow when selected. A 44 pt target around a 40 pt pill.
+class FreshPill extends StatelessWidget {
+  const FreshPill({
+    super.key,
+    required this.child,
+    required this.selected,
+    required this.onTap,
+    this.icon,
+    this.iconColor,
+    this.trailingIcon,
+  });
+
+  /// Usually a [Text]; styled here.
+  final Widget child;
+  final bool selected;
+  final VoidCallback onTap;
+  final IconData? icon;
+
+  /// The leading icon's colour at rest (selected pills use the on-brand
+  /// colour).
+  final Color? iconColor;
+  final IconData? trailingIcon;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final fresh = FreshStyle.of(context);
+    final fg = selected ? scheme.onPrimary : fresh.ink;
+    final icon = this.icon;
+    final trailingIcon = this.trailingIcon;
+    return Semantics(
+      selected: selected,
+      child: Pressable(
+        onTap: onTap,
+        scale: 0.94,
+        child: SizedBox(
+          height: 44,
+          child: Center(
+            child: AnimatedContainer(
+              duration: AppMotion.fast,
+              curve: AppMotion.standard,
+              height: 40,
+              padding: EdgeInsetsDirectional.only(
+                start: icon == null ? AppSpace.lg : AppSpace.md,
+                end: trailingIcon == null ? AppSpace.lg : AppSpace.sm,
+              ),
+              decoration: BoxDecoration(
+                color: selected ? scheme.primary : fresh.card,
+                borderRadius: FreshStyle.pill,
+                border: Border.all(color: selected ? scheme.primary : fresh.line, width: 1.1),
+                boxShadow: selected
+                    ? [BoxShadow(color: scheme.primary.withValues(alpha: 0.28), blurRadius: 10, offset: const Offset(0, 3))]
+                    : null,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (icon != null) ...[
+                    Icon(icon, size: 18, color: selected ? fg : (iconColor ?? scheme.primary)),
+                    const SizedBox(width: AppSpace.xs),
+                  ],
+                  DefaultTextStyle.merge(
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: fg,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                    ),
+                    maxLines: 1,
+                    child: child,
+                  ),
+                  if (trailingIcon != null) ...[
+                    const SizedBox(width: AppSpace.xxs),
+                    Icon(trailingIcon, size: 18, color: fg),
+                  ],
+                ],
               ),
             ),
           ),

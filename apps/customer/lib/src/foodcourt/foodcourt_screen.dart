@@ -12,6 +12,8 @@ import '../data/models.dart';
 import '../location/location_controller.dart';
 import '../location/location_picker_sheet.dart';
 import '../orders/orders_providers.dart';
+import '../session/otp_sheet.dart';
+import '../session/session_controller.dart';
 import '../shared/brand_theme.dart';
 import '../shared/failure_text.dart';
 import '../shared/formatters.dart';
@@ -62,6 +64,10 @@ abstract final class FoodCourtKeys {
   static const landingBrands = ValueKey('foodcourt.landing.brands');
   static ValueKey<String> landingBrand(String slug) => ValueKey('foodcourt.landing.brand.$slug');
   static const howItWorks = ValueKey('foodcourt.landing.how');
+  static const avatar = ValueKey('foodcourt.avatar');
+  static const filters = ValueKey('foodcourt.filters');
+  static const popularRow = ValueKey('foodcourt.popular');
+  static ValueKey<String> popular(String slug) => ValueKey('foodcourt.popular.$slug');
 }
 
 /// The quick filters above the restaurant list.
@@ -128,6 +134,19 @@ List<FoodCourtEntry> filterEntries(
     ))
       e,
 ];
+
+/// The open, well-rated restaurants for "Popular near you": rated 4.0 or
+/// more, best first (then by how many ratings), at most [limit].
+List<FoodCourtEntry> popularEntries(List<FoodCourtEntry> entries, {int limit = 8}) {
+  final rated = [
+    for (final e in entries)
+      if (e.open && (e.ratingAverage ?? 0) >= 4) e,
+  ]..sort((a, b) {
+      final byStars = b.ratingAverage!.compareTo(a.ratingAverage!);
+      return byStars != 0 ? byStars : b.ratingCount.compareTo(a.ratingCount);
+    });
+  return rated.take(limit).toList();
+}
 
 /// `/`: location first, then every brand that delivers there, with ETA,
 /// fee and minimum order. Closed brands are dimmed with their opening time.
@@ -206,33 +225,30 @@ class _LocationFirstState extends ConsumerState<_LocationFirst> {
                       children: [
                         const _LandingBar(),
                         const SizedBox(height: AppSpace.lg),
-                        StoreIntro(
-                          title: 'customer.landing.title'.tr(),
-                          body: 'customer.landing.body'.tr(),
-                          action: _LocationCard(
-                            detecting: _detecting,
-                            issue: issue,
-                            onDetect: () => unawaited(_detect()),
+                        StaggerIn(
+                          child: StoreIntro(
+                            title: 'customer.landing.title'.tr(),
+                            body: 'customer.landing.body'.tr(),
+                            action: _LocationCard(
+                              detecting: _detecting,
+                              issue: issue,
+                              onDetect: () => unawaited(_detect()),
+                            ),
                           ),
                         ),
                         const OffersStrip(),
                         if (brands.isNotEmpty) ...[
                           const SizedBox(height: AppSpace.xxl),
-                          _SectionTitle(
+                          SectionHeader(
                             title: 'customer.landing.restaurants'.tr(),
-                            trailing: Text(
-                              'customer.landing.restaurant_count'.plural(brands.length),
-                              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                                color: AppTokens.of(context).textMuted,
-                              ),
-                            ),
+                            subtitle: 'customer.landing.restaurant_count'.plural(brands.length),
                           ),
-                          const SizedBox(height: AppSpace.md),
+                          const SizedBox(height: AppSpace.lg),
                           _LandingBrands(brands: brands, columns: columns),
                         ],
                         const SizedBox(height: AppSpace.xxl),
-                        _SectionTitle(title: 'customer.landing.how_title'.tr()),
-                        const SizedBox(height: AppSpace.md),
+                        SectionHeader(title: 'customer.landing.how_title'.tr()),
+                        const SizedBox(height: AppSpace.lg),
                         _HowItWorks(columns: columns == 1 ? 1 : 3),
                         const SizedBox(height: AppSpace.xxl),
                       ],
@@ -256,17 +272,12 @@ class _LandingBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Row(
       children: [
-        SufraMark(size: 36, plate: theme.colorScheme.primary, rim: AppPalette.gold, semanticLabel: null),
+        SufraMark(size: 38, plate: scheme.primary, rim: scheme.secondary, semanticLabel: null),
         const SizedBox(width: AppSpace.sm),
-        Text(
-          'customer.landing.brand'.tr(),
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.3,
-          ),
-        ),
+        Text('customer.landing.brand'.tr(), style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
       ],
     );
   }
@@ -284,12 +295,13 @@ class _LocationCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final tokens = AppTokens.of(context);
+    final fresh = FreshStyle.of(context);
     final issue = this.issue;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: tokens.surfaceRaised,
-        borderRadius: AppRadius.lgAll,
-        boxShadow: AppShadows.md,
+        color: fresh.card,
+        borderRadius: const BorderRadius.all(Radius.circular(24)),
+        boxShadow: fresh.floatShadow,
       ),
       child: Padding(
         padding: const EdgeInsets.all(AppSpace.lg),
@@ -298,20 +310,26 @@ class _LocationCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(Icons.place_rounded, color: theme.colorScheme.primary),
-                const SizedBox(width: AppSpace.sm),
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(color: fresh.tile, shape: BoxShape.circle),
+                  alignment: Alignment.center,
+                  child: Icon(Icons.place_rounded, color: theme.colorScheme.primary),
+                ),
+                const SizedBox(width: AppSpace.md),
                 Expanded(
                   child: Text(
                     'customer.foodcourt.ask_title'.tr(),
-                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                    style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: AppSpace.xs),
+            const SizedBox(height: AppSpace.sm),
             Text(
               'customer.foodcourt.ask_body'.tr(),
-              style: theme.textTheme.bodyMedium?.copyWith(color: tokens.textMuted),
+              style: theme.textTheme.bodyMedium?.copyWith(color: fresh.sub),
             ),
             const SizedBox(height: AppSpace.lg),
             Wrap(
@@ -347,6 +365,38 @@ class _LocationCard extends StatelessWidget {
   }
 }
 
+/// [items] in rows of [columns], each cell the same width.
+class _Grid extends StatelessWidget {
+  const _Grid({super.key, required this.items, required this.columns, this.gap = AppSpace.lg});
+
+  final List<Widget> items;
+  final int columns;
+  final double gap;
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = <List<Widget>>[
+      for (var i = 0; i < items.length; i += columns) items.sublist(i, math.min(i + columns, items.length)),
+    ];
+    return Column(
+      children: [
+        for (final (r, row) in rows.indexed) ...[
+          if (r > 0) SizedBox(height: gap),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var i = 0; i < columns; i++) ...[
+                if (i > 0) SizedBox(width: gap),
+                Expanded(child: i < row.length ? row[i] : const SizedBox.shrink()),
+              ],
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
 /// Every restaurant as a photo card; a tap opens its menu, so a visitor can
 /// browse before saying where they are.
 class _LandingBrands extends StatelessWidget {
@@ -357,27 +407,11 @@ class _LandingBrands extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rows = <List<BrandSummary>>[
-      for (var i = 0; i < brands.length; i += columns)
-        brands.sublist(i, math.min(i + columns, brands.length)),
-    ];
-    return Column(
+    return _Grid(
       key: FoodCourtKeys.landingBrands,
-      children: [
-        for (final (r, row) in rows.indexed) ...[
-          if (r > 0) const SizedBox(height: AppSpace.lg),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (var i = 0; i < columns; i++) ...[
-                if (i > 0) const SizedBox(width: AppSpace.lg),
-                Expanded(
-                  child: i < row.length ? _LandingBrandCard(brand: row[i]) : const SizedBox.shrink(),
-                ),
-              ],
-            ],
-          ),
-        ],
+      columns: columns,
+      items: [
+        for (final (i, brand) in brands.indexed) StaggerIn(index: i, child: _LandingBrandCard(brand: brand)),
       ],
     );
   }
@@ -391,81 +425,96 @@ class _LandingBrandCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final tokens = AppTokens.of(context);
+    final fresh = FreshStyle.of(context);
     final color = brandColor(brand.primaryColor);
-    final deep = Color.lerp(color, Colors.black, 0.4) ?? color;
     final cover = brand.coverUrl;
-    return Material(
-      color: tokens.surfaceRaised,
-      borderRadius: AppRadius.lgAll,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        key: FoodCourtKeys.landingBrand(brand.slug),
-        onTap: () => context.go(AppRoutes.storefrontPath(brand.slug)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            AspectRatio(
-              aspectRatio: 16 / 9,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: AlignmentDirectional.topStart,
-                        end: AlignmentDirectional.bottomEnd,
-                        colors: [color, deep],
-                      ),
-                    ),
-                  ),
-                  if (cover != null)
-                    Image.network(cover, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink()),
-                  if (cover == null)
-                    Center(child: BrandMark(name: brand.name, logoUrl: brand.logoUrl, color: color, size: 64)),
+    void open() => context.go(AppRoutes.storefrontPath(brand.slug));
+    return SoftCard(
+      key: FoodCourtKeys.landingBrand(brand.slug),
+      padding: EdgeInsets.zero,
+      semanticLabel: brand.name,
+      onTap: open,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AspectRatio(aspectRatio: 16 / 9, child: _BrandPhoto(brand: brand, markSize: 64)),
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.lg, AppSpace.md, AppSpace.xs, AppSpace.md),
+            child: Row(
+              children: [
+                if (cover != null) ...[
+                  BrandMark(name: brand.name, logoUrl: brand.logoUrl, color: color, size: 40),
+                  const SizedBox(width: AppSpace.md),
                 ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(AppSpace.md),
-              child: Row(
-                children: [
-                  if (cover != null) ...[
-                    BrandMark(name: brand.name, logoUrl: brand.logoUrl, color: color, size: 40),
-                    const SizedBox(width: AppSpace.md),
-                  ],
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        brand.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                      ),
+                      if (brand.tagline case final tagline?)
                         Text(
-                          brand.name,
+                          tagline,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                          style: theme.textTheme.bodySmall?.copyWith(color: fresh.sub),
                         ),
-                        if (brand.tagline case final tagline?)
-                          Text(
-                            tagline,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(color: tokens.textMuted),
-                          ),
-                      ],
-                    ),
+                    ],
                   ),
-                  Icon(Icons.arrow_forward_rounded, size: 20, color: theme.colorScheme.primary),
-                ],
-              ),
+                ),
+                PlusButton(
+                  icon: Icons.arrow_forward_rounded,
+                  tooltip: 'customer.foodcourt.open_brand'.tr(args: [brand.name]),
+                  onTap: open,
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// Three steps, from a pin to the door, each with a gold numeral.
+/// A restaurant's cover photo on its own colour, or its logo there when it
+/// has no photo (or the photo fails to load).
+class _BrandPhoto extends StatelessWidget {
+  const _BrandPhoto({required this.brand, this.markSize = 56});
+
+  final BrandSummary brand;
+  final double markSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = brandColor(brand.primaryColor);
+    final deep = Color.lerp(color, Colors.black, 0.4) ?? color;
+    final cover = brand.coverUrl;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: AlignmentDirectional.topStart,
+              end: AlignmentDirectional.bottomEnd,
+              colors: [color, deep],
+            ),
+          ),
+        ),
+        if (cover != null)
+          Image.network(cover, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink())
+        else
+          Center(child: BrandMark(name: brand.name, logoUrl: brand.logoUrl, color: color, size: markSize)),
+      ],
+    );
+  }
+}
+
+/// Three steps, from a pin to the door.
 class _HowItWorks extends StatelessWidget {
   const _HowItWorks({required this.columns});
 
@@ -480,11 +529,15 @@ class _HowItWorks extends StatelessWidget {
     ];
     final cards = [
       for (final (i, (icon, title, body)) in steps.indexed)
-        _Step(number: i + 1, icon: icon, title: title.tr(), body: body.tr()),
+        StaggerIn(
+          index: i,
+          child: _Step(number: i + 1, icon: icon, title: title.tr(), body: body.tr()),
+        ),
     ];
     if (columns == 1) {
       return Column(
         key: FoodCourtKeys.howItWorks,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (final (i, card) in cards.indexed) ...[
             if (i > 0) const SizedBox(height: AppSpace.md),
@@ -519,48 +572,37 @@ class _Step extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final tokens = AppTokens.of(context);
+    final fresh = FreshStyle.of(context);
+    final primary = theme.colorScheme.primary;
     return DecoratedBox(
-      decoration: BoxDecoration(
-        color: tokens.surfaceRaised,
-        borderRadius: AppRadius.lgAll,
-        border: Border.all(color: tokens.border),
-      ),
+      decoration: BoxDecoration(color: fresh.card, borderRadius: FreshStyle.cardRadius, boxShadow: fresh.cardShadow),
       child: Padding(
         padding: const EdgeInsets.all(AppSpace.lg),
-        child: Row(
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              '$number',
-              style: theme.textTheme.displaySmall?.copyWith(
-                color: AppPalette.gold,
-                fontWeight: FontWeight.w800,
-                height: 1,
-              ),
-            ),
-            const SizedBox(width: AppSpace.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(icon, size: 18, color: theme.colorScheme.primary),
-                      const SizedBox(width: AppSpace.xs),
-                      Expanded(
-                        child: Text(
-                          title,
-                          style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
-                        ),
-                      ),
-                    ],
+            Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(color: fresh.tile, shape: BoxShape.circle),
+                  alignment: Alignment.center,
+                  child: Icon(icon, size: 22, color: primary),
+                ),
+                const Spacer(),
+                ExcludeSemantics(
+                  child: Text(
+                    '0$number',
+                    style: theme.textTheme.headlineLarge?.copyWith(color: primary.withValues(alpha: 0.22), height: 1),
                   ),
-                  const SizedBox(height: AppSpace.xs),
-                  Text(body, style: theme.textTheme.bodySmall?.copyWith(color: tokens.textMuted)),
-                ],
-              ),
+                ),
+              ],
             ),
+            const SizedBox(height: AppSpace.md),
+            Text(title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: AppSpace.xs),
+            Text(body, style: theme.textTheme.bodySmall?.copyWith(color: fresh.sub, height: 1.45)),
           ],
         ),
       ),
@@ -578,12 +620,16 @@ class _LandingFooter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final primary = theme.colorScheme.primary;
+    final scheme = theme.colorScheme;
+    final primary = scheme.primary;
     final deep = Color.lerp(primary, Colors.black, 0.55) ?? primary;
     const onDeep = Colors.white;
     final soft = onDeep.withValues(alpha: 0.7);
-    return ColoredBox(
-      color: deep,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: deep,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+      ),
       child: SafeArea(
         top: false,
         child: ContentFrame(
@@ -594,11 +640,11 @@ class _LandingFooter extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    const SufraMark(size: 32, plate: onDeep, rim: AppPalette.gold, semanticLabel: null),
+                    SufraMark(size: 34, plate: onDeep, rim: scheme.secondary, semanticLabel: null),
                     const SizedBox(width: AppSpace.sm),
                     Text(
                       'customer.landing.brand'.tr(),
-                      style: theme.textTheme.titleMedium?.copyWith(color: onDeep, fontWeight: FontWeight.w800),
+                      style: theme.textTheme.titleLarge?.copyWith(color: onDeep, fontWeight: FontWeight.w800),
                     ),
                   ],
                 ),
@@ -608,22 +654,31 @@ class _LandingFooter extends StatelessWidget {
                   const SizedBox(height: AppSpace.xl),
                   Text(
                     'customer.landing.restaurants'.tr(),
-                    style: theme.textTheme.labelLarge?.copyWith(color: AppPalette.gold, fontWeight: FontWeight.w800),
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: Color.lerp(scheme.secondary, Colors.white, 0.25),
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
-                  const SizedBox(height: AppSpace.sm),
+                  const SizedBox(height: AppSpace.xs),
                   Wrap(
-                    spacing: AppSpace.xl,
-                    runSpacing: AppSpace.sm,
+                    spacing: AppSpace.lg,
                     children: [
                       for (final brand in brands)
                         InkWell(
+                          borderRadius: AppRadius.smAll,
                           onTap: () => context.go(AppRoutes.storefrontPath(brand.slug)),
-                          child: Text(brand.name, style: theme.textTheme.bodyMedium?.copyWith(color: onDeep)),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 44),
+                            child: Align(
+                              widthFactor: 1,
+                              child: Text(brand.name, style: theme.textTheme.bodyMedium?.copyWith(color: onDeep)),
+                            ),
+                          ),
                         ),
                     ],
                   ),
                 ],
-                const SizedBox(height: AppSpace.xl),
+                const SizedBox(height: AppSpace.lg),
                 Divider(color: onDeep.withValues(alpha: 0.14), height: 1),
                 const SizedBox(height: AppSpace.lg),
                 Text(
@@ -684,16 +739,18 @@ class _BrandsViewState extends ConsumerState<_BrandsView> {
   Widget build(BuildContext context) {
     final location = widget.location;
     final theme = Theme.of(context);
-    final tokens = AppTokens.of(context);
+    final fresh = FreshStyle.of(context);
     final brands = ref.watch(foodCourtProvider);
     final offers = ref.watch(storeOffersProvider).value ?? const <StoreOffer>[];
     final offerSlugs = {for (final o in offers) ?o.brandSlug};
     final offerForAll = offers.any((o) => o.brandSlug == null);
     final width = MediaQuery.sizeOf(context).width;
-    final columns = math.min(width, kContentMaxWidth) >= 760 ? 2 : 1;
+    final inner = math.min(width, kContentMaxWidth) - 2 * ContentFrame.gutterFor(width);
+    final columns = inner >= 980 ? 3 : (inner >= 620 ? 2 : 1);
     final place = location.label.isEmpty ? 'customer.location.current'.tr() : location.label;
     final all = brands.value ?? const <FoodCourtEntry>[];
     final openCount = all.where((e) => e.open).length;
+    final browsing = _query.trim().isEmpty;
 
     // "Order again": the brands of past orders that deliver here, newest
     // first, once each.
@@ -704,95 +761,96 @@ class _BrandsViewState extends ConsumerState<_BrandsView> {
       final entry = bySlug[order.brandSlug];
       if (entry != null && !again.contains(entry)) again.add(entry);
     }
+    final popular = browsing && _filters.isEmpty ? popularEntries(all) : const <FoodCourtEntry>[];
+    bool hasOffer(FoodCourtEntry e) => offerForAll || offerSlugs.contains(e.brand.slug);
 
     final header = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: AppSpace.lg),
-        Text(
-          _greeting(DateTime.now()),
-          style: theme.textTheme.titleSmall?.copyWith(color: tokens.textMuted),
-        ),
-        const SizedBox(height: AppSpace.xxs),
-        Text(
-          'customer.foodcourt.title'.tr(),
-          style: theme.textTheme.headlineMedium?.copyWith(
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.6,
+        StaggerIn(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: _Greeting(now: DateTime.now())),
+              const SizedBox(width: AppSpace.md),
+              const _AvatarButton(),
+            ],
           ),
         ),
         const SizedBox(height: AppSpace.xs),
-        Row(
-          children: [
-            Icon(Icons.place_rounded, size: 18, color: theme.colorScheme.primary),
-            const SizedBox(width: AppSpace.xs),
-            Flexible(
-              child: Text(
-                '${'customer.foodcourt.delivering_to'.tr()} $place',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodyMedium?.copyWith(color: tokens.textMuted),
+        StaggerIn(
+          index: 1,
+          child: Row(
+            children: [
+              Icon(Icons.place_rounded, size: 18, color: theme.colorScheme.primary),
+              const SizedBox(width: AppSpace.xs),
+              Flexible(
+                child: Text(
+                  '${'customer.foodcourt.delivering_to'.tr()} $place',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium?.copyWith(color: fresh.sub),
+                ),
               ),
-            ),
-            TextButton(
-              key: FoodCourtKeys.change,
-              style: TextButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
+              TextButton(
+                key: FoodCourtKeys.change,
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
+                ),
+                onPressed: () => unawaited(showLocationPicker(context)),
+                child: Text('customer.foodcourt.change'.tr()),
               ),
-              onPressed: () => unawaited(showLocationPicker(context)),
-              child: Text('customer.foodcourt.change'.tr()),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpace.md),
-        TextField(
-          key: FoodCourtKeys.search,
-          controller: _search,
-          textInputAction: TextInputAction.search,
-          onChanged: (value) => setState(() => _query = value),
-          decoration: InputDecoration(
-            hintText: 'customer.foodcourt.search_hint'.tr(),
-            prefixIcon: const Icon(Icons.search_rounded),
-            suffixIcon: _query.isEmpty
-                ? null
-                : IconButton(
-                    tooltip: 'customer.foodcourt.clear_search'.tr(),
-                    icon: const Icon(Icons.close_rounded),
-                    onPressed: () => setState(() {
-                      _search.clear();
-                      _query = '';
-                    }),
-                  ),
-            filled: true,
-            fillColor: tokens.surfaceSunken,
-            border: const OutlineInputBorder(
-              borderRadius: AppRadius.pillAll,
-              borderSide: BorderSide.none,
-            ),
-            contentPadding: const EdgeInsets.symmetric(vertical: AppSpace.md),
+            ],
           ),
         ),
-        if (_query.trim().isEmpty) ...[
+        const SizedBox(height: AppSpace.md),
+        StaggerIn(
+          index: 2,
+          child: Row(
+            children: [
+              Expanded(
+                child: FreshSearchField(
+                  fieldKey: FoodCourtKeys.search,
+                  controller: _search,
+                  hint: 'customer.foodcourt.search_hint'.tr(),
+                  clearTooltip: 'customer.foodcourt.clear_search'.tr(),
+                  onChanged: (value) => setState(() => _query = value),
+                  onClear: () => setState(() {
+                    _search.clear();
+                    _query = '';
+                  }),
+                ),
+              ),
+              const SizedBox(width: AppSpace.sm),
+              _FilterButton(
+                active: _filters.isNotEmpty || _sort != HomeSort.recommended,
+                onTap: () => unawaited(_pickSort()),
+              ),
+            ],
+          ),
+        ),
+        if (browsing) ...[
           const SizedBox(height: AppSpace.lg),
-          const StoreIntro(),
+          const StaggerIn(index: 3, child: StoreIntro()),
           const OffersStrip(),
           if (again.isNotEmpty) ...[
             const SizedBox(height: AppSpace.xl),
-            _SectionTitle(title: 'customer.foodcourt.order_again'.tr()),
+            SectionHeader(title: 'customer.foodcourt.order_again'.tr()),
             const SizedBox(height: AppSpace.md),
             _OrderAgainRow(entries: again),
           ],
+          if (popular.length >= 2) ...[
+            const SizedBox(height: AppSpace.xl),
+            SectionHeader(title: 'customer.foodcourt.popular_title'.tr()),
+            _PopularRow(entries: popular, hasOffer: offerForAll ? null : offerSlugs),
+          ],
         ],
         const SizedBox(height: AppSpace.xl),
-        _SectionTitle(
+        SectionHeader(
           title: 'customer.foodcourt.near_you'.tr(),
-          trailing: openCount > 0
-              ? Text(
-                  'customer.foodcourt.open_count'.tr(args: ['$openCount']),
-                  style: theme.textTheme.labelLarge?.copyWith(color: tokens.success),
-                )
-              : null,
+          subtitle: openCount > 0 ? 'customer.foodcourt.open_count'.tr(args: ['$openCount']) : null,
         ),
       ],
     );
@@ -827,10 +885,19 @@ class _BrandsViewState extends ConsumerState<_BrandsView> {
             onAction: _clear,
           ),
         ),
-        final shown => _BrandList(
-          entries: shown,
-          columns: columns,
-          offerSlugs: offerForAll ? null : offerSlugs,
+        final shown => Padding(
+          padding: const EdgeInsets.only(top: AppSpace.sm),
+          child: _Grid(
+            columns: columns,
+            gap: AppSpace.lg,
+            items: [
+              for (final (i, entry) in shown.indexed)
+                StaggerIn(
+                  index: i,
+                  child: _BrandCard(entry: entry, hasOffer: !offerForAll && hasOffer(entry)),
+                ),
+            ],
+          ),
         ),
       },
       AsyncError(:final error) => Padding(
@@ -858,16 +925,13 @@ class _BrandsViewState extends ConsumerState<_BrandsView> {
           SliverPersistentHeader(
             pinned: true,
             delegate: _PinnedBar(
-              child: ColoredBox(
-                color: theme.scaffoldBackgroundColor,
-                child: ContentFrame(
-                  child: _FilterBar(
-                    selected: _filters,
-                    sort: _sort,
-                    showOffers: offers.isNotEmpty,
-                    onToggle: _toggle,
-                    onSort: () => unawaited(_pickSort()),
-                  ),
+              child: ContentFrame(
+                child: _FilterBar(
+                  selected: _filters,
+                  sort: _sort,
+                  showOffers: offers.isNotEmpty,
+                  onToggle: _toggle,
+                  onSort: () => unawaited(_pickSort()),
                 ),
               ),
             ),
@@ -880,6 +944,45 @@ class _BrandsViewState extends ConsumerState<_BrandsView> {
   }
 }
 
+/// "Good evening, / hungry?": large and tight, the second line in the
+/// brand colour.
+class _Greeting extends StatelessWidget {
+  const _Greeting({required this.now});
+
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final fresh = FreshStyle.of(context);
+    // Large on phones without wrapping "Good afternoon," at 360 pt.
+    final size = (MediaQuery.sizeOf(context).width * 0.088).clamp(28.0, 46.0);
+    final style = theme.textTheme.displaySmall?.copyWith(
+      fontSize: size,
+      height: 1.06,
+      letterSpacing: -size * 0.03,
+      fontWeight: FontWeight.w800,
+      color: fresh.ink,
+    );
+    return Semantics(
+      header: true,
+      child: Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(text: 'customer.foodcourt.greet_line'.tr(args: [_greeting(now)])),
+            const TextSpan(text: '\n'),
+            TextSpan(
+              text: 'customer.foodcourt.hungry'.tr(),
+              style: TextStyle(color: theme.colorScheme.primary),
+            ),
+          ],
+        ),
+        style: style,
+      ),
+    );
+  }
+}
+
 /// "Good morning / afternoon / evening", by the phone's clock.
 String _greeting(DateTime now) => switch (now.hour) {
   >= 5 && < 12 => 'customer.foodcourt.greet_morning'.tr(),
@@ -887,27 +990,119 @@ String _greeting(DateTime now) => switch (now.hour) {
   _ => 'customer.foodcourt.greet_evening'.tr(),
 };
 
-/// A section heading with an optional note at its end.
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle({required this.title, this.trailing});
+/// The round account button by the greeting: the customer's initials (to
+/// their account), or a person to sign in.
+class _AvatarButton extends ConsumerWidget {
+  const _AvatarButton();
 
-  final String title;
-  final Widget? trailing;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final session = ref.watch(sessionControllerProvider);
+    final fresh = FreshStyle.of(context);
+    if (!session.signedIn) {
+      return RoundIconButton(
+        key: FoodCourtKeys.avatar,
+        icon: Icons.person_outline_rounded,
+        size: 52,
+        iconSize: 24,
+        fill: fresh.card,
+        shadow: true,
+        tooltip: 'customer.shell.sign_in'.tr(),
+        onTap: session.restoring ? null : () => unawaited(showOtpSheet(context)),
+      );
+    }
+    final scheme = Theme.of(context).colorScheme;
+    final initials = _initials(session.user?.name ?? '');
+    final deep = Color.lerp(scheme.primary, Colors.black, 0.25) ?? scheme.primary;
+    return Tooltip(
+      message: 'customer.shell.account'.tr(),
+      excludeFromSemantics: true,
+      child: Pressable(
+        key: FoodCourtKeys.avatar,
+        scale: 0.9,
+        semanticLabel: 'customer.shell.account'.tr(),
+        onTap: () => context.go(AppRoutes.account),
+        child: Container(
+          width: 52,
+          height: 52,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [scheme.primary, deep],
+            ),
+            border: Border.all(color: fresh.card, width: 2.5),
+            boxShadow: fresh.cardShadow,
+          ),
+          alignment: Alignment.center,
+          child: initials.isEmpty
+              ? Icon(Icons.person_rounded, color: scheme.onPrimary)
+              : Text(
+                  initials,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: scheme.onPrimary,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+        ),
+      ),
+    );
+  }
+
+  static String _initials(String name) {
+    final words = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    if (words.isEmpty) return '';
+    final first = String.fromCharCode(words.first.runes.first);
+    if (words.length == 1) return first.toUpperCase();
+    return (first + String.fromCharCode(words[1].runes.first)).toUpperCase();
+  }
+}
+
+/// The round sort-and-filter button by the search, with a dot while a sort
+/// or filter is on.
+class _FilterButton extends StatelessWidget {
+  const _FilterButton({required this.active, required this.onTap});
+
+  final bool active;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.baseline,
-      textBaseline: TextBaseline.alphabetic,
+    final fresh = FreshStyle.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    return Stack(
+      clipBehavior: Clip.none,
       children: [
-        Expanded(
-          child: Text(
-            title,
-            style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+        RoundIconButton(
+          key: FoodCourtKeys.filters,
+          icon: Icons.tune_rounded,
+          size: 52,
+          iconSize: 24,
+          fill: fresh.card,
+          shadow: true,
+          tooltip: 'customer.foodcourt.sort_filter'.tr(),
+          onTap: onTap,
+        ),
+        PositionedDirectional(
+          top: 6,
+          end: 6,
+          child: IgnorePointer(
+            child: AnimatedScale(
+              duration: AppMotion.fast,
+              scale: active ? 1 : 0,
+              child: Container(
+                width: 12,
+                height: 12,
+                decoration: BoxDecoration(
+                  color: scheme.primary,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: fresh.card, width: 2),
+                ),
+              ),
+            ),
           ),
         ),
-        ?trailing,
       ],
     );
   }
@@ -922,53 +1117,254 @@ class _OrderAgainRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final fresh = FreshStyle.of(context);
+    final ring = theme.colorScheme.secondary;
+    final scale = math.max(1.0, MediaQuery.textScalerOf(context).scale(14) / 14);
     return SizedBox(
       key: FoodCourtKeys.orderAgain,
-      height: 104,
+      height: 100 + (scale - 1) * 20,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         clipBehavior: Clip.none,
         itemCount: entries.length,
-        separatorBuilder: (_, _) => const SizedBox(width: AppSpace.lg),
+        separatorBuilder: (_, _) => const SizedBox(width: AppSpace.md),
         itemBuilder: (context, i) {
           final brand = entries[i].brand;
-          return SizedBox(
-            width: 76,
-            child: InkWell(
-              borderRadius: AppRadius.mdAll,
+          return StaggerIn(
+            index: i,
+            offset: 10,
+            child: Pressable(
+              scale: 0.92,
+              semanticLabel: brand.name,
               onTap: () => context.go(AppRoutes.storefrontPath(brand.slug)),
-              child: Column(
-                children: [
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: AppPalette.gold, width: 2),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(3),
-                      child: ClipOval(
-                        child: BrandMark(
-                          name: brand.name,
-                          logoUrl: brand.logoUrl,
-                          color: brandColor(brand.primaryColor),
-                          size: 62,
+              child: SizedBox(
+                width: 76,
+                child: ExcludeSemantics(
+                  child: Column(
+                    children: [
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: fresh.card,
+                          border: Border.all(color: ring, width: 2),
+                          boxShadow: fresh.cardShadow,
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(3),
+                          child: ClipOval(
+                            child: BrandMark(
+                              name: brand.name,
+                              logoUrl: brand.logoUrl,
+                              color: brandColor(brand.primaryColor),
+                              size: 60,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
+                      const SizedBox(height: AppSpace.xs),
+                      Text(
+                        brand.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: AppSpace.xs),
-                  Text(
-                    brand.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600),
-                  ),
-                ],
+                ),
               ),
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+/// "Popular near you": the best-rated open restaurants as wide photo cards
+/// that scroll sideways, the name and time over the photo.
+class _PopularRow extends StatelessWidget {
+  const _PopularRow({required this.entries, this.hasOffer});
+
+  final List<FoodCourtEntry> entries;
+
+  /// Brands to tag with "Offer"; null when an offer covers every brand.
+  final Set<String>? hasOffer;
+
+  @override
+  Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final cardWidth = math.min(300.0, width * 0.78);
+    final scale = math.max(1.0, MediaQuery.textScalerOf(context).scale(16) / 16);
+    return SizedBox(
+      key: FoodCourtKeys.popularRow,
+      height: 214 + (scale - 1) * 40,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
+        padding: const EdgeInsets.only(top: AppSpace.md, bottom: AppSpace.lg),
+        itemCount: entries.length,
+        separatorBuilder: (_, _) => const SizedBox(width: AppSpace.md),
+        itemBuilder: (context, i) => StaggerIn(
+          index: i,
+          child: SizedBox(
+            width: cardWidth,
+            child: _PopularCard(
+              entry: entries[i],
+              hasOffer: hasOffer?.contains(entries[i].brand.slug) ?? false,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PopularCard extends StatelessWidget {
+  const _PopularCard({required this.entry, required this.hasOffer});
+
+  final FoodCourtEntry entry;
+  final bool hasOffer;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final brand = entry.brand;
+    void open() => context.go(AppRoutes.storefrontPath(brand.slug));
+    const onPhoto = Colors.white;
+    const shadow = [Shadow(color: Color(0x73000000), blurRadius: 8)];
+    final meta = [
+      if (entry.etaMin != null) 'customer.common.minutes'.tr(args: ['${entry.etaMin}']),
+      if (entry.deliveryFee == 0)
+        'customer.store.free_delivery'.tr()
+      else
+        'customer.foodcourt.fee_line'.tr(args: [moneyLabel(context, entry.deliveryFee, entry.currency)]),
+    ].join('  ·  ');
+    return SoftCard(
+      key: FoodCourtKeys.popular(brand.slug),
+      padding: EdgeInsets.zero,
+      semanticLabel: brand.name,
+      onTap: open,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          _BrandPhoto(brand: brand, markSize: 64),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: [0.35, 1],
+                colors: [Color(0x00000000), Color(0xA6000000)],
+              ),
+            ),
+          ),
+          PositionedDirectional(
+            top: AppSpace.md,
+            start: AppSpace.md,
+            child: _RatingChip(entry: entry, compact: true),
+          ),
+          if (hasOffer)
+            PositionedDirectional(
+              top: AppSpace.md,
+              end: AppSpace.md,
+              child: _Tag(icon: Icons.local_offer_rounded, label: 'customer.foodcourt.offer_badge'.tr(), gold: true),
+            ),
+          PositionedDirectional(
+            start: AppSpace.lg,
+            end: 60,
+            bottom: AppSpace.md,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  brand.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    color: onPhoto,
+                    fontWeight: FontWeight.w800,
+                    shadows: shadow,
+                  ),
+                ),
+                Text(
+                  meta,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: onPhoto.withValues(alpha: 0.94),
+                    shadows: shadow,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          PositionedDirectional(
+            end: AppSpace.xs,
+            bottom: AppSpace.xs,
+            child: PlusButton(
+              icon: Icons.arrow_forward_rounded,
+              size: 38,
+              tooltip: 'customer.foodcourt.open_brand'.tr(args: [brand.name]),
+              onTap: open,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "★ 4.7 (1k+)" on a white pill over a photo, or "New" for a restaurant
+/// without ratings yet.
+class _RatingChip extends StatelessWidget {
+  const _RatingChip({required this.entry, this.compact = false});
+
+  final FoodCourtEntry entry;
+
+  /// One text run (the popular cards); the list's chip keeps the parts apart.
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final fresh = FreshStyle.of(context);
+    final rating = entry.ratingAverage;
+    final strong = theme.textTheme.labelLarge?.copyWith(color: fresh.ink, fontWeight: FontWeight.w800, height: 1.1);
+    final muted = theme.textTheme.labelMedium?.copyWith(color: fresh.sub, height: 1.1);
+    final Widget content;
+    if (rating == null) {
+      content = Text(
+        'customer.foodcourt.new_badge'.tr(),
+        style: strong?.copyWith(color: theme.colorScheme.primary),
+      );
+    } else {
+      final value = rating.toStringAsFixed(1);
+      final count = ' (${ratingCountLabel(entry.ratingCount)})';
+      content = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.star_rounded, size: 16, color: fresh.star),
+          const SizedBox(width: 2),
+          if (compact)
+            Text.rich(TextSpan(children: [TextSpan(text: value, style: strong), TextSpan(text: count, style: muted)]))
+          else ...[
+            Text(value, style: strong),
+            Text(count, style: muted),
+          ],
+        ],
+      );
+    }
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: fresh.card,
+        borderRadius: FreshStyle.pill,
+        boxShadow: const [BoxShadow(color: Color(0x29000000), blurRadius: 8, offset: Offset(0, 2))],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm + 2, vertical: 5),
+        child: content,
       ),
     );
   }
@@ -991,16 +1387,16 @@ class _PinnedBar extends SliverPersistentHeaderDelegate {
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
-    final tokens = AppTokens.of(context);
-    return DecoratedBox(
+    final fresh = FreshStyle.of(context);
+    final lifted = overlapsContent || shrinkOffset > 0;
+    return AnimatedContainer(
+      duration: AppMotion.fast,
       decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(
-            color: overlapsContent || shrinkOffset > 0 ? tokens.border : const Color(0x00000000),
-          ),
-        ),
+        color: Theme.of(context).scaffoldBackgroundColor,
+        border: Border(bottom: BorderSide(color: lifted ? fresh.line : fresh.line.withValues(alpha: 0))),
+        boxShadow: lifted ? const [BoxShadow(color: Color(0x0F000000), blurRadius: 12, offset: Offset(0, 4))] : null,
       ),
-      child: SizedBox.expand(child: Align(alignment: Alignment.centerLeft, child: child)),
+      child: SizedBox.expand(child: Align(alignment: AlignmentDirectional.centerStart, child: child)),
     );
   }
 
@@ -1026,6 +1422,7 @@ class _FilterBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final star = FreshStyle.of(context).star;
     final filters = [
       if (showOffers) (HomeFilter.offers, Icons.local_offer_rounded, 'customer.foodcourt.filter_offers'),
       (HomeFilter.rated, Icons.star_rounded, 'customer.foodcourt.filter_rated'),
@@ -1038,94 +1435,30 @@ class _FilterBar extends StatelessWidget {
       clipBehavior: Clip.none,
       child: Row(
         children: [
-          _FilterChip(
+          FreshPill(
             key: FoodCourtKeys.sort,
             icon: Icons.swap_vert_rounded,
-            label: sort == HomeSort.recommended
-                ? 'customer.foodcourt.sort'.tr()
-                : 'customer.foodcourt.sort_${sort.name}'.tr(),
-            selected: sort != HomeSort.recommended,
             trailingIcon: Icons.expand_more_rounded,
+            selected: sort != HomeSort.recommended,
             onTap: onSort,
+            child: Text(
+              sort == HomeSort.recommended
+                  ? 'customer.foodcourt.sort'.tr()
+                  : 'customer.foodcourt.sort_${sort.name}'.tr(),
+            ),
           ),
           for (final (filter, icon, label) in filters) ...[
             const SizedBox(width: AppSpace.sm),
-            _FilterChip(
+            FreshPill(
               key: FoodCourtKeys.filter(filter),
-              icon: icon,
-              label: label.tr(),
+              icon: selected.contains(filter) ? Icons.check_rounded : icon,
+              iconColor: icon == Icons.star_rounded ? star : null,
               selected: selected.contains(filter),
               onTap: () => onToggle(filter),
+              child: Text(label.tr()),
             ),
           ],
         ],
-      ),
-    );
-  }
-}
-
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-    this.trailingIcon,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-  final IconData? trailingIcon;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final tokens = AppTokens.of(context);
-    final primary = theme.colorScheme.primary;
-    final fg = selected ? theme.colorScheme.onPrimary : theme.colorScheme.onSurface;
-    return Semantics(
-      selected: selected,
-      button: true,
-      child: AnimatedContainer(
-        duration: AppMotion.fast,
-        curve: AppMotion.standard,
-        decoration: BoxDecoration(
-          color: selected ? primary : tokens.surfaceRaised,
-          borderRadius: AppRadius.pillAll,
-          border: Border.all(color: selected ? primary : tokens.border),
-        ),
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            borderRadius: AppRadius.pillAll,
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    selected && trailingIcon == null ? Icons.check_rounded : icon,
-                    size: 18,
-                    color: selected ? fg : (icon == Icons.star_rounded ? AppPalette.gold : primary),
-                  ),
-                  const SizedBox(width: AppSpace.xs),
-                  Text(
-                    label,
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: fg,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  if (trailingIcon != null) Icon(trailingIcon, size: 18, color: fg),
-                ],
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -1137,33 +1470,53 @@ class _SortSheet extends StatelessWidget {
 
   final HomeSort selected;
 
+  static const _icons = {
+    HomeSort.recommended: Icons.thumb_up_alt_outlined,
+    HomeSort.fastest: Icons.bolt_rounded,
+    HomeSort.topRated: Icons.star_outline_rounded,
+    HomeSort.nearest: Icons.near_me_outlined,
+    HomeSort.lowestFee: Icons.delivery_dining_outlined,
+  };
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final primary = theme.colorScheme.primary;
+    final fresh = FreshStyle.of(context);
     return SafeArea(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpace.xl, 0, AppSpace.xl, AppSpace.sm),
-            child: Text(
-              'customer.foodcourt.sort_by'.tr(),
-              style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
-            ),
+            padding: const EdgeInsets.fromLTRB(AppSpace.xl, 0, AppSpace.xl, AppSpace.md),
+            child: Text('customer.foodcourt.sort_by'.tr(), style: theme.textTheme.headlineSmall),
           ),
           for (final sort in HomeSort.values)
-            ListTile(
-              key: FoodCourtKeys.sortOption(sort),
-              title: Text(
-                'customer.foodcourt.sort_${sort.name}'.tr(),
-                style: sort == selected ? const TextStyle(fontWeight: FontWeight.w700) : null,
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+              child: ListTile(
+                key: FoodCourtKeys.sortOption(sort),
+                leading: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: sort == selected ? primary.withValues(alpha: 0.12) : fresh.tile,
+                    shape: BoxShape.circle,
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(_icons[sort], size: 20, color: sort == selected ? primary : fresh.ink),
+                ),
+                title: Text(
+                  'customer.foodcourt.sort_${sort.name}'.tr(),
+                  style: sort == selected ? const TextStyle(fontWeight: FontWeight.w700) : null,
+                ),
+                trailing: sort == selected ? Icon(Icons.check_circle_rounded, color: primary) : null,
+                selected: sort == selected,
+                selectedColor: fresh.ink,
+                selectedTileColor: primary.withValues(alpha: 0.06),
+                onTap: () => Navigator.of(context).pop(sort),
               ),
-              trailing: sort == selected
-                  ? Icon(Icons.check_rounded, color: theme.colorScheme.primary)
-                  : null,
-              selected: sort == selected,
-              onTap: () => Navigator.of(context).pop(sort),
             ),
           const SizedBox(height: AppSpace.md),
         ],
@@ -1172,51 +1525,11 @@ class _SortSheet extends StatelessWidget {
   }
 }
 
-/// The restaurants as compact rows: photo, name, rating, time and fee.
-/// Two columns on wide screens.
-class _BrandList extends StatelessWidget {
-  const _BrandList({required this.entries, required this.columns, this.offerSlugs});
-
-  final List<FoodCourtEntry> entries;
-  final int columns;
-
-  /// Brands to tag with "Offer"; null when an offer covers every brand.
-  final Set<String>? offerSlugs;
-
-  @override
-  Widget build(BuildContext context) {
-    final rows = <List<FoodCourtEntry>>[
-      for (var i = 0; i < entries.length; i += columns)
-        entries.sublist(i, math.min(i + columns, entries.length)),
-    ];
-    return Column(
-      children: [
-        for (final row in rows)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (var i = 0; i < columns; i++) ...[
-                if (i > 0) const SizedBox(width: AppSpace.xl),
-                Expanded(
-                  child: i < row.length
-                      ? _BrandRow(
-                          entry: row[i],
-                          hasOffer: offerSlugs?.contains(row[i].brand.slug) ?? false,
-                        )
-                      : const SizedBox.shrink(),
-                ),
-              ],
-            ],
-          ),
-      ],
-    );
-  }
-}
-
-/// One restaurant: a photo with its logo, then name, tagline, the rating,
-/// delivery time and fee, and its tags.
-class _BrandRow extends StatelessWidget {
-  const _BrandRow({required this.entry, this.hasOffer = false});
+/// One restaurant as a photo card: its rating and any offer over the
+/// photo, then the name, delivery time, fee and minimum, and a round arrow
+/// in. Closed restaurants are dimmed with their opening time.
+class _BrandCard extends StatelessWidget {
+  const _BrandCard({required this.entry, this.hasOffer = false});
 
   final FoodCourtEntry entry;
   final bool hasOffer;
@@ -1224,167 +1537,127 @@ class _BrandRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final tokens = AppTokens.of(context);
+    final fresh = FreshStyle.of(context);
+    final primary = theme.colorScheme.primary;
     final brand = entry.brand;
     final color = brandColor(brand.primaryColor);
-    final deep = Color.lerp(color, Colors.black, 0.4) ?? color;
     final cover = brand.coverUrl;
     final open = entry.open;
     final opensAt = entry.opensAt;
     final eta = entry.etaMin;
     final free = entry.deliveryFee == 0;
-    final rating = entry.ratingAverage;
-    final muted = theme.textTheme.bodySmall?.copyWith(color: tokens.textMuted);
-
-    final photo = SizedBox.square(
-      dimension: 96,
-      child: ClipRRect(
-        borderRadius: AppRadius.lgAll,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: AlignmentDirectional.topStart,
-                  end: AlignmentDirectional.bottomEnd,
-                  colors: [color, deep],
-                ),
-              ),
-            ),
-            if (cover != null)
-              Image.network(cover, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink()),
-            if (cover == null)
-              Center(child: BrandMark(name: brand.name, logoUrl: brand.logoUrl, color: color, size: 56))
-            else
-              PositionedDirectional(
-                start: AppSpace.xs,
-                bottom: AppSpace.xs,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(11),
-                    border: Border.all(color: tokens.surfaceRaised, width: 2),
-                  ),
-                  child: BrandMark(name: brand.name, logoUrl: brand.logoUrl, color: color, size: 32),
-                ),
-              ),
-            if (!open)
-              ColoredBox(
-                color: const Color(0x99000000),
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpace.xs),
-                    child: Text(
-                      opensAt == null
-                          ? 'customer.store.closed'.tr()
-                          : 'customer.store.opens_at'.tr(args: [clockTime(opensAt)]),
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
+    final muted = theme.textTheme.bodySmall?.copyWith(color: fresh.sub);
+    void go() => context.go(AppRoutes.storefrontPath(brand.slug));
 
     final facts = <Widget>[
-      if (rating != null)
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.star_rounded, size: 16, color: AppPalette.gold),
-            const SizedBox(width: 2),
-            Text(
-              rating.toStringAsFixed(1),
-              style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800),
-            ),
-            Text(' (${ratingCountLabel(entry.ratingCount)})', style: muted),
-          ],
-        )
-      else
-        Text(
-          'customer.foodcourt.new_badge'.tr(),
-          style: theme.textTheme.labelLarge?.copyWith(
-            color: AppPalette.gold,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
       if (open && eta != null) Text('customer.common.minutes'.tr(args: ['$eta']), style: muted),
       Text(
         free
             ? 'customer.store.free_delivery'.tr()
-            : moneyLabel(context, entry.deliveryFee, entry.currency),
-        style: free
-            ? theme.textTheme.bodySmall?.copyWith(color: tokens.success, fontWeight: FontWeight.w700)
-            : muted,
+            : 'customer.foodcourt.fee_line'.tr(args: [moneyLabel(context, entry.deliveryFee, entry.currency)]),
+        style: free ? theme.textTheme.bodySmall?.copyWith(color: primary, fontWeight: FontWeight.w700) : muted,
       ),
-    ];
-
-    final tags = <Widget>[
-      if (hasOffer)
-        _Tag(icon: Icons.local_offer_rounded, label: 'customer.foodcourt.offer_badge'.tr(), gold: true),
       if (entry.minOrder > 0)
-        _Tag(
-          icon: Icons.shopping_basket_outlined,
-          label: 'customer.store.min_order'.tr(args: [moneyLabel(context, entry.minOrder, entry.currency)]),
+        Text(
+          'customer.store.min_order'.tr(args: [moneyLabel(context, entry.minOrder, entry.currency)]),
+          style: muted,
         ),
     ];
 
-    return Semantics(
-      label: open ? null : 'customer.store.closed'.tr(),
-      child: InkWell(
-        key: FoodCourtKeys.brand(brand.slug),
-        borderRadius: AppRadius.lgAll,
-        onTap: () => context.go(AppRoutes.storefrontPath(brand.slug)),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              photo,
-              const SizedBox(width: AppSpace.lg),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox(height: AppSpace.xxs),
-                    Text(
-                      brand.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.2,
-                      ),
-                    ),
-                    if (brand.tagline != null)
-                      Text(brand.tagline!, maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),
-                    const SizedBox(height: AppSpace.xs),
-                    Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: AppSpace.xs,
-                      runSpacing: AppSpace.xxs,
-                      children: [
-                        for (final (i, fact) in facts.indexed) ...[
-                          if (i > 0) Text('·', style: muted),
-                          fact,
-                        ],
-                      ],
-                    ),
-                    if (tags.isNotEmpty) ...[
-                      const SizedBox(height: AppSpace.sm),
-                      Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: tags),
-                    ],
-                  ],
+    final photo = AspectRatio(
+      aspectRatio: 2.15,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          _BrandPhoto(brand: brand),
+          if (cover != null)
+            PositionedDirectional(
+              start: AppSpace.md,
+              bottom: AppSpace.md,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(13),
+                  border: Border.all(color: fresh.card, width: 2),
+                  boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 8, offset: Offset(0, 2))],
+                ),
+                child: BrandMark(name: brand.name, logoUrl: brand.logoUrl, color: color, size: 40),
+              ),
+            ),
+          PositionedDirectional(top: AppSpace.md, start: AppSpace.md, child: _RatingChip(entry: entry)),
+          if (hasOffer)
+            PositionedDirectional(
+              top: AppSpace.md,
+              end: AppSpace.md,
+              child: _Tag(icon: Icons.local_offer_rounded, label: 'customer.foodcourt.offer_badge'.tr(), gold: true),
+            ),
+          if (!open)
+            ColoredBox(
+              color: const Color(0x99000000),
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpace.sm),
+                  child: Text(
+                    opensAt == null
+                        ? 'customer.store.closed'.tr()
+                        : 'customer.store.opens_at'.tr(args: [clockTime(opensAt)]),
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w800),
+                  ),
                 ),
               ),
-            ],
-          ),
+            ),
+        ],
+      ),
+    );
+
+    return Semantics(
+      label: open ? null : 'customer.store.closed'.tr(),
+      child: SoftCard(
+        key: FoodCourtKeys.brand(brand.slug),
+        padding: EdgeInsets.zero,
+        onTap: go,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            photo,
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.lg, AppSpace.md, AppSpace.xs, AppSpace.md),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          brand.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                        ),
+                        const SizedBox(height: 2),
+                        Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: AppSpace.xs,
+                          runSpacing: AppSpace.xxs,
+                          children: [
+                            for (final (i, fact) in facts.indexed) ...[
+                              if (i > 0) Text('·', style: muted),
+                              fact,
+                            ],
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  PlusButton(
+                    icon: Icons.arrow_forward_rounded,
+                    tooltip: 'customer.foodcourt.open_brand'.tr(args: [brand.name]),
+                    onTap: go,
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -1396,7 +1669,7 @@ class _BrandRow extends StatelessWidget {
 String ratingCountLabel(int count) =>
     count >= 1000 ? '${count ~/ 1000}k+' : '$count';
 
-/// A small soft label under a restaurant (an offer, the minimum order).
+/// A small pill over a photo (an offer).
 class _Tag extends StatelessWidget {
   const _Tag({required this.icon, required this.label, this.gold = false});
 
@@ -1407,26 +1680,29 @@ class _Tag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final tokens = AppTokens.of(context);
-    final fg = gold ? const Color(0xFF8A5A12) : tokens.textMuted;
+    final scheme = theme.colorScheme;
+    final fresh = FreshStyle.of(context);
+    final bg = gold ? scheme.secondary : fresh.card;
+    final fg = gold ? scheme.onSecondary : fresh.ink;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: gold ? AppPalette.gold.withValues(alpha: 0.16) : tokens.surfaceSunken,
-        borderRadius: AppRadius.pillAll,
+        color: bg,
+        borderRadius: FreshStyle.pill,
+        boxShadow: const [BoxShadow(color: Color(0x29000000), blurRadius: 8, offset: Offset(0, 2))],
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm + 2, vertical: 5),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 13, color: fg),
+            Icon(icon, size: 14, color: fg),
             const SizedBox(width: AppSpace.xxs),
             Flexible(
               child: Text(
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelSmall?.copyWith(color: fg, fontWeight: FontWeight.w700),
+                style: theme.textTheme.labelMedium?.copyWith(color: fg, fontWeight: FontWeight.w800, height: 1.1),
               ),
             ),
           ],
@@ -1441,28 +1717,20 @@ class _ListSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SkeletonScope(
+    return const SkeletonScope(
       child: Column(
         children: [
-          for (var r = 0; r < 4; r++)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: AppSpace.md),
-              child: Row(
+          for (var r = 0; r < 3; r++)
+            Padding(
+              padding: EdgeInsets.symmetric(vertical: AppSpace.sm),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Skeleton(width: 96, height: 96, radius: AppRadius.lg),
-                  SizedBox(width: AppSpace.lg),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Skeleton(width: 160, height: 18),
-                        SizedBox(height: AppSpace.sm),
-                        Skeleton(width: 220, height: 14),
-                        SizedBox(height: AppSpace.sm),
-                        Skeleton(width: 120, height: 14),
-                      ],
-                    ),
-                  ),
+                  AspectRatio(aspectRatio: 2.15, child: Skeleton(height: double.infinity, radius: 20)),
+                  SizedBox(height: AppSpace.md),
+                  Skeleton(width: 160, height: 18),
+                  SizedBox(height: AppSpace.sm),
+                  Skeleton(width: 220, height: 14),
                 ],
               ),
             ),

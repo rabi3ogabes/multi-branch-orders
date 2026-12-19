@@ -900,7 +900,13 @@
       "sort_nearest": "الأقرب",
       "sort_lowestFee": "أقل رسوم توصيل",
       "filter_rated": "تقييم 4.0+",
-      "new_badge": "جديد"
+      "new_badge": "جديد",
+      "greet_line": "{}،",
+      "hungry": "ما رأيك بوجبة؟",
+      "popular_title": "الأكثر طلبًا بالقرب منك",
+      "fee_line": "توصيل {}",
+      "open_brand": "افتح {}",
+      "sort_filter": "الترتيب والتصفية"
     },
     "store": {
       "sold_out": "نفدت الكمية",
@@ -940,7 +946,11 @@
         "other": "{} صنف"
       },
       "free": "مجاني",
-      "popular_title": "الأكثر طلبًا"
+      "popular_title": "الأكثر طلبًا",
+      "delivery_fee_line": "التوصيل {}",
+      "add_item": "أضف {}",
+      "share_title": "{} على سفرة",
+      "link_copied": "تم نسخ الرابط"
     },
     "item": {
       "prep": "تحضير {} د",
@@ -975,7 +985,11 @@
       "min_gap": "أضف {} للوصول إلى الحد الأدنى",
       "estimated_total": "الإجمالي التقديري",
       "delivery_fee": "رسوم التوصيل",
-      "free": "مجاني"
+      "free": "مجاني",
+      "coupon_hint": "رمز الخصم",
+      "coupon_apply": "تطبيق",
+      "coupon_remove": "إزالة الرمز",
+      "coupon_saved": "يُطبَّق عند الدفع"
     },
     "reorder": {
       "unavailable_title": "بعض الأصناف غير متاحة حاليًا",

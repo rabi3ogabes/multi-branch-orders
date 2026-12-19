@@ -214,4 +214,70 @@ void main() {
     expect(find.byKey(StoreIntroKeys.intro), findsOneWidget);
     expect(find.byKey(StoreIntroKeys.event), findsNothing);
   });
+
+  test('popular near you keeps open, well-rated restaurants, best first', () {
+    FoodCourtEntry entry(String slug, {double? stars, int count = 0, bool open = true}) => FoodCourtEntry.fromJson(
+      foodCourtEntryJson(
+        slug: slug,
+        name: slug,
+        open: open,
+        rating: stars == null ? null : {'average': stars, 'count': count},
+      ),
+    );
+    final entries = [
+      entry('fine', stars: 4.2, count: 40),
+      entry('best', stars: 4.8, count: 3),
+      entry('loved', stars: 4.8, count: 900),
+      entry('meh', stars: 3.6, count: 50),
+      entry('new'),
+      entry('shut', stars: 5, count: 900, open: false),
+    ];
+    expect([for (final e in popularEntries(entries)) e.brand.slug], ['loved', 'best', 'fine']);
+    expect(popularEntries(entries, limit: 1), hasLength(1));
+  });
+
+  testWidgets('the home greets a guest with a sign-in button and shows popular kitchens', (tester) async {
+    final api = FakeCustomerApi()
+      ..foodCourtEntries = [
+        FoodCourtEntry.fromJson(foodCourtEntryJson(rating: {'average': 4.5, 'count': 80})),
+        FoodCourtEntry.fromJson(
+          foodCourtEntryJson(slug: 'pizza-lab', name: 'Pizza Lab', rating: {'average': 4.7, 'count': 1200}),
+        ),
+      ];
+    final container = featureContainer(api: api);
+    await tester.runAsync(() => placeCustomer(container));
+    final router = await pumpFeature(tester, container, const FoodCourtScreen(), width: 360);
+    await settle(tester, frames: 10);
+
+    expect(find.textContaining('hungry?'), findsOneWidget);
+    expect(find.byKey(FoodCourtKeys.avatar), findsOneWidget);
+    expect(find.byTooltip('Sign in'), findsWidgets);
+    expect(find.byKey(FoodCourtKeys.popularRow), findsOneWidget);
+    expect(find.byKey(FoodCourtKeys.popular('pizza-lab')), findsOneWidget);
+    expect(find.byKey(FoodCourtKeys.popular('burger-house')), findsOneWidget);
+    // The best rated comes first.
+    expect(
+      tester.getTopLeft(find.byKey(FoodCourtKeys.popular('pizza-lab'))).dx,
+      lessThan(tester.getTopLeft(find.byKey(FoodCourtKeys.popular('burger-house'))).dx),
+    );
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byKey(FoodCourtKeys.popular('pizza-lab')));
+    await settle(tester);
+    expect(locationOf(router), '/b/pizza-lab');
+  });
+
+  testWidgets('a signed-in customer sees their initials, and the filter button opens the sort', (tester) async {
+    final container = featureContainer(api: FakeCustomerApi(), session: signedInSession());
+    await tester.runAsync(() => placeCustomer(container));
+    await pumpFeature(tester, container, const FoodCourtScreen(), width: 360);
+    await settle(tester, frames: 10);
+
+    expect(find.descendant(of: find.byKey(FoodCourtKeys.avatar), matching: find.text('N')), findsOneWidget);
+
+    await tester.tap(find.byKey(FoodCourtKeys.filters));
+    await settle(tester);
+    expect(find.byKey(FoodCourtKeys.sortOption(HomeSort.fastest)), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -39,7 +40,7 @@ Future<bool> showItemSheet(
       context: context,
       builder: (dialogContext) => Dialog(
         clipBehavior: Clip.antiAlias,
-        shape: const RoundedRectangleBorder(borderRadius: AppRadius.xlAll),
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(28))),
         insetPadding: const EdgeInsets.all(AppSpace.xl),
         child: ConstrainedBox(
           constraints: BoxConstraints(
@@ -57,6 +58,7 @@ Future<bool> showItemSheet(
       useSafeArea: true,
       showDragHandle: false,
       clipBehavior: Clip.antiAlias,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.92),
       builder: (sheetContext) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(sheetContext).bottom),
@@ -145,13 +147,14 @@ class _ItemSheetState extends ConsumerState<ItemSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final tokens = AppTokens.of(context);
+    final fresh = FreshStyle.of(context);
     final currency = widget.store.currency;
     final unit = _selection.unitPrice(_product);
     final image = _product.imageUrl;
+    void close() => Navigator.of(context).pop(false);
 
     return Material(
-      color: tokens.surfaceRaised,
+      color: fresh.card,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -163,87 +166,114 @@ class _ItemSheetState extends ConsumerState<ItemSheet> {
                 if (image != null)
                   SliverToBoxAdapter(
                     child: AspectRatio(
-                      aspectRatio: 16 / 9,
+                      aspectRatio: 4 / 3,
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
                           DishImage(name: _product.name, url: image),
+                          // A soft shade so the handle and close button read.
+                          const DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.center,
+                                colors: [Color(0x40000000), Color(0x00000000)],
+                              ),
+                            ),
+                          ),
+                          if (!isWideLayout(context))
+                            const PositionedDirectional(
+                              top: AppSpace.sm,
+                              start: 0,
+                              end: 0,
+                              child: Center(child: _Handle(color: Color(0xCCFFFFFF))),
+                            ),
                           PositionedDirectional(
                             top: AppSpace.md,
                             end: AppSpace.md,
-                            child: _CloseDisc(onPressed: () => Navigator.of(context).pop(false)),
+                            child: RoundIconButton(
+                              icon: Icons.close_rounded,
+                              tooltip: 'customer.common.close'.tr(),
+                              fill: fresh.card,
+                              shadow: true,
+                              onTap: close,
+                            ),
                           ),
                         ],
                       ),
                     ),
                   ),
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(
+                  padding: EdgeInsets.fromLTRB(
                     AppSpace.xl,
-                    AppSpace.xl,
+                    image == null ? AppSpace.md : AppSpace.xl,
                     AppSpace.xl,
                     AppSpace.lg,
                   ),
                   sliver: SliverList.list(
                     children: [
+                      if (image == null && !isWideLayout(context)) ...[
+                        Center(child: _Handle(color: fresh.line)),
+                        const SizedBox(height: AppSpace.md),
+                      ],
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Expanded(
                             child: Text(
                               _product.name,
-                              style: theme.textTheme.headlineSmall?.copyWith(
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.4,
-                              ),
+                              style: theme.textTheme.headlineLarge?.copyWith(height: 1.12),
                             ),
                           ),
-                          if (image == null)
-                            IconButton(
+                          if (image == null) ...[
+                            const SizedBox(width: AppSpace.sm),
+                            RoundIconButton(
+                              icon: Icons.close_rounded,
                               tooltip: 'customer.common.close'.tr(),
-                              onPressed: () => Navigator.of(context).pop(false),
-                              icon: const Icon(Icons.close_rounded),
+                              onTap: close,
                             ),
+                          ],
                         ],
                       ),
-                      if (_product.description != null) ...[
-                        const SizedBox(height: AppSpace.xs),
+                      const SizedBox(height: AppSpace.sm),
+                      MoneyText(
+                        _product.price,
+                        currency: currency,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: theme.colorScheme.primary,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      if (_product.description case final description?) ...[
+                        const SizedBox(height: AppSpace.sm),
                         Text(
-                          _product.description!,
-                          style: theme.textTheme.bodyMedium?.copyWith(color: tokens.textMuted),
+                          description,
+                          style: theme.textTheme.bodyMedium?.copyWith(color: fresh.sub, height: 1.45),
                         ),
                       ],
-                      const SizedBox(height: AppSpace.md),
-                      Wrap(
-                        spacing: AppSpace.sm,
-                        runSpacing: AppSpace.sm,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          MoneyText(
-                            _product.price,
-                            currency: currency,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              color: theme.colorScheme.primary,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          if (_product.prepMinutes != null)
-                            StatusChip(
-                              icon: Icons.schedule_rounded,
-                              label: 'customer.item.prep'.tr(args: ['${_product.prepMinutes}']),
-                            ),
-                          if (_product.calories != null)
-                            StatusChip(
-                              icon: Icons.local_fire_department_outlined,
-                              label: 'customer.item.calories'.tr(args: ['${_product.calories}']),
-                            ),
-                          if (!_product.available)
-                            StatusChip(
-                              tone: StatusTone.danger,
-                              label: 'customer.store.sold_out'.tr(),
-                            ),
-                        ],
-                      ),
+                      if (_product.prepMinutes != null ||
+                          _product.calories != null ||
+                          !_product.available) ...[
+                        const SizedBox(height: AppSpace.md),
+                        Wrap(
+                          spacing: AppSpace.sm,
+                          runSpacing: AppSpace.sm,
+                          children: [
+                            if (_product.prepMinutes != null)
+                              StatusChip(
+                                icon: Icons.schedule_rounded,
+                                label: 'customer.item.prep'.tr(args: ['${_product.prepMinutes}']),
+                              ),
+                            if (_product.calories != null)
+                              StatusChip(
+                                icon: Icons.local_fire_department_outlined,
+                                label: 'customer.item.calories'.tr(args: ['${_product.calories}']),
+                              ),
+                            if (!_product.available)
+                              StatusChip(tone: StatusTone.danger, label: 'customer.store.sold_out'.tr()),
+                          ],
+                        ),
+                      ],
                       for (final group in _product.optionGroups)
                         _GroupBlock(
                           key: _groupKeys.putIfAbsent(group.id, AnchorKey.new),
@@ -266,7 +296,7 @@ class _ItemSheetState extends ConsumerState<ItemSheet> {
                           labelText: 'customer.item.notes'.tr(),
                           hintText: 'customer.item.notes_hint'.tr(),
                           prefixIcon: const Icon(Icons.edit_note_rounded),
-                          border: const OutlineInputBorder(borderRadius: AppRadius.mdAll),
+                          fillColor: fresh.tileHi,
                         ),
                       ),
                     ],
@@ -285,6 +315,24 @@ class _ItemSheetState extends ConsumerState<ItemSheet> {
             onAdd: () => unawaited(_add()),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The sheet's grab handle.
+class _Handle extends StatelessWidget {
+  const _Handle({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: Container(
+        width: 40,
+        height: 4,
+        decoration: BoxDecoration(color: color, borderRadius: FreshStyle.pill),
       ),
     );
   }
@@ -321,37 +369,39 @@ class _PairingsState extends ConsumerState<_Pairings> {
   Widget build(BuildContext context) {
     if (_picks.isEmpty) return const SizedBox.shrink();
     final theme = Theme.of(context);
-    final tokens = AppTokens.of(context);
+    final fresh = FreshStyle.of(context);
+    final scale = math.max(1.0, MediaQuery.textScalerOf(context).scale(16) / 16);
     return Padding(
       key: ItemSheetKeys.pairings,
       padding: const EdgeInsets.only(top: AppSpace.xl),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'customer.item.pairings_title'.tr(),
-            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
-          ),
+          Text('customer.item.pairings_title'.tr(), style: theme.textTheme.headlineSmall),
           Text(
             'customer.item.pairings_body'.tr(),
-            style: theme.textTheme.bodySmall?.copyWith(color: tokens.textMuted),
+            style: theme.textTheme.bodySmall?.copyWith(color: fresh.sub),
           ),
-          const SizedBox(height: AppSpace.md),
           SizedBox(
-            height: 182,
+            height: 206 + (scale - 1) * 56,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               clipBehavior: Clip.none,
+              padding: const EdgeInsets.only(top: AppSpace.md, bottom: AppSpace.md),
               itemCount: _picks.length,
               separatorBuilder: (_, _) => const SizedBox(width: AppSpace.md),
               itemBuilder: (context, i) {
                 final pick = _picks[i];
-                return _PairingCard(
-                  key: ItemSheetKeys.pairing(pick.id),
-                  product: pick,
-                  currency: widget.store.currency,
-                  added: _added.contains(pick.id),
-                  onAdd: () => unawaited(_add(pick)),
+                return StaggerIn(
+                  index: i,
+                  offset: 12,
+                  child: _PairingCard(
+                    key: ItemSheetKeys.pairing(pick.id),
+                    product: pick,
+                    currency: widget.store.currency,
+                    added: _added.contains(pick.id),
+                    onAdd: () => unawaited(_add(pick)),
+                  ),
                 );
               },
             ),
@@ -362,6 +412,8 @@ class _PairingsState extends ConsumerState<_Pairings> {
   }
 }
 
+/// A small card: the dish photo, its name and price, and a round "+" that
+/// turns into a tick once it is in the cart.
 class _PairingCard extends StatelessWidget {
   const _PairingCard({
     super.key,
@@ -379,76 +431,73 @@ class _PairingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final tokens = AppTokens.of(context);
-    final primary = theme.colorScheme.primary;
+    final fresh = FreshStyle.of(context);
+    final still = MediaQuery.disableAnimationsOf(context);
     return SizedBox(
-      width: 124,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            height: 104,
-            width: 124,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Positioned.fill(
-                  child: ClipRRect(
-                    borderRadius: AppRadius.mdAll,
-                    child: DishImage(name: product.name, url: product.imageUrl),
-                  ),
-                ),
-                PositionedDirectional(
-                  end: -4,
-                  bottom: -4,
-                  child: Tooltip(
-                    message: added
-                        ? 'customer.item.pairing_added'.tr()
-                        : 'customer.item.pairing_add'.tr(args: [product.name]),
-                    child: Material(
-                      color: added ? tokens.success : tokens.surfaceRaised,
-                      shape: CircleBorder(
-                        side: BorderSide(color: tokens.border.withValues(alpha: 0.6)),
-                      ),
-                      elevation: 2,
-                      shadowColor: Colors.black38,
-                      child: InkWell(
-                        customBorder: const CircleBorder(),
-                        onTap: added ? null : onAdd,
-                        child: SizedBox.square(
-                          dimension: 40,
-                          child: AnimatedSwitcher(
-                            duration: AppMotion.base,
-                            transitionBuilder: (child, animation) =>
-                                ScaleTransition(scale: animation, child: child),
-                            child: Icon(
-                              added ? Icons.check_rounded : Icons.add_rounded,
-                              key: ValueKey(added),
-                              size: 24,
-                              color: added ? Colors.white : primary,
+      width: 136,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: fresh.card,
+          borderRadius: const BorderRadius.all(Radius.circular(18)),
+          boxShadow: fresh.cardShadow,
+        ),
+        child: ClipRRect(
+          borderRadius: const BorderRadius.all(Radius.circular(18)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(height: 92, child: DishImage(name: product.name, url: product.imageUrl)),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.sm + 2, AppSpace.sm, 0, AppSpace.xs),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              product.name,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700, height: 1.2),
                             ),
-                          ),
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: AppSpace.xs),
+                              child: MoneyText(
+                                product.price,
+                                currency: currency,
+                                style: theme.textTheme.labelLarge?.copyWith(
+                                  color: fresh.ink,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ),
+                      AnimatedSwitcher(
+                        duration: still ? Duration.zero : AppMotion.base,
+                        transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: child),
+                        child: PlusButton(
+                          key: ValueKey(added),
+                          size: 30,
+                          icon: added ? Icons.check_rounded : Icons.add_rounded,
+                          tooltip: added
+                              ? 'customer.item.pairing_added'.tr()
+                              : 'customer.item.pairing_add'.tr(args: [product.name]),
+                          onTap: added ? null : onAdd,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          const SizedBox(height: AppSpace.sm),
-          Text(
-            product.name,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          MoneyText(
-            product.price,
-            currency: currency,
-            style: theme.textTheme.labelMedium?.copyWith(color: tokens.textMuted),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -490,57 +539,69 @@ class _GroupBlock extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final tokens = AppTokens.of(context);
+    final fresh = FreshStyle.of(context);
     final done = selection.countIn(group) >= group.minSelect;
-    final hintColor = showError || limitHit ? tokens.danger : tokens.textMuted;
+    final hintColor = showError || limitHit ? tokens.danger : fresh.sub;
     return Padding(
       key: ItemSheetKeys.group(group.id),
       padding: const EdgeInsets.only(top: AppSpace.xl),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+      child: AnimatedContainer(
+        duration: AppMotion.fast,
+        decoration: BoxDecoration(
+          color: fresh.card,
+          borderRadius: FreshStyle.cardRadius,
+          boxShadow: fresh.cardShadow,
+          border: Border.all(color: showError ? tokens.danger : fresh.card, width: 1.5),
+        ),
+        child: ClipRRect(
+          borderRadius: FreshStyle.cardRadius,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(child: Text(group.name, style: theme.textTheme.titleMedium)),
-              if (group.required)
-                StatusChip(
-                  tone: done ? StatusTone.success : (showError ? StatusTone.danger : StatusTone.brand),
-                  icon: done ? Icons.check_rounded : null,
-                  label: 'customer.item.required'.tr(),
-                )
-              else
-                StatusChip(label: 'customer.item.optional'.tr()),
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.lg, AppSpace.lg, AppSpace.md, AppSpace.sm),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(group.name, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 2),
+                          AnimatedDefaultTextStyle(
+                            duration: AppMotion.fast,
+                            style: (theme.textTheme.bodySmall ?? const TextStyle()).copyWith(color: hintColor),
+                            child: Text(limitHit ? 'customer.item.limit'.tr(args: ['${group.maxSelect}']) : _hint()),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (group.required)
+                      StatusChip(
+                        tone: done ? StatusTone.success : (showError ? StatusTone.danger : StatusTone.brand),
+                        icon: done ? Icons.check_rounded : null,
+                        label: 'customer.item.required'.tr(),
+                      )
+                    else
+                      StatusChip(label: 'customer.item.optional'.tr()),
+                  ],
+                ),
+              ),
+              for (final (index, option) in group.options.indexed) ...[
+                if (index > 0)
+                  Divider(height: 1, thickness: 1, indent: AppSpace.lg, endIndent: AppSpace.lg, color: fresh.line),
+                _OptionTile(
+                  option: option,
+                  single: group.isSingle,
+                  selected: selection.isSelected(group, option),
+                  currency: currency,
+                  onTap: () => onTap(option),
+                ),
+              ],
+              const SizedBox(height: AppSpace.xs),
             ],
           ),
-          const SizedBox(height: AppSpace.xs),
-          AnimatedDefaultTextStyle(
-            duration: AppMotion.fast,
-            style: (theme.textTheme.bodySmall ?? const TextStyle()).copyWith(color: hintColor),
-            child: Text(limitHit ? 'customer.item.limit'.tr(args: ['${group.maxSelect}']) : _hint()),
-          ),
-          const SizedBox(height: AppSpace.sm),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: AppRadius.mdAll,
-              border: Border.all(
-                color: showError ? tokens.danger : tokens.border.withValues(alpha: 0.7),
-              ),
-            ),
-            child: Column(
-              children: [
-                for (final (index, option) in group.options.indexed) ...[
-                  if (index > 0) const Divider(height: 1),
-                  _OptionTile(
-                    option: option,
-                    single: group.isSingle,
-                    selected: selection.isSelected(group, option),
-                    currency: currency,
-                    onTap: () => onTap(option),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -564,12 +625,9 @@ class _OptionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final tokens = AppTokens.of(context);
+    final fresh = FreshStyle.of(context);
     final primary = theme.colorScheme.primary;
     final available = option.available;
-    final icon = single
-        ? (selected ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded)
-        : (selected ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded);
     return Semantics(
       selected: selected,
       enabled: available,
@@ -580,25 +638,17 @@ class _OptionTile extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 52),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.sm),
             child: Row(
               children: [
-                AnimatedSwitcher(
-                  duration: AppMotion.fast,
-                  child: Icon(
-                    icon,
-                    key: ValueKey(selected),
-                    color: !available
-                        ? tokens.textMuted.withValues(alpha: 0.5)
-                        : (selected ? primary : tokens.textMuted),
-                  ),
-                ),
+                _SelectMark(single: single, selected: selected, enabled: available),
                 const SizedBox(width: AppSpace.md),
                 Expanded(
                   child: Text(
                     option.name,
                     style: theme.textTheme.bodyLarge?.copyWith(
-                      color: available ? null : tokens.textMuted,
+                      color: available ? fresh.ink : fresh.sub,
+                      fontWeight: selected ? FontWeight.w600 : null,
                       decoration: available ? null : TextDecoration.lineThrough,
                     ),
                   ),
@@ -606,18 +656,65 @@ class _OptionTile extends StatelessWidget {
                 if (!available)
                   Text(
                     'customer.store.sold_out'.tr(),
-                    style: theme.textTheme.labelMedium?.copyWith(color: tokens.textMuted),
+                    style: theme.textTheme.labelMedium?.copyWith(color: fresh.sub),
                   )
                 else if (option.priceDelta != 0)
                   Text(
                     '${option.priceDelta > 0 ? '+' : '−'}'
                     '${moneyLabel(context, option.priceDelta.abs(), currency)}',
-                    style: theme.textTheme.bodyMedium?.copyWith(color: tokens.textMuted),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: selected ? primary : fresh.sub,
+                      fontWeight: selected ? FontWeight.w700 : null,
+                    ),
                   ),
               ],
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// A round radio (pick one) or a rounded box (pick many) that fills with
+/// the brand colour when chosen.
+class _SelectMark extends StatelessWidget {
+  const _SelectMark({required this.single, required this.selected, required this.enabled});
+
+  final bool single;
+  final bool selected;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    final onPrimary = Theme.of(context).colorScheme.onPrimary;
+    final fresh = FreshStyle.of(context);
+    final radius = single ? FreshStyle.pill : const BorderRadius.all(Radius.circular(7));
+    return AnimatedContainer(
+      duration: AppMotion.fast,
+      curve: AppMotion.standard,
+      width: 24,
+      height: 24,
+      decoration: BoxDecoration(
+        color: selected ? primary : fresh.card,
+        borderRadius: radius,
+        border: Border.all(
+          color: selected ? primary : (enabled ? fresh.sub.withValues(alpha: 0.6) : fresh.line),
+          width: 1.8,
+        ),
+      ),
+      alignment: Alignment.center,
+      child: AnimatedScale(
+        duration: AppMotion.fast,
+        scale: selected ? 1 : 0,
+        child: single
+            ? Container(
+                width: 9,
+                height: 9,
+                decoration: BoxDecoration(color: onPrimary, shape: BoxShape.circle),
+              )
+            : Icon(Icons.check_rounded, size: 16, color: onPrimary),
       ),
     );
   }
@@ -644,31 +741,27 @@ class _AddBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = AppTokens.of(context);
+    final fresh = FreshStyle.of(context);
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: tokens.surfaceRaised,
-        border: Border(top: BorderSide(color: tokens.border)),
+        color: fresh.card,
+        border: Border(top: BorderSide(color: fresh.line)),
       ),
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.all(AppSpace.lg),
+          padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.md, AppSpace.lg, AppSpace.md),
           child: Row(
             children: [
-              QtyStepper(
-                value: quantity,
-                max: CartLine.maxQuantity,
-                onChanged: onQuantity,
-              ),
-              const SizedBox(width: AppSpace.md),
+              QtyStepper(value: quantity, max: CartLine.maxQuantity, onChanged: onQuantity),
+              const SizedBox(width: AppSpace.sm),
               Expanded(
                 child: AppButton(
                   key: ItemSheetKeys.add,
                   label: enabled
                       ? 'customer.item.add'.tr(args: [moneyLabel(context, total, currency)])
                       : 'customer.store.sold_out'.tr(),
-                  icon: Icons.add_shopping_cart_rounded,
+                  icon: Icons.shopping_bag_outlined,
                   size: AppButtonSize.large,
                   expand: true,
                   isLoading: busy,
@@ -676,39 +769,6 @@ class _AddBar extends StatelessWidget {
                 ),
               ),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// A round, frosted close button that reads on any photo.
-class _CloseDisc extends StatelessWidget {
-  const _CloseDisc({required this.onPressed});
-
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = AppTokens.of(context);
-    return Tooltip(
-      message: 'customer.common.close'.tr(),
-      child: Material(
-        color: tokens.surfaceRaised.withValues(alpha: 0.92),
-        shape: const CircleBorder(),
-        elevation: 2,
-        shadowColor: Colors.black26,
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onPressed,
-          child: SizedBox.square(
-            dimension: 40,
-            child: Icon(
-              Icons.close_rounded,
-              size: 22,
-              color: Theme.of(context).colorScheme.onSurface,
-            ),
           ),
         ),
       ),
