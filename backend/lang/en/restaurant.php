@@ -6,6 +6,7 @@ return [
         'escalated_title' => 'Order #:code is still waiting',
         'cancelled_title' => 'Order #:code was cancelled',
         'arrived_title' => 'Car at the window · #:code',
+        'start_title' => 'Start #:code · the car set off',
         'body' => '{1} :count item · :total|[2,*] :count items · :total',
     ],
 

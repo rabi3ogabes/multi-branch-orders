@@ -199,6 +199,9 @@ class OrderResource extends JsonResource
 
         return [
             'vehicle' => $this->vehicle,
+            // "Start when I set off": held = the kitchen is still waiting for them.
+            'start_on_way' => (bool) $this->start_on_way,
+            'held' => $this->resource->isHeldForCustomer(),
             'lane' => $this->lane,
             'lane_name' => $this->lane !== null ? ($lanes[$this->lane - 1] ?? __('orders.drive_thru.lane', ['number' => $this->lane])) : null,
             'lanes' => $lanes,

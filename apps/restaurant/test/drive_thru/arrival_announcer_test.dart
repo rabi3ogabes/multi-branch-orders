@@ -95,4 +95,61 @@ void main() {
       expect(chime.plays, 0);
     });
   });
+
+  group('a held order whose car set off', () {
+    test('chimes once and says start, with the distance when known', () {
+      final notice = announcer.release('DT42KQ', distanceM: 4200);
+
+      expect(notice, isNotNull);
+      expect(notice!.kind, ArrivalKind.released);
+      expect(notice.isRelease, isTrue);
+      expect(notice.isClose, isFalse);
+      expect(notice.orderCode, 'DT42KQ');
+      expect(notice.distanceM, 4200);
+      expect(chime.plays, 1);
+    });
+
+    test('the socket event and the push chime once together', () {
+      expect(announcer.release('DT42KQ'), isNotNull);
+      now = now.add(const Duration(seconds: 3));
+      expect(announcer.release('DT42KQ'), isNull);
+      now = now.add(const Duration(minutes: 10));
+      expect(announcer.release('DT42KQ'), isNull, reason: 'released once per order');
+      expect(chime.plays, 1);
+    });
+
+    test('a tapped "start now" notification opens the board without a chime', () {
+      final opened = announcer.release('DT42KQ', opened: true);
+      expect(opened!.opened, isTrue);
+      expect(opened.isRelease, isTrue);
+      expect(chime.plays, 0);
+
+      expect(announcer.release('DT42KQ'), isNull);
+      expect(chime.plays, 0);
+    });
+
+    test('a car already at the window is not told to start: the arrival chimed', () {
+      announcer.announce('DT42KQ', lane: 1);
+      expect(announcer.release('DT42KQ'), isNull);
+      expect(chime.plays, 1);
+    });
+
+    test('then its arrival chimes as usual, and a close car is still told', () {
+      final release = announcer.release('DT42KQ');
+      final close = announcer.approach('DT42KQ', distanceM: 900);
+      final arrival = announcer.announce('DT42KQ', lane: 2);
+
+      expect(close, isNotNull);
+      expect(close!.isClose, isTrue);
+      expect(arrival, isNotNull);
+      expect(arrival!.id, isNot(release!.id));
+      expect(chime.plays, 2);
+    });
+
+    test('two released orders both chime', () {
+      expect(announcer.release('DT42KQ'), isNotNull);
+      expect(announcer.release('DT43KQ'), isNotNull);
+      expect(chime.plays, 2);
+    });
+  });
 }

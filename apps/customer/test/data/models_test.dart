@@ -672,6 +672,25 @@ void main() {
       expect(bare.isClose, isFalse);
     });
 
+    test('"When I set off" orders say whether the kitchen is still holding them', () {
+      final held = DriveThruInfo.fromJson({'start_on_way': true, 'held': true});
+      expect(held.startOnWay, isTrue);
+      expect(held.held, isTrue);
+
+      final released = DriveThruInfo.fromJson({
+        'start_on_way': true,
+        'held': false,
+        'on_the_way_at': '2026-12-19T10:00:00Z',
+      });
+      expect(released.startOnWay, isTrue);
+      expect(released.held, isFalse);
+      expect(released.isOnTheWay, isTrue);
+
+      final bare = DriveThruInfo.fromJson(const {});
+      expect(bare.startOnWay, isFalse);
+      expect(bare.held, isFalse);
+    });
+
     test('other orders have no drive-thru block', () {
       expect(CustomerOrder.fromJson({'code': 'X', 'drive_thru': null}).driveThru, isNull);
       expect(CustomerOrder.fromJson({'code': 'X'}).driveThru, isNull);

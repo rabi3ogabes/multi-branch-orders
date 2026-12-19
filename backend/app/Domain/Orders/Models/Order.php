@@ -18,6 +18,7 @@ use App\Domain\Tenancy\BelongsToTenant;
 use App\Domain\Tenancy\TenantOwned;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -79,6 +80,7 @@ use Illuminate\Support\Str;
  * @property int $reroute_count
  * @property string|null $notes
  * @property array{plate: string, color: string, make: string|null}|null $vehicle drive-thru: the car to look for
+ * @property bool $start_on_way drive-thru: the kitchen holds the order until the customer sets off
  * @property int|null $lane drive-thru: the lane the customer pulled into (1 = first)
  * @property CarbonImmutable|null $customer_on_way_at drive-thru: the customer set off
  * @property CarbonImmutable|null $customer_arrived_at drive-thru: the customer is at the branch
@@ -130,6 +132,7 @@ class Order extends Model implements TenantOwned
             'delivery_address' => 'encrypted:array',
             'notes' => 'encrypted',
             'vehicle' => 'encrypted:array',
+            'start_on_way' => 'boolean',
             'lane' => 'integer',
             'customer_on_way_at' => 'immutable_datetime',
             'customer_arrived_at' => 'immutable_datetime',
@@ -181,6 +184,31 @@ class Order extends Model implements TenantOwned
         return $this->tracking_token === null
             ? null
             : rtrim((string) config('app.url'), '/').'/t/'.$this->code.'?k='.$this->tracking_token;
+    }
+
+    /**
+     * Drive-thru "start when I set off": the kitchen waits until the
+     * customer is on their way (or has arrived). Only before cooking starts.
+     */
+    public function isHeldForCustomer(): bool
+    {
+        return $this->start_on_way
+            && $this->customer_on_way_at === null
+            && $this->customer_arrived_at === null
+            && in_array($this->status, [OrderStatus::Placed, OrderStatus::PendingAcceptance, OrderStatus::Accepted], true);
+    }
+
+    /**
+     * Orders the kitchen is not holding for their customer.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeNotHeld(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $q) => $q->where('start_on_way', false)
+            ->orWhereNotNull('customer_on_way_at')
+            ->orWhereNotNull('customer_arrived_at'));
     }
 
     public function isDelivery(): bool

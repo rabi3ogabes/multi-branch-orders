@@ -34,7 +34,7 @@ final class SendBranchOrderPush implements ShouldQueue
     public function shouldQueue(OrderStatusChanged|OrderAcceptanceEscalated|OrderRerouted|CustomerCheckedIn $event): bool
     {
         if ($event instanceof CustomerCheckedIn) {
-            return $event->kind === CustomerCheckedIn::ARRIVED;
+            return $event->kind === CustomerCheckedIn::ARRIVED || $event->released;
         }
 
         if ($event instanceof OrderStatusChanged) {
@@ -65,7 +65,8 @@ final class SendBranchOrderPush implements ShouldQueue
                 $event->to === OrderStatus::PendingAcceptance ? BranchOrderPush::NEW : BranchOrderPush::CANCELLED,
             ),
             $event instanceof OrderAcceptanceEscalated => $this->push->send($order, $order->branch_id, BranchOrderPush::ESCALATED, $event->level),
-            $event instanceof CustomerCheckedIn => $this->push->send($order, $order->branch_id, BranchOrderPush::ARRIVED),
+            $event instanceof CustomerCheckedIn => $this->push->send($order, $order->branch_id,
+                $event->kind === CustomerCheckedIn::ARRIVED ? BranchOrderPush::ARRIVED : BranchOrderPush::START),
             default => $this->rerouted($event),
         };
     }

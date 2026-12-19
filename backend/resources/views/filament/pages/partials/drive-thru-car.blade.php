@@ -27,7 +27,7 @@
 
     <div class="dtw-meta">
         <span class="dtw-code">#{{ $car['code'] }}</span>
-        <span class="dtw-status {{ $car['status'] === 'ready' ? 'dtw-status--ready' : '' }}">{{ $car['status_label'] }}</span>
+        <span class="dtw-status {{ $car['status'] === 'ready' ? 'dtw-status--ready' : '' }} {{ $car['held'] ? 'dtw-status--held' : '' }}">{{ $car['status_label'] }}</span>
         @if ($kind === 'window' && $car['waiting'] !== null)
             <span class="dtw-wait">{{ $t('waiting', ['time' => $car['waiting']]) }}</span>
         @elseif ($car['distance'] !== null)

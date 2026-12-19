@@ -35,6 +35,10 @@ final arrivalChimeProvider = Provider<ChimeSound>((ref) {
 /// socket missed it. An arrival chimes once per car; a close car is told
 /// once per order, without a sound. `located` only moves the card (the
 /// board refetches on every check-in). The home shell shows the toast.
+///
+/// A held order ("start when I set off") released by a check-in
+/// (`released: true`, any kind but `arrived`, which chimes anyway) or by
+/// the `order.start_now` push chimes once per order: start cooking.
 class ArrivalAlerts extends Notifier<ArrivalNotice?> {
   late ArrivalAnnouncer _announcer;
 
@@ -45,6 +49,8 @@ class ArrivalAlerts extends Notifier<ArrivalNotice?> {
       if (next case AsyncData(value: final CustomerCheckedIn event)) {
         if (event.isArrival) {
           _announce(event.code, lane: event.lane);
+        } else if (event.released) {
+          _release(event.code, distanceM: event.distanceM);
         } else if (event.isClose) {
           _approach(event.code, distanceM: event.distanceM);
         }
@@ -57,11 +63,15 @@ class ArrivalAlerts extends Notifier<ArrivalNotice?> {
 
   void _receive(PushMessage message) {
     final push = AlarmPushEvent.tryParse(message.data);
-    if (push == null || push.type != AlarmPushType.customerArrived || !ref.mounted) return;
+    if (push == null || !push.type.chimes || !ref.mounted) return;
     final branchId = ref.read(currentBranchProvider)?.id;
     if (push.branchId != null && branchId != null && push.branchId != branchId) return;
     ref.read(boardControllerProvider.notifier).scheduleRefresh();
-    _announce(push.orderCode, opened: message.opened);
+    if (push.type == AlarmPushType.startNow) {
+      _release(push.orderCode, opened: message.opened);
+    } else {
+      _announce(push.orderCode, opened: message.opened);
+    }
   }
 
   void _announce(String code, {int? lane, bool opened = false}) {
@@ -73,6 +83,11 @@ class ArrivalAlerts extends Notifier<ArrivalNotice?> {
     final notice = _announcer.approach(code, distanceM: distanceM);
     if (notice != null && ref.mounted) state = notice;
   }
+
+  void _release(String code, {int? distanceM, bool opened = false}) {
+    final notice = _announcer.release(code, distanceM: distanceM, opened: opened);
+    if (notice != null && ref.mounted) state = notice;
+  }
 }
 
 final arrivalAlertsProvider = NotifierProvider<ArrivalAlerts, ArrivalNotice?>(
@@ -80,9 +95,10 @@ final arrivalAlertsProvider = NotifierProvider<ArrivalAlerts, ArrivalNotice?>(
 );
 
 /// The toast's content: "Car at the window · #K7Q4MZ" (or, softer, "Car
-/// close · #K7Q4MZ") and, when the board knows the order, the car to look
-/// for ("White Land Cruiser · 123456 · Lane 2"; a close car adds how far
-/// it is).
+/// close · #K7Q4MZ", or for a held order whose car set off, "Start #K7Q4MZ
+/// · the car set off") and, when the board knows the order, the car to look
+/// for ("White Land Cruiser · 123456 · Lane 2"; a close or released car
+/// adds how far it is).
 class ArrivalSnackContent extends StatelessWidget {
   const ArrivalSnackContent({super.key, required this.notice, this.driveThru});
 
@@ -97,22 +113,31 @@ class ArrivalSnackContent extends StatelessWidget {
     final base = DefaultTextStyle.of(context).style;
     final details = driveThru;
     final close = notice.isClose;
+    final release = notice.isRelease;
     // The accent as ink, pulled toward the toast's text colour so it keeps
     // its contrast on the toast (light in dark mode, dark in light mode).
     final ink = Color.lerp(scheme.secondary, base.color, 0.35) ?? scheme.secondary;
     final distance = notice.distanceM ?? details?.distanceM;
     final detail = [
       if (details != null) ?driveThruSummary(details, lane: notice.lane),
-      if (close && distance != null) formatDriveThruDistance(distance),
+      if ((close || release) && distance != null) formatDriveThruDistance(distance),
     ].join(' · ');
-    final title = close
-        ? 'restaurant.drive_thru.close_alert'.tr(args: [notice.orderCode])
-        : 'restaurant.drive_thru.arrived_alert'.tr(args: [notice.orderCode]);
+    final title = switch (notice.kind) {
+      ArrivalKind.close => 'restaurant.drive_thru.close_alert'.tr(args: [notice.orderCode]),
+      ArrivalKind.released => 'restaurant.drive_thru.start_alert'.tr(args: [notice.orderCode]),
+      ArrivalKind.arrived => 'restaurant.drive_thru.arrived_alert'.tr(args: [notice.orderCode]),
+    };
+    final icon = switch (notice.kind) {
+      ArrivalKind.close => Icons.near_me_rounded,
+      ArrivalKind.released => Icons.local_fire_department_rounded,
+      ArrivalKind.arrived => Icons.directions_car_rounded,
+    };
 
     return Row(
       children: [
         DecoratedBox(
-          // A close car gets the accent as a tint, an arrival the solid accent.
+          // A close car gets the accent as a tint; an arrival or a released
+          // order (both chime) the solid accent.
           decoration: close
               ? BoxDecoration(
                   color: scheme.secondary.withValues(alpha: 0.2),
@@ -122,11 +147,7 @@ class ArrivalSnackContent extends StatelessWidget {
               : BoxDecoration(color: scheme.secondary, shape: BoxShape.circle),
           child: Padding(
             padding: const EdgeInsetsDirectional.all(AppSpace.sm),
-            child: Icon(
-              close ? Icons.near_me_rounded : Icons.directions_car_rounded,
-              size: 22,
-              color: close ? ink : scheme.onSecondary,
-            ),
+            child: Icon(icon, size: 22, color: close ? ink : scheme.onSecondary),
           ),
         ),
         const SizedBox(width: AppSpace.md),

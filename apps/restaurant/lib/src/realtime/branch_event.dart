@@ -148,7 +148,8 @@ enum CheckInKind {
 
 /// `order.customer_checked_in`: a drive-thru customer set off, came close,
 /// moved or pulled in. An arrival chimes once and tells the kitchen which
-/// car to look for; a car coming close gets a quiet toast.
+/// car to look for; a car coming close gets a quiet toast; a check-in that
+/// [released] a held order chimes once: start cooking.
 final class CustomerCheckedIn extends BranchEvent {
   const CustomerCheckedIn({
     required this.code,
@@ -157,6 +158,7 @@ final class CustomerCheckedIn extends BranchEvent {
     this.branchId,
     this.lane,
     this.distanceM,
+    this.released = false,
     this.at,
   });
 
@@ -167,6 +169,7 @@ final class CustomerCheckedIn extends BranchEvent {
     kind: CheckInKind.fromJson(json['kind']),
     lane: optInt(json['lane']),
     distanceM: optInt(json['distance_m']),
+    released: boolOr(json['released']),
     at: optDateTime(json['at']),
   );
 
@@ -184,6 +187,10 @@ final class CustomerCheckedIn extends BranchEvent {
 
   /// Metres from the branch at the last shared location, when known.
   final int? distanceM;
+
+  /// The kitchen was holding this order until the car set off ("start when
+  /// I set off"), and this check-in released it: start it now.
+  final bool released;
 
   /// When the customer checked in. UTC.
   final DateTime? at;

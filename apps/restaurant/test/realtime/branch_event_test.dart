@@ -102,6 +102,40 @@ void main() {
       expect(checkIn.distanceM, 90);
     });
 
+    test('a check-in that released a held order says so', () {
+      final event = BranchEvent.parse(
+        _event('order.customer_checked_in', const {
+          'code': 'DT42KQ',
+          'kind': 'on_the_way',
+          'lane': null,
+          'distance_m': null,
+          'released': true,
+          'at': '2026-12-16T12:05:00Z',
+        }),
+      );
+
+      final checkIn = event as CustomerCheckedIn;
+      expect(checkIn.kind, CheckInKind.onTheWay);
+      expect(checkIn.released, isTrue);
+      expect(checkIn.isArrival, isFalse);
+    });
+
+    test('"released" is false when absent (older backends) or false', () {
+      final absent = BranchEvent.parse(
+        _event('order.customer_checked_in', const {'code': 'DT42KQ', 'kind': 'on_the_way'}),
+      );
+      final notReleased = BranchEvent.parse(
+        _event('order.customer_checked_in', const {
+          'code': 'DT42KQ',
+          'kind': 'close',
+          'distance_m': 1380,
+          'released': false,
+        }),
+      );
+      expect((absent as CustomerCheckedIn).released, isFalse);
+      expect((notReleased as CustomerCheckedIn).released, isFalse);
+    });
+
     test('an unknown kind is kept but never treated as an arrival', () {
       final event = BranchEvent.parse(
         _event('order.customer_checked_in', const {'code': 'DT42KQ', 'kind': 'parked'}),

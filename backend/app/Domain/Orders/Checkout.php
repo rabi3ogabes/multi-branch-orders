@@ -225,6 +225,7 @@ final class Checkout
                     'promised_at' => $now->addMinutes($quote->etaMinutes),
                     'notes' => $input['notes'] ?? null,
                     'vehicle' => $car,
+                    'start_on_way' => $quote->type === OrderType::DriveThru && ($input['start'] ?? 'now') === 'on_the_way',
                     'idempotency_key' => $idempotencyKey,
                     'request_hash' => $hash,
                 ]);

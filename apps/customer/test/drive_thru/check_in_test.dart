@@ -159,6 +159,44 @@ void main() {
       await _close(tester, feed);
     });
 
+    testWidgets('a held order waits for "I\'m on my way", then says the kitchen started', (
+      tester,
+    ) async {
+      final api = FakeCustomerApi()
+        ..history = [driveThruOrder(held: true)]
+        ..checkInResult = driveThruOrder(startOnWay: true, onTheWayAt: '2026-12-17T12:05:00Z');
+      final feed = await _pumpTracking(tester, api);
+
+      expect(find.byKey(CheckInKeys.held), findsOneWidget);
+      expect(find.text('Waiting for you to set off'), findsOneWidget);
+      expect(find.byKey(CheckInKeys.onTheWay), findsOneWidget);
+      expect(find.byKey(CheckInKeys.here), findsOneWidget);
+      expect(find.text('The kitchen has started your order'), findsNothing);
+
+      await tester.tap(find.byKey(CheckInKeys.onTheWay));
+      await settle(tester);
+
+      expect(api.calls, contains('onTheWay:A1B2C3'));
+      expect(find.byKey(CheckInKeys.held), findsNothing);
+      expect(find.byKey(CheckInKeys.onTheWayDone), findsOneWidget);
+      expect(find.text('The kitchen has started your order'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await _close(tester, feed);
+    });
+
+    testWidgets('a "When I set off" order already started shows no hold and no toast', (
+      tester,
+    ) async {
+      final api = FakeCustomerApi()
+        ..history = [driveThruOrder(startOnWay: true, onTheWayAt: '2026-12-17T12:05:00Z')];
+      final feed = await _pumpTracking(tester, api);
+
+      expect(find.byKey(CheckInKeys.held), findsNothing);
+      expect(find.text('The kitchen has started your order'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await _close(tester, feed);
+    });
+
     testWidgets('an arrived order opens on the confirmation', (tester) async {
       final api = FakeCustomerApi()..history = [driveThruOrder(lane: 1, arrivedAt: _arrivedAt)];
       final feed = await _pumpTracking(tester, api);
@@ -307,6 +345,29 @@ void main() {
       expect(api.lastLane, 2);
       expect(find.byKey(CheckInKeys.pickLane), findsNothing);
       expect(find.text("We're bringing it out to you in Lane 2"), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await _close(tester, feed);
+    });
+
+    testWidgets('a first shared location releases a held order, said once', (tester) async {
+      final positions = _positions();
+      final api = FakeCustomerApi()
+        ..history = [driveThruOrder(held: true)]
+        ..shareResults.add(driveThruOrder(startOnWay: true, distanceM: 4200));
+      final feed = await _pumpTracking(tester, api, positions: positions);
+      expect(find.byKey(CheckInKeys.held), findsOneWidget);
+
+      await tester.tap(find.byKey(CheckInKeys.share));
+      await settle(tester);
+      expect(find.byKey(CheckInKeys.held), findsOneWidget);
+
+      positions.move(25.20, 51.40);
+      await settle(tester);
+
+      expect(_shares(api), 1);
+      expect(find.byKey(CheckInKeys.held), findsNothing);
+      expect(find.text('The kitchen has started your order'), findsOneWidget);
+      expect(find.text('4.2 km away'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await _close(tester, feed);
     });

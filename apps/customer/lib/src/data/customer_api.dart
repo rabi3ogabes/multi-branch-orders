@@ -110,6 +110,8 @@ class CustomerApi {
   ///
   /// A drive-thru order needs its car: a saved one ([vehicleId]) or one
   /// typed at checkout ([vehicle]), kept for next time when [saveVehicle].
+  /// With [startOnWay] the kitchen holds it until the customer sets off
+  /// ("I'm on my way", a first shared location or "I'm here").
   Future<CustomerOrder> placeOrder({
     required int brandId,
     required OrderType type,
@@ -127,6 +129,7 @@ class CustomerApi {
     int? vehicleId,
     CarDetails? vehicle,
     bool saveVehicle = false,
+    bool startOnWay = false,
     required String idempotencyKey,
   }) {
     final address = <String, String>{
@@ -160,6 +163,7 @@ class CustomerApi {
             'vehicle': vehicle.toJson(),
             if (saveVehicle) 'save_vehicle': true,
           },
+          if (type == OrderType.driveThru) 'start': startOnWay ? 'on_the_way' : 'now',
           if (referral != null && referral.isNotEmpty) 'referral_code': referral,
           if (note != null && note.isNotEmpty) 'notes': note,
         },

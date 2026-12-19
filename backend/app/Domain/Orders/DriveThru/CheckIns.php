@@ -18,6 +18,10 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
  * the lane they pulled into), each recorded once (saying "I'm here" again
  * only moves the lane), and, when they choose to share it, their location
  * while they drive over. Only the distance to the branch is kept.
+ *
+ * An order the kitchen holds until the customer sets off ("start when I set
+ * off") is released by the first of these: its ready time starts then, and
+ * the board is told to start it.
  */
 final class CheckIns
 {
@@ -89,6 +93,7 @@ final class CheckIns
                 return $locked;
             }
 
+            $held = $locked->isHeldForCustomer();
             $before = $locked->customer_distance_m;
             $locked->customer_distance_m = $metres;
             $locked->customer_located_at = $now;
@@ -102,18 +107,40 @@ final class CheckIns
                 && ($before === null || $before > $branch->drive_thru_approach_m)) {
                 $locked->customer_on_way_at ??= $now;
                 $kind = CustomerCheckedIn::CLOSE;
+            } elseif ($held) {
+                // Sharing their location means they are driving over.
+                $locked->customer_on_way_at = $now;
+                $kind = CustomerCheckedIn::ON_THE_WAY;
             } elseif ($locked->customer_arrived_at === null
                 && Cache::add('drive-thru:located:'.$locked->id, true, self::BOARD_SECONDS)) {
                 $kind = CustomerCheckedIn::LOCATED;
             }
 
+            $released = $held && $this->release($locked, $now);
             $locked->save();
             if ($kind !== null) {
-                CustomerCheckedIn::dispatch($locked, $kind);
+                CustomerCheckedIn::dispatch($locked, $kind, $released);
             }
 
             return $locked;
         });
+    }
+
+    /**
+     * A held order's customer set off: its ready time starts now. Returns
+     * whether the order is released.
+     */
+    private function release(Order $order, CarbonImmutable $now): bool
+    {
+        if ($order->isHeldForCustomer()) {
+            return false;
+        }
+        if ($order->accepted_at !== null && $order->ready_at === null) {
+            $order->ready_at = $now->addMinutes(max(1, $order->predicted_prep_min));
+            $order->promised_at = $order->ready_at;
+        }
+
+        return true;
     }
 
     private static function ensureDriveThru(Order $order): void
@@ -133,9 +160,11 @@ final class CheckIns
             if ($locked->status->isFinal()) {
                 throw new ConflictHttpException(__('orders.drive_thru.order_closed'));
             }
+            $held = $locked->isHeldForCustomer();
             if ($change($locked)) {
+                $released = $held && $this->release($locked, CarbonImmutable::now());
                 $locked->save();
-                CustomerCheckedIn::dispatch($locked, $kind);
+                CustomerCheckedIn::dispatch($locked, $kind, $released);
             }
 
             return $locked;

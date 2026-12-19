@@ -135,6 +135,7 @@ class CheckoutState {
     this.vehicleId,
     this.newCar,
     this.saveCar = true,
+    this.startOnWay = false,
     this.quote,
     this.quoting = false,
     this.quoteError,
@@ -163,6 +164,10 @@ class CheckoutState {
   /// Keep [newCar] in "My cars" for next time.
   final bool saveCar;
 
+  /// Drive-thru "Start cooking": false for right away, true to have the
+  /// kitchen hold the order until the customer sets off.
+  final bool startOnWay;
+
   /// The live quote (C3), null until the first answer.
   final Quote? quote;
   final bool quoting;
@@ -185,6 +190,7 @@ class CheckoutState {
     CarDetails? newCar,
     bool clearNewCar = false,
     bool? saveCar,
+    bool? startOnWay,
     Quote? quote,
     bool? quoting,
     Object? quoteError,
@@ -203,6 +209,7 @@ class CheckoutState {
     vehicleId: clearVehicle ? null : (vehicleId ?? this.vehicleId),
     newCar: clearNewCar ? null : (newCar ?? this.newCar),
     saveCar: saveCar ?? this.saveCar,
+    startOnWay: startOnWay ?? this.startOnWay,
     quote: quote ?? this.quote,
     quoting: quoting ?? this.quoting,
     quoteError: clearQuoteError ? null : (quoteError ?? this.quoteError),
@@ -329,6 +336,14 @@ class CheckoutController extends Notifier<CheckoutState> {
     state = state.copyWith(saveCar: save);
   }
 
+  /// Drive-thru: start cooking right away (false) or when the customer
+  /// sets off (true).
+  void setStartOnWay(bool onWay) {
+    if (onWay == state.startOnWay) return;
+    _renewAttempt();
+    state = state.copyWith(startOnWay: onWay);
+  }
+
   /// The car this drive-thru order goes with, from the saved cars loaded so
   /// far (the screen keeps [vehiclesProvider] alive) and the car typed here.
   CheckoutCar? car() => chosenCar(
@@ -397,6 +412,7 @@ class CheckoutController extends Notifier<CheckoutState> {
             vehicleId: chosen?.saved?.id,
             vehicle: chosen?.typed,
             saveVehicle: saveCar,
+            startOnWay: cart.type == OrderType.driveThru && state.startOnWay,
             idempotencyKey: state.idempotencyKey,
           );
       if (!ref.mounted) return order;
@@ -452,6 +468,7 @@ class CheckoutController extends Notifier<CheckoutState> {
         vehicleId: state.vehicleId,
         newCar: state.newCar,
         saveCar: state.saveCar,
+        startOnWay: state.startOnWay,
         showErrors: state.showErrors,
       );
       return;

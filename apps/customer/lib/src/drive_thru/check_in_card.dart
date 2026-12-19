@@ -29,6 +29,10 @@ abstract final class CheckInKeys {
   static const locationOff = ValueKey('check_in.location_off');
   static const closeDone = ValueKey('check_in.close.done');
 
+  /// "Waiting for you to set off": the kitchen holds a "When I set off"
+  /// order until "I'm on my way", a shared location or "I'm here".
+  static const held = ValueKey('check_in.held');
+
   /// The lane tiles on the card, after the shared location checked the
   /// customer in without knowing the lane.
   static const pickLane = ValueKey('check_in.pick_lane');
@@ -54,8 +58,10 @@ String driveThruDistance(int meters) {
 /// Drive-thru on the tracking page: the car the team looks out for, sharing
 /// the location on the way (the distance, then "you're close"), "I'm on my
 /// way" and "I'm here" (asking which lane when there are several), then the
-/// promise that the bag is coming out. Draws nothing until the order is
-/// loaded, or when it isn't the customer's own.
+/// promise that the bag is coming out. A "When I set off" order the kitchen
+/// is still holding says so above the actions, and says once when the
+/// kitchen starts it. Draws nothing until the order is loaded, or when it
+/// isn't the customer's own.
 class DriveThruCheckInCard extends ConsumerStatefulWidget {
   const DriveThruCheckInCard({super.key, required this.code, this.arrived = false});
 
@@ -71,6 +77,9 @@ class DriveThruCheckInCard extends ConsumerStatefulWidget {
 class _DriveThruCheckInCardState extends ConsumerState<DriveThruCheckInCard> {
   _Busy _busy = _Busy.none;
   String? _error;
+
+  /// "The kitchen has started your order" was shown on this page.
+  bool _startedShown = false;
 
   CheckInController get _controller => ref.read(checkInProvider(widget.code).notifier);
 
@@ -112,6 +121,17 @@ class _DriveThruCheckInCardState extends ConsumerState<DriveThruCheckInCard> {
     await _run(_Busy.here, () => _controller.arrived(lane: lane));
   }
 
+  /// A held order was released while the page is open: say so, once.
+  void _onOrder(AsyncValue<CustomerOrder>? previous, AsyncValue<CustomerOrder> next) {
+    final wasHeld = previous?.value?.driveThru?.held ?? false;
+    final info = next.value?.driveThru;
+    if (_startedShown || !wasHeld || info == null || info.held) return;
+    _startedShown = true;
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text('customer.drive_thru.started'.tr())));
+  }
+
   void _startSharing() {
     unawaited(AppHaptics.tap());
     setState(() => _error = null);
@@ -120,6 +140,7 @@ class _DriveThruCheckInCardState extends ConsumerState<DriveThruCheckInCard> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(checkInProvider(widget.code), _onOrder);
     final order = ref.watch(checkInProvider(widget.code)).value;
     final share = ref.watch(locationShareProvider(widget.code));
     final info = order?.driveThru;
@@ -131,6 +152,7 @@ class _DriveThruCheckInCardState extends ConsumerState<DriveThruCheckInCard> {
     final still = MediaQuery.disableAnimationsOf(context);
     final car = info.vehicle;
     final arrived = info.hasArrived || widget.arrived;
+    final held = info.held && !arrived;
     final error = _error;
 
     final Widget actions;
@@ -267,7 +289,16 @@ class _DriveThruCheckInCardState extends ConsumerState<DriveThruCheckInCard> {
               duration: still ? Duration.zero : AppMotion.base,
               curve: AppMotion.standard,
               alignment: AlignmentDirectional.topStart,
-              child: actions,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (held) ...[
+                    const _HeldBanner(key: CheckInKeys.held),
+                    const SizedBox(height: AppSpace.lg),
+                  ],
+                  actions,
+                ],
+              ),
             ),
             if (error != null) ...[
               const SizedBox(height: AppSpace.sm),
@@ -314,6 +345,61 @@ class _Promise extends StatelessWidget {
               child: Text(
                 text,
                 style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "Waiting for you to set off": a calm, gold-tinted note that the kitchen
+/// holds the order until the customer is on the way.
+class _HeldBanner extends StatelessWidget {
+  const _HeldBanner({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final fresh = FreshStyle.of(context);
+    final gold = theme.colorScheme.secondary;
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        padding: const EdgeInsets.all(AppSpace.md),
+        decoration: BoxDecoration(
+          color: gold.withValues(alpha: 0.1),
+          borderRadius: FreshStyle.cardRadius,
+          border: Border.all(color: gold.withValues(alpha: 0.3)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SoftIconDisc(
+              icon: Icons.hourglass_top_rounded,
+              size: 40,
+              color: Color.lerp(gold, Colors.black, 0.3),
+              background: gold.withValues(alpha: 0.2),
+            ),
+            const SizedBox(width: AppSpace.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'customer.drive_thru.held_title'.tr(),
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: fresh.ink,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpace.xxs),
+                  Text(
+                    'customer.drive_thru.held_body'.tr(),
+                    style: theme.textTheme.bodySmall?.copyWith(color: fresh.sub),
+                  ),
+                ],
               ),
             ),
           ],

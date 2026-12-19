@@ -14,7 +14,8 @@ use Illuminate\Queue\SerializesModels;
  * A drive-thru customer said they set off ("on_the_way") or that they are
  * at the branch ("arrived"), or their shared location brought them close
  * ("close": start the bag) or just moved ("located"). The branch board shows
- * the car, lane and distance; an arrival also wakes the tablet.
+ * the car, lane and distance; an arrival also wakes the tablet. "released"
+ * says the kitchen was holding the order for this signal: start it now.
  */
 class CustomerCheckedIn implements ShouldBroadcast, ShouldDispatchAfterCommit
 {
@@ -32,7 +33,10 @@ class CustomerCheckedIn implements ShouldBroadcast, ShouldDispatchAfterCommit
     /** Their shared location moved (sent at most every CheckIns::BOARD_SECONDS). */
     public const LOCATED = 'located';
 
-    public function __construct(public Order $order, public string $kind) {}
+    /**
+     * @param  bool  $released  the kitchen was holding the order for this signal: start it now
+     */
+    public function __construct(public Order $order, public string $kind, public bool $released = false) {}
 
     /** @return list<PrivateChannel> */
     public function broadcastOn(): array
@@ -58,6 +62,7 @@ class CustomerCheckedIn implements ShouldBroadcast, ShouldDispatchAfterCommit
             'kind' => $this->kind,
             'lane' => $this->order->lane,
             'distance_m' => $this->order->customer_distance_m,
+            'released' => $this->released,
             'at' => now()->toIso8601String(),
         ];
     }

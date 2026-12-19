@@ -48,6 +48,8 @@
         .dtw-away { display: inline-flex; align-items: center; gap: .35rem; font-weight: 700; font-variant-numeric: tabular-nums; }
         .dtw-items { font-size: .85rem; line-height: 1.45; }
         .dtw-status { font-size: .72rem; font-weight: 700; padding: .12rem .55rem; border-radius: 999px; background: var(--dtw-soft); }
+        .dtw-status--held { background: var(--dtw-gold-soft); color: #8a5a12; }
+        .dark .dtw-status--held { color: var(--dtw-gold); }
         .dtw-status--ready { background: rgb(22 163 74 / .14); color: #15803d; }
         .dark .dtw-status--ready { color: #4ade80; }
         .dtw-actions { display: flex; gap: .5rem; margin-top: .15rem; }

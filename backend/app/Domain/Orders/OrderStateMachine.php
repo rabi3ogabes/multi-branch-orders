@@ -175,6 +175,10 @@ final class OrderStateMachine
                 $order->accepted_at = $now;
                 $order->ready_at = $now->addMinutes($prep);
                 $order->promised_at = $now->addMinutes($prep + $travel);
+                // Held for a drive-thru customer: the clock starts when they set off.
+                if ($order->isHeldForCustomer()) {
+                    $order->ready_at = null;
+                }
                 break;
 
             case OrderStatus::Ready:

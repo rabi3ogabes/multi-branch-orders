@@ -165,6 +165,39 @@ void main() {
       expect(api.lastPlace?[#vehicleId], isNull);
       expect(api.lastPlace?[#saveVehicle], isTrue);
       expect(api.lastPlace?[#lat], isNull);
+      // "Start cooking" defaults to right away.
+      expect(api.lastPlace?[#startOnWay], isFalse);
+    });
+
+    test('"When I set off" goes with the order and renews the attempt', () async {
+      final container = await _ready(api);
+      final sub = container.listen(checkoutControllerProvider, (_, _) {});
+      addTearDown(sub.close);
+      final controller = container.read(checkoutControllerProvider.notifier)..setCar(_patrol);
+      expect(container.read(checkoutControllerProvider).startOnWay, isFalse);
+      final key = container.read(checkoutControllerProvider).idempotencyKey;
+
+      controller.setStartOnWay(true);
+      expect(container.read(checkoutControllerProvider).startOnWay, isTrue);
+      expect(container.read(checkoutControllerProvider).idempotencyKey, isNot(key));
+      await Future<void>.delayed(quoteDebounce + const Duration(milliseconds: 50));
+
+      expect(await controller.place(), isNotNull);
+      expect(api.lastPlace?[#startOnWay], isTrue);
+    });
+
+    test('"When I set off" is never sent for a collected order', () async {
+      final container = await _ready(api);
+      final sub = container.listen(checkoutControllerProvider, (_, _) {});
+      addTearDown(sub.close);
+      final controller = container.read(checkoutControllerProvider.notifier)
+        ..setStartOnWay(true)
+        ..setType(OrderType.pickup);
+      await Future<void>.delayed(quoteDebounce + const Duration(milliseconds: 50));
+
+      expect(await controller.place(), isNotNull);
+      expect(api.lastPlace?[#type], OrderType.pickup);
+      expect(api.lastPlace?[#startOnWay], isFalse);
     });
 
     test('a saved car goes as its id; the default one without a tap', () async {
@@ -254,6 +287,29 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+
+    testWidgets('"Start cooking" offers right away (picked) and when I set off', (tester) async {
+      final api = FakeCustomerApi();
+      final container = await pumpCheckout(tester, api, vehicles: [_vehicle()]);
+
+      expect(find.text('Start cooking'), findsOneWidget);
+      expect(find.byKey(CheckoutKeys.startNow), findsOneWidget);
+      expect(find.byKey(CheckoutKeys.startOnWay), findsOneWidget);
+      expect(find.text('Right away'), findsOneWidget);
+      expect(find.text('When I set off'), findsOneWidget);
+      expect(container.read(checkoutControllerProvider).startOnWay, isFalse);
+
+      await tester.ensureVisible(find.byKey(CheckoutKeys.startOnWay));
+      await tester.tap(find.byKey(CheckoutKeys.startOnWay));
+      await settle(tester);
+      expect(container.read(checkoutControllerProvider).startOnWay, isTrue);
+
+      await tester.ensureVisible(find.byKey(CheckoutKeys.startNow));
+      await tester.tap(find.byKey(CheckoutKeys.startNow));
+      await settle(tester);
+      expect(container.read(checkoutControllerProvider).startOnWay, isFalse);
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets('a branch without a drive-thru does not offer it', (tester) async {
       final api = FakeCustomerApi();

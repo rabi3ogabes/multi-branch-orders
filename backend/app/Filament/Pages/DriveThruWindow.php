@@ -259,13 +259,14 @@ class DriveThruWindow extends Page
             'id' => $order->id,
             'code' => $order->code,
             'status' => $order->status->value,
-            'status_label' => __('drive_thru.window.status.'.match ($order->status) {
+            'held' => $order->isHeldForCustomer(),
+            'status_label' => __('drive_thru.window.status.'.($order->isHeldForCustomer() ? 'held' : match ($order->status) {
                 OrderStatus::Placed, OrderStatus::PendingAcceptance => 'new',
                 OrderStatus::Accepted => 'accepted',
                 OrderStatus::Preparing => 'preparing',
                 OrderStatus::Ready => 'ready',
                 default => 'other',
-            }),
+            })),
             'can_ready' => $order->status === OrderStatus::Preparing,
             'can_hand' => $order->status === OrderStatus::Ready,
             'plate' => (string) ($vehicle['plate'] ?? ''),

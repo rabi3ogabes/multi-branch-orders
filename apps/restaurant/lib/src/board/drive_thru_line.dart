@@ -14,6 +14,8 @@ abstract final class DriveThruKeys {
   static const distance = Key('drive-thru-distance');
   static const close = Key('drive-thru-close');
   static const arrived = Key('drive-thru-arrived');
+  static const held = Key('drive-thru-held');
+  static const startNow = Key('drive-thru-start-now');
 }
 
 /// Where the drive-thru customer is: nothing yet, "on my way", close to the
@@ -30,6 +32,26 @@ enum DriveThruStage {
     if (driveThru.isClose) return close;
     if (driveThru.isOnTheWay) return onTheWay;
     return waiting;
+  }
+}
+
+/// Whether the kitchen holds a drive-thru order until its car sets off
+/// ("start when I set off"). Pure, so the card and its tests agree.
+enum DriveThruHold {
+  /// Not held, or already cooking.
+  none,
+
+  /// Waiting for the car to set off: accept it, but don't cook yet.
+  held,
+
+  /// The car set off and the order is accepted but not started: start it
+  /// now.
+  startNow;
+
+  static DriveThruHold of(Order order) {
+    if (order.isHeldForCar) return held;
+    if (order.startsNow) return startNow;
+    return none;
   }
 }
 
@@ -82,10 +104,23 @@ String? driveThruStageLabel(DriveThru driveThru) => switch (DriveThruStage.of(dr
 /// is a quiet pill with the live distance beside it; "Close by · 850 m" a
 /// warm one (start the bag); "At the window · Lane 2" a strong one the
 /// kitchen sees from across the room.
+///
+/// A held order ("start when I set off") adds a gold-outlined "Starts when
+/// the car sets off"; once its car sets off, a solid "Start now · car on
+/// its way" until the kitchen starts it.
 class DriveThruLine extends StatelessWidget {
-  const DriveThruLine({super.key, required this.driveThru, this.large = false});
+  const DriveThruLine({
+    super.key,
+    required this.driveThru,
+    this.hold = DriveThruHold.none,
+    this.large = false,
+  });
 
   final DriveThru driveThru;
+
+  /// Whether the kitchen is holding the order for the car, from
+  /// [DriveThruHold.of] (it needs the order's status).
+  final DriveThruHold hold;
 
   /// Bigger type, for the order sheet.
   final bool large;
@@ -104,6 +139,11 @@ class DriveThruLine extends StatelessWidget {
     final distanceLabel = driveThruDistanceLabel(driveThru);
     final distance = driveThru.distanceM;
     final arrived = stage == DriveThruStage.arrived;
+    final holdLabel = switch (hold) {
+      DriveThruHold.held => 'restaurant.drive_thru.held'.tr(),
+      DriveThruHold.startNow => 'restaurant.drive_thru.start_now'.tr(),
+      DriveThruHold.none => null,
+    };
 
     final semanticsLabel = [
       typeLabelKey(OrderType.driveThru).tr(),
@@ -113,6 +153,7 @@ class DriveThruLine extends StatelessWidget {
       if (!arrived) ?lane,
       ?stageLabel,
       ?distanceLabel,
+      ?holdLabel,
     ].join(', ');
 
     return Semantics(
@@ -177,6 +218,15 @@ class DriveThruLine extends StatelessWidget {
             },
           if (distanceLabel != null)
             _DistanceTag(key: DriveThruKeys.distance, label: distanceLabel, large: large),
+          if (holdLabel != null)
+            switch (hold) {
+              DriveThruHold.startNow => _StartNowPill(
+                key: DriveThruKeys.startNow,
+                label: holdLabel,
+                large: large,
+              ),
+              _ => _HeldPill(key: DriveThruKeys.held, label: holdLabel, large: large),
+            },
         ],
       ),
     );
@@ -328,6 +378,99 @@ class _CloseByPill extends StatelessWidget {
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// "Starts when the car sets off": the kitchen holds the order until the
+/// customer is on their way. An outline of the brand accent (gold for
+/// Sufra), the quietest pill on the card: nothing to cook yet.
+class _HeldPill extends StatelessWidget {
+  const _HeldPill({super.key, required this.label, required this.large});
+
+  final String label;
+  final bool large;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    // The accent as ink: as is on dark surfaces, deepened on light ones so
+    // the label keeps its contrast.
+    final ink = isDark ? scheme.secondary : Color.lerp(scheme.secondary, Colors.black, 0.4)!;
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: large ? AppSpace.md + AppSpace.xxs : AppSpace.sm + AppSpace.xxs,
+        vertical: large ? AppSpace.xs + AppSpace.xxs : AppSpace.xs,
+      ),
+      decoration: BoxDecoration(
+        borderRadius: AppRadius.pillAll,
+        border: Border.all(color: scheme.secondary.withValues(alpha: 0.8), width: 1.5),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.schedule_rounded, size: large ? 18 : 16, color: ink),
+          const SizedBox(width: AppSpace.xs),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: (large ? theme.textTheme.titleSmall : theme.textTheme.labelLarge)?.copyWith(
+                color: ink,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Start now · car on its way": a held order's car set off and the
+/// kitchen hasn't started it. The brand colour (maroon for Sufra), solid,
+/// until the order moves to preparing.
+class _StartNowPill extends StatelessWidget {
+  const _StartNowPill({super.key, required this.label, required this.large});
+
+  final String label;
+  final bool large;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: large ? AppSpace.lg : AppSpace.md,
+        vertical: large ? AppSpace.sm : AppSpace.xs + AppSpace.xxs,
+      ),
+      decoration: BoxDecoration(
+        color: scheme.primary,
+        borderRadius: AppRadius.pillAll,
+        boxShadow: AppShadows.sm,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.local_fire_department_rounded, size: large ? 20 : 18, color: scheme.onPrimary),
+          const SizedBox(width: AppSpace.xs),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: (large ? theme.textTheme.titleSmall : theme.textTheme.labelLarge)?.copyWith(
+                color: scheme.onPrimary,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
         ],
       ),
     );

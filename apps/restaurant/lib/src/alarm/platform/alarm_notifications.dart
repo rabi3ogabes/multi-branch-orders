@@ -156,18 +156,22 @@ class AlarmNotifications {
     );
   }
 
-  /// A drive-thru car is at the window: a heads-up notification that wakes
-  /// the screen and chimes once (not insistent, not ongoing). Tapping it
-  /// opens the board.
+  /// A drive-thru car is at the window (or a held order's car set off): a
+  /// heads-up notification that wakes the screen and chimes once (not
+  /// insistent, not ongoing). Tapping it opens the board.
+  ///
+  /// [id] defaults to the order's arrival id; a held order's "start now"
+  /// passes [startNowNotificationId] so the two never replace each other.
   Future<void> showArrival({
     required String orderCode,
     required String title,
     required String body,
     String channelName = 'New orders',
+    int? id,
   }) async {
     await init();
     await _plugin.show(
-      id: arrivalNotificationId(orderCode),
+      id: id ?? arrivalNotificationId(orderCode),
       title: title,
       body: body,
       payload: orderCode,
@@ -258,7 +262,8 @@ class AlarmNotifications {
 /// Entry point for `FirebaseMessaging.onBackgroundMessage` (app in the
 /// background, killed, or screen off). Rings for `order.new` and
 /// `order.escalated`, stops ringing for `order.cancelled`, and wakes the
-/// tablet with one chime for `order.customer_arrived`. Never throws.
+/// tablet with one chime for `order.customer_arrived` and `order.start_now`.
+/// Never throws.
 ///
 /// Wire it from a top-level handler in `main.dart`:
 /// ```dart
@@ -288,6 +293,15 @@ Future<void> handleBackgroundPush(Map<String, Object?> data) async {
           orderCode: event.orderCode,
           title: event.title.isNotEmpty ? event.title : 'Car at the window · #${event.orderCode}',
           body: event.body,
+        );
+      case AlarmPushType.startNow:
+        await notifications.showArrival(
+          orderCode: event.orderCode,
+          title: event.title.isNotEmpty
+              ? event.title
+              : 'Start #${event.orderCode} · the car set off',
+          body: event.body,
+          id: startNowNotificationId(event.orderCode),
         );
     }
   } on Object catch (e) {

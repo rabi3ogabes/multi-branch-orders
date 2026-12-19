@@ -34,8 +34,10 @@ bool tracksPrepTime(OrderStatus status) =>
 ///   from the server, or now is after `timing.ready_at`).
 /// - Amber at [kAtRiskRatio] of the predicted prep time.
 /// - Ready and out-for-delivery orders are done for the kitchen: always on track.
+/// - A drive-thru order held until its car sets off has no ready time yet:
+///   always on track (its clock starts when the car sets off).
 OrderUrgency urgencyOf(Order order, DateTime now, {Duration skew = Duration.zero}) {
-  if (!tracksPrepTime(order.status)) return OrderUrgency.onTrack;
+  if (!tracksPrepTime(order.status) || order.isHeldForCar) return OrderUrgency.onTrack;
 
   final readyAt = order.timing.readyAt?.add(skew);
   if (readyAt != null && now.isAfter(readyAt)) return OrderUrgency.late;

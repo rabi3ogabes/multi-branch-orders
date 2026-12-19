@@ -120,15 +120,20 @@ CustomerOrder order({String code = 'A1B2C3', bool isFinal = true, bool canRate =
 
 /// A drive-thru order's `drive_thru` block. [distanceM] is the distance
 /// from the last shared location; the branch is "close" within 1.5 km and
-/// checks the car in within 120 m.
+/// checks the car in within 120 m. [held]: a "When I set off" order the
+/// kitchen is still waiting on.
 Map<String, Object?> driveThruJson({
   List<String> lanes = const ['Lane 1'],
   int? lane,
   String? onTheWayAt,
   String? arrivedAt,
   int? distanceM,
+  bool startOnWay = false,
+  bool held = false,
 }) => {
   'vehicle': {'plate': '123456', 'color': 'White', 'make': 'Land Cruiser'},
+  'start_on_way': startOnWay || held,
+  'held': held,
   'lane': lane,
   'lane_name': lane == null ? null : lanes[lane - 1],
   'lanes': lanes,
@@ -149,6 +154,8 @@ CustomerOrder driveThruOrder({
   String? onTheWayAt,
   String? arrivedAt,
   int? distanceM,
+  bool startOnWay = false,
+  bool held = false,
 }) => CustomerOrder.fromJson({
   ...orderJson(code: code, status: status, isFinal: false),
   'type': 'drive_thru',
@@ -159,6 +166,8 @@ CustomerOrder driveThruOrder({
     onTheWayAt: onTheWayAt,
     arrivedAt: arrivedAt,
     distanceM: distanceM,
+    startOnWay: startOnWay,
+    held: held,
   ),
 });
 
@@ -392,6 +401,7 @@ class FakeCustomerApi implements CustomerApi {
     int? vehicleId,
     CarDetails? vehicle,
     bool saveVehicle = false,
+    bool startOnWay = false,
     required String idempotencyKey,
   }) async {
     calls.add('placeOrder');
@@ -407,6 +417,7 @@ class FakeCustomerApi implements CustomerApi {
       #vehicleId: vehicleId,
       #vehicle: vehicle,
       #saveVehicle: saveVehicle,
+      #startOnWay: startOnWay,
     };
     return placed;
   }
