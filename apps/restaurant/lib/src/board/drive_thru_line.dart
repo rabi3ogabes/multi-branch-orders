@@ -314,13 +314,17 @@ class _CloseByPill extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs + AppSpace.xxs),
               child: Text('·', style: labelStyle?.copyWith(color: ink)),
             ),
-            Text(
-              text,
-              maxLines: 1,
-              style: labelStyle?.copyWith(
-                color: scheme.onSurface,
-                fontWeight: FontWeight.w700,
-                fontFeatures: AppTypography.tabular,
+            // Both labels give way on a narrow card instead of overflowing.
+            Flexible(
+              child: Text(
+                text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: labelStyle?.copyWith(
+                  color: scheme.onSurface,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: AppTypography.tabular,
+                ),
               ),
             ),
           ],
