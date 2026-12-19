@@ -32,7 +32,7 @@ class AdminPanelProvider extends PanelProvider
             ->brandName('Sufra HQ')
             ->brandLogo(fn () => view('filament.brand-logo'))
             ->brandLogoHeight('2.35rem')
-            ->favicon(asset('brand/sufra-icon-192.png'))
+            ->favicon(asset('brand/sufra-icon-192.png').'?v='.self::assetVersion('brand/sufra-icon-192.png'))
             ->font('Manrope')
             ->colors([
                 // Sufra maroon. Brands keep their own colours in the apps.

@@ -43,7 +43,7 @@ it('shows the maroon theme, the greeting and the shortcuts on the dashboard', fu
         ->assertOk()
         ->assertSee('css/sufra/admin.css', false)
         ->assertSee('js/sufra/admin-nav.js', false)
-        ->assertSee('brand/sufra-horizontal-on-maroon.svg', false)
+        ->assertSee('brand/sufra-horizontal-on-maroon.svg?v=', false)
         ->assertSee(__('admin_dashboard.links.control_tower'))
         ->assertSee(__('admin_dashboard.links.reports'));
 });
