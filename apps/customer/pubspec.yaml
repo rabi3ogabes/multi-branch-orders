@@ -50,3 +50,6 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # Brand art for the launch and tracking motion (transparent WebP).
+  assets:
+    - assets/brand/
