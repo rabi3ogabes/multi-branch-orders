@@ -976,10 +976,17 @@ class _BrandsViewState extends ConsumerState<_BrandsView> with TickerProviderSta
           ],
         ],
         const SizedBox(height: AppSpace.xl),
-        SectionHeader(
-          key: _listKey,
-          title: 'customer.foodcourt.near_you'.tr(),
-          subtitle: openCount > 0 ? 'customer.foodcourt.open_count'.tr(args: ['$openCount']) : null,
+        // The list's title, its filter bar and the list arrive last, once the
+        // popular row is up: during the splash they stay out of sight.
+        _IntroBeat(
+          animation: intro,
+          start: HomeLaunch.listStart,
+          end: HomeLaunch.listStart + 0.4,
+          child: SectionHeader(
+            key: _listKey,
+            title: 'customer.foodcourt.near_you'.tr(),
+            subtitle: openCount > 0 ? 'customer.foodcourt.open_count'.tr(args: ['$openCount']) : null,
+          ),
         ),
       ],
     );
@@ -1059,6 +1066,7 @@ class _BrandsViewState extends ConsumerState<_BrandsView> with TickerProviderSta
           SliverPersistentHeader(
             pinned: true,
             delegate: _PinnedBar(
+              intro: intro,
               child: ContentFrame(
                 child: _FilterBar(
                   selected: _filters,
@@ -1070,7 +1078,14 @@ class _BrandsViewState extends ConsumerState<_BrandsView> with TickerProviderSta
               ),
             ),
           ),
-          SliverToBoxAdapter(child: ContentFrame(child: list)),
+          SliverToBoxAdapter(
+            child: _IntroBeat(
+              animation: intro,
+              start: HomeLaunch.listStart + 0.08,
+              end: HomeLaunch.listStart + 0.48,
+              child: ContentFrame(child: list),
+            ),
+          ),
           const SliverToBoxAdapter(child: SizedBox(height: AppSpace.xxxl)),
         ],
       ),
@@ -2061,8 +2076,11 @@ class _RatingChip extends StatelessWidget {
 /// Keeps the sort and filter row under the status bar while the list
 /// scrolls, like a native list header.
 class _PinnedBar extends SliverPersistentHeaderDelegate {
-  const _PinnedBar({required this.child});
+  const _PinnedBar({required this.intro, required this.child});
 
+  /// The home's launch: the whole bar, its background too, rises with the
+  /// list, so no plain stripe crosses the splash.
+  final Animation<double> intro;
   final Widget child;
 
   static const double _height = 60;
@@ -2077,19 +2095,24 @@ class _PinnedBar extends SliverPersistentHeaderDelegate {
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
     final fresh = FreshStyle.of(context);
     final lifted = overlapsContent || shrinkOffset > 0;
-    return AnimatedContainer(
-      duration: AppMotion.fast,
-      decoration: BoxDecoration(
-        color: Theme.of(context).scaffoldBackgroundColor,
-        border: Border(bottom: BorderSide(color: lifted ? fresh.line : fresh.line.withValues(alpha: 0))),
-        boxShadow: lifted ? const [BoxShadow(color: Color(0x0F000000), blurRadius: 12, offset: Offset(0, 4))] : null,
+    return _IntroBeat(
+      animation: intro,
+      start: HomeLaunch.listStart + 0.04,
+      end: HomeLaunch.listStart + 0.44,
+      child: AnimatedContainer(
+        duration: AppMotion.fast,
+        decoration: BoxDecoration(
+          color: Theme.of(context).scaffoldBackgroundColor,
+          border: Border(bottom: BorderSide(color: lifted ? fresh.line : fresh.line.withValues(alpha: 0))),
+          boxShadow: lifted ? const [BoxShadow(color: Color(0x0F000000), blurRadius: 12, offset: Offset(0, 4))] : null,
+        ),
+        child: SizedBox.expand(child: Align(alignment: AlignmentDirectional.centerStart, child: child)),
       ),
-      child: SizedBox.expand(child: Align(alignment: AlignmentDirectional.centerStart, child: child)),
     );
   }
 
   @override
-  bool shouldRebuild(_PinnedBar oldDelegate) => oldDelegate.child != child;
+  bool shouldRebuild(_PinnedBar oldDelegate) => oldDelegate.child != child || oldDelegate.intro != intro;
 }
 
 /// Sort, then the quick filters, in one row that scrolls sideways on phones.
