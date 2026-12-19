@@ -32,4 +32,8 @@
     <FilesMatch "^(main\.dart\.(js|mjs|wasm)|flutter(_bootstrap|_service_worker)?\.js|version\.json|manifest\.json|build-commit\.txt|(Asset|Font)Manifest.*\.(json|bin(\.json)?))$">
         Header set Cache-Control "public, max-age=0, must-revalidate"
     </FilesMatch>
+    # A build's own main.<commit>.dart.js never changes.
+    <FilesMatch "^main\.[a-zA-Z0-9]+\.dart\.js$">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </FilesMatch>
 </IfModule>

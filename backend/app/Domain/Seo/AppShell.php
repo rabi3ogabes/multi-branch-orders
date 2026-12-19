@@ -23,6 +23,18 @@ final class AppShell
     }
 
     /**
+     * The deployed web build's commit (build-commit.txt), or '' when none:
+     * it versions the boot script so a new build never loads from a stale
+     * browser cache.
+     */
+    public function version(): string
+    {
+        $file = public_path('build-commit.txt');
+
+        return is_file($file) ? (string) preg_replace('/[^a-zA-Z0-9]/', '', (string) file_get_contents($file)) : '';
+    }
+
+    /**
      * Rendered HTML for a page, cached under every input that changes it.
      *
      * @param  list<string|int>  $parts  what identifies this rendering (page, brand, language, versions…)
@@ -30,7 +42,7 @@ final class AppShell
      */
     public function remember(array $parts, Closure $render): string
     {
-        $key = 'web:page:'.implode(':', [...$parts, $this->built() ? 'app' : 'seo']);
+        $key = 'web:page:'.implode(':', [...$parts, $this->built() ? 'app'.$this->version() : 'seo']);
 
         $html = $this->cache->get($key);
         if (is_string($html)) {

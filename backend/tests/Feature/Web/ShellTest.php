@@ -20,11 +20,19 @@ function withFakeFlutterBuild(Closure $test): void
         test()->markTestSkipped('A real Flutter build is deployed in public/.');
     }
 
+    $commit = public_path('build-commit.txt');
+    $hadCommit = file_exists($commit);
     file_put_contents($path, "/* test stand-in */\n");
+    if (! $hadCommit) {
+        file_put_contents($commit, "abc1234\n");
+    }
     try {
         $test();
     } finally {
         @unlink($path);
+        if (! $hadCommit) {
+            @unlink($commit);
+        }
     }
 }
 
@@ -86,7 +94,8 @@ it('loads the Flutter bootstrap, deferred and after the content, once the app is
         $html = (string) $this->get('/?lang=en')->assertOk()->getContent();
 
         expect($html)
-            ->toContain('<script src="/flutter_bootstrap.js" defer></script>')
+            // Versioned by the build, so a new build never loads from a stale cache.
+            ->toContain('<script src="/flutter_bootstrap.js?v=abc1234" defer></script>')
             ->toContain('<link rel="preconnect" href="https://www.gstatic.com" crossorigin>')
             ->not->toContain("isn't built yet");
         expect(strpos($html, 'flutter_bootstrap.js'))->toBeGreaterThan(strpos($html, '<main id="seo">'));
