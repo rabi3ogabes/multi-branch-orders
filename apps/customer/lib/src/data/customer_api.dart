@@ -230,6 +230,10 @@ class CustomerApi {
   Future<RewardsWallet> rewards() =>
       _run(_client.get('me/rewards', decode: (body) => RewardsWallet.fromJson(dataObject(body))));
 
+  /// Stamp cards: progress on each card and the codes filled cards gave.
+  Future<StampWallet> stamps() =>
+      _run(_client.get('me/stamps', decode: (body) => StampWallet.fromJson(dataObject(body))));
+
   /// C8b: swaps points for a reward. A 422 explains why not (sold out,
   /// limit reached, points short).
   Future<RewardCode> claimReward(int id) => _run(
