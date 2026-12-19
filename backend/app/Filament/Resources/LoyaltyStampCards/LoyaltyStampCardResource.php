@@ -5,6 +5,7 @@ namespace App\Filament\Resources\LoyaltyStampCards;
 use App\Domain\Loyalty\Rewards\RewardKind;
 use App\Domain\Loyalty\Stamps\StampCard;
 use App\Domain\Marketing\Campaigns\MarketingAccess;
+use App\Filament\Navigation\AdminNavigationGroup;
 use App\Filament\Resources\LoyaltyRewards\LoyaltyRewardResource;
 use App\Filament\Resources\LoyaltyStampCards\Pages\ManageLoyaltyStampCards;
 use App\Filament\Support\Money;
@@ -24,6 +25,7 @@ use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use UnitEnum;
 
 /**
  * Stamp cards: "order N times (from a brand, or any), get a treat". The
@@ -32,6 +34,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 class LoyaltyStampCardResource extends Resource
 {
+    protected static string|UnitEnum|null $navigationGroup = AdminNavigationGroup::Loyalty;
+
     protected static ?string $model = StampCard::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedTicket;
@@ -39,11 +43,6 @@ class LoyaltyStampCardResource extends Resource
     protected static ?int $navigationSort = 7;
 
     protected static ?string $recordTitleAttribute = 'name_en';
-
-    public static function getNavigationGroup(): string
-    {
-        return __('marketing.admin.nav.group');
-    }
 
     public static function getNavigationLabel(): string
     {

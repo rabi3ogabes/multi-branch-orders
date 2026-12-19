@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Products;
 use App\Domain\Branches\Models\Brand;
 use App\Domain\Menu\Models\Category;
 use App\Domain\Menu\Models\Product;
+use App\Filament\Navigation\AdminNavigationGroup;
 use App\Filament\Resources\Products\Pages\CreateProduct;
 use App\Filament\Resources\Products\Pages\EditProduct;
 use App\Filament\Resources\Products\Pages\ListProducts;
@@ -36,7 +37,7 @@ class ProductResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCake;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Menu';
+    protected static string|UnitEnum|null $navigationGroup = AdminNavigationGroup::Menu;
 
     protected static ?int $navigationSort = 2;
 

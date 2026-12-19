@@ -5,6 +5,7 @@ namespace App\Filament\Resources\LoyaltyBadges;
 use App\Domain\Loyalty\Badges\Badge;
 use App\Domain\Loyalty\Badges\BadgeRule;
 use App\Domain\Marketing\Campaigns\MarketingAccess;
+use App\Filament\Navigation\AdminNavigationGroup;
 use App\Filament\Resources\LoyaltyBadges\Pages\ManageLoyaltyBadges;
 use App\Filament\Resources\LoyaltyRewards\LoyaltyRewardResource;
 use App\Filament\Support\Money;
@@ -25,6 +26,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
+use UnitEnum;
 
 /**
  * Badges: milestones customers unlock by ordering, with an icon, a rule,
@@ -32,6 +34,8 @@ use Illuminate\Support\Str;
  */
 class LoyaltyBadgeResource extends Resource
 {
+    protected static string|UnitEnum|null $navigationGroup = AdminNavigationGroup::Loyalty;
+
     protected static ?string $model = Badge::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedTrophy;
@@ -39,11 +43,6 @@ class LoyaltyBadgeResource extends Resource
     protected static ?int $navigationSort = 8;
 
     protected static ?string $recordTitleAttribute = 'name_en';
-
-    public static function getNavigationGroup(): string
-    {
-        return __('marketing.admin.nav.group');
-    }
 
     public static function getNavigationLabel(): string
     {

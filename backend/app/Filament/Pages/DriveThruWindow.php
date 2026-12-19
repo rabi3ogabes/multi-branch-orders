@@ -12,6 +12,7 @@ use App\Domain\Orders\Models\OrderItem;
 use App\Domain\Orders\OrderStateMachine;
 use App\Domain\Orders\Support\Actor;
 use App\Domain\Shared\Settings\SettingsService;
+use App\Filament\Navigation\AdminNavigationGroup;
 use App\Models\User;
 use BackedEnum;
 use Carbon\CarbonImmutable;
@@ -23,6 +24,7 @@ use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
 use Throwable;
+use UnitEnum;
 
 /**
  * The drive-thru window: a screen for the person at the window. Cars at the
@@ -34,6 +36,8 @@ use Throwable;
  */
 class DriveThruWindow extends Page
 {
+    protected static string|UnitEnum|null $navigationGroup = AdminNavigationGroup::Operations;
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedTruck;
 
     protected static ?int $navigationSort = 2;
@@ -61,11 +65,6 @@ class DriveThruWindow extends Page
 
         return $user !== null && $panel !== null && $user->canAccessPanel($panel)
             && app(ControlTowerAccess::class)->canView($user);
-    }
-
-    public static function getNavigationGroup(): string
-    {
-        return __('dispatch_admin.nav.group');
     }
 
     public static function getNavigationLabel(): string

@@ -5,6 +5,7 @@ namespace App\Filament\Resources\LoyaltyPartners;
 use App\Domain\Branches\Models\Brand;
 use App\Domain\Loyalty\Models\LoyaltyPartner;
 use App\Domain\Marketing\Campaigns\MarketingAccess;
+use App\Filament\Navigation\AdminNavigationGroup;
 use App\Filament\Resources\LoyaltyPartners\Pages\ManageLoyaltyPartners;
 use App\Models\User;
 use BackedEnum;
@@ -20,6 +21,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use UnitEnum;
 
 /**
  * Loyalty partners: the company's other systems (the drive-thru) that earn
@@ -28,6 +30,8 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class LoyaltyPartnerResource extends Resource
 {
+    protected static string|UnitEnum|null $navigationGroup = AdminNavigationGroup::Loyalty;
+
     protected static ?string $model = LoyaltyPartner::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedLink;
@@ -35,11 +39,6 @@ class LoyaltyPartnerResource extends Resource
     protected static ?int $navigationSort = 7;
 
     protected static ?string $recordTitleAttribute = 'name';
-
-    public static function getNavigationGroup(): string
-    {
-        return __('marketing.admin.nav.group');
-    }
 
     public static function getNavigationLabel(): string
     {

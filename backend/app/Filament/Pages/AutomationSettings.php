@@ -9,6 +9,7 @@ use App\Domain\Shared\Settings\SettingDefinitions;
 use App\Domain\Shared\Settings\SettingLevel;
 use App\Domain\Shared\Settings\SettingScope;
 use App\Domain\Shared\Settings\SettingsService;
+use App\Filament\Navigation\AdminNavigationGroup;
 use App\Models\User;
 use BackedEnum;
 use Filament\Forms\Components\Select;
@@ -35,7 +36,7 @@ class AutomationSettings extends Page
 {
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedAdjustmentsHorizontal;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Settings';
+    protected static string|UnitEnum|null $navigationGroup = AdminNavigationGroup::Settings;
 
     protected static ?string $title = 'Automation';
 

@@ -11,6 +11,7 @@ use App\Domain\Marketing\Models\Broadcast;
 use App\Domain\Marketing\Segments\Segment;
 use App\Domain\Marketing\Segments\SegmentQuery;
 use App\Domain\Menu\Models\Category;
+use App\Filament\Navigation\AdminNavigationGroup;
 use App\Filament\Resources\Broadcasts\Pages\CreateBroadcast;
 use App\Filament\Resources\Broadcasts\Pages\EditBroadcast;
 use App\Filament\Resources\Broadcasts\Pages\ListBroadcasts;
@@ -43,6 +44,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\HtmlString;
 use Illuminate\Validation\ValidationException;
+use UnitEnum;
 
 /**
  * One-off messages to a segment: a segment builder with a live audience
@@ -52,6 +54,8 @@ use Illuminate\Validation\ValidationException;
  */
 class BroadcastResource extends Resource
 {
+    protected static string|UnitEnum|null $navigationGroup = AdminNavigationGroup::Marketing;
+
     protected static ?string $model = Broadcast::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedPaperAirplane;
@@ -59,11 +63,6 @@ class BroadcastResource extends Resource
     protected static ?int $navigationSort = 3;
 
     protected static ?string $recordTitleAttribute = 'name';
-
-    public static function getNavigationGroup(): string
-    {
-        return __('marketing.admin.nav.group');
-    }
 
     public static function getNavigationLabel(): string
     {

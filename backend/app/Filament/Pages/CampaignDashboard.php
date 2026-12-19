@@ -7,6 +7,7 @@ use App\Domain\Marketing\Attribution\CampaignReport;
 use App\Domain\Marketing\Campaigns\MarketingAccess;
 use App\Domain\Marketing\Models\CampaignMessage;
 use App\Domain\Marketing\Segments\SegmentQuery;
+use App\Filament\Navigation\AdminNavigationGroup;
 use App\Models\User;
 use BackedEnum;
 use Carbon\CarbonImmutable;
@@ -14,6 +15,7 @@ use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
 use Throwable;
+use UnitEnum;
 
 /**
  * What marketing earns: sends → opens → orders → revenue per campaign and
@@ -23,6 +25,8 @@ use Throwable;
  */
 class CampaignDashboard extends Page
 {
+    protected static string|UnitEnum|null $navigationGroup = AdminNavigationGroup::Marketing;
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedPresentationChartLine;
 
     protected static ?int $navigationSort = 1;
@@ -40,11 +44,6 @@ class CampaignDashboard extends Page
         $user = auth()->user();
 
         return $user instanceof User && MarketingAccess::canUse($user);
-    }
-
-    public static function getNavigationGroup(): string
-    {
-        return __('marketing.admin.nav.group');
     }
 
     public static function getNavigationLabel(): string

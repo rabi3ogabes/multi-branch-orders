@@ -14,6 +14,7 @@ use App\Domain\Branches\Models\Branch;
 use App\Domain\Drivers\Enums\DriverStatus;
 use App\Domain\Drivers\Models\Driver;
 use App\Domain\Seo\Money;
+use App\Filament\Navigation\AdminNavigationGroup;
 use App\Filament\Resources\Drivers\DriverResource;
 use App\Models\User;
 use BackedEnum;
@@ -25,6 +26,7 @@ use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use UnitEnum;
 
 /**
  * The HQ control tower: live KPI tiles, a map of branches (coloured by
@@ -35,6 +37,8 @@ use Illuminate\Database\Eloquent\Collection;
  */
 class ControlTower extends Page
 {
+    protected static string|UnitEnum|null $navigationGroup = AdminNavigationGroup::Operations;
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedGlobeAlt;
 
     protected static ?int $navigationSort = 0;
@@ -77,11 +81,6 @@ class ControlTower extends Page
 
         return $user instanceof User && $panel !== null && $user->canAccessPanel($panel)
             && app(ControlTowerAccess::class)->canView($user);
-    }
-
-    public static function getNavigationGroup(): string
-    {
-        return __('control_tower.nav_group');
     }
 
     public static function getNavigationLabel(): string

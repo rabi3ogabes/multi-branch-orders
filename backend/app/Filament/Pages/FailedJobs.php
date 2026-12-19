@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Domain\Ops\Models\FailedJob;
+use App\Filament\Navigation\AdminNavigationGroup;
 use App\Models\User;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -20,6 +21,7 @@ use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Artisan;
+use UnitEnum;
 
 /**
  * The dead-letter list: jobs that failed after all their tries, newest
@@ -29,6 +31,8 @@ use Illuminate\Support\Facades\Artisan;
  */
 class FailedJobs extends Page implements HasTable
 {
+    protected static string|UnitEnum|null $navigationGroup = AdminNavigationGroup::Settings;
+
     use InteractsWithTable;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedExclamationTriangle;
@@ -45,11 +49,6 @@ class FailedJobs extends Page implements HasTable
         $panel = filament()->getPanel('admin');
 
         return $user instanceof User && $panel !== null && $user->canAccessPanel($panel) && $user->isHqAdmin();
-    }
-
-    public static function getNavigationGroup(): string
-    {
-        return __('ops.failed_jobs.nav.group');
     }
 
     public static function getNavigationLabel(): string

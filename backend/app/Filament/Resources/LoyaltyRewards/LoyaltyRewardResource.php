@@ -8,6 +8,7 @@ use App\Domain\Loyalty\Rewards\RewardKind;
 use App\Domain\Marketing\Campaigns\MarketingAccess;
 use App\Domain\Menu\Models\Category;
 use App\Domain\Menu\Models\Product;
+use App\Filament\Navigation\AdminNavigationGroup;
 use App\Filament\Resources\LoyaltyRewards\Pages\ManageLoyaltyRewards;
 use App\Filament\Support\Money;
 use App\Models\User;
@@ -27,6 +28,7 @@ use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use UnitEnum;
 
 /**
  * The rewards wallet's catalogue: what customers swap their points for
@@ -35,6 +37,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 class LoyaltyRewardResource extends Resource
 {
+    protected static string|UnitEnum|null $navigationGroup = AdminNavigationGroup::Loyalty;
+
     protected static ?string $model = LoyaltyReward::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedGift;
@@ -42,11 +46,6 @@ class LoyaltyRewardResource extends Resource
     protected static ?int $navigationSort = 6;
 
     protected static ?string $recordTitleAttribute = 'name_en';
-
-    public static function getNavigationGroup(): string
-    {
-        return __('marketing.admin.nav.group');
-    }
 
     public static function getNavigationLabel(): string
     {

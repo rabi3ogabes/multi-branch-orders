@@ -6,6 +6,7 @@ use App\Domain\Branding\AppIcon;
 use App\Domain\Branding\AppTheme;
 use App\Domain\Branding\ThemePreset;
 use App\Domain\Marketing\Campaigns\MarketingAccess;
+use App\Filament\Navigation\AdminNavigationGroup;
 use App\Filament\Resources\AppThemes\Pages\CreateAppTheme;
 use App\Filament\Resources\AppThemes\Pages\EditAppTheme;
 use App\Filament\Resources\AppThemes\Pages\ListAppThemes;
@@ -33,6 +34,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Table;
 use Illuminate\Support\HtmlString;
+use UnitEnum;
 
 /**
  * Event themes: HQ dresses the store for Qatar's occasions. Picking an
@@ -42,6 +44,8 @@ use Illuminate\Support\HtmlString;
  */
 class AppThemeResource extends Resource
 {
+    protected static string|UnitEnum|null $navigationGroup = AdminNavigationGroup::Marketing;
+
     protected static ?string $model = AppTheme::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedSparkles;
@@ -51,11 +55,6 @@ class AppThemeResource extends Resource
     protected static ?string $modelLabel = 'event theme';
 
     protected static ?string $recordTitleAttribute = 'name_en';
-
-    public static function getNavigationGroup(): string
-    {
-        return __('marketing.admin.nav.group');
-    }
 
     public static function canViewAny(): bool
     {

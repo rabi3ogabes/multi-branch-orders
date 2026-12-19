@@ -1,0 +1,542 @@
+/*
+ * Sufra admin theme: a floating maroon navigation rail (Qatar's flag colour),
+ * a warm ivory canvas, white cards with soft depth and gold used sparingly
+ * as the accent. Plain CSS on Filament's own class names, no build step.
+ */
+
+:root {
+    --sufra-maroon: #8a1538;
+    --sufra-maroon-deep: #5c0f26;
+    --sufra-maroon-ink: #3d0a19;
+    --sufra-gold: #d4a24e;
+    --sufra-gold-soft: #ecd3a4;
+    --sufra-cream: #f8f2e9;
+    --sufra-canvas: #f6f2ec;
+    --sufra-line: rgb(61 10 25 / 0.08);
+    --sidebar-width: 18rem;
+    --rail-inset: 0.75rem;
+}
+
+/* ------------------------------------------------------------- canvas */
+
+.fi-body {
+    background-color: var(--sufra-canvas);
+    background-image:
+        radial-gradient(56rem 28rem at 100% -12%, rgb(212 162 78 / 0.10), transparent 62%),
+        radial-gradient(44rem 26rem at -10% 110%, rgb(138 21 56 / 0.06), transparent 60%);
+    background-attachment: fixed;
+}
+
+.dark .fi-body {
+    background-color: #120a0d;
+    background-image: radial-gradient(56rem 28rem at 100% -12%, rgb(212 162 78 / 0.06), transparent 62%);
+}
+
+html {
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+}
+
+html[dir='rtl'] body {
+    line-height: 1.65;
+}
+
+/* ------------------------------------------------------ the maroon rail */
+
+.fi-sidebar {
+    isolation: isolate;
+    background: linear-gradient(180deg, var(--sufra-maroon) 0%, var(--sufra-maroon-deep) 100%);
+}
+
+@media (min-width: 64rem) {
+    .fi-sidebar {
+        background: transparent;
+        padding: var(--rail-inset);
+        padding-inline-end: 0;
+    }
+
+    .fi-sidebar::before {
+        content: '';
+        position: absolute;
+        inset: var(--rail-inset);
+        inset-inline-end: 0;
+        z-index: -1;
+        border-radius: 1.25rem;
+        background:
+            url('/brand/sufra-watermark.svg') no-repeat right -4.5rem bottom -4.5rem / 15rem 15rem,
+            radial-gradient(20rem 16rem at 0% 0%, rgb(212 162 78 / 0.16), transparent 70%),
+            linear-gradient(180deg, var(--sufra-maroon) 0%, var(--sufra-maroon-deep) 100%);
+        box-shadow:
+            0 24px 48px -20px rgb(61 10 25 / 0.45),
+            inset 0 1px 0 rgb(255 255 255 / 0.08),
+            inset 0 0 0 1px rgb(255 255 255 / 0.05);
+    }
+
+    html[dir='rtl'] .fi-sidebar::before {
+        background-position: left -4.5rem bottom -4.5rem, 0 0, 0 0;
+    }
+}
+
+/* The watermark: the Sadu diamond, barely there. */
+.fi-sidebar::after {
+    content: none;
+}
+
+.fi-sidebar-header {
+    background: transparent !important;
+    box-shadow: none !important;
+    border: 0 !important;
+}
+
+.fi-sidebar .fi-logo,
+.fi-sidebar .fi-sidebar-header .fi-icon-btn,
+.fi-sidebar .fi-sidebar-header button {
+    color: #fff;
+}
+
+.fi-sidebar-nav {
+    padding-inline: 0.875rem;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(255 255 255 / 0.18) transparent;
+}
+
+/* Section headers: pressed to open. */
+.fi-sidebar-group > div:first-child {
+    border-radius: 0.625rem;
+    padding: 0.5rem 0.625rem;
+    cursor: pointer;
+    transition: background-color 160ms ease;
+}
+
+.fi-sidebar-group > div:first-child:hover {
+    background-color: rgb(255 255 255 / 0.06);
+}
+
+.fi-sidebar-group-label {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: rgb(248 242 233 / 0.62);
+}
+
+html[dir='rtl'] .fi-sidebar-group-label {
+    letter-spacing: 0;
+    text-transform: none;
+    font-size: 0.8125rem;
+}
+
+.fi-sidebar-group.fi-active .fi-sidebar-group-label {
+    color: var(--sufra-gold-soft);
+}
+
+.fi-sidebar-group-btn .fi-icon,
+.fi-sidebar-group-collapse-btn .fi-icon,
+.fi-sidebar-group-dropdown-trigger-btn .fi-icon,
+.fi-sidebar-group > div:first-child .fi-icon {
+    color: rgb(248 242 233 / 0.55);
+}
+
+.fi-sidebar-group > div:first-child button .fi-icon {
+    transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.fi-sidebar-group-items {
+    padding-top: 0.125rem;
+    padding-bottom: 0.375rem;
+}
+
+.fi-sidebar-item-btn {
+    border-radius: 0.625rem;
+    padding: 0.5625rem 0.75rem;
+    transition:
+        background-color 160ms ease,
+        transform 120ms ease;
+}
+
+.fi-sidebar-item-btn:active {
+    transform: scale(0.985);
+}
+
+.fi-sidebar-item-btn > .fi-icon {
+    color: rgb(248 242 233 / 0.6);
+}
+
+.fi-sidebar-item-label {
+    color: rgb(255 255 255 / 0.84);
+    font-weight: 500;
+}
+
+.fi-sidebar-item.fi-sidebar-item-has-url > .fi-sidebar-item-btn:hover,
+.fi-sidebar-item.fi-sidebar-item-has-url > .fi-sidebar-item-btn:focus-visible,
+.fi-sidebar-group-dropdown-trigger-btn:hover {
+    background-color: rgb(255 255 255 / 0.08);
+}
+
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn {
+    position: relative;
+    background: linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.09));
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.10), 0 6px 16px -10px rgb(0 0 0 / 0.5);
+}
+
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn::before {
+    content: '';
+    position: absolute;
+    inset-block: 0.5rem;
+    inset-inline-start: -0.375rem;
+    width: 3px;
+    border-radius: 3px;
+    background: var(--sufra-gold);
+}
+
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn > .fi-icon {
+    color: var(--sufra-gold);
+}
+
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn > .fi-sidebar-item-label {
+    color: #fff;
+    font-weight: 600;
+}
+
+.fi-sidebar-item-grouped-border-part,
+.fi-sidebar-item-grouped-border-part-not-first,
+.fi-sidebar-item-grouped-border-part-not-last {
+    background-color: rgb(255 255 255 / 0.18);
+}
+
+.fi-sidebar-item .fi-badge {
+    background-color: var(--sufra-gold);
+    color: var(--sufra-maroon-ink);
+    box-shadow: none;
+}
+
+.fi-sidebar-footer {
+    color: rgb(248 242 233 / 0.8);
+}
+
+/* Mobile: the drawer is the maroon rail too. */
+.fi-sidebar-close-overlay {
+    background-color: rgb(61 10 25 / 0.45);
+    backdrop-filter: blur(2px);
+}
+
+/* Logos: the reversed lockup in the rail, the colour one elsewhere. */
+.sufra-logo { display: inline-flex; align-items: center; }
+.sufra-logo img { height: 2.35rem; width: auto; }
+.sufra-logo .on-maroon { display: none; }
+.fi-sidebar .sufra-logo .on-light { display: none; }
+.fi-sidebar .sufra-logo .on-maroon { display: block; }
+.dark .sufra-logo .on-light { display: none; }
+.dark .sufra-logo .on-maroon { display: block; }
+
+/* ------------------------------------------------------------ topbar */
+
+.fi-topbar > nav,
+.fi-topbar {
+    background-color: rgb(255 255 255 / 0.82);
+    backdrop-filter: saturate(1.4) blur(12px);
+    box-shadow: 0 1px 0 var(--sufra-line);
+}
+
+.dark .fi-topbar > nav,
+.dark .fi-topbar {
+    background-color: rgb(18 10 13 / 0.8);
+}
+
+/* ---------------------------------------------------- page and cards */
+
+.fi-header-heading {
+    color: var(--sufra-maroon-ink);
+    letter-spacing: -0.015em;
+    font-weight: 700;
+}
+
+.dark .fi-header-heading {
+    color: #fff;
+}
+
+.fi-section:not(.fi-section-not-contained),
+.fi-ta-ctn,
+.fi-wi-stats-overview-stat,
+.fi-fo-tabs,
+.fi-in-tabs {
+    border-radius: 1rem;
+    box-shadow:
+        0 1px 2px rgb(61 10 25 / 0.04),
+        0 12px 32px -20px rgb(61 10 25 / 0.22),
+        0 0 0 1px var(--sufra-line);
+}
+
+.dark .fi-section:not(.fi-section-not-contained),
+.dark .fi-ta-ctn,
+.dark .fi-wi-stats-overview-stat {
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+
+.fi-wi-stats-overview-stat {
+    position: relative;
+    overflow: hidden;
+}
+
+.fi-wi-stats-overview-stat::after {
+    content: '';
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block: 1rem;
+    width: 3px;
+    border-radius: 3px;
+    background: linear-gradient(180deg, var(--sufra-maroon), var(--sufra-gold));
+}
+
+.fi-ta-header-cell {
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+html[dir='rtl'] .fi-ta-header-cell {
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.fi-ta-row:hover {
+    background-color: rgb(138 21 56 / 0.025);
+}
+
+.fi-btn {
+    border-radius: 0.625rem;
+}
+
+.fi-input-wrp {
+    border-radius: 0.625rem;
+}
+
+/* Reduced motion: no transitions on the rail. */
+@media (prefers-reduced-motion: reduce) {
+    .fi-sidebar *,
+    .fi-sidebar-item-btn {
+        transition: none !important;
+    }
+}
+
+/* ------------------------------------------------------- dashboard */
+
+.sufra-welcome__band {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1.25rem;
+    padding: 1.75rem 2rem;
+    border-radius: 1.25rem;
+    color: #fff;
+    background:
+        url('/brand/sufra-watermark.svg') no-repeat right -3rem center / 13rem 13rem,
+        radial-gradient(30rem 16rem at 0% 0%, rgb(212 162 78 / 0.22), transparent 70%),
+        linear-gradient(120deg, var(--sufra-maroon) 0%, var(--sufra-maroon-deep) 100%);
+    box-shadow: 0 24px 48px -28px rgb(61 10 25 / 0.6);
+}
+
+html[dir='rtl'] .sufra-welcome__band {
+    background-position: left -3rem center, 0 0, 0 0;
+}
+
+.sufra-welcome__band::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent 55%, rgb(61 10 25 / 0.35));
+    pointer-events: none;
+}
+
+html[dir='rtl'] .sufra-welcome__band::after {
+    background: linear-gradient(270deg, transparent 55%, rgb(61 10 25 / 0.35));
+}
+
+.sufra-welcome__text,
+.sufra-welcome__links {
+    position: relative;
+    z-index: 1;
+}
+
+.sufra-welcome__date {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--sufra-gold-soft);
+}
+
+html[dir='rtl'] .sufra-welcome__date {
+    letter-spacing: 0;
+    text-transform: none;
+    font-size: 0.875rem;
+}
+
+.sufra-welcome__title {
+    margin-top: 0.375rem;
+    font-size: clamp(1.5rem, 1.1rem + 1.2vw, 2.125rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+}
+
+.sufra-welcome__scope {
+    margin-top: 0.5rem;
+    font-size: 0.9375rem;
+    color: rgb(255 255 255 / 0.78);
+}
+
+.sufra-welcome__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.sufra-welcome__link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.625rem 1rem;
+    border-radius: 999px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #fff;
+    background: rgb(255 255 255 / 0.12);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18);
+    backdrop-filter: blur(6px);
+    transition: background-color 160ms ease, transform 120ms ease;
+}
+
+.sufra-welcome__link:hover {
+    background: rgb(255 255 255 / 0.2);
+}
+
+.sufra-welcome__link:active {
+    transform: scale(0.97);
+}
+
+.sufra-welcome__icon {
+    width: 1.125rem;
+    height: 1.125rem;
+    color: var(--sufra-gold);
+}
+
+.sufra-board {
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+}
+
+.sufra-board__row {
+    display: flex;
+    gap: 0.875rem;
+    align-items: flex-start;
+}
+
+.sufra-board__rank {
+    flex: none;
+    width: 1.75rem;
+    height: 1.75rem;
+    display: grid;
+    place-items: center;
+    border-radius: 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--sufra-maroon);
+    background: rgb(138 21 56 / 0.08);
+    font-variant-numeric: tabular-nums;
+}
+
+.sufra-board__row:first-child .sufra-board__rank {
+    color: var(--sufra-maroon-ink);
+    background: var(--sufra-gold);
+}
+
+.sufra-board__main {
+    flex: 1;
+    min-width: 0;
+}
+
+.sufra-board__line {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    font-size: 0.875rem;
+}
+
+.sufra-board__name {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sufra-board__revenue {
+    flex: none;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.sufra-board__dot {
+    flex: none;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 999px;
+    background: #a8a29e;
+}
+
+.sufra-board__dot.is-open { background: #16a34a; }
+.sufra-board__dot.is-busy { background: #d97706; }
+.sufra-board__dot.is-paused { background: #dc2626; }
+
+.sufra-board__bar {
+    margin-top: 0.4375rem;
+    height: 0.375rem;
+    border-radius: 999px;
+    background: rgb(138 21 56 / 0.07);
+    overflow: hidden;
+}
+
+.sufra-board__bar span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, var(--sufra-maroon), var(--sufra-gold));
+}
+
+html[dir='rtl'] .sufra-board__bar span {
+    background: linear-gradient(270deg, var(--sufra-maroon), var(--sufra-gold));
+}
+
+.sufra-board__meta {
+    margin-top: 0.375rem;
+    font-size: 0.75rem;
+    color: rgb(87 83 78);
+}
+
+.dark .sufra-board__meta {
+    color: rgb(214 211 209);
+}
+
+.sufra-board__late {
+    color: #dc2626;
+    font-weight: 600;
+}
+
+.sufra-board__empty {
+    font-size: 0.875rem;
+    color: rgb(120 113 108);
+}
+
+.fi-wi-stats-overview-stat-value {
+    font-size: clamp(1.5rem, 1.2rem + 0.8vw, 1.875rem);
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+}

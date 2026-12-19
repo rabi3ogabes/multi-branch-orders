@@ -8,6 +8,7 @@ use App\Domain\Identity\Enums\Role;
 use App\Domain\Identity\Enums\UserType;
 use App\Domain\Identity\Otp\PhoneNumber;
 use App\Domain\Tenancy\TenantContext;
+use App\Filament\Navigation\AdminNavigationGroup;
 use App\Filament\Resources\Users\Pages\CreateUser;
 use App\Filament\Resources\Users\Pages\EditUser;
 use App\Filament\Resources\Users\Pages\ListUsers;
@@ -39,7 +40,7 @@ class UserResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUsers;
 
-    protected static string|UnitEnum|null $navigationGroup = 'People';
+    protected static string|UnitEnum|null $navigationGroup = AdminNavigationGroup::People;
 
     protected static ?string $recordTitleAttribute = 'name';
 

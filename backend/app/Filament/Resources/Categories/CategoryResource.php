@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Categories;
 
 use App\Domain\Branches\Models\Brand;
 use App\Domain\Menu\Models\Category;
+use App\Filament\Navigation\AdminNavigationGroup;
 use App\Filament\Resources\Categories\Pages\CreateCategory;
 use App\Filament\Resources\Categories\Pages\EditCategory;
 use App\Filament\Resources\Categories\Pages\ListCategories;
@@ -28,7 +29,7 @@ class CategoryResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedSquares2x2;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Menu';
+    protected static string|UnitEnum|null $navigationGroup = AdminNavigationGroup::Menu;
 
     protected static ?int $navigationSort = 1;
 

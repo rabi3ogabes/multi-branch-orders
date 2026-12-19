@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Brands;
 
 use App\Domain\Branches\Models\Brand;
 use App\Domain\Branches\Models\Company;
+use App\Filament\Navigation\AdminNavigationGroup;
 use App\Filament\Resources\Brands\Pages\CreateBrand;
 use App\Filament\Resources\Brands\Pages\EditBrand;
 use App\Filament\Resources\Brands\Pages\ListBrands;
@@ -34,7 +35,7 @@ class BrandResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedSparkles;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Brands & branches';
+    protected static string|UnitEnum|null $navigationGroup = AdminNavigationGroup::Brands;
 
     protected static ?int $navigationSort = 1;
 

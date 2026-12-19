@@ -14,6 +14,7 @@ use App\Domain\Analytics\Reports\Support\ReportResult;
 use App\Domain\Branches\Models\Company;
 use App\Domain\Orders\Enums\OrderChannel;
 use App\Domain\Orders\Enums\OrderType;
+use App\Filament\Navigation\AdminNavigationGroup;
 use App\Filament\Support\Money;
 use App\Models\User;
 use BackedEnum;
@@ -25,6 +26,7 @@ use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Url;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use UnitEnum;
 
 /**
  * Reports: one filter bar (date presets or a custom local-date range,
@@ -39,6 +41,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class Reports extends Page
 {
+    protected static string|UnitEnum|null $navigationGroup = AdminNavigationGroup::Insights;
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedChartBar;
 
     protected static ?string $slug = 'reports';
@@ -82,11 +86,6 @@ class Reports extends Page
         $panel = filament()->getPanel('admin');
 
         return $user instanceof User && $panel !== null && $user->canAccessPanel($panel) && ReportAccess::canView($user);
-    }
-
-    public static function getNavigationGroup(): string
-    {
-        return __('reports.page.nav_group');
     }
 
     public static function getNavigationLabel(): string

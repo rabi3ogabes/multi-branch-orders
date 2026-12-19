@@ -16,6 +16,7 @@ use App\Domain\Drivers\Models\DriverOffer;
 use App\Domain\Orders\Enums\OrderStatus;
 use App\Domain\Orders\Enums\OrderType;
 use App\Domain\Orders\Models\Order;
+use App\Filament\Navigation\AdminNavigationGroup;
 use App\Filament\Resources\Drivers\DriverResource;
 use App\Models\User;
 use BackedEnum;
@@ -27,6 +28,7 @@ use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Collection;
+use UnitEnum;
 
 /**
  * HQ's live view of dispatch: a map of branches, drivers and deliveries
@@ -37,6 +39,8 @@ use Illuminate\Database\Eloquent\Collection;
  */
 class Dispatcher extends Page
 {
+    protected static string|UnitEnum|null $navigationGroup = AdminNavigationGroup::Operations;
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedMap;
 
     protected static ?int $navigationSort = 1;
@@ -66,11 +70,6 @@ class Dispatcher extends Page
 
         return $user instanceof User && $panel !== null && $user->canAccessPanel($panel)
             && $user->isHqAdmin() && $user->company_id !== null;
-    }
-
-    public static function getNavigationGroup(): string
-    {
-        return __('dispatch_admin.nav.group');
     }
 
     public static function getNavigationLabel(): string

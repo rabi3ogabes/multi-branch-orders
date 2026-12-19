@@ -7,6 +7,7 @@ use App\Domain\Branches\Models\Branch;
 use App\Domain\Branches\Models\Brand;
 use App\Domain\Branches\Support\GeoJsonPolygon;
 use App\Domain\Branches\Support\OpeningHours;
+use App\Filament\Navigation\AdminNavigationGroup;
 use App\Filament\Resources\Branches\Pages\CreateBranch;
 use App\Filament\Resources\Branches\Pages\EditBranch;
 use App\Filament\Resources\Branches\Pages\ListBranches;
@@ -47,7 +48,7 @@ class BranchResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBuildingStorefront;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Brands & branches';
+    protected static string|UnitEnum|null $navigationGroup = AdminNavigationGroup::Brands;
 
     protected static ?int $navigationSort = 2;
 
