@@ -6,6 +6,8 @@ use App\Domain\Notifications\Managers\SlaMonitor;
 use App\Domain\Orders\Events\CustomerCheckedIn;
 use App\Domain\Orders\Models\Order;
 use App\Domain\Orders\Support\BranchLoad;
+use App\Domain\Tracking\Events\TrackingUpdated;
+use App\Domain\Tracking\TrackingPresenter;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
@@ -107,4 +109,17 @@ it('wakes the tablet to start a held order, with the car', function () {
     expect($message->data['type'])->toBe('order.start_now')
         ->and($message->data['title'])->toBe('Start #'.$code.' · the car set off')
         ->and($message->data['body'])->toBe('Silver · 777');
+});
+
+it('promises no time while held, and tells the tracking page when the clock starts', function () {
+    $code = ($this->order)(['start' => 'on_the_way']);
+    ($this->accept)($code);
+    $order = Order::query()->where('code', $code)->sole();
+    expect(TrackingPresenter::eta($order))->toBe(['promised_at' => null, 'minutes_left' => null]);
+
+    Event::fake([TrackingUpdated::class]);
+    $this->actingAsApp($this->kit->customer, 'customer')->postJson("/api/v1/orders/{$code}/on-the-way")->assertOk();
+
+    Event::assertDispatched(TrackingUpdated::class);
+    expect(TrackingPresenter::eta($order->refresh())['minutes_left'])->toBe($order->predicted_prep_min);
 });

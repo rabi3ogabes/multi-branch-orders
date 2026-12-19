@@ -174,7 +174,7 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(OrderStatusChanged::class, ApplyLoyaltyOnStatusChange::class);
         Event::listen(OrderStatusChanged::class, StampOnDelivery::class);
         Event::listen(OrderStatusChanged::class, AwardBadgesOnDelivery::class);
-        Event::listen([OrderStatusChanged::class, OrderRerouted::class], BroadcastTrackingUpdate::class);
+        Event::listen([OrderStatusChanged::class, OrderRerouted::class, CustomerCheckedIn::class], BroadcastTrackingUpdate::class);
         Event::listen(DriverLocationUpdated::class, BroadcastDriverPosition::class);
 
         // Notifications hub: customers hear about their order on the cheapest
