@@ -9,13 +9,18 @@ enum AlarmPushType {
   escalated('order.escalated'),
 
   /// `order.cancelled`: stop ringing for this order.
-  cancelled('order.cancelled');
+  cancelled('order.cancelled'),
+
+  /// `order.customer_arrived`: a drive-thru car is at the window. Wake the
+  /// tablet with one chime; never the looping alarm.
+  customerArrived('order.customer_arrived');
 
   const AlarmPushType(this.wire);
 
   final String wire;
 
-  bool get rings => this != AlarmPushType.cancelled;
+  /// Starts the looping new-order alarm.
+  bool get rings => this == AlarmPushType.newOrder || this == AlarmPushType.escalated;
 
   static AlarmPushType? parse(Object? value) {
     for (final t in AlarmPushType.values) {
@@ -62,6 +67,10 @@ class AlarmPushEvent {
     );
   }
 }
+
+/// The notification id of a drive-thru arrival, apart from the order's
+/// alarm so cancelling one never clears the other.
+int arrivalNotificationId(String orderCode) => alarmNotificationId('$orderCode#arrived');
 
 /// A stable notification id for an order code (same in every isolate and
 /// every app run, unlike `String.hashCode`). FNV-1a, 31 bits.

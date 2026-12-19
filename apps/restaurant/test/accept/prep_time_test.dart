@@ -66,6 +66,27 @@ void main() {
       expect(ticket.lines.first.name, 'Classic');
       expect(ticket.lines.first.options, ['Cheese']);
       expect(ticket.deliveryAddress, isNull);
+      expect(ticket.car, isNull);
+    });
+
+    test('a drive-thru ticket carries the car, its colour in the ticket language', () {
+      final order = testOrder(
+        'DT42KQ',
+        type: OrderType.driveThru,
+        driveThru: testDriveThru(lane: 2),
+      );
+      final ticket = ticketFromOrder(
+        order,
+        colorName: (color) => color == 'White' ? 'أبيض' : color,
+      );
+
+      expect(ticket.type, TicketOrderType.driveThru);
+      expect(ticket.car!.color, 'أبيض');
+      expect(ticket.car!.make, 'Land Cruiser');
+      expect(ticket.car!.plate, '123456');
+      expect(ticket.car!.lane, 'Lane 2');
+      expect(ticket.carLine, 'أبيض Land Cruiser · 123456 · Lane 2');
+      expect(ticket.deliveryAddress, isNull);
     });
   });
 }

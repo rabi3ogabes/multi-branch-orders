@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:restaurant/src/board/board_order_card.dart';
 import 'package:restaurant/src/board/board_state.dart';
+import 'package:restaurant/src/board/drive_thru_line.dart';
 import 'package:restaurant/src/data/models.dart';
 import 'package:ui_kit/ui_kit.dart';
 
@@ -131,5 +132,100 @@ void main() {
     );
     expect(find.text('Omar'), findsOneWidget);
     expect(find.byIcon(Icons.two_wheeler_rounded), findsOneWidget);
+  });
+
+  group('drive-thru', () {
+    // Translations aren't loaded in widget tests, so localised strings show
+    // as their keys.
+    Order driveThruOrder({DateTime? onTheWayAt, DateTime? arrivedAt, int? lane}) => testOrder(
+      'DT42KQ',
+      status: OrderStatus.ready,
+      type: OrderType.driveThru,
+      driveThru: testDriveThru(onTheWayAt: onTheWayAt, arrivedAt: arrivedAt, lane: lane),
+    );
+
+    BoxDecoration cardDecoration(WidgetTester tester) =>
+        tester.widget<AnimatedContainer>(find.byType(AnimatedContainer).first).decoration!
+            as BoxDecoration;
+
+    for (final direction in [TextDirection.ltr, TextDirection.rtl]) {
+      testWidgets('a car at the window shows the plate, the lane pill and a gold border '
+          '(${direction.name})', (tester) async {
+        final advancedTo = <OrderStatus>[];
+        final order = driveThruOrder(
+          onTheWayAt: t0.add(const Duration(minutes: 5)),
+          arrivedAt: t0.add(const Duration(minutes: 9)),
+          lane: 2,
+        );
+        await tester.pumpWidget(
+          _host(
+            BoardOrderCard(
+              entry: BoardEntry(order: order, receivedAt: t0),
+              now: t0.add(const Duration(minutes: 10)),
+              onAdvance: advancedTo.add,
+            ),
+            direction: direction,
+          ),
+        );
+
+        expect(find.text('White Land Cruiser'), findsOneWidget);
+        expect(find.byKey(DriveThruKeys.plate), findsOneWidget);
+        expect(tester.widget<Text>(find.byKey(DriveThruKeys.plate)).data, '123456');
+        expect(
+          find.descendant(
+            of: find.byKey(DriveThruKeys.arrived),
+            matching: find.text('restaurant.drive_thru.arrived_lane'),
+          ),
+          findsOneWidget,
+        );
+        expect(find.byKey(DriveThruKeys.onTheWay), findsNothing);
+        // The type tag and the car line, no driver or pickup line.
+        expect(find.byIcon(Icons.directions_car_rounded), findsNWidgets(2));
+        expect(find.byIcon(Icons.two_wheeler_rounded), findsNothing);
+
+        final scheme = Theme.of(tester.element(find.byType(BoardOrderCard))).colorScheme;
+        final border = cardDecoration(tester).border! as Border;
+        expect(border.top.color, scheme.secondary);
+
+        // Ready → "Hand to car" hands it over.
+        expect(find.text('restaurant.drive_thru.hand_to_car'), findsOneWidget);
+        await tester.tap(find.byIcon(Icons.drive_eta_rounded));
+        expect(advancedTo, [OrderStatus.delivered]);
+      });
+    }
+
+    testWidgets('on the way: a quiet pill and the usual border', (tester) async {
+      await tester.pumpWidget(
+        _host(
+          BoardOrderCard(
+            entry: BoardEntry(
+              order: driveThruOrder(onTheWayAt: t0.add(const Duration(minutes: 5))),
+              receivedAt: t0,
+            ),
+            now: t0.add(const Duration(minutes: 6)),
+          ),
+          direction: TextDirection.ltr,
+        ),
+      );
+
+      expect(find.byKey(DriveThruKeys.onTheWay), findsOneWidget);
+      expect(find.byKey(DriveThruKeys.arrived), findsNothing);
+      final tokens = AppTokens.of(tester.element(find.byType(BoardOrderCard)));
+      expect((cardDecoration(tester).border! as Border).top.color, tokens.border);
+    });
+
+    testWidgets('before any check-in: just the car', (tester) async {
+      await tester.pumpWidget(
+        _host(
+          BoardOrderCard(entry: BoardEntry(order: driveThruOrder(), receivedAt: t0), now: t0),
+          direction: TextDirection.ltr,
+        ),
+      );
+
+      expect(find.byKey(DriveThruKeys.line), findsOneWidget);
+      expect(find.text('123456'), findsOneWidget);
+      expect(find.byKey(DriveThruKeys.onTheWay), findsNothing);
+      expect(find.byKey(DriveThruKeys.arrived), findsNothing);
+    });
   });
 }

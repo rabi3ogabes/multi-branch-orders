@@ -22,6 +22,7 @@ sealed class BranchEvent {
         OrderStatusChanged.eventName => OrderStatusChanged.fromJson(data),
         OrderEscalated.eventName => OrderEscalated.fromJson(data),
         OrderRerouted.eventName => OrderRerouted.fromJson(data),
+        CustomerCheckedIn.eventName => CustomerCheckedIn.fromJson(data),
         BranchStatusChanged.eventName => BranchStatusChanged.fromJson(data),
         MenuStockChanged.eventName => MenuStockChanged.fromJson(data),
         _ => UnknownBranchEvent(name, data),
@@ -117,6 +118,62 @@ final class OrderRerouted extends BranchEvent {
   final int? fromBranchId;
   final int? branchId;
   final DateTime? promisedAt;
+}
+
+/// What a drive-thru customer told the branch.
+enum CheckInKind {
+  /// "I'm on my way".
+  onTheWay('on_the_way'),
+
+  /// "I'm here": the car is at the window.
+  arrived('arrived'),
+
+  /// A kind this build doesn't know.
+  unknown('unknown');
+
+  const CheckInKind(this.wire);
+  final String wire;
+
+  static CheckInKind fromJson(Object? value) =>
+      values.firstWhere((v) => v.wire == value, orElse: () => unknown);
+}
+
+/// `order.customer_checked_in`: a drive-thru customer set off or pulled in.
+/// An arrival chimes once and tells the kitchen which car to look for.
+final class CustomerCheckedIn extends BranchEvent {
+  const CustomerCheckedIn({
+    required this.code,
+    required this.kind,
+    this.orderId,
+    this.branchId,
+    this.lane,
+    this.at,
+  });
+
+  factory CustomerCheckedIn.fromJson(Json json) => CustomerCheckedIn(
+    orderId: optInt(json['id']),
+    code: reqString(json, 'code'),
+    branchId: optInt(json['branch_id']),
+    kind: CheckInKind.fromJson(json['kind']),
+    lane: optInt(json['lane']),
+    at: optDateTime(json['at']),
+  );
+
+  static const eventName = 'order.customer_checked_in';
+
+  final int? orderId;
+  final String code;
+  final int? branchId;
+  final CheckInKind kind;
+
+  /// 1-based lane the car pulled into, when the customer said.
+  final int? lane;
+
+  /// When the customer checked in. UTC.
+  final DateTime? at;
+
+  /// The car is at the window.
+  bool get isArrival => kind == CheckInKind.arrived;
 }
 
 /// `branch.status_changed`: open / busy / paused / closed changed

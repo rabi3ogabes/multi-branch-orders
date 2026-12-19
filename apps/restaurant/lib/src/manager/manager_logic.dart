@@ -80,6 +80,14 @@ String? ratingValue(Kpis kpis) => kpis.rating?.toStringAsFixed(1);
 /// `HH:00` for an hour of the day (digits stay Latin, as on kitchen screens).
 String hourLabel(int hour) => '${hour.toString().padLeft(2, '0')}:00';
 
+/// e.g. `restaurant.manager.type_drive_thru`. A type this build doesn't know
+/// reads as pickup, as before drive-thru existed.
+String orderTypeLabelKey(OrderType type) => switch (type) {
+  OrderType.delivery => 'restaurant.manager.type_delivery',
+  OrderType.driveThru => 'restaurant.manager.type_drive_thru',
+  OrderType.pickup || OrderType.unknown => 'restaurant.manager.type_pickup',
+};
+
 /// A history date range, inclusive, in branch-local days.
 @immutable
 class HistoryRange {

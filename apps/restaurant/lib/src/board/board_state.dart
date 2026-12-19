@@ -62,7 +62,8 @@ class BoardState {
 
   bool get hasData => syncedAt != null;
 
-  /// Entries per column, oldest first. Every column is present.
+  /// Entries per column (cars at the window first, then oldest first; see
+  /// [compareInColumn]). Every column is present.
   Map<BoardColumn, List<BoardEntry>> get columns =>
       groupByColumn<BoardEntry>(entries, (entry) => entry.order);
 

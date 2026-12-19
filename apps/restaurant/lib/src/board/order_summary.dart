@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
@@ -33,8 +34,50 @@ String channelLabelKey(OrderChannel channel) => 'restaurant.board.channel.${chan
 IconData typeIcon(OrderType type) => switch (type) {
   OrderType.delivery => Icons.delivery_dining_rounded,
   OrderType.pickup => Icons.shopping_bag_rounded,
+  OrderType.driveThru => Icons.directions_car_rounded,
   OrderType.unknown => Icons.receipt_long_rounded,
 };
 
-/// e.g. `restaurant.board.type.pickup`.
+/// e.g. `restaurant.board.type.drive_thru`.
 String typeLabelKey(OrderType type) => 'restaurant.board.type.${type.wire}';
+
+/// The car's colour as staff read it: translated when it is one the
+/// customer app offers ("White" → "أبيض"), otherwise exactly as typed.
+String vehicleColorLabel(String color) {
+  final typed = color.trim();
+  final known = DriveThruVehicle.colorKeyOf(typed);
+  if (known == null) return typed;
+  final key = 'customer.drive_thru.colors.$known';
+  final translated = key.tr();
+  // Without translations (tests, a missing key) easy_localization echoes the key.
+  return translated == key ? typed : translated;
+}
+
+/// Colour and make, e.g. `White Land Cruiser`. Null when neither is known.
+String? vehicleSummary(DriveThruVehicle vehicle) {
+  final color = vehicle.color;
+  final text = [
+    if (color != null) vehicleColorLabel(color),
+    ?vehicle.make,
+  ].join(' ').trim();
+  return text.isEmpty ? null : text;
+}
+
+/// Everything the window looks for on one line:
+/// `White Land Cruiser · 123456 · Lane 2`. Null without any of them.
+///
+/// [lane] (1-based, e.g. from a check-in event) names the lane when the
+/// order itself doesn't know it yet.
+String? driveThruSummary(DriveThru driveThru, {int? lane}) {
+  final vehicle = driveThru.vehicle;
+  final laneName = switch (lane) {
+    final n? when n >= 1 && n <= driveThru.lanes.length => driveThru.lanes[n - 1],
+    _ => driveThru.laneLabel,
+  };
+  final parts = [
+    if (vehicle != null) ?vehicleSummary(vehicle),
+    if (vehicle != null && vehicle.plate.isNotEmpty) vehicle.plate,
+    ?laneName,
+  ];
+  return parts.isEmpty ? null : parts.join(' · ');
+}

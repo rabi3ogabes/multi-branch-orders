@@ -19,6 +19,7 @@ Order testOrder(
   String? customerName = 'Sara Ahmed',
   int ordersCount = 3,
   OrderDriver? driver,
+  DriveThru? driveThru,
   List<OrderItem>? items,
 }) {
   return Order(
@@ -45,6 +46,7 @@ Order testOrder(
       readyAt: readyAt,
       predictedPrepMin: predictedPrepMin,
     ),
+    driveThru: driveThru,
     notes: notes,
     items:
         items ??
@@ -65,3 +67,14 @@ Order testOrder(
         : OrderElapsed(sincePlacedSec: sincePlacedSec, lateBySec: lateBySec),
   );
 }
+
+/// A drive-thru order's car: a white Land Cruiser, plate 123456, on a
+/// branch with two lanes. [arrivedAt] and [onTheWayAt] are the check-ins.
+DriveThru testDriveThru({DateTime? onTheWayAt, DateTime? arrivedAt, int? lane}) => DriveThru(
+  vehicle: const DriveThruVehicle(plate: '123456', color: 'White', make: 'Land Cruiser'),
+  lane: lane,
+  laneName: lane == null ? null : 'Lane $lane',
+  lanes: const ['Lane 1', 'Lane 2'],
+  onTheWayAt: onTheWayAt,
+  arrivedAt: arrivedAt,
+);

@@ -8,6 +8,7 @@ import '../data/models.dart';
 import '../shared/failure_text.dart';
 import '../shared/ltr.dart';
 import '../shell/branch_status_pill.dart';
+import 'manager_logic.dart';
 import 'manager_providers.dart';
 
 /// Opens a read-only order: items, notes, money, payment and timeline.
@@ -94,8 +95,12 @@ class _OrderDetail extends StatelessWidget {
               large: true,
             ),
             StatusChip(
-              label: 'restaurant.manager.type_${order.isDelivery ? 'delivery' : 'pickup'}'.tr(),
-              icon: order.isDelivery ? Icons.delivery_dining_rounded : Icons.storefront_rounded,
+              label: orderTypeLabelKey(order.type).tr(),
+              icon: switch (order.type) {
+                OrderType.delivery => Icons.delivery_dining_rounded,
+                OrderType.driveThru => Icons.directions_car_rounded,
+                OrderType.pickup || OrderType.unknown => Icons.storefront_rounded,
+              },
               large: true,
             ),
             Text(

@@ -73,6 +73,9 @@ enum OrderStatus {
 enum OrderType {
   delivery('delivery'),
   pickup('pickup'),
+
+  /// Ordered ahead and handed to the customer's car at the branch.
+  driveThru('drive_thru'),
   unknown('unknown');
 
   const OrderType(this.wire);

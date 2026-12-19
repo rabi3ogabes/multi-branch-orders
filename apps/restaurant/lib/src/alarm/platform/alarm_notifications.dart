@@ -156,6 +156,45 @@ class AlarmNotifications {
     );
   }
 
+  /// A drive-thru car is at the window: a heads-up notification that wakes
+  /// the screen and chimes once (not insistent, not ongoing). Tapping it
+  /// opens the board.
+  Future<void> showArrival({
+    required String orderCode,
+    required String title,
+    required String body,
+    String channelName = 'New orders',
+  }) async {
+    await init();
+    await _plugin.show(
+      id: arrivalNotificationId(orderCode),
+      title: title,
+      body: body,
+      payload: orderCode,
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(
+          channelId,
+          channelName,
+          importance: Importance.max,
+          priority: Priority.max,
+          fullScreenIntent: true,
+          sound: const RawResourceAndroidNotificationSound(soundName),
+          audioAttributesUsage: AudioAttributesUsage.alarm,
+          visibility: NotificationVisibility.public,
+          ticker: title,
+        ),
+        iOS: DarwinNotificationDetails(
+          presentAlert: true,
+          presentBanner: true,
+          presentList: true,
+          presentSound: true,
+          sound: '$soundName.wav',
+          interruptionLevel: InterruptionLevel.timeSensitive,
+        ),
+      ),
+    );
+  }
+
   /// Stops ringing for [orderCode] (accepted, rejected or cancelled).
   Future<void> cancelOrder(String orderCode) async {
     await init();
@@ -218,7 +257,8 @@ class AlarmNotifications {
 
 /// Entry point for `FirebaseMessaging.onBackgroundMessage` (app in the
 /// background, killed, or screen off). Rings for `order.new` and
-/// `order.escalated`, stops ringing for `order.cancelled`. Never throws.
+/// `order.escalated`, stops ringing for `order.cancelled`, and wakes the
+/// tablet with one chime for `order.customer_arrived`. Never throws.
 ///
 /// Wire it from a top-level handler in `main.dart`:
 /// ```dart
@@ -234,14 +274,21 @@ Future<void> handleBackgroundPush(Map<String, Object?> data) async {
     // Plugins in a background isolate need their Dart side registered.
     DartPluginRegistrant.ensureInitialized();
     final notifications = AlarmNotifications();
-    if (event.type.rings) {
-      await notifications.showNewOrder(
-        orderCode: event.orderCode,
-        title: event.title.isNotEmpty ? event.title : 'New order #${event.orderCode}',
-        body: event.body,
-      );
-    } else {
-      await notifications.cancelOrder(event.orderCode);
+    switch (event.type) {
+      case AlarmPushType.newOrder || AlarmPushType.escalated:
+        await notifications.showNewOrder(
+          orderCode: event.orderCode,
+          title: event.title.isNotEmpty ? event.title : 'New order #${event.orderCode}',
+          body: event.body,
+        );
+      case AlarmPushType.cancelled:
+        await notifications.cancelOrder(event.orderCode);
+      case AlarmPushType.customerArrived:
+        await notifications.showArrival(
+          orderCode: event.orderCode,
+          title: event.title.isNotEmpty ? event.title : 'Car at the window · #${event.orderCode}',
+          body: event.body,
+        );
     }
   } on Object catch (e) {
     debugPrint('handleBackgroundPush failed: $e');

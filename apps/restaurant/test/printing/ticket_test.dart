@@ -153,6 +153,62 @@ void main() {
     });
   });
 
+  group('drive-thru ticket', () {
+    Map<String, Object?> driveThruJson() => sampleOrderJson()
+      ..['type'] = 'drive_thru'
+      ..['delivery'] = null
+      ..['drive_thru'] = {
+        'vehicle': {'plate': '123456', 'color': 'White', 'make': 'Land Cruiser'},
+        'lane': 2,
+        'lane_name': 'Lane 2',
+        'lanes': ['Lane 1', 'Lane 2'],
+        'on_the_way_at': null,
+        'arrived_at': null,
+      };
+
+    final ticket = TicketData.fromOrderJson(driveThruJson(), brandName: 'Burger House');
+
+    test('reads the type and the car', () {
+      expect(ticket.type, TicketOrderType.driveThru);
+      expect(ticket.deliveryAddress, isNull);
+      expect(ticket.car!.plate, '123456');
+      expect(ticket.carLine, 'White Land Cruiser · 123456 · Lane 2');
+    });
+
+    test('the kitchen ticket prints DRIVE-THRU and the car under the code', () {
+      final blocks = TicketLayouts.kitchen(ticket).blocks.whereType<TicketText>().toList();
+      expect(blocks[0].text, 'DRIVE-THRU');
+      expect(blocks[1].text, '#K7Q4MZ');
+      expect(blocks[2].text, 'White Land Cruiser · 123456 · Lane 2');
+      expect(blocks[2].bold, isTrue);
+    });
+
+    test('the receipt prints the car instead of an address', () {
+      final text = TicketLayouts.receipt(ticket).plainText;
+      expect(text, contains('DRIVE-THRU'));
+      expect(text, contains('White Land Cruiser · 123456 · Lane 2'));
+      expect(text, isNot(contains('Address')));
+    });
+
+    test('without lane or make it prints what it knows', () {
+      final json = driveThruJson()
+        ..['drive_thru'] = {
+          'vehicle': {'plate': '778899', 'color': 'Black', 'make': null},
+          'lane': null,
+          'lane_name': null,
+        };
+      expect(TicketData.fromOrderJson(json).carLine, 'Black · 778899');
+    });
+
+    test('the type label is localised', () {
+      final labels = TicketLabels.localized(
+        (key) => key == 'restaurant.printing.ticket.drive_thru' ? 'سيارة' : key,
+      );
+      expect(labels.orderType(TicketOrderType.driveThru), 'سيارة');
+      expect(TicketLayouts.kitchen(ticket, labels: labels).needsRaster, isTrue);
+    });
+  });
+
   group('localised labels', () {
     test('Arabic labels make the ticket rasterise', () {
       final ticket = TicketData.fromOrderJson(sampleOrderJson());

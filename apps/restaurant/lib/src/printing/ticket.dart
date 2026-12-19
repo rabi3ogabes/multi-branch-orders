@@ -2,13 +2,51 @@ import 'package:flutter/foundation.dart';
 
 import 'ticket_document.dart';
 
-/// Delivery or pickup.
+/// Delivery, pickup or drive-thru.
 enum TicketOrderType {
   delivery,
-  pickup;
+  pickup,
+  driveThru;
 
-  static TicketOrderType parse(Object? value) =>
-      value == 'pickup' ? TicketOrderType.pickup : TicketOrderType.delivery;
+  static TicketOrderType parse(Object? value) => switch (value) {
+    'pickup' => TicketOrderType.pickup,
+    'drive_thru' => TicketOrderType.driveThru,
+    _ => TicketOrderType.delivery,
+  };
+}
+
+/// A drive-thru customer's car, as the window looks for it.
+@immutable
+class TicketCar {
+  const TicketCar({this.plate = '', this.color, this.make, this.lane});
+
+  /// Reads `drive_thru` from the order JSON. Null when it is missing.
+  static TicketCar? fromJson(Object? value) {
+    if (value is! Map<Object?, Object?>) return null;
+    final json = value.cast<String, Object?>();
+    final vehicle = _map(json['vehicle']);
+    return TicketCar(
+      plate: _blankToNull(_string(vehicle['plate'])) ?? '',
+      color: _blankToNull(_string(vehicle['color'])),
+      make: _blankToNull(_string(vehicle['make'])),
+      lane: _blankToNull(_string(json['lane_name'])),
+    );
+  }
+
+  final String plate;
+
+  /// Already in the ticket's language when it is a known colour.
+  final String? color;
+  final String? make;
+
+  /// The lane's name, e.g. "Lane 2".
+  final String? lane;
+
+  /// `White Land Cruiser · 123456 · Lane 2`; empty when nothing is known.
+  String get line {
+    final car = [?color, ?make].join(' ');
+    return [car, plate, lane ?? ''].where((part) => part.isNotEmpty).join(' · ');
+  }
 }
 
 /// One ordered product.
@@ -78,6 +116,7 @@ class TicketData {
     this.customerName,
     this.customerPhoneLast4,
     this.deliveryAddress,
+    this.car,
     this.notes,
     this.currency = 'SAR',
     this.subtotal = 0,
@@ -130,6 +169,7 @@ class TicketData {
       customerName: _blankToNull(_string(customer['name'])),
       customerPhoneLast4: _blankToNull(_string(customer['phone_last4'])),
       deliveryAddress: _address(delivery['address']),
+      car: TicketCar.fromJson(json['drive_thru']),
       notes: _blankToNull(_string(json['notes'])),
       currency: _string(money['currency']) ?? 'SAR',
       subtotal: _int(money['subtotal']) ?? 0,
@@ -153,6 +193,9 @@ class TicketData {
 
   /// One line, e.g. "Olaya St 12, floor 2, apt 5".
   final String? deliveryAddress;
+
+  /// Drive-thru only: the car and lane, printed instead of an address.
+  final TicketCar? car;
   final String? notes;
   final String currency;
 
@@ -169,6 +212,13 @@ class TicketData {
   final String paymentStatus;
 
   int get itemCount => lines.fold(0, (sum, l) => sum + l.quantity);
+
+  /// [car]'s line for a drive-thru ticket, or null when there is nothing
+  /// to print.
+  String? get carLine {
+    final line = car?.line ?? '';
+    return type == TicketOrderType.driveThru && line.isNotEmpty ? line : null;
+  }
 }
 
 /// Words printed on tickets. English by default; use [TicketLabels.localized]
@@ -178,6 +228,7 @@ class TicketLabels {
   const TicketLabels({
     this.delivery = 'DELIVERY',
     this.pickup = 'PICKUP',
+    this.driveThru = 'DRIVE-THRU',
     this.order = 'Order',
     this.placed = 'Placed',
     this.promised = 'Due',
@@ -207,6 +258,7 @@ class TicketLabels {
     return TicketLabels(
       delivery: k('delivery'),
       pickup: k('pickup'),
+      driveThru: k('drive_thru'),
       order: k('order'),
       placed: k('placed'),
       promised: k('promised'),
@@ -232,6 +284,7 @@ class TicketLabels {
 
   final String delivery;
   final String pickup;
+  final String driveThru;
   final String order;
   final String placed;
   final String promised;
@@ -256,6 +309,7 @@ class TicketLabels {
   String orderType(TicketOrderType type) => switch (type) {
     TicketOrderType.delivery => delivery,
     TicketOrderType.pickup => pickup,
+    TicketOrderType.driveThru => driveThru,
   };
 
   String paymentMethod(String method) => switch (method) {
@@ -290,6 +344,9 @@ abstract final class TicketLayouts {
         bold: true,
         size: TicketTextSize.huge,
       ),
+      // The bag goes to this car: print it big, under the code.
+      if (t.carLine case final car?)
+        TicketText(car, align: TicketAlign.center, bold: true, size: TicketTextSize.tall),
       if (_header(t).isNotEmpty) TicketText(_header(t), align: TicketAlign.center),
       TicketRow(
         '${labels.placed} ${formatClock(t.placedAt)}',
@@ -359,6 +416,7 @@ abstract final class TicketLayouts {
       if (_customer(t).isNotEmpty) TicketText('${labels.customer}: ${_customer(t)}'),
       if (t.type == TicketOrderType.delivery && t.deliveryAddress != null)
         TicketText('${labels.address}: ${t.deliveryAddress}'),
+      if (t.carLine case final car?) TicketText(car, align: TicketAlign.center, bold: true),
       const TicketDivider(),
     ];
 

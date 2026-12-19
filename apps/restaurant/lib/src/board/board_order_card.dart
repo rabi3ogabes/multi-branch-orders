@@ -7,6 +7,7 @@ import '../data/models.dart';
 import 'board_columns.dart';
 import 'board_state.dart';
 import 'board_ticker.dart';
+import 'drive_thru_line.dart';
 import 'order_summary.dart';
 import 'order_timing.dart';
 
@@ -19,8 +20,9 @@ abstract final class BoardCardKeys {
 
 /// One order on the board: big code, channel and type, items, customer,
 /// a live timer (amber at 80% of the predicted prep, red when late),
-/// highlighted notes, the driver for delivery orders, and the column's
-/// primary action.
+/// highlighted notes, the driver for delivery orders, the car for
+/// drive-thru orders (accent border once it is at the window), and the
+/// column's primary action.
 class BoardOrderCard extends StatelessWidget {
   const BoardOrderCard({
     super.key,
@@ -53,8 +55,12 @@ class BoardOrderCard extends StatelessWidget {
     final urgency = urgencyOf(order, time, skew: entry.skew);
     final elapsed = elapsedSincePlaced(order, time, skew: entry.skew);
     final waiting = order.status.awaitsAcceptance;
+    // A car at the window outranks a late timer: someone has to walk out now.
+    final carAtWindow = order.isCarAtWindow;
+    final driveThru = order.driveThru;
 
     final (Color border, double width) = switch (urgency) {
+      _ when carAtWindow => (scheme.secondary, 2.5),
       OrderUrgency.late => (tokens.danger, 2.0),
       _ when waiting => (scheme.primary, 2.0),
       OrderUrgency.atRisk => (tokens.warning.withValues(alpha: 0.7), 1.5),
@@ -68,10 +74,12 @@ class BoardOrderCard extends StatelessWidget {
       duration: AppMotion.base,
       curve: AppMotion.standard,
       decoration: BoxDecoration(
-        color: tokens.surfaceRaised,
+        color: carAtWindow
+            ? Color.alphaBlend(scheme.secondary.withValues(alpha: 0.08), tokens.surfaceRaised)
+            : tokens.surfaceRaised,
         borderRadius: AppRadius.lgAll,
         border: Border.all(color: border, width: width),
-        boxShadow: waiting ? AppShadows.md : AppShadows.sm,
+        boxShadow: waiting || carAtWindow ? AppShadows.md : AppShadows.sm,
       ),
       child: Material(
         type: MaterialType.transparency,
@@ -142,6 +150,10 @@ class BoardOrderCard extends StatelessWidget {
                       ),
                   ],
                 ),
+                if (driveThru != null) ...[
+                  const SizedBox(height: AppSpace.md),
+                  DriveThruLine(driveThru: driveThru),
+                ],
                 const SizedBox(height: AppSpace.md),
                 Text(
                   itemsSummary(order.items),
@@ -153,7 +165,9 @@ class BoardOrderCard extends StatelessWidget {
                   const SizedBox(height: AppSpace.md),
                   OrderNoteBanner(key: BoardCardKeys.note, note: note),
                 ],
-                if (entry.column == BoardColumn.ready || entry.column == BoardColumn.out) ...[
+                // Drive-thru shows its car above instead of who collects it.
+                if (!order.isDriveThru &&
+                    (entry.column == BoardColumn.ready || entry.column == BoardColumn.out)) ...[
                   const SizedBox(height: AppSpace.md),
                   DriverLine(order: order),
                 ],
@@ -215,6 +229,11 @@ class BoardOrderCard extends StatelessWidget {
         Icons.check_circle_rounded,
         KitchenButtonTone.success,
       ),
+      _ when order.isDriveThru => (
+        'restaurant.drive_thru.hand_to_car'.tr(),
+        Icons.drive_eta_rounded,
+        KitchenButtonTone.primary,
+      ),
       _ => (
         'restaurant.board.actions.handed_over'.tr(),
         Icons.handshake_rounded,
@@ -235,7 +254,7 @@ class BoardOrderCard extends StatelessWidget {
   }
 }
 
-/// Small icon chip with a screen-reader label (channel, delivery/pickup).
+/// Small icon chip with a screen-reader label (channel, order type).
 class _IconTag extends StatelessWidget {
   const _IconTag({required this.icon, required this.label});
 
@@ -373,10 +392,10 @@ class DriverLine extends StatelessWidget {
     final tokens = AppTokens.of(context);
     final driver = order.driver;
 
-    if (order.isPickup) {
+    if (order.isCollected) {
       return _line(
         theme,
-        icon: Icons.storefront_rounded,
+        icon: order.isDriveThru ? Icons.directions_car_rounded : Icons.storefront_rounded,
         color: tokens.info,
         text: 'restaurant.board.pickup_waiting'.tr(),
       );
