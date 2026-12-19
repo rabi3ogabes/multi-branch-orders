@@ -4,6 +4,7 @@ return [
     'push' => [
         'arrived_title' => 'سيارة بانتظار الطلب · #:code',
         'start_title' => 'ابدأ تحضير #:code · السيارة في الطريق',
+        'start_scheduled_title' => 'ابدأ تحضير #:code · الاستلام :time',
         'new_title' => 'طلب جديد #:code',
         'escalated_title' => 'الطلب #:code ما زال بانتظار القبول',
         'cancelled_title' => 'أُلغي الطلب #:code',

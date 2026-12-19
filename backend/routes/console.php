@@ -10,6 +10,7 @@ use App\Domain\Notifications\Managers\SlaMonitor;
 use App\Domain\Notifications\Managers\WindowWaitMonitor;
 use App\Domain\Notifications\Push\DevicePruner;
 use App\Domain\Orders\AcceptanceMonitor;
+use App\Domain\Orders\DriveThru\KitchenStarts;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 
@@ -51,6 +52,15 @@ Artisan::command('notifications:watch-sla', function (SlaMonitor $monitor, Windo
 })->purpose('Alert branch managers about late orders and drive-thru cars kept waiting');
 
 Schedule::command('notifications:watch-sla')->everyMinute()->withoutOverlapping()->onOneServer();
+
+Artisan::command('orders:start-scheduled', function (KitchenStarts $starts) {
+    $started = $starts->sweep();
+    if ($started > 0) {
+        $this->info(sprintf('Told the kitchen to start %d pickup-time order(s).', $started));
+    }
+})->purpose('Tell branches to start drive-thru orders whose pickup time is near');
+
+Schedule::command('orders:start-scheduled')->everyMinute()->withoutOverlapping()->onOneServer();
 
 Artisan::command('notifications:daily-summaries', function (DailySummary $summary) {
     $sent = $summary->sweep();

@@ -15,6 +15,7 @@ use App\Domain\Marketing\AppliedCoupon;
 use App\Domain\Marketing\Coupons;
 use App\Domain\Marketing\Models\CartSnapshot;
 use App\Domain\Marketing\Models\Coupon;
+use App\Domain\Orders\DriveThru\PickupTimes;
 use App\Domain\Orders\Enums\ActorType;
 use App\Domain\Orders\Enums\OrderChannel;
 use App\Domain\Orders\Enums\OrderStatus;
@@ -70,6 +71,7 @@ final class Checkout
         private readonly LoyaltyService $loyalty,
         private readonly Referrals $referrals,
         private readonly LoyaltyTiers $tiers,
+        private readonly PickupTimes $pickupTimes,
     ) {}
 
     /**
@@ -185,9 +187,10 @@ final class Checkout
         $branch = $quote->branch;
         $now = CarbonImmutable::now();
         ['car' => $car, 'save' => $saveCar] = $this->car($input, $customer, $quote->type);
+        $pickupAt = $this->pickupAt($input, $quote, $now);
 
         try {
-            $order = DB::transaction(function () use ($input, $customer, $idempotencyKey, $hash, $channel, $method, $quote, $discount, $coupon, $applied, $freeDelivery, $loyalty, $referrer, $lat, $lng, $address, $branch, $now, $car, $saveCar) {
+            $order = DB::transaction(function () use ($input, $customer, $idempotencyKey, $hash, $channel, $method, $quote, $discount, $coupon, $applied, $freeDelivery, $loyalty, $referrer, $lat, $lng, $address, $branch, $now, $car, $saveCar, $pickupAt) {
                 if ($saveCar && $car !== null) {
                     $this->keepCar($customer, $car);
                 }
@@ -222,10 +225,11 @@ final class Checkout
                     'delivery_otp' => $quote->type === OrderType::Delivery ? str_pad((string) random_int(0, 9999), 4, '0', STR_PAD_LEFT) : null,
                     'predicted_prep_min' => $quote->prepMinutes,
                     'quoted_eta_min' => $quote->etaMinutes,
-                    'promised_at' => $now->addMinutes($quote->etaMinutes),
+                    'promised_at' => $pickupAt ?? $now->addMinutes($quote->etaMinutes),
                     'notes' => $input['notes'] ?? null,
                     'vehicle' => $car,
                     'start_on_way' => $quote->type === OrderType::DriveThru && ($input['start'] ?? 'now') === 'on_the_way',
+                    'pickup_at' => $pickupAt,
                     'idempotency_key' => $idempotencyKey,
                     'request_hash' => $hash,
                 ]);
@@ -279,6 +283,27 @@ final class Checkout
     }
 
     /** The same quote with another delivery fee (free delivery), never below zero. */
+    /**
+     * Drive-thru "at a time I choose": the pickup time, when the branch
+     * offers it.
+     *
+     * @param  array<string, mixed>  $input
+     *
+     * @throws ValidationException
+     */
+    private function pickupAt(array $input, Quote $quote, CarbonImmutable $now): ?CarbonImmutable
+    {
+        if ($quote->type !== OrderType::DriveThru || ($input['start'] ?? 'now') !== 'scheduled') {
+            return null;
+        }
+        $at = CarbonImmutable::parse((string) $input['pickup_at'])->utc()->startOfMinute();
+        if (! $this->pickupTimes->allows($quote->branch, $at, $now)) {
+            throw ValidationException::withMessages(['pickup_at' => __('orders.drive_thru.pickup_time_unavailable')]);
+        }
+
+        return $at;
+    }
+
     private static function withDeliveryFee(Quote $quote, int $fee): Quote
     {
         return new Quote(

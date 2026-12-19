@@ -41,8 +41,10 @@ class CheckoutRequest extends QuoteRequest
             'vehicle.color' => ['exclude_unless:type,drive_thru', 'exclude_with:vehicle_id', 'required', 'string', 'max:30'],
             'vehicle.make' => ['exclude_unless:type,drive_thru', 'exclude_with:vehicle_id', 'sometimes', 'nullable', 'string', 'max:40'],
             'save_vehicle' => ['exclude_unless:type,drive_thru', 'sometimes', 'boolean'],
-            // Drive-thru: start cooking now, or when the customer sets off.
-            'start' => ['exclude_unless:type,drive_thru', 'sometimes', 'string', 'in:now,on_the_way'],
+            // Drive-thru: start cooking now, when the customer sets off, or
+            // in time for a pickup time they choose (from the branch's pickup-times).
+            'start' => ['exclude_unless:type,drive_thru', 'sometimes', 'string', 'in:now,on_the_way,scheduled'],
+            'pickup_at' => ['exclude_unless:type,drive_thru', 'exclude_unless:start,scheduled', 'required', 'date'],
             // A friend's code, honoured on the customer's first order only.
             'referral_code' => ['sometimes', 'nullable', 'string', 'max:12'],
             'idempotency_key' => ['required', 'string', 'min:8', 'max:80'],

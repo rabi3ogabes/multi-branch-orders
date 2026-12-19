@@ -66,7 +66,7 @@ final class BranchOrderPush
             self::ESCALATED => 'restaurant.push.escalated_title',
             self::CANCELLED => 'restaurant.push.cancelled_title',
             self::ARRIVED => 'restaurant.push.arrived_title',
-            self::START => 'restaurant.push.start_title',
+            self::START => $order->pickup_at !== null ? 'restaurant.push.start_scheduled_title' : 'restaurant.push.start_title',
             default => 'restaurant.push.new_title',
         };
         $total = $order->currency.' '.number_format($order->total / 100, 2, '.', '');
@@ -79,9 +79,20 @@ final class BranchOrderPush
             'order_code' => $order->code,
             'branch_id' => (string) $branchId,
             'level' => (string) $level,
-            'title' => __($titleKey, ['code' => $order->code], $locale),
+            'title' => __($titleKey, ['code' => $order->code, 'time' => $this->pickupTime($order, $branchId)], $locale),
             'body' => $body,
         ]);
+    }
+
+    /** The pickup time the customer chose, on the branch's clock ("19:30"), or "". */
+    private function pickupTime(Order $order, int $branchId): string
+    {
+        if ($order->pickup_at === null) {
+            return '';
+        }
+        $timezone = Branch::withoutGlobalScopes()->find($branchId)->timezone ?? config('app.timezone');
+
+        return $order->pickup_at->setTimezone($timezone)->format('H:i');
     }
 
     /** "White Land Cruiser · 123456 · Lane 2": what the window looks for. */

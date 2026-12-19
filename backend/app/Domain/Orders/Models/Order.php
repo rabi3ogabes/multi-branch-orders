@@ -81,6 +81,9 @@ use Illuminate\Support\Str;
  * @property string|null $notes
  * @property array{plate: string, color: string, make: string|null}|null $vehicle drive-thru: the car to look for
  * @property bool $start_on_way drive-thru: the kitchen holds the order until the customer sets off
+ * @property CarbonImmutable|null $pickup_at drive-thru: the pickup time the customer chose
+ * @property CarbonImmutable|null $kitchen_start_at drive-thru: when the kitchen should start a pickup-time order (set on accepting)
+ * @property CarbonImmutable|null $kitchen_started_at drive-thru: when the kitchen was told to start it
  * @property int|null $lane drive-thru: the lane the customer pulled into (1 = first)
  * @property CarbonImmutable|null $customer_on_way_at drive-thru: the customer set off
  * @property CarbonImmutable|null $customer_arrived_at drive-thru: the customer is at the branch
@@ -135,6 +138,9 @@ class Order extends Model implements TenantOwned
             'start_on_way' => 'boolean',
             'lane' => 'integer',
             'customer_on_way_at' => 'immutable_datetime',
+            'pickup_at' => 'immutable_datetime',
+            'kitchen_start_at' => 'immutable_datetime',
+            'kitchen_started_at' => 'immutable_datetime',
             'customer_arrived_at' => 'immutable_datetime',
             'customer_distance_m' => 'integer',
             'customer_located_at' => 'immutable_datetime',
@@ -199,7 +205,25 @@ class Order extends Model implements TenantOwned
     }
 
     /**
-     * Orders the kitchen is not holding for their customer.
+     * A drive-thru order for a pickup time the kitchen has not started yet
+     * (it starts at kitchen_start_at, or as soon as the car arrives).
+     */
+    public function isWaitingForPickupTime(): bool
+    {
+        return $this->pickup_at !== null
+            && $this->kitchen_started_at === null
+            && $this->customer_arrived_at === null
+            && in_array($this->status, [OrderStatus::Placed, OrderStatus::PendingAcceptance, OrderStatus::Accepted], true);
+    }
+
+    /** Held for its customer, or waiting for its pickup time. */
+    public function isOnHold(): bool
+    {
+        return $this->isHeldForCustomer() || $this->isWaitingForPickupTime();
+    }
+
+    /**
+     * Orders the kitchen is not holding for their customer or pickup time.
      *
      * @param  Builder<self>  $query
      * @return Builder<self>
@@ -208,7 +232,10 @@ class Order extends Model implements TenantOwned
     {
         return $query->where(fn (Builder $q) => $q->where('start_on_way', false)
             ->orWhereNotNull('customer_on_way_at')
-            ->orWhereNotNull('customer_arrived_at'));
+            ->orWhereNotNull('customer_arrived_at'))
+            ->where(fn (Builder $q) => $q->whereNull('pickup_at')
+                ->orWhereNotNull('kitchen_started_at')
+                ->orWhereNotNull('customer_arrived_at'));
     }
 
     public function isDelivery(): bool

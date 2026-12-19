@@ -76,6 +76,7 @@ return [
         'unavailable' => 'This branch has no drive-thru. Choose pickup or another branch.',
         'car_needed' => 'Tell us your car (plate and colour) so we can bring your order to it.',
         'pick_lane' => 'Which lane are you in?',
+        'pickup_time_unavailable' => 'That pickup time isn’t available. Pick another one.',
         'no_such_lane' => 'This branch has no such lane.',
         'not_drive_thru' => 'This is not a drive-thru order.',
         'order_closed' => 'This order is already closed.',

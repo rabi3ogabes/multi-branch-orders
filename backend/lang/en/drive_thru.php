@@ -30,6 +30,7 @@ return [
             'ready' => 'Bag ready',
             'other' => 'Open',
             'held' => 'Starts when the car sets off',
+            'scheduled' => 'Pickup :time · start :start',
         ],
         'lane' => 'Lane',
         'no_lane' => 'Lane not picked yet',
