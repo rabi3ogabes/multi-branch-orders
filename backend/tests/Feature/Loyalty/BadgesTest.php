@@ -67,6 +67,19 @@ it('awards a badge once, with its bonus points, when a delivery completes it', f
         ->assertJsonPath('data.ledger.0.label', 'Badge: First bite');
 });
 
+it('gives a badge already reached when the customer opens their badges', function () {
+    $order = ($this->deliver)();
+    $late = ($this->badge)(['name_en' => 'Added later']); // created after the delivery
+
+    ($this->api)()->getJson('/api/v1/me/badges')->assertOk()
+        ->assertJsonPath('data.earned', 1)
+        ->assertJsonPath('data.badges.0.earned', true);
+    ($this->api)()->getJson('/api/v1/me/badges')->assertJsonPath('data.earned', 1);
+
+    expect(CustomerBadge::query()->where('badge_id', $late->id)->sole()->order_id)->toBe($order->id)
+        ->and(LoyaltyEntry::query()->where('type', LedgerType::BadgeBonus)->sum('points'))->toBe(50);
+});
+
 it('counts brands tried, spend, a brand, late nights and referrals', function () {
     $other = Brand::factory()->for($this->kit->company)->create();
     $brands = ($this->badge)(['name_en' => 'Explorer', 'rule' => BadgeRule::BrandsTried, 'threshold' => 2]);
