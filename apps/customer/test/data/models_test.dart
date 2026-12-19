@@ -634,6 +634,44 @@ void main() {
       expect(info.hasArrived, isFalse);
     });
 
+    test('a shared location brings the distance and the branch distances', () {
+      final info = DriveThruInfo.fromJson({
+        'lanes': ['Lane 1'],
+        'distance_m': 840,
+        'located_at': '2026-12-19T10:04:30Z',
+        'approach_m': 1500,
+        'arrival_m': 120,
+      });
+      expect(info.distanceM, 840);
+      expect(info.locatedAt, DateTime.utc(2026, 12, 19, 10, 4, 30));
+      expect(info.approachM, 1500);
+      expect(info.arrivalM, 120);
+      expect(info.isClose, isTrue);
+
+      final far = DriveThruInfo.fromJson({'distance_m': '2400', 'approach_m': 1500});
+      expect(far.distanceM, 2400);
+      expect(far.isClose, isFalse);
+    });
+
+    test('without a recent location the distance is unknown and never close', () {
+      final stale = DriveThruInfo.fromJson({
+        'distance_m': null,
+        'located_at': null,
+        'approach_m': 1500,
+        'arrival_m': 120,
+      });
+      expect(stale.distanceM, isNull);
+      expect(stale.locatedAt, isNull);
+      expect(stale.isClose, isFalse);
+
+      final bare = DriveThruInfo.fromJson(const {});
+      expect(bare.distanceM, isNull);
+      expect(bare.locatedAt, isNull);
+      expect(bare.approachM, isNull);
+      expect(bare.arrivalM, isNull);
+      expect(bare.isClose, isFalse);
+    });
+
     test('other orders have no drive-thru block', () {
       expect(CustomerOrder.fromJson({'code': 'X', 'drive_thru': null}).driveThru, isNull);
       expect(CustomerOrder.fromJson({'code': 'X'}).driveThru, isNull);

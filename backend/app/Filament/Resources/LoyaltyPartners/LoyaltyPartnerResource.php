@@ -34,13 +34,31 @@ class LoyaltyPartnerResource extends Resource
 
     protected static ?int $navigationSort = 7;
 
-    protected static ?string $modelLabel = 'loyalty partner';
-
     protected static ?string $recordTitleAttribute = 'name';
 
     public static function getNavigationGroup(): string
     {
         return __('marketing.admin.nav.group');
+    }
+
+    public static function getNavigationLabel(): string
+    {
+        return __('loyalty.partners.admin.nav');
+    }
+
+    public static function getModelLabel(): string
+    {
+        return __('loyalty.partners.admin.model');
+    }
+
+    public static function getPluralModelLabel(): string
+    {
+        return __('loyalty.partners.admin.nav');
+    }
+
+    private static function t(string $key): string
+    {
+        return __('loyalty.partners.admin.'.$key);
     }
 
     public static function user(): ?User
@@ -66,12 +84,12 @@ class LoyaltyPartnerResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
-            TextInput::make('name')->label('Name')->required()->maxLength(80)
-                ->placeholder('Drive-thru')
-                ->helperText('Customers see it in their points history: "Points earned at Drive-thru".'),
-            Select::make('brand_id')->label('Points follow the rules of')->required()
+            TextInput::make('name')->label(self::t('name'))->required()->maxLength(80)
+                ->placeholder(self::t('name_placeholder'))
+                ->helperText(self::t('name_helper')),
+            Select::make('brand_id')->label(self::t('brand'))->required()
                 ->options(fn () => Brand::query()->where('company_id', self::user()->company_id ?? 0)->orderBy('sort')->pluck('name_en', 'id')->all())
-                ->helperText('The brand whose points rate, redeem limits and tiers apply to this partner\'s orders.'),
+                ->helperText(self::t('brand_helper')),
         ]);
     }
 
@@ -79,36 +97,40 @@ class LoyaltyPartnerResource extends Resource
     {
         return $table
             ->columns([
-                TextColumn::make('name')->label('Name')->weight('bold')->searchable(),
-                TextColumn::make('brand.name_en')->label('Rules of'),
-                TextColumn::make('key')->label('Partner key')->copyable()->fontFamily('mono')->size('sm'),
-                TextColumn::make('last_used_at')->label('Last call')->since()->placeholder('Never'),
-                ToggleColumn::make('is_active')->label('On'),
+                TextColumn::make('name')->label(self::t('name'))->weight('bold')->searchable(),
+                TextColumn::make('brand.name_en')->label(self::t('rules_of')),
+                TextColumn::make('key')->label(self::t('key'))->copyable()->fontFamily('mono')->size('sm'),
+                TextColumn::make('last_used_at')->label(self::t('last_used'))->since()->placeholder(self::t('never')),
+                ToggleColumn::make('is_active')->label(self::t('active')),
             ])
             ->recordActions([
                 EditAction::make(),
                 Action::make('rotate')
-                    ->label('New secret')
+                    ->label(self::t('rotate'))
                     ->icon(Heroicon::OutlinedKey)
                     ->color('gray')
                     ->requiresConfirmation()
-                    ->modalDescription('The old secret stops working at once. Put the new one in the partner\'s settings straight away.')
+                    ->modalDescription(self::t('rotate_body'))
                     ->action(function (LoyaltyPartner $record): void {
                         $secret = LoyaltyPartner::newSecret();
                         $record->forceFill(['secret' => $secret])->save();
                         self::showSecret($record, $secret);
                     }),
             ])
-            ->emptyStateHeading('No partners yet')
-            ->emptyStateDescription('Connect the drive-thru so its customers earn and spend the same points, by phone.');
+            ->emptyStateHeading(self::t('empty'))
+            ->emptyStateDescription(self::t('empty_body'));
     }
 
     /** The secret, once: a persistent notice with what to paste where. */
     public static function showSecret(LoyaltyPartner $partner, string $secret): void
     {
         Notification::make()
-            ->title('Copy this secret now: it is not shown again')
-            ->body("In the partner's Sufra points settings, paste:\n\nAddress: ".rtrim((string) config('app.url'), '/')."/api/v1/partners/loyalty\nPartner key: {$partner->key}\nSecret: {$secret}")
+            ->title(self::t('secret_title'))
+            ->body(__('loyalty.partners.admin.secret_body', [
+                'url' => rtrim((string) config('app.url'), '/').'/api/v1/partners/loyalty',
+                'key' => $partner->key,
+                'secret' => $secret,
+            ]))
             ->warning()
             ->persistent()
             ->send();

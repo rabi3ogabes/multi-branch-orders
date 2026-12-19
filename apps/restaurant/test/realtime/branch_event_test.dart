@@ -46,6 +46,60 @@ void main() {
       expect(checkIn.kind, CheckInKind.onTheWay);
       expect(checkIn.isArrival, isFalse);
       expect(checkIn.lane, isNull);
+      expect(checkIn.distanceM, isNull, reason: 'no shared location');
+    });
+
+    test('a car coming close carries its distance; it is not an arrival', () {
+      final event = BranchEvent.parse(
+        _event('order.customer_checked_in', const {
+          'id': 41,
+          'code': 'DT42KQ',
+          'branch_id': 3,
+          'kind': 'close',
+          'lane': null,
+          'distance_m': 1380,
+          'at': '2026-12-16T12:09:00Z',
+        }),
+      );
+
+      final checkIn = event as CustomerCheckedIn;
+      expect(checkIn.kind, CheckInKind.close);
+      expect(checkIn.isClose, isTrue);
+      expect(checkIn.isArrival, isFalse);
+      expect(checkIn.distanceM, 1380);
+      expect(checkIn.at, DateTime.utc(2026, 12, 16, 12, 9));
+    });
+
+    test('a location update is neither close nor an arrival', () {
+      final event = BranchEvent.parse(
+        _event('order.customer_checked_in', const {
+          'code': 'DT42KQ',
+          'kind': 'located',
+          'distance_m': 3150,
+        }),
+      );
+
+      final checkIn = event as CustomerCheckedIn;
+      expect(checkIn.kind, CheckInKind.located);
+      expect(checkIn.isClose, isFalse);
+      expect(checkIn.isArrival, isFalse);
+      expect(checkIn.distanceM, 3150);
+    });
+
+    test('an automatic check-in at a branch with several lanes has no lane yet', () {
+      final event = BranchEvent.parse(
+        _event('order.customer_checked_in', const {
+          'code': 'DT42KQ',
+          'kind': 'arrived',
+          'lane': null,
+          'distance_m': 90,
+        }),
+      );
+
+      final checkIn = event as CustomerCheckedIn;
+      expect(checkIn.isArrival, isTrue);
+      expect(checkIn.lane, isNull);
+      expect(checkIn.distanceM, 90);
     });
 
     test('an unknown kind is kept but never treated as an arrival', () {

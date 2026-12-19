@@ -13,7 +13,7 @@ class ManageLoyaltyPartners extends ManageRecords
 
     public function getSubheading(): string
     {
-        return 'Your other systems that share the points balance, by the customer\'s phone: points earned there count here, and points from here can be spent there.';
+        return __('loyalty.partners.admin.subheading');
     }
 
     protected function getHeaderActions(): array
@@ -22,7 +22,7 @@ class ManageLoyaltyPartners extends ManageRecords
 
         return [
             CreateAction::make()
-                ->label('Connect a partner')
+                ->label(__('loyalty.partners.admin.create'))
                 ->mutateDataUsing(function (array $data) use (&$secret): array {
                     $secret = LoyaltyPartner::newSecret();
 

@@ -57,7 +57,9 @@ int compareOldestFirst(Order a, Order b) {
 
 /// The order of cards inside [column]. In Preparing and Ready, drive-thru
 /// cars already at the window come first (the one waiting longest on top):
-/// someone has to walk that bag out now. Everything else is oldest first.
+/// someone has to walk that bag out now. Cars close to the branch come
+/// next, nearest first: their bag should be on its way to the window.
+/// Everything else is oldest first.
 int compareInColumn(BoardColumn column, Order a, Order b) {
   if (column == BoardColumn.preparing || column == BoardColumn.ready) {
     final aArrived = a.isCarAtWindow ? a.driveThru?.arrivedAt : null;
@@ -67,9 +69,25 @@ int compareInColumn(BoardColumn column, Order a, Order b) {
     if (aArrived != null && bArrived != null) {
       final byArrival = aArrived.compareTo(bArrived);
       if (byArrival != 0) return byArrival;
+    } else {
+      final aClose = _closeDistance(a);
+      final bClose = _closeDistance(b);
+      if (aClose != null && bClose == null) return -1;
+      if (aClose == null && bClose != null) return 1;
+      if (aClose != null && bClose != null) {
+        final byDistance = aClose.compareTo(bClose);
+        if (byDistance != 0) return byDistance;
+      }
     }
   }
   return compareOldestFirst(a, b);
+}
+
+/// Metres to the branch of a drive-thru car that is close, else null.
+int? _closeDistance(Order order) {
+  final driveThru = order.driveThru;
+  if (!order.isDriveThru || driveThru == null || !driveThru.isClose) return null;
+  return driveThru.distanceM;
 }
 
 /// Splits [orders] into the four columns, each sorted by [compareInColumn].

@@ -58,18 +58,61 @@ enum LocationIssue {
   unavailable,
 }
 
-/// Reads the device position once. Swapped for a fake in tests.
+/// A device position.
+typedef GeoPoint = ({double lat, double lng});
+
+/// Reads the device position. Swapped for a fake in tests.
 abstract interface class PositionSource {
   /// The current position, or throws a [LocationIssue].
-  Future<({double lat, double lng})> current();
+  Future<GeoPoint> current();
+
+  /// The position as the device moves, starting with the current one. The
+  /// stream fails with a [LocationIssue] when location is refused or off;
+  /// cancel the subscription to stop following.
+  Stream<GeoPoint> watch();
 }
 
 /// Geolocator: browser geolocation on web, platform services on mobile.
 class GeolocatorPositionSource implements PositionSource {
   const GeolocatorPositionSource();
 
+  /// A new point once the device moved this far, in metres.
+  static const watchDistanceFilter = 25;
+
   @override
-  Future<({double lat, double lng})> current() async {
+  Future<GeoPoint> current() async {
+    await _ensureAllowed();
+    final position = await Geolocator.getCurrentPosition(
+      locationSettings: const LocationSettings(
+        accuracy: LocationAccuracy.high,
+        timeLimit: Duration(seconds: 20),
+      ),
+    );
+    return (lat: position.latitude, lng: position.longitude);
+  }
+
+  @override
+  Stream<GeoPoint> watch() async* {
+    await _ensureAllowed();
+    yield* Geolocator.getPositionStream(
+      locationSettings: const LocationSettings(
+        accuracy: LocationAccuracy.high,
+        distanceFilter: watchDistanceFilter,
+      ),
+    ).transform(
+      StreamTransformer<Position, GeoPoint>.fromHandlers(
+        handleData: (position, sink) => sink.add((lat: position.latitude, lng: position.longitude)),
+        handleError: (error, stackTrace, sink) => sink.addError(
+          error is PermissionDeniedException ? LocationIssue.denied : LocationIssue.unavailable,
+          stackTrace,
+        ),
+      ),
+    );
+  }
+
+  /// Throws a [LocationIssue] unless location is on and allowed, asking for
+  /// permission the first time.
+  static Future<void> _ensureAllowed() async {
     final enabled = await Geolocator.isLocationServiceEnabled();
     if (!enabled) throw LocationIssue.unavailable;
     var permission = await Geolocator.checkPermission();
@@ -80,13 +123,6 @@ class GeolocatorPositionSource implements PositionSource {
         permission == LocationPermission.deniedForever) {
       throw LocationIssue.denied;
     }
-    final position = await Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.high,
-        timeLimit: Duration(seconds: 20),
-      ),
-    );
-    return (lat: position.latitude, lng: position.longitude);
   }
 }
 

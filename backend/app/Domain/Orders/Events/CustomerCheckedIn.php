@@ -12,8 +12,9 @@ use Illuminate\Queue\SerializesModels;
 
 /**
  * A drive-thru customer said they set off ("on_the_way") or that they are
- * at the branch ("arrived"). The branch board shows the car and lane; an
- * arrival also wakes the tablet.
+ * at the branch ("arrived"), or their shared location brought them close
+ * ("close": start the bag) or just moved ("located"). The branch board shows
+ * the car, lane and distance; an arrival also wakes the tablet.
  */
 class CustomerCheckedIn implements ShouldBroadcast, ShouldDispatchAfterCommit
 {
@@ -24,6 +25,12 @@ class CustomerCheckedIn implements ShouldBroadcast, ShouldDispatchAfterCommit
     public const ON_THE_WAY = 'on_the_way';
 
     public const ARRIVED = 'arrived';
+
+    /** Their shared location came within the branch's approach distance. */
+    public const CLOSE = 'close';
+
+    /** Their shared location moved (sent at most every CheckIns::BOARD_SECONDS). */
+    public const LOCATED = 'located';
 
     public function __construct(public Order $order, public string $kind) {}
 
@@ -50,6 +57,7 @@ class CustomerCheckedIn implements ShouldBroadcast, ShouldDispatchAfterCommit
             'branch_id' => $this->order->branch_id,
             'kind' => $this->kind,
             'lane' => $this->order->lane,
+            'distance_m' => $this->order->customer_distance_m,
             'at' => now()->toIso8601String(),
         ];
     }
