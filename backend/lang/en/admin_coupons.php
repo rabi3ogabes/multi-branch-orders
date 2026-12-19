@@ -1,0 +1,51 @@
+<?php
+
+return [
+    'nav' => 'Coupons',
+    'model' => 'coupon',
+    'models' => 'coupons',
+    'sections' => [
+        'code' => 'Code',
+        'store' => 'On the store',
+        'where' => 'Where it works',
+        'limits' => 'Limits',
+    ],
+    'fields' => [
+        'code' => 'Code',
+        'code_help' => 'What customers type at checkout. Letters, digits and dashes.',
+        'type_help' => 'Buy one, get one free: with two or more qualifying items, the cheapest one is free (once per order).',
+        'percent' => 'Percent off',
+        'amount' => 'Amount off',
+        'max_discount' => 'Discount at most',
+        'max_discount_help' => 'Optional cap. For free delivery: the most of the fee it pays.',
+        'min_subtotal' => 'Minimum order',
+        'featured' => 'Show on the store as an offer',
+        'featured_help' => 'Customers see it on the home page and in the apps, with its code.',
+        'headline_en' => 'Headline (English)',
+        'headline_ar' => 'Headline (Arabic)',
+        'categories' => 'Only these categories',
+        'products' => 'Only these products',
+        'products_help' => 'Leave both empty for the whole menu.',
+        'max_uses' => 'Uses in total',
+        'unlimited' => 'Unlimited',
+        'per_customer' => 'Uses per customer',
+        'first_order' => 'First order only',
+        'first_order_help' => 'Only for customers who never ordered before.',
+        'starts' => 'Starts',
+        'ends' => 'Ends',
+    ],
+    'columns' => [
+        'personal' => 'Personal · :reason',
+        'gives' => 'Gives',
+        'used' => 'Used',
+    ],
+    'filters' => [
+        'personal' => 'Personal vouchers',
+        'public' => 'Public codes',
+        'everything' => 'Everything',
+    ],
+    'gives' => [
+        'free_delivery' => 'Free delivery',
+        'bogo' => '1 + 1 free',
+    ],
+];

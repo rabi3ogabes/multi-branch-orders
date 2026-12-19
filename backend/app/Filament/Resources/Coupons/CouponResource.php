@@ -56,6 +56,21 @@ class CouponResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'code';
 
+    public static function getNavigationLabel(): string
+    {
+        return __('admin_coupons.nav');
+    }
+
+    public static function getModelLabel(): string
+    {
+        return __('admin_coupons.model');
+    }
+
+    public static function getPluralModelLabel(): string
+    {
+        return __('admin_coupons.models');
+    }
+
     public static function user(): ?User
     {
         $user = auth()->user();
@@ -131,74 +146,74 @@ class CouponResource extends Resource
         $isHq = fn (): bool => ($user = self::user()) !== null && MarketingAccess::isHq($user);
 
         return $schema->components([
-            Section::make('Code')->columns(2)->schema([
-                TextInput::make('code')->required()->maxLength(32)
+            Section::make(__('admin_coupons.sections.code'))->columns(2)->schema([
+                TextInput::make('code')->label(__('admin_coupons.fields.code'))->required()->maxLength(32)
                     ->default(fn () => Coupon::newCode('PROMO'))
                     ->dehydrateStateUsing(fn (?string $state) => strtoupper(trim((string) $state)))
                     ->rule('alpha_dash')
                     ->unique(ignoreRecord: true)
-                    ->helperText('What customers type at checkout. Letters, digits and dashes.'),
-                Select::make('type')->required()->live()->default(CouponType::Percent->value)
-                    ->options(collect(CouponType::cases())->mapWithKeys(fn (CouponType $t) => [$t->value => $t->label('en')])->all())
-                    ->helperText('Buy one, get one free: with two or more qualifying items, the cheapest one is free (once per order).'),
-                TextInput::make('value')->label('Percent off')->integer()->required()->minValue(1)->maxValue(100)->suffix('%')
+                    ->helperText(__('admin_coupons.fields.code_help')),
+                Select::make('type')->label(__('admin_common.type'))->required()->live()->default(CouponType::Percent->value)
+                    ->options(self::typeOptions())
+                    ->helperText(__('admin_coupons.fields.type_help')),
+                TextInput::make('value')->label(__('admin_coupons.fields.percent'))->integer()->required()->minValue(1)->maxValue(100)->suffix('%')
                     ->visible($typeIs(CouponType::Percent)),
-                Money::input('amount')->label('Amount off')->required()
+                Money::input('amount')->label(__('admin_coupons.fields.amount'))->required()
                     ->visible($typeIs(CouponType::Fixed))
                     ->afterStateHydrated(function (TextInput $component, ?Coupon $record): void {
                         if ($record?->type === CouponType::Fixed) {
                             $component->state(number_format($record->value / 100, 2, '.', ''));
                         }
                     }),
-                Money::input('max_discount')->label('Discount at most')
-                    ->helperText('Optional cap. For free delivery: the most of the fee it pays.'),
-                Money::input('min_subtotal')->label('Minimum order')->default(0)->required(),
-                Toggle::make('is_active')->label('Active')->default(true)->inline(false),
+                Money::input('max_discount')->label(__('admin_coupons.fields.max_discount'))
+                    ->helperText(__('admin_coupons.fields.max_discount_help')),
+                Money::input('min_subtotal')->label(__('admin_coupons.fields.min_subtotal'))->default(0)->required(),
+                Toggle::make('is_active')->label(__('admin_common.active'))->default(true)->inline(false),
             ]),
 
-            Section::make('On the store')->columns(2)->schema([
-                Toggle::make('is_featured')->label('Show on the store as an offer')->live()->inline(false)
-                    ->helperText('Customers see it on the home page and in the apps, with its code.'),
-                TextInput::make('headline_en')->label('Headline (English)')->maxLength(80)
+            Section::make(__('admin_coupons.sections.store'))->columns(2)->schema([
+                Toggle::make('is_featured')->label(__('admin_coupons.fields.featured'))->live()->inline(false)
+                    ->helperText(__('admin_coupons.fields.featured_help')),
+                TextInput::make('headline_en')->label(__('admin_coupons.fields.headline_en'))->maxLength(80)
                     ->required(fn (Get $get): bool => (bool) $get('is_featured')),
-                TextInput::make('headline_ar')->label('Headline (Arabic)')->maxLength(80)
+                TextInput::make('headline_ar')->label(__('admin_coupons.fields.headline_ar'))->maxLength(80)
                     ->required(fn (Get $get): bool => (bool) $get('is_featured')),
             ]),
 
-            Section::make('Where it works')->columns(2)->schema([
-                Select::make('brand_id')->label('Brand')
+            Section::make(__('admin_coupons.sections.where'))->columns(2)->schema([
+                Select::make('brand_id')->label(__('admin_common.brand'))
                     ->options(fn () => self::brandOptions())
                     ->required(fn () => ! $isHq())
-                    ->placeholder('Every brand')
+                    ->placeholder(__('admin_common.every_brand'))
                     ->live()
                     ->afterStateUpdated(function (Set $set): void {
                         $set('branch_id', null);
                         $set('product_ids', []);
                         $set('category_ids', []);
                     }),
-                Select::make('branch_id')->label('Branch')
+                Select::make('branch_id')->label(__('admin_common.branch'))
                     ->options(fn (Get $get) => $get('brand_id') ? Branch::withoutGlobalScopes()->where('brand_id', (int) $get('brand_id'))->orderBy('name_en')->pluck('name_en', 'id')->all() : [])
                     ->disabled(fn (Get $get) => ! $get('brand_id'))
-                    ->placeholder('Every branch')
+                    ->placeholder(__('admin_common.every_branch'))
                     ->rule(fn (Get $get) => Rule::exists('branches', 'id')->where('brand_id', (int) $get('brand_id'))),
-                Select::make('category_ids')->label('Only these categories')->multiple()
+                Select::make('category_ids')->label(__('admin_coupons.fields.categories'))->multiple()
                     ->options(fn (Get $get) => $get('brand_id') ? Category::withoutGlobalScopes()->where('brand_id', (int) $get('brand_id'))->orderBy('name_en')->pluck('name_en', 'id')->all() : [])
                     ->disabled(fn (Get $get) => ! $get('brand_id'))
                     ->dehydrateStateUsing(fn (mixed $state) => self::ids($state)),
-                Select::make('product_ids')->label('Only these products')->multiple()->searchable()
+                Select::make('product_ids')->label(__('admin_coupons.fields.products'))->multiple()->searchable()
                     ->options(fn (Get $get) => $get('brand_id') ? Product::withoutGlobalScopes()->whereIn('category_id', Category::withoutGlobalScopes()->select('id')->where('brand_id', (int) $get('brand_id')))->orderBy('name_en')->pluck('name_en', 'id')->all() : [])
                     ->disabled(fn (Get $get) => ! $get('brand_id'))
                     ->dehydrateStateUsing(fn (mixed $state) => self::ids($state))
-                    ->helperText('Leave both empty for the whole menu.'),
+                    ->helperText(__('admin_coupons.fields.products_help')),
             ]),
 
-            Section::make('Limits')->columns(3)->schema([
-                TextInput::make('max_uses')->label('Uses in total')->integer()->minValue(1)->placeholder('Unlimited'),
-                TextInput::make('max_uses_per_customer')->label('Uses per customer')->integer()->required()->minValue(1)->default(1),
-                Toggle::make('first_order_only')->label('First order only')->inline(false)
-                    ->helperText('Only for customers who never ordered before.'),
-                DateTimePicker::make('starts_at')->label('Starts')->seconds(false),
-                DateTimePicker::make('expires_at')->label('Ends')->seconds(false)->after('starts_at'),
+            Section::make(__('admin_coupons.sections.limits'))->columns(3)->schema([
+                TextInput::make('max_uses')->label(__('admin_coupons.fields.max_uses'))->integer()->minValue(1)->placeholder(__('admin_coupons.fields.unlimited')),
+                TextInput::make('max_uses_per_customer')->label(__('admin_coupons.fields.per_customer'))->integer()->required()->minValue(1)->default(1),
+                Toggle::make('first_order_only')->label(__('admin_coupons.fields.first_order'))->inline(false)
+                    ->helperText(__('admin_coupons.fields.first_order_help')),
+                DateTimePicker::make('starts_at')->label(__('admin_coupons.fields.starts'))->seconds(false),
+                DateTimePicker::make('expires_at')->label(__('admin_coupons.fields.ends'))->seconds(false)->after('starts_at'),
             ]),
         ]);
     }
@@ -208,31 +223,31 @@ class CouponResource extends Resource
         return $table
             ->defaultSort('id', 'desc')
             ->columns([
-                TextColumn::make('code')->searchable()->copyable()->weight('semibold')
-                    ->description(fn (Coupon $record) => $record->customer_id === null ? null : 'Personal · '.$record->reason),
-                TextColumn::make('type')->badge()->formatStateUsing(fn (CouponType $state) => $state->label('en')),
-                TextColumn::make('value')->label('Gives')->state(fn (Coupon $record) => self::describe($record)),
-                TextColumn::make('brand.name_en')->label('Brand')->placeholder('Every brand')->badge()->color('gray'),
-                TextColumn::make('branch.name_en')->label('Branch')->placeholder('—')->toggleable(),
-                TextColumn::make('uses')->label('Used')->state(fn (Coupon $record) => $record->uses.($record->max_uses === null ? '' : ' / '.$record->max_uses)),
-                TextColumn::make('expires_at')->label('Ends')->dateTime('d M Y, H:i')->placeholder('Never')->sortable(),
-                ToggleColumn::make('is_active')->label('Active')
+                TextColumn::make('code')->label(__('admin_coupons.fields.code'))->searchable()->copyable()->weight('semibold')
+                    ->description(fn (Coupon $record) => $record->customer_id === null ? null : __('admin_coupons.columns.personal', ['reason' => $record->reason])),
+                TextColumn::make('type')->label(__('admin_common.type'))->badge()->formatStateUsing(fn (CouponType $state) => $state->label()),
+                TextColumn::make('value')->label(__('admin_coupons.columns.gives'))->state(fn (Coupon $record) => self::describe($record)),
+                TextColumn::make('brand.name_en')->label(__('admin_common.brand'))->placeholder(__('admin_common.every_brand'))->badge()->color('gray'),
+                TextColumn::make('branch.name_en')->label(__('admin_common.branch'))->placeholder('—')->toggleable(),
+                TextColumn::make('uses')->label(__('admin_coupons.columns.used'))->state(fn (Coupon $record) => $record->uses.($record->max_uses === null ? '' : ' / '.$record->max_uses)),
+                TextColumn::make('expires_at')->label(__('admin_coupons.fields.ends'))->dateTime('d M Y, H:i')->placeholder(__('admin_common.never'))->sortable(),
+                ToggleColumn::make('is_active')->label(__('admin_common.active'))
                     ->disabled(fn (Coupon $record) => ! self::canEdit($record)),
             ])
             ->modifyQueryUsing(fn (Builder $query) => $query->with(['brand', 'branch']))
             ->filters([
-                TernaryFilter::make('personal')->label('Personal vouchers')
-                    ->placeholder('Public codes')
-                    ->trueLabel('Personal vouchers')
-                    ->falseLabel('Everything')
+                TernaryFilter::make('personal')->label(__('admin_coupons.filters.personal'))
+                    ->placeholder(__('admin_coupons.filters.public'))
+                    ->trueLabel(__('admin_coupons.filters.personal'))
+                    ->falseLabel(__('admin_coupons.filters.everything'))
                     ->default(null)
                     ->queries(
                         true: fn (Builder $q) => $q->whereNotNull('customer_id'),
                         false: fn (Builder $q) => $q,
                         blank: fn (Builder $q) => $q->whereNull('customer_id'),
                     ),
-                SelectFilter::make('type')->options(collect(CouponType::cases())->mapWithKeys(fn (CouponType $t) => [$t->value => $t->label('en')])->all()),
-                SelectFilter::make('brand_id')->label('Brand')->options(fn () => self::brandOptions()),
+                SelectFilter::make('type')->label(__('admin_common.type'))->options(self::typeOptions()),
+                SelectFilter::make('brand_id')->label(__('admin_common.brand'))->options(fn () => self::brandOptions()),
             ])
             ->recordActions([EditAction::make()]);
     }
@@ -242,9 +257,15 @@ class CouponResource extends Resource
         return match ($coupon->type) {
             CouponType::Percent => $coupon->value.'%',
             CouponType::Fixed => Money::format($coupon->value),
-            CouponType::FreeDelivery => 'Free delivery',
-            CouponType::Bogo => '1 + 1 free',
+            CouponType::FreeDelivery => __('admin_coupons.gives.free_delivery'),
+            CouponType::Bogo => __('admin_coupons.gives.bogo'),
         };
+    }
+
+    /** @return array<string, string> */
+    public static function typeOptions(): array
+    {
+        return collect(CouponType::cases())->mapWithKeys(fn (CouponType $t) => [$t->value => $t->label()])->all();
     }
 
     public static function getPages(): array

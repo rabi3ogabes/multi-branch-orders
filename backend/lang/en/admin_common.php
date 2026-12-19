@@ -1,0 +1,26 @@
+<?php
+
+return [
+    'name' => 'Name',
+    'name_en' => 'Name (English)',
+    'name_ar' => 'Name (Arabic)',
+    'brand' => 'Brand',
+    'branch' => 'Branch',
+    'branches' => 'Branches',
+    'category' => 'Category',
+    'product' => 'Product',
+    'products' => 'Products',
+    'slug' => 'Slug',
+    'sort' => 'Sort',
+    'phone' => 'Phone',
+    'status' => 'Status',
+    'type' => 'Type',
+    'live' => 'Live',
+    'live_in_app' => 'Live in the app',
+    'active' => 'Active',
+    'look' => 'Look',
+    'every_brand' => 'Every brand',
+    'every_branch' => 'Every branch',
+    'never' => 'Never',
+    'min' => 'min',
+];

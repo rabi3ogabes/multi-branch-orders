@@ -8,15 +8,15 @@
 
         <div class="flex flex-wrap items-center gap-3">
             <x-filament::button type="submit" icon="heroicon-m-check">
-                Save changes
+                {{ __('admin_automation.save') }}
             </x-filament::button>
             <x-filament::button
                 color="gray"
                 wire:click="resetToInherited"
-                wire:confirm="Remove every override at this level and inherit from the level above?"
+                wire:confirm="{{ __('admin_automation.reset_confirm') }}"
                 type="button"
             >
-                Reset to inherited
+                {{ __('admin_automation.reset') }}
             </x-filament::button>
         </div>
     </form>

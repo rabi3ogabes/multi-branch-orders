@@ -25,7 +25,7 @@ class ListAppThemes extends ListRecords
 
     public function getSubheading(): string
     {
-        return 'Dress the store for Qatar\'s occasions: colours, a banner and the app icon, on the dates you set.';
+        return __('admin_themes.subheading');
     }
 
     protected function getHeaderActions(): array
@@ -33,15 +33,15 @@ class ListAppThemes extends ListRecords
         return [
             self::everydayLookAction(),
             Action::make('planYear')
-                ->label('Plan the Qatar year')
+                ->label(__('admin_themes.plan_year.action'))
                 ->icon(Heroicon::OutlinedCalendarDays)
                 ->color('gray')
                 ->requiresConfirmation()
-                ->modalDescription('Adds National Day, Sport Day, Ramadan, Garangao, both Eids and New Year for the next twelve months, each with its ready look. Occasions already planned are kept. Islamic dates are estimates: adjust them when Qatar announces.')
+                ->modalDescription(__('admin_themes.plan_year.description'))
                 ->action(function (): void {
                     $added = AppThemeResource::planYear();
                     Notification::make()
-                        ->title($added === 0 ? 'The year is already planned' : "Added {$added} occasions")
+                        ->title($added === 0 ? __('admin_themes.plan_year.none') : __('admin_themes.plan_year.added', ['count' => $added]))
                         ->success()->send();
                 }),
             CreateAction::make(),

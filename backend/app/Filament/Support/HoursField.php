@@ -16,13 +16,13 @@ final class HoursField
     {
         return TextInput::make($path)
             ->label($label)
-            ->placeholder('Closed')
+            ->placeholder(__('admin_catalog.branches.hours.closed'))
             ->helperText(null)
             ->formatStateUsing(fn (mixed $state): string => self::toText($state))
             ->dehydrateStateUsing(fn (mixed $state): array => self::parse((string) $state) ?? [])
             ->rule(fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
                 if (self::parse((string) $value) === null) {
-                    $fail('Use 24h times like 09:00-15:00, 18:00-01:00.');
+                    $fail(__('admin_catalog.branches.hours.invalid'));
                 }
             });
     }

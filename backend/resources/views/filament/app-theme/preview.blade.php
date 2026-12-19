@@ -19,7 +19,7 @@
         .atp-card b+b{width:44px;margin-top:5px;background:#F0EBE3}
         .atp-cta{margin:0 12px 14px;padding:9px;border-radius:999px;background:var(--p);color:#fff;text-align:center;font-size:12px;font-weight:600}
     </style>
-    <div class="atp-icon"><img src="{{ $icon }}" alt="">App icon on Android</div>
+    <div class="atp-icon"><img src="{{ $icon }}" alt="">{{ __('admin_themes.fields.icon_caption') }}</div>
     <div class="atp-phone" aria-hidden="true">
         <div class="atp-top"><small>Delivering to</small><strong>West Bay, Doha</strong></div>
         <div class="atp-banner"><p>{{ $headline }}</p>@if ($headlineAr !== '')<p>{{ $headlineAr }}</p>@endif</div>

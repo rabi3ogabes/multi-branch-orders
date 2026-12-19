@@ -38,8 +38,6 @@ class AutomationSettings extends Page
 
     protected static string|UnitEnum|null $navigationGroup = AdminNavigationGroup::Settings;
 
-    protected static ?string $title = 'Automation';
-
     protected string $view = 'filament.pages.automation-settings';
 
     /** "company:1", "brand:3" or "branch:12". */
@@ -47,6 +45,16 @@ class AutomationSettings extends Page
 
     /** @var array<string, mixed> */
     public array $data = [];
+
+    public static function getNavigationLabel(): string
+    {
+        return __('admin_automation.title');
+    }
+
+    public function getTitle(): string
+    {
+        return __('admin_automation.title');
+    }
 
     public static function canAccess(): bool
     {
@@ -67,7 +75,7 @@ class AutomationSettings extends Page
     {
         $sections = [];
         foreach (collect(SettingDefinitions::all())->groupBy('group', preserveKeys: true) as $group => $definitions) {
-            $sections[] = Section::make($group)->columns(2)->schema(
+            $sections[] = Section::make(__("admin_automation.groups.{$group}"))->columns(2)->schema(
                 $definitions->map(fn (array $def, string $key) => $this->field($key, $def))->values()->all()
             );
         }
@@ -78,7 +86,7 @@ class AutomationSettings extends Page
     public function scopeSchema(Schema $schema): Schema
     {
         return $schema->components([
-            Select::make('scope')->label('Apply to')
+            Select::make('scope')->label(__('admin_automation.apply_to'))
                 ->options($this->scopeOptions())
                 ->required()->searchable()->selectablePlaceholder(false)
                 ->live()
@@ -103,7 +111,7 @@ class AutomationSettings extends Page
         }
 
         $this->loadValues();
-        Notification::make()->title('Saved')->body('Changes apply to new orders straight away.')->success()->send();
+        Notification::make()->title(__('admin_automation.saved'))->body(__('admin_automation.saved_body'))->success()->send();
     }
 
     public function resetToInherited(): void
@@ -115,7 +123,7 @@ class AutomationSettings extends Page
         }
 
         $this->loadValues();
-        Notification::make()->title('Back to inherited values')->success()->send();
+        Notification::make()->title(__('admin_automation.reset_done'))->success()->send();
     }
 
     /**
@@ -127,9 +135,9 @@ class AutomationSettings extends Page
         [$level] = $this->parseScope();
 
         return match (true) {
-            $source === $level => 'Set here',
-            $source === null => 'Platform default',
-            default => 'From '.$source->value,
+            $source === $level => __('admin_automation.source.here'),
+            $source === null => __('admin_automation.source.default'),
+            default => __('admin_automation.source.from', ['level' => __("admin_automation.levels.{$source->value}")]),
         };
     }
 
@@ -143,19 +151,19 @@ class AutomationSettings extends Page
         $options = [];
 
         if ($user->hasRole(Role::HqAdmin->value) && $user->company_id !== null) {
-            $options['company:'.$user->company_id] = 'Whole company';
+            $options['company:'.$user->company_id] = __('admin_automation.scopes.company');
         }
         // Tenant scoping limits these lists to what the user may see.
         if ($user->hasAnyRole([Role::HqAdmin->value, Role::BrandManager->value])) {
             foreach (Brand::orderBy('sort')->get() as $brand) {
                 if ($user->can('update', $brand)) {
-                    $options['brand:'.$brand->id] = 'Brand · '.$brand->name_en;
+                    $options['brand:'.$brand->id] = __('admin_automation.scopes.brand', ['name' => $brand->name_en]);
                 }
             }
         }
         foreach (Branch::with('brand')->orderBy('brand_id')->get() as $branch) {
             if ($user->can('update', $branch)) {
-                $options['branch:'.$branch->id] = 'Branch · '.$branch->brand->name_en.' › '.$branch->name_en;
+                $options['branch:'.$branch->id] = __('admin_automation.scopes.branch', ['brand' => $branch->brand->name_en, 'name' => $branch->name_en]);
             }
         }
 
@@ -180,7 +188,7 @@ class AutomationSettings extends Page
     }
 
     /**
-     * @param  array{group: string, label: string, help: string, type: string, min?: int, max?: int, suffix?: string}  $def
+     * @param  array{group: string, type: string, min?: int, max?: int, suffix?: string}  $def
      */
     private function field(string $key, array $def): Toggle|TextInput|TimePicker
     {
@@ -191,10 +199,13 @@ class AutomationSettings extends Page
             'string' => $this->hourRangesField($name),
             default => TextInput::make($name)->integer()->required()
                 ->minValue($def['min'] ?? 0)->maxValue($def['max'] ?? PHP_INT_MAX)
-                ->suffix($def['suffix'] ?? null),
+                ->suffix(isset($def['suffix']) ? self::text("suffixes.{$def['suffix']}") : null),
         };
+        $help = self::text("settings.{$key}.help");
 
-        return $field->label($def['label'])->helperText($def['help'])->hint(fn () => $this->sourceLabel($key));
+        return $field->label(self::text("settings.{$key}.label"))
+            ->helperText($help === '' ? null : $help)
+            ->hint(fn () => $this->sourceLabel($key));
     }
 
     /**
@@ -211,6 +222,18 @@ class AutomationSettings extends Page
             ->dehydrateStateUsing(fn (?string $state) => preg_replace('/\\s+/', '', (string) $state))
             ->regex("/^\\s*{$hour}\\s*-\\s*{$hour}\\s*(?:,\\s*{$hour}\\s*-\\s*{$hour}\\s*)*$/")
             ->validationMessages(['regex' => __('dispatch_admin.settings.peak_hours_invalid')]);
+    }
+
+    /**
+     * One line of lang/{locale}/admin_automation.php. A path that names a
+     * group of lines instead (a typo in a definition) shows the path, so the
+     * gap is visible on the page rather than breaking it.
+     */
+    private static function text(string $path): string
+    {
+        $line = __("admin_automation.{$path}");
+
+        return is_string($line) ? $line : "admin_automation.{$path}";
     }
 
     private function stateKey(string $key): string

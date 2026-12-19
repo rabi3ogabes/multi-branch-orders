@@ -29,7 +29,20 @@ class ProductOverridesRelationManager extends RelationManager
 {
     protected static string $relationship = 'productOverrides';
 
-    protected static ?string $title = 'Menu at this branch';
+    public static function getTitle(Model $ownerRecord, string $pageClass): string
+    {
+        return __('admin_catalog.branches.overrides.title');
+    }
+
+    protected static function getModelLabel(): string
+    {
+        return __('admin_catalog.branches.overrides.model');
+    }
+
+    protected static function getPluralModelLabel(): string
+    {
+        return __('admin_catalog.branches.overrides.models');
+    }
 
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
@@ -42,14 +55,14 @@ class ProductOverridesRelationManager extends RelationManager
         $branch = $this->getOwnerRecord();
 
         return $schema->columns(2)->components([
-            Select::make('product_id')->label('Product')
+            Select::make('product_id')->label(__('admin_common.product'))
                 ->options(fn () => Product::where('brand_id', $branch->brand_id)->orderBy('name_en')->pluck('name_en', 'id'))
                 ->searchable()->required()->disabledOn('edit')
                 ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule) => $rule->where('branch_id', $branch->id)),
-            Money::input('price_override')->label('Price at this branch')->helperText('Leave empty to use the brand price.'),
-            Toggle::make('is_available')->label('Sold at this branch')->default(true)->inline(false),
-            DateTimePicker::make('out_of_stock_until')->label('Sold out until')->seconds(false)
-                ->helperText('Shows as sold out, then comes back on its own.'),
+            Money::input('price_override')->label(__('admin_catalog.branches.overrides.price'))->helperText(__('admin_catalog.branches.overrides.price_help')),
+            Toggle::make('is_available')->label(__('admin_catalog.branches.overrides.sold_at_branch'))->default(true)->inline(false),
+            DateTimePicker::make('out_of_stock_until')->label(__('admin_catalog.branches.overrides.sold_out_until'))->seconds(false)
+                ->helperText(__('admin_catalog.branches.overrides.sold_out_until_help')),
         ]);
     }
 
@@ -58,24 +71,24 @@ class ProductOverridesRelationManager extends RelationManager
         return $table
             ->modifyQueryUsing(fn ($query) => $query->with('product'))
             ->columns([
-                TextColumn::make('product.name_en')->label('Product')->description(fn (BranchProduct $record) => $record->product->name_ar)->searchable(),
-                TextColumn::make('product.base_price')->label('Brand price')->formatStateUsing(fn ($state) => Money::format($state)),
-                TextColumn::make('price_override')->label('Branch price')->formatStateUsing(fn ($state) => Money::format($state))->placeholder('—'),
-                IconColumn::make('is_available')->label('Sold here')->boolean(),
-                TextColumn::make('out_of_stock_until')->label('Sold out until')->since()->placeholder('—')
+                TextColumn::make('product.name_en')->label(__('admin_common.product'))->description(fn (BranchProduct $record) => $record->product->name_ar)->searchable(),
+                TextColumn::make('product.base_price')->label(__('admin_catalog.branches.overrides.brand_price'))->formatStateUsing(fn ($state) => Money::format($state)),
+                TextColumn::make('price_override')->label(__('admin_catalog.branches.overrides.branch_price'))->formatStateUsing(fn ($state) => Money::format($state))->placeholder('—'),
+                IconColumn::make('is_available')->label(__('admin_catalog.branches.overrides.sold_here'))->boolean(),
+                TextColumn::make('out_of_stock_until')->label(__('admin_catalog.branches.overrides.sold_out_until'))->since()->placeholder('—')
                     ->color(fn (BranchProduct $record) => $record->out_of_stock_until?->isFuture() ? 'danger' : 'gray'),
-                IconColumn::make('sold_out')->label('Sold out (no end)')->boolean(),
+                IconColumn::make('sold_out')->label(__('admin_catalog.branches.overrides.sold_out_no_end'))->boolean(),
             ])
-            ->headerActions([CreateAction::make()->label('Add override')])
+            ->headerActions([CreateAction::make()->label(__('admin_catalog.branches.overrides.add'))])
             ->recordActions([
-                Action::make('soldOutToday')->label('Sold out today')->icon('heroicon-o-no-symbol')->color('danger')
+                Action::make('soldOutToday')->label(__('admin_catalog.branches.overrides.sold_out_today'))->icon('heroicon-o-no-symbol')->color('danger')
                     ->visible(fn (BranchProduct $record) => $record->inStockAt(now()))
                     ->action(fn (BranchProduct $record) => $record->update(['out_of_stock_until' => now($record->branch->timezone)->endOfDay()])),
-                Action::make('backInStock')->label('Back in stock')->icon('heroicon-o-check-circle')->color('success')
+                Action::make('backInStock')->label(__('admin_catalog.branches.overrides.back_in_stock'))->icon('heroicon-o-check-circle')->color('success')
                     ->visible(fn (BranchProduct $record) => ! $record->inStockAt(now()))
                     ->action(fn (BranchProduct $record) => $record->update(['out_of_stock_until' => null, 'sold_out' => false])),
                 EditAction::make(),
-                DeleteAction::make()->label('Remove'),
+                DeleteAction::make()->label(__('admin_catalog.branches.overrides.remove')),
             ]);
     }
 }

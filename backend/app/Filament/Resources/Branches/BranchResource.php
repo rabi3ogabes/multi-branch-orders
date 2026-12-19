@@ -54,82 +54,89 @@ class BranchResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'name_en';
 
-    private const DAY_LABELS = [
-        'sat' => 'Saturday', 'sun' => 'Sunday', 'mon' => 'Monday', 'tue' => 'Tuesday',
-        'wed' => 'Wednesday', 'thu' => 'Thursday', 'fri' => 'Friday',
-    ];
+    private const DAYS = ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'];
+
+    public static function getNavigationLabel(): string
+    {
+        return __('admin_catalog.branches.nav');
+    }
+
+    public static function getModelLabel(): string
+    {
+        return __('admin_catalog.branches.model');
+    }
+
+    public static function getPluralModelLabel(): string
+    {
+        return __('admin_catalog.branches.models');
+    }
 
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
             Tabs::make()->columnSpanFull()->persistTabInQueryString()->tabs([
-                Tab::make('Details')->icon(Heroicon::OutlinedInformationCircle)->columns(2)->schema([
-                    Select::make('brand_id')->label('Brand')
+                Tab::make(__('admin_catalog.branches.tabs.details'))->icon(Heroicon::OutlinedInformationCircle)->columns(2)->schema([
+                    Select::make('brand_id')->label(__('admin_common.brand'))
                         ->relationship('brand', 'name_en')
                         ->required()->searchable()->preload()
                         ->disabledOn('edit'),
-                    TextInput::make('slug')->required()->alphaDash()->maxLength(60)->unique(ignoreRecord: true),
-                    TextInput::make('name_en')->label('Name (English)')->required()->maxLength(80)
+                    TextInput::make('slug')->label(__('admin_common.slug'))->required()->alphaDash()->maxLength(60)->unique(ignoreRecord: true),
+                    TextInput::make('name_en')->label(__('admin_common.name_en'))->required()->maxLength(80)
                         ->live(onBlur: true)
                         ->afterStateUpdated(function (Set $set, ?string $state, string $operation): void {
                             if ($operation === 'create') {
                                 $set('slug', Str::slug((string) $state));
                             }
                         }),
-                    TextInput::make('name_ar')->label('Name (Arabic)')->required()->maxLength(80)->extraInputAttributes(['dir' => 'rtl']),
-                    TextInput::make('address_en')->label('Address (English)')->maxLength(200),
-                    TextInput::make('address_ar')->label('Address (Arabic)')->maxLength(200)->extraInputAttributes(['dir' => 'rtl']),
-                    TextInput::make('phone')->tel()->maxLength(20),
-                    TextInput::make('google_review_url')->label('Google review link')->url()->maxLength(255)
-                        ->helperText('Happy customers are sent here after delivery.'),
-                    Toggle::make('is_active')->label('Live in the app')->default(true),
+                    TextInput::make('name_ar')->label(__('admin_common.name_ar'))->required()->maxLength(80)->extraInputAttributes(['dir' => 'rtl']),
+                    TextInput::make('address_en')->label(__('admin_catalog.branches.fields.address_en'))->maxLength(200),
+                    TextInput::make('address_ar')->label(__('admin_catalog.branches.fields.address_ar'))->maxLength(200)->extraInputAttributes(['dir' => 'rtl']),
+                    TextInput::make('phone')->label(__('admin_common.phone'))->tel()->maxLength(20),
+                    TextInput::make('google_review_url')->label(__('admin_catalog.branches.fields.google_review_url'))->url()->maxLength(255)
+                        ->helperText(__('admin_catalog.branches.fields.google_review_help')),
+                    Toggle::make('is_active')->label(__('admin_common.live_in_app'))->default(true),
                 ]),
 
-                Tab::make('Operations')->icon(Heroicon::OutlinedBolt)->columns(3)->schema([
-                    Select::make('status')->options([
-                        BranchStatus::Open->value => 'Open',
-                        BranchStatus::Busy->value => 'Busy (longer ETAs)',
-                        BranchStatus::Paused->value => 'Paused',
-                        BranchStatus::Closed->value => 'Closed',
-                    ])->required()->default(BranchStatus::Open->value)->live(),
-                    DateTimePicker::make('paused_until')->label('Paused until')->seconds(false)
-                        ->helperText('Orders resume on their own at this time.')
+                Tab::make(__('admin_catalog.branches.tabs.operations'))->icon(Heroicon::OutlinedBolt)->columns(3)->schema([
+                    Select::make('status')->label(__('admin_common.status'))->options(self::statusOptions('statuses'))->required()->default(BranchStatus::Open->value)->live(),
+                    DateTimePicker::make('paused_until')->label(__('admin_catalog.branches.fields.paused_until'))->seconds(false)
+                        ->helperText(__('admin_catalog.branches.fields.paused_until_help'))
                         ->visible(fn (Get $get): bool => self::statusIs($get('status'), BranchStatus::Paused)),
-                    TextInput::make('busy_extra_minutes')->label('Busy: extra minutes')->numeric()->minValue(0)->maxValue(120)->default(15)->suffix('min'),
-                    Toggle::make('auto_accept')->label('Accept orders automatically')
-                        ->helperText('The kitchen tablet confirms nothing; orders go straight to preparing.'),
-                    TextInput::make('max_parallel_orders')->label('Kitchen capacity')->numeric()->minValue(1)->maxValue(200)->default(12)
-                        ->helperText('Orders in preparation at once before ETAs stretch.'),
-                    Select::make('timezone')->options(fn () => array_combine(timezone_identifiers_list(), timezone_identifiers_list()))
+                    TextInput::make('busy_extra_minutes')->label(__('admin_catalog.branches.fields.busy_extra'))->numeric()->minValue(0)->maxValue(120)->default(15)->suffix(__('admin_common.min')),
+                    Toggle::make('auto_accept')->label(__('admin_catalog.branches.fields.auto_accept'))
+                        ->helperText(__('admin_catalog.branches.fields.auto_accept_help')),
+                    TextInput::make('max_parallel_orders')->label(__('admin_catalog.branches.fields.capacity'))->numeric()->minValue(1)->maxValue(200)->default(12)
+                        ->helperText(__('admin_catalog.branches.fields.capacity_help')),
+                    Select::make('timezone')->label(__('admin_catalog.branches.fields.timezone'))->options(fn () => array_combine(timezone_identifiers_list(), timezone_identifiers_list()))
                         ->searchable()->required()->default('Asia/Qatar'),
-                    Section::make('Drive-thru')->columnSpanFull()->schema([
-                        Toggle::make('drive_thru')->label('Offer drive-thru')->live()
-                            ->helperText('Customers order ahead, tap “I’m here” when they pull in, and the bag comes to their car.'),
-                        Repeater::make('drive_thru_lanes')->label('Lanes')
-                            ->helperText('Customers pick the lane they pull into. One lane needs no choice.')
+                    Section::make(__('admin_catalog.branches.drive_thru.section'))->columnSpanFull()->schema([
+                        Toggle::make('drive_thru')->label(__('admin_catalog.branches.drive_thru.offer'))->live()
+                            ->helperText(__('admin_catalog.branches.drive_thru.offer_help')),
+                        Repeater::make('drive_thru_lanes')->label(__('admin_catalog.branches.drive_thru.lanes'))
+                            ->helperText(__('admin_catalog.branches.drive_thru.lanes_help'))
                             ->schema([
-                                TextInput::make('en')->label('Name (English)')->placeholder('Lane 1')->maxLength(40),
-                                TextInput::make('ar')->label('Name (Arabic)')->placeholder('المسار 1')->maxLength(40),
+                                TextInput::make('en')->label(__('admin_common.name_en'))->placeholder('Lane 1')->maxLength(40),
+                                TextInput::make('ar')->label(__('admin_common.name_ar'))->placeholder('المسار 1')->maxLength(40),
                             ])->columns(2)->maxItems(8)->defaultItems(1)->reorderable()
-                            ->addActionLabel('Add a lane')
+                            ->addActionLabel(__('admin_catalog.branches.drive_thru.add_lane'))
                             ->visible(fn (Get $get): bool => (bool) $get('drive_thru')),
                         Grid::make(2)->visible(fn (Get $get): bool => (bool) $get('drive_thru'))->schema([
-                            TextInput::make('drive_thru_approach_m')->label('Start the bag when the car is within')
-                                ->numeric()->integer()->minValue(200)->maxValue(10000)->default(1500)->required()->suffix('m')
-                                ->helperText('For customers who share their location: the board shows the car as close.'),
-                            TextInput::make('drive_thru_arrival_m')->label('Check the car in within')
-                                ->numeric()->integer()->minValue(30)->maxValue(500)->default(120)->required()->suffix('m')
-                                ->helperText('They count as here without tapping “I’m here”. Mind the queue if it is long.'),
+                            TextInput::make('drive_thru_approach_m')->label(__('admin_catalog.branches.drive_thru.approach'))
+                                ->numeric()->integer()->minValue(200)->maxValue(10000)->default(1500)->required()->suffix(__('admin_catalog.branches.drive_thru.m'))
+                                ->helperText(__('admin_catalog.branches.drive_thru.approach_help')),
+                            TextInput::make('drive_thru_arrival_m')->label(__('admin_catalog.branches.drive_thru.arrival'))
+                                ->numeric()->integer()->minValue(30)->maxValue(500)->default(120)->required()->suffix(__('admin_catalog.branches.drive_thru.m'))
+                                ->helperText(__('admin_catalog.branches.drive_thru.arrival_help')),
                         ]),
                     ]),
                 ]),
 
-                Tab::make('Opening hours')->icon(Heroicon::OutlinedClock)->schema([
-                    Section::make('Weekly hours')
-                        ->description('24-hour times, several shifts separated by commas. A shift may run past midnight (18:00-02:00). Leave empty for closed.')
+                Tab::make(__('admin_catalog.branches.tabs.hours'))->icon(Heroicon::OutlinedClock)->schema([
+                    Section::make(__('admin_catalog.branches.hours.weekly'))
+                        ->description(__('admin_catalog.branches.hours.weekly_help'))
                         ->columns(2)
                         ->afterHeader([
-                            Action::make('sameEveryDay')->label('Copy Saturday to all days')->link()
+                            Action::make('sameEveryDay')->label(__('admin_catalog.branches.hours.copy_saturday'))->link()
                                 ->action(function (Get $get, Set $set): void {
                                     foreach (OpeningHours::DAYS as $day) {
                                         $set("opening_hours.{$day}", $get('opening_hours.sat'));
@@ -137,34 +144,33 @@ class BranchResource extends Resource
                                 }),
                         ])
                         ->schema(array_map(
-                            fn (string $day, string $label) => HoursField::make("opening_hours.{$day}", $label),
-                            array_keys(self::DAY_LABELS),
-                            self::DAY_LABELS,
+                            fn (string $day) => HoursField::make("opening_hours.{$day}", __("admin_catalog.branches.days.{$day}")),
+                            self::DAYS,
                         )),
-                    Section::make('Holidays & special days')
-                        ->description('These replace the weekly hours for one date.')
+                    Section::make(__('admin_catalog.branches.hours.holidays'))
+                        ->description(__('admin_catalog.branches.hours.holidays_help'))
                         ->schema([
                             Repeater::make('hourExceptions')->hiddenLabel()
                                 ->relationship()
                                 ->columns(4)
                                 ->defaultItems(0)
-                                ->addActionLabel('Add a date')
+                                ->addActionLabel(__('admin_catalog.branches.hours.add_date'))
                                 ->reorderable(false)
                                 ->schema([
-                                    DatePicker::make('date')->required(),
-                                    Toggle::make('is_closed')->label('Closed all day')->default(true)->live()->inline(false),
-                                    HoursField::make('hours', 'Special hours')
+                                    DatePicker::make('date')->label(__('admin_catalog.branches.hours.date'))->required(),
+                                    Toggle::make('is_closed')->label(__('admin_catalog.branches.hours.closed_all_day'))->default(true)->live()->inline(false),
+                                    HoursField::make('hours', __('admin_catalog.branches.hours.special_hours'))
                                         ->hidden(fn (Get $get): bool => (bool) $get('is_closed')),
-                                    TextInput::make('note')->placeholder('e.g. Eid al-Fitr'),
+                                    TextInput::make('note')->label(__('admin_catalog.branches.hours.note'))->placeholder(__('admin_catalog.branches.hours.note_placeholder')),
                                 ]),
                         ]),
                 ]),
 
-                Tab::make('Location & zone')->icon(Heroicon::OutlinedMap)->columns(2)->schema([
-                    TextInput::make('lat')->label('Latitude')->numeric()->required()->minValue(-90)->maxValue(90)->live(onBlur: true),
-                    TextInput::make('lng')->label('Longitude')->numeric()->required()->minValue(-180)->maxValue(180)->live(onBlur: true),
+                Tab::make(__('admin_catalog.branches.tabs.location'))->icon(Heroicon::OutlinedMap)->columns(2)->schema([
+                    TextInput::make('lat')->label(__('admin_catalog.branches.location.lat'))->numeric()->required()->minValue(-90)->maxValue(90)->live(onBlur: true),
+                    TextInput::make('lng')->label(__('admin_catalog.branches.location.lng'))->numeric()->required()->minValue(-180)->maxValue(180)->live(onBlur: true),
                     CodeEditor::make('delivery_zone')
-                        ->label('Delivery zone (GeoJSON Polygon)')
+                        ->label(__('admin_catalog.branches.location.zone'))
                         ->language(Language::Json)
                         ->columnSpanFull()
                         ->live(onBlur: true)
@@ -175,14 +181,14 @@ class BranchResource extends Resource
                                 return;
                             }
                             $decoded = self::decodeZone($value);
-                            foreach ($decoded === null ? ['The zone is not valid JSON.'] : GeoJsonPolygon::validate($decoded) as $error) {
+                            foreach ($decoded === null ? [__('admin_catalog.branches.location.zone_invalid')] : GeoJsonPolygon::validate($decoded) as $error) {
                                 $fail($error);
                             }
                         })
                         ->hintAction(
-                            Action::make('drawCircle')->label('Draw a circle')->icon(Heroicon::OutlinedViewfinderCircle)
+                            Action::make('drawCircle')->label(__('admin_catalog.branches.location.draw_circle'))->icon(Heroicon::OutlinedViewfinderCircle)
                                 ->schema([
-                                    TextInput::make('radius_km')->label('Radius')->numeric()->minValue(0.5)->maxValue(30)->default(5)->suffix('km')->required(),
+                                    TextInput::make('radius_km')->label(__('admin_catalog.branches.location.radius'))->numeric()->minValue(0.5)->maxValue(30)->default(5)->suffix(__('admin_catalog.branches.location.km'))->required(),
                                 ])
                                 ->action(function (array $data, Get $get, Set $set): void {
                                     if (! is_numeric($get('lat')) || ! is_numeric($get('lng'))) {
@@ -209,26 +215,24 @@ class BranchResource extends Resource
         return $table
             ->defaultSort('brand_id')
             ->columns([
-                TextColumn::make('name_en')->label('Branch')->description(fn (Branch $record) => $record->name_ar)->searchable(['name_en', 'name_ar', 'slug'])->weight('semibold'),
-                TextColumn::make('brand.name_en')->label('Brand')->badge()->color('gray')->sortable(),
-                TextColumn::make('status')->badge()
+                TextColumn::make('name_en')->label(__('admin_common.branch'))->description(fn (Branch $record) => $record->name_ar)->searchable(['name_en', 'name_ar', 'slug'])->weight('semibold'),
+                TextColumn::make('brand.name_en')->label(__('admin_common.brand'))->badge()->color('gray')->sortable(),
+                TextColumn::make('status')->label(__('admin_common.status'))->badge()
                     ->state(fn (Branch $record) => $record->effectiveStatus()->value)
+                    ->formatStateUsing(fn (string $state) => __("admin_catalog.branches.status_short.{$state}"))
                     ->color(fn (string $state) => match ($state) {
                         'open' => 'success', 'busy' => 'warning', 'paused' => 'info', default => 'danger',
                     }),
-                IconColumn::make('open_now')->label('Open now')->boolean()
+                IconColumn::make('open_now')->label(__('admin_catalog.branches.columns.open_now'))->boolean()
                     ->state(fn (Branch $record) => $record->hours()->isOpenAt(now())),
-                IconColumn::make('auto_accept')->label('Auto-accept')->boolean(),
-                TextColumn::make('max_parallel_orders')->label('Capacity')->numeric()->toggleable(isToggledHiddenByDefault: true),
-                IconColumn::make('is_active')->label('Live')->boolean(),
+                IconColumn::make('auto_accept')->label(__('admin_catalog.branches.columns.auto_accept'))->boolean(),
+                TextColumn::make('max_parallel_orders')->label(__('admin_catalog.branches.columns.capacity'))->numeric()->toggleable(isToggledHiddenByDefault: true),
+                IconColumn::make('is_active')->label(__('admin_common.live'))->boolean(),
             ])
             ->modifyQueryUsing(fn ($query) => $query->with(['brand', 'hourExceptions']))
             ->filters([
-                SelectFilter::make('brand_id')->label('Brand')->options(fn () => Brand::query()->pluck('name_en', 'id')),
-                SelectFilter::make('status')->options(array_combine(
-                    array_column(BranchStatus::cases(), 'value'),
-                    array_map('ucfirst', array_column(BranchStatus::cases(), 'value')),
-                )),
+                SelectFilter::make('brand_id')->label(__('admin_common.brand'))->options(fn () => Brand::query()->pluck('name_en', 'id')),
+                SelectFilter::make('status')->label(__('admin_common.status'))->options(self::statusOptions('status_short')),
             ])
             ->recordActions([EditAction::make()]);
     }
@@ -261,6 +265,16 @@ class BranchResource extends Resource
         $decoded = json_decode($state, true);
 
         return is_array($decoded) ? $decoded : null;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function statusOptions(string $set): array
+    {
+        return collect(BranchStatus::cases())
+            ->mapWithKeys(fn (BranchStatus $status) => [$status->value => __("admin_catalog.branches.{$set}.{$status->value}")])
+            ->all();
     }
 
     private static function statusIs(mixed $state, BranchStatus $status): bool
