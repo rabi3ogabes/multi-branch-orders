@@ -41,43 +41,58 @@ class BrandResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'name_en';
 
+    public static function getNavigationLabel(): string
+    {
+        return __('admin_catalog.brands.nav');
+    }
+
+    public static function getModelLabel(): string
+    {
+        return __('admin_catalog.brands.model');
+    }
+
+    public static function getPluralModelLabel(): string
+    {
+        return __('admin_catalog.brands.models');
+    }
+
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
-            Section::make('Identity')
-                ->description('How the brand appears in the customer app, receipts and messages.')
+            Section::make(__('admin_catalog.brands.sections.identity'))
+                ->description(__('admin_catalog.brands.sections.identity_help'))
                 ->columns(2)
                 ->schema([
-                    TextInput::make('name_en')->label('Name (English)')->required()->maxLength(80)
+                    TextInput::make('name_en')->label(__('admin_common.name_en'))->required()->maxLength(80)
                         ->live(onBlur: true)
                         ->afterStateUpdated(function (Set $set, ?string $state, string $operation): void {
                             if ($operation === 'create') {
                                 $set('slug', Str::slug((string) $state));
                             }
                         }),
-                    TextInput::make('name_ar')->label('Name (Arabic)')->required()->maxLength(80)->extraInputAttributes(['dir' => 'rtl']),
-                    TextInput::make('tagline_en')->label('Tagline (English)')->maxLength(140),
-                    TextInput::make('tagline_ar')->label('Tagline (Arabic)')->maxLength(140)->extraInputAttributes(['dir' => 'rtl']),
-                    TextInput::make('slug')->required()->alphaDash()->maxLength(60)->unique(ignoreRecord: true)
-                        ->helperText('Used in links, e.g. /brands/burger-house.'),
-                    Select::make('company_id')->label('Company')
+                    TextInput::make('name_ar')->label(__('admin_common.name_ar'))->required()->maxLength(80)->extraInputAttributes(['dir' => 'rtl']),
+                    TextInput::make('tagline_en')->label(__('admin_catalog.brands.fields.tagline_en'))->maxLength(140),
+                    TextInput::make('tagline_ar')->label(__('admin_catalog.brands.fields.tagline_ar'))->maxLength(140)->extraInputAttributes(['dir' => 'rtl']),
+                    TextInput::make('slug')->label(__('admin_common.slug'))->required()->alphaDash()->maxLength(60)->unique(ignoreRecord: true)
+                        ->helperText(__('admin_catalog.brands.fields.slug_help')),
+                    Select::make('company_id')->label(__('admin_catalog.brands.fields.company'))
                         ->options(fn () => Company::query()->pluck('name', 'id'))
                         ->default(fn () => auth()->user()?->company_id)
                         ->required()
                         ->visible(fn (): bool => (bool) auth()->user()?->isHqAdmin()),
                 ]),
-            Section::make('Look')
+            Section::make(__('admin_common.look'))
                 ->columns(3)
                 ->schema([
-                    FileUpload::make('logo_path')->label('Logo')->image()->imageEditor()->disk('public')->directory('brands')->maxSize(2048),
-                    FileUpload::make('cover_path')->label('Cover photo')->helperText('Wide food photo (16:9) shown on the brand card and at the top of its store.')->image()->imageEditor()->imageAspectRatio('16:9')->disk('public')->directory('brands/covers')->maxSize(4096)->columnSpan(2),
+                    FileUpload::make('logo_path')->label(__('admin_catalog.brands.fields.logo'))->image()->imageEditor()->disk('public')->directory('brands')->maxSize(2048),
+                    FileUpload::make('cover_path')->label(__('admin_catalog.brands.fields.cover'))->helperText(__('admin_catalog.brands.fields.cover_help'))->image()->imageEditor()->imageAspectRatio('16:9')->disk('public')->directory('brands/covers')->maxSize(4096)->columnSpan(2),
                     Grid::make(1)->schema([
-                        ColorPicker::make('colors.primary')->label('Primary colour')->required()->default('#D98A1F'),
-                        ColorPicker::make('colors.secondary')->label('Secondary colour')->default('#1B1B1B'),
+                        ColorPicker::make('colors.primary')->label(__('admin_catalog.brands.fields.primary'))->required()->default('#D98A1F'),
+                        ColorPicker::make('colors.secondary')->label(__('admin_catalog.brands.fields.secondary'))->default('#1B1B1B'),
                     ]),
                     Grid::make(1)->schema([
-                        Toggle::make('is_active')->label('Live in the app')->default(true),
-                        TextInput::make('sort')->numeric()->default(0)->helperText('Lower shows first.'),
+                        Toggle::make('is_active')->label(__('admin_common.live_in_app'))->default(true),
+                        TextInput::make('sort')->label(__('admin_common.sort'))->numeric()->default(0)->helperText(__('admin_catalog.brands.fields.sort_help')),
                     ]),
                 ]),
         ]);
@@ -90,11 +105,11 @@ class BrandResource extends Resource
             ->reorderable('sort')
             ->columns([
                 ImageColumn::make('logo_path')->label('')->disk('public')->circular()->size(36),
-                TextColumn::make('name_en')->label('Brand')->description(fn (Brand $record) => $record->name_ar)->searchable(['name_en', 'name_ar'])->weight('semibold'),
-                ColorColumn::make('colors.primary')->label('Colour'),
-                TextColumn::make('branches_count')->counts('branches')->label('Branches')->badge(),
-                TextColumn::make('products_count')->counts('products')->label('Products')->badge()->color('gray'),
-                IconColumn::make('is_active')->label('Live')->boolean(),
+                TextColumn::make('name_en')->label(__('admin_common.brand'))->description(fn (Brand $record) => $record->name_ar)->searchable(['name_en', 'name_ar'])->weight('semibold'),
+                ColorColumn::make('colors.primary')->label(__('admin_catalog.brands.columns.colour')),
+                TextColumn::make('branches_count')->counts('branches')->label(__('admin_common.branches'))->badge(),
+                TextColumn::make('products_count')->counts('products')->label(__('admin_common.products'))->badge()->color('gray'),
+                IconColumn::make('is_active')->label(__('admin_common.live'))->boolean(),
             ])
             ->recordActions([EditAction::make()]);
     }

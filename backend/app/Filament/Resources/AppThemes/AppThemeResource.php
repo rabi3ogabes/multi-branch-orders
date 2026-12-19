@@ -52,9 +52,22 @@ class AppThemeResource extends Resource
 
     protected static ?int $navigationSort = 6;
 
-    protected static ?string $modelLabel = 'event theme';
-
     protected static ?string $recordTitleAttribute = 'name_en';
+
+    public static function getNavigationLabel(): string
+    {
+        return __('admin_themes.nav');
+    }
+
+    public static function getModelLabel(): string
+    {
+        return __('admin_themes.model');
+    }
+
+    public static function getPluralModelLabel(): string
+    {
+        return __('admin_themes.models');
+    }
 
     public static function canViewAny(): bool
     {
@@ -68,38 +81,38 @@ class AppThemeResource extends Resource
         return $schema->components([
             Grid::make(['default' => 1, 'lg' => 3])->schema([
                 Grid::make(1)->columnSpan(['lg' => 2])->schema([
-                    Section::make('Occasion')->columns(2)->schema([
-                        Select::make('preset')->label('Occasion')->required()->live()
-                            ->options(ThemePreset::options())
+                    Section::make(__('admin_themes.sections.occasion'))->columns(2)->schema([
+                        Select::make('preset')->label(__('admin_themes.fields.preset'))->required()->live()
+                            ->options(self::presetOptions())
                             ->default(ThemePreset::NationalDay->value)
                             ->afterStateUpdated(fn (?string $state, Set $set) => self::applyPreset($state, $set))
-                            ->helperText('Picks its colours, banner, icon and next dates. Change anything after.')
+                            ->helperText(__('admin_themes.fields.preset_help'))
                             ->columnSpanFull(),
-                        TextInput::make('name_en')->label('Name (English)')->required()->maxLength(80),
-                        TextInput::make('name_ar')->label('Name (Arabic)')->required()->maxLength(80),
-                        TextInput::make('headline_en')->label('Banner (English)')->maxLength(120)->live(onBlur: true),
-                        TextInput::make('headline_ar')->label('Banner (Arabic)')->maxLength(120)->live(onBlur: true),
+                        TextInput::make('name_en')->label(__('admin_common.name_en'))->required()->maxLength(80),
+                        TextInput::make('name_ar')->label(__('admin_common.name_ar'))->required()->maxLength(80),
+                        TextInput::make('headline_en')->label(__('admin_themes.fields.headline_en'))->maxLength(120)->live(onBlur: true),
+                        TextInput::make('headline_ar')->label(__('admin_themes.fields.headline_ar'))->maxLength(120)->live(onBlur: true),
                     ]),
-                    Section::make('Look')->columns(3)->schema([
-                        ColorPicker::make('primary_color')->label('Main colour')->required()->live()
+                    Section::make(__('admin_common.look'))->columns(3)->schema([
+                        ColorPicker::make('primary_color')->label(__('admin_themes.fields.primary'))->required()->live()
                             ->regex('/^#[0-9a-fA-F]{6}$/'),
-                        ColorPicker::make('accent_color')->label('Accent')->required()->live()
+                        ColorPicker::make('accent_color')->label(__('admin_themes.fields.accent'))->required()->live()
                             ->regex('/^#[0-9a-fA-F]{6}$/'),
-                        Select::make('icon')->label('App icon')->required()->live()
-                            ->options(AppIcon::options())
-                            ->helperText('Changes on customers\' Android phones the next time they open the app.'),
+                        Select::make('icon')->label(__('admin_themes.fields.icon'))->required()->live()
+                            ->options(self::iconOptions())
+                            ->helperText(__('admin_themes.fields.icon_help')),
                     ]),
-                    Section::make('When')->columns(3)->schema([
-                        DateTimePicker::make('starts_at')->label('Starts (Doha time)')->required()->seconds(false)->timezone('Asia/Qatar'),
-                        DateTimePicker::make('ends_at')->label('Ends (Doha time)')->required()->seconds(false)->timezone('Asia/Qatar')->after('starts_at'),
-                        Toggle::make('is_active')->label('On')->default(true)->inline(false),
+                    Section::make(__('admin_themes.sections.when'))->columns(3)->schema([
+                        DateTimePicker::make('starts_at')->label(__('admin_themes.fields.starts'))->required()->seconds(false)->timezone('Asia/Qatar'),
+                        DateTimePicker::make('ends_at')->label(__('admin_themes.fields.ends'))->required()->seconds(false)->timezone('Asia/Qatar')->after('starts_at'),
+                        Toggle::make('is_active')->label(__('admin_themes.fields.on'))->default(true)->inline(false),
                     ]),
                 ]),
-                Section::make('Preview')->columnSpan(['lg' => 1])->schema([
+                Section::make(__('admin_themes.sections.preview'))->columnSpan(['lg' => 1])->schema([
                     Html::make(fn (Get $get) => new HtmlString(view('filament.app-theme.preview', [
                         'primary' => self::hex($get('primary_color'), AppTheme::DEFAULT_PRIMARY),
                         'accent' => self::hex($get('accent_color'), AppTheme::DEFAULT_ACCENT),
-                        'headline' => (string) ($get('headline_en') ?: $get('name_en') ?: 'Your banner'),
+                        'headline' => (string) ($get('headline_en') ?: $get('name_en') ?: __('admin_themes.fields.preview_default')),
                         'headlineAr' => (string) ($get('headline_ar') ?: $get('name_ar') ?: ''),
                         'icon' => asset((AppIcon::tryFrom((string) $get('icon')) ?? AppIcon::Default)->preview()),
                     ])->render())),
@@ -131,38 +144,58 @@ class AppThemeResource extends Resource
             ->defaultSort('starts_at')
             ->columns([
                 ImageColumn::make('icon')->label('')->state(fn (AppTheme $record) => asset($record->icon->preview()))->imageSize(36)->circular(false),
-                TextColumn::make('name_en')->label('Occasion')->weight('semibold')
+                TextColumn::make('name_en')->label(__('admin_themes.fields.preset'))->weight('semibold')
                     ->description(fn (AppTheme $record) => $record->headline_en),
-                ColorColumn::make('primary_color')->label('Colours')
+                ColorColumn::make('primary_color')->label(__('admin_themes.columns.colours'))
                     ->state(fn (AppTheme $record) => [$record->primary_color, $record->accent_color]),
-                TextColumn::make('starts_at')->label('From')->dateTime('d M Y, H:i', 'Asia/Qatar')->sortable(),
-                TextColumn::make('ends_at')->label('Until')->dateTime('d M Y, H:i', 'Asia/Qatar'),
-                TextColumn::make('status')->badge()
-                    ->state(fn (AppTheme $record) => self::status($record))
+                TextColumn::make('starts_at')->label(__('admin_themes.columns.from'))->dateTime('d M Y, H:i', 'Asia/Qatar')->sortable(),
+                TextColumn::make('ends_at')->label(__('admin_themes.columns.until'))->dateTime('d M Y, H:i', 'Asia/Qatar'),
+                TextColumn::make('status')->label(__('admin_common.status'))->badge()
+                    ->state(fn (AppTheme $record) => self::statusKey($record))
+                    ->formatStateUsing(fn (string $state) => __("admin_themes.statuses.{$state}"))
                     ->color(fn (string $state) => match ($state) {
-                        'Live now' => 'success',
-                        'Scheduled' => 'info',
+                        'live' => 'success',
+                        'scheduled' => 'info',
                         default => 'gray',
                     }),
-                ToggleColumn::make('is_active')->label('On'),
+                ToggleColumn::make('is_active')->label(__('admin_themes.fields.on')),
             ])
             ->recordActions([EditAction::make(), DeleteAction::make()]);
     }
 
+    /** The theme's state, translated: live now, scheduled, ended, off or covered by another. */
     public static function status(AppTheme $theme): string
+    {
+        return __('admin_themes.statuses.'.self::statusKey($theme));
+    }
+
+    /** @return 'off'|'ended'|'scheduled'|'live'|'covered' */
+    public static function statusKey(AppTheme $theme): string
     {
         $now = CarbonImmutable::now();
         if (! $theme->is_active) {
-            return 'Off';
+            return 'off';
         }
         if ($theme->ends_at->lessThanOrEqualTo($now)) {
-            return 'Ended';
+            return 'ended';
         }
         if ($theme->starts_at->greaterThan($now)) {
-            return 'Scheduled';
+            return 'scheduled';
         }
 
-        return AppTheme::current()?->is($theme) ? 'Live now' : 'Covered';
+        return AppTheme::current()?->is($theme) ? 'live' : 'covered';
+    }
+
+    /** @return array<string, string> */
+    public static function presetOptions(): array
+    {
+        return collect(ThemePreset::cases())->mapWithKeys(fn (ThemePreset $p) => [$p->value => __("admin_themes.presets.{$p->value}")])->all();
+    }
+
+    /** @return array<string, string> */
+    public static function iconOptions(): array
+    {
+        return collect(AppIcon::cases())->mapWithKeys(fn (AppIcon $icon) => [$icon->value => __("admin_themes.icons.{$icon->value}")])->all();
     }
 
     /** Adds the coming twelve months of Qatar occasions; see AppTheme::planYear(). */

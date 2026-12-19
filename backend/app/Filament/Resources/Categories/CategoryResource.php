@@ -35,14 +35,29 @@ class CategoryResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'name_en';
 
+    public static function getNavigationLabel(): string
+    {
+        return __('admin_catalog.categories.nav');
+    }
+
+    public static function getModelLabel(): string
+    {
+        return __('admin_catalog.categories.model');
+    }
+
+    public static function getPluralModelLabel(): string
+    {
+        return __('admin_catalog.categories.models');
+    }
+
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
             Section::make()->columns(2)->schema([
-                Select::make('brand_id')->label('Brand')->relationship('brand', 'name_en')->required()->preload()->disabledOn('edit'),
-                Toggle::make('is_active')->label('Shown on the menu')->default(true)->inline(false),
-                TextInput::make('name_en')->label('Name (English)')->required()->maxLength(60),
-                TextInput::make('name_ar')->label('Name (Arabic)')->required()->maxLength(60)->extraInputAttributes(['dir' => 'rtl']),
+                Select::make('brand_id')->label(__('admin_common.brand'))->relationship('brand', 'name_en')->required()->preload()->disabledOn('edit'),
+                Toggle::make('is_active')->label(__('admin_catalog.categories.shown_on_menu'))->default(true)->inline(false),
+                TextInput::make('name_en')->label(__('admin_common.name_en'))->required()->maxLength(60),
+                TextInput::make('name_ar')->label(__('admin_common.name_ar'))->required()->maxLength(60)->extraInputAttributes(['dir' => 'rtl']),
             ]),
         ]);
     }
@@ -54,12 +69,12 @@ class CategoryResource extends Resource
             ->reorderable('sort')
             ->defaultGroup('brand.name_en')
             ->columns([
-                TextColumn::make('name_en')->label('Category')->description(fn (Category $record) => $record->name_ar)->searchable(['name_en', 'name_ar'])->weight('semibold'),
-                TextColumn::make('products_count')->counts('products')->label('Products')->badge(),
-                IconColumn::make('is_active')->label('Shown')->boolean(),
+                TextColumn::make('name_en')->label(__('admin_common.category'))->description(fn (Category $record) => $record->name_ar)->searchable(['name_en', 'name_ar'])->weight('semibold'),
+                TextColumn::make('products_count')->counts('products')->label(__('admin_common.products'))->badge(),
+                IconColumn::make('is_active')->label(__('admin_catalog.categories.shown'))->boolean(),
             ])
             ->filters([
-                SelectFilter::make('brand_id')->label('Brand')->options(fn () => Brand::query()->pluck('name_en', 'id')),
+                SelectFilter::make('brand_id')->label(__('admin_common.brand'))->options(fn () => Brand::query()->pluck('name_en', 'id')),
             ])
             ->recordActions([EditAction::make()]);
     }

@@ -43,35 +43,50 @@ class ProductResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'name_en';
 
+    public static function getNavigationLabel(): string
+    {
+        return __('admin_catalog.products.nav');
+    }
+
+    public static function getModelLabel(): string
+    {
+        return __('admin_catalog.products.model');
+    }
+
+    public static function getPluralModelLabel(): string
+    {
+        return __('admin_catalog.products.models');
+    }
+
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
             Grid::make(3)->columnSpanFull()->schema([
-                Section::make('Product')->columnSpan(2)->columns(2)->schema([
-                    Select::make('category_id')->label('Category')
+                Section::make(__('admin_common.product'))->columnSpan(2)->columns(2)->schema([
+                    Select::make('category_id')->label(__('admin_common.category'))
                         ->options(fn () => Category::with('brand')->orderBy('brand_id')->orderBy('sort')->get()
                             ->mapWithKeys(fn (Category $c) => [$c->id => $c->brand->name_en.' › '.$c->name_en]))
                         ->searchable()->required()->columnSpanFull(),
-                    TextInput::make('name_en')->label('Name (English)')->required()->maxLength(80),
-                    TextInput::make('name_ar')->label('Name (Arabic)')->required()->maxLength(80)->extraInputAttributes(['dir' => 'rtl']),
-                    Textarea::make('description_en')->label('Description (English)')->rows(3)->maxLength(500),
-                    Textarea::make('description_ar')->label('Description (Arabic)')->rows(3)->maxLength(500)->extraInputAttributes(['dir' => 'rtl']),
+                    TextInput::make('name_en')->label(__('admin_common.name_en'))->required()->maxLength(80),
+                    TextInput::make('name_ar')->label(__('admin_common.name_ar'))->required()->maxLength(80)->extraInputAttributes(['dir' => 'rtl']),
+                    Textarea::make('description_en')->label(__('admin_catalog.products.fields.description_en'))->rows(3)->maxLength(500),
+                    Textarea::make('description_ar')->label(__('admin_catalog.products.fields.description_ar'))->rows(3)->maxLength(500)->extraInputAttributes(['dir' => 'rtl']),
                 ]),
-                Section::make('Price & kitchen')->columnSpan(1)->schema([
-                    Money::input('base_price')->label('Price')->required(),
-                    TextInput::make('prep_minutes')->label('Prep time')->numeric()->minValue(1)->maxValue(120)->default(10)->suffix('min')
-                        ->helperText('Feeds the ETA predictor.'),
-                    TextInput::make('calories')->numeric()->minValue(0)->suffix('kcal'),
-                    Toggle::make('is_featured')->label('Featured'),
-                    Toggle::make('is_active')->label('On the menu')->default(true),
+                Section::make(__('admin_catalog.products.sections.price_kitchen'))->columnSpan(1)->schema([
+                    Money::input('base_price')->label(__('admin_catalog.products.fields.price'))->required(),
+                    TextInput::make('prep_minutes')->label(__('admin_catalog.products.fields.prep'))->numeric()->minValue(1)->maxValue(120)->default(10)->suffix(__('admin_common.min'))
+                        ->helperText(__('admin_catalog.products.fields.prep_help')),
+                    TextInput::make('calories')->label(__('admin_catalog.products.fields.calories'))->numeric()->minValue(0)->suffix(__('admin_catalog.products.fields.kcal')),
+                    Toggle::make('is_featured')->label(__('admin_catalog.products.fields.featured')),
+                    Toggle::make('is_active')->label(__('admin_catalog.products.fields.on_the_menu'))->default(true),
                 ]),
             ]),
-            Section::make('Photo')->collapsible()->schema([
+            Section::make(__('admin_catalog.products.sections.photo'))->collapsible()->schema([
                 FileUpload::make('image_path')->hiddenLabel()->image()->imageEditor()->imageAspectRatio('4:3')
                     ->disk('public')->directory('products')->maxSize(4096),
             ]),
-            Section::make('Choices')
-                ->description('Sizes, add-ons, removals. "Choose 1" groups need min 1 and max 1.')
+            Section::make(__('admin_catalog.products.sections.choices'))
+                ->description(__('admin_catalog.products.sections.choices_help'))
                 ->schema([
                     Repeater::make('optionGroups')->hiddenLabel()
                         ->relationship()
@@ -80,29 +95,27 @@ class ProductResource extends Resource
                         ->collapsible()
                         ->cloneable()
                         ->defaultItems(0)
-                        ->addActionLabel('Add a choice group')
-                        ->itemLabel(fn (array $state): ?string => ($state['name_en'] ?? null)
-                            ? $state['name_en'].' · '.(($state['min_select'] ?? 0) > 0 ? 'required' : 'optional').', up to '.($state['max_select'] ?? 1)
-                            : null)
+                        ->addActionLabel(__('admin_catalog.products.choices.add_group'))
+                        ->itemLabel(fn (array $state): ?string => self::choiceGroupLabel($state))
                         ->columns(4)
                         ->schema([
-                            TextInput::make('name_en')->label('Name (English)')->required(),
-                            TextInput::make('name_ar')->label('Name (Arabic)')->required()->extraInputAttributes(['dir' => 'rtl']),
-                            TextInput::make('min_select')->label('Min')->numeric()->minValue(0)->default(0)->required(),
-                            TextInput::make('max_select')->label('Max')->numeric()->minValue(1)->default(1)->required()->gte('min_select'),
-                            Repeater::make('options')
+                            TextInput::make('name_en')->label(__('admin_common.name_en'))->required(),
+                            TextInput::make('name_ar')->label(__('admin_common.name_ar'))->required()->extraInputAttributes(['dir' => 'rtl']),
+                            TextInput::make('min_select')->label(__('admin_catalog.products.choices.min'))->numeric()->minValue(0)->default(0)->required(),
+                            TextInput::make('max_select')->label(__('admin_catalog.products.choices.max'))->numeric()->minValue(1)->default(1)->required()->gte('min_select'),
+                            Repeater::make('options')->label(__('admin_catalog.products.choices.options'))
                                 ->relationship()
                                 ->orderColumn('sort')
                                 ->columnSpanFull()
                                 ->columns(5)
                                 ->defaultItems(1)
-                                ->addActionLabel('Add option')
+                                ->addActionLabel(__('admin_catalog.products.choices.add_option'))
                                 ->table([
-                                    Repeater\TableColumn::make('English'),
-                                    Repeater\TableColumn::make('Arabic'),
-                                    Repeater\TableColumn::make('Extra price'),
-                                    Repeater\TableColumn::make('Default'),
-                                    Repeater\TableColumn::make('Active'),
+                                    Repeater\TableColumn::make(__('admin_catalog.products.choices.english')),
+                                    Repeater\TableColumn::make(__('admin_catalog.products.choices.arabic')),
+                                    Repeater\TableColumn::make(__('admin_catalog.products.choices.extra_price')),
+                                    Repeater\TableColumn::make(__('admin_catalog.products.choices.default')),
+                                    Repeater\TableColumn::make(__('admin_common.active')),
                                 ])
                                 ->schema([
                                     TextInput::make('name_en')->required(),
@@ -116,6 +129,25 @@ class ProductResource extends Resource
         ]);
     }
 
+    /**
+     * "Size · required, up to 1" for a choice group's collapsed header.
+     *
+     * @param  array<string, mixed>  $state
+     */
+    private static function choiceGroupLabel(array $state): ?string
+    {
+        if (empty($state['name_en'])) {
+            return null;
+        }
+        $label = __('admin_catalog.products.choices.item_label', [
+            'name' => $state['name_en'],
+            'rule' => __('admin_catalog.products.choices.'.(($state['min_select'] ?? 0) > 0 ? 'required' : 'optional')),
+            'max' => $state['max_select'] ?? 1,
+        ]);
+
+        return is_string($label) ? $label : null;
+    }
+
     public static function table(Table $table): Table
     {
         return $table
@@ -125,19 +157,19 @@ class ProductResource extends Resource
             ->modifyQueryUsing(fn ($query) => $query->with(['category', 'brand']))
             ->columns([
                 ImageColumn::make('image_path')->label('')->disk('public')->square()->size(44),
-                TextColumn::make('name_en')->label('Product')->description(fn (Product $record) => $record->name_ar)->searchable(['name_en', 'name_ar'])->weight('semibold'),
-                TextColumn::make('brand.name_en')->label('Brand')->badge()->color('gray'),
-                TextColumn::make('base_price')->label('Price')->formatStateUsing(fn ($state) => Money::format($state))->sortable(),
-                TextColumn::make('prep_minutes')->label('Prep')->suffix(' min')->sortable(),
-                IconColumn::make('is_featured')->label('Featured')->boolean(),
-                IconColumn::make('is_active')->label('On menu')->boolean(),
+                TextColumn::make('name_en')->label(__('admin_common.product'))->description(fn (Product $record) => $record->name_ar)->searchable(['name_en', 'name_ar'])->weight('semibold'),
+                TextColumn::make('brand.name_en')->label(__('admin_common.brand'))->badge()->color('gray'),
+                TextColumn::make('base_price')->label(__('admin_catalog.products.fields.price'))->formatStateUsing(fn ($state) => Money::format($state))->sortable(),
+                TextColumn::make('prep_minutes')->label(__('admin_catalog.products.columns.prep'))->suffix(' '.__('admin_common.min'))->sortable(),
+                IconColumn::make('is_featured')->label(__('admin_catalog.products.fields.featured'))->boolean(),
+                IconColumn::make('is_active')->label(__('admin_catalog.products.columns.on_menu'))->boolean(),
             ])
             ->filters([
-                SelectFilter::make('brand_id')->label('Brand')->options(fn () => Brand::query()->pluck('name_en', 'id')),
-                SelectFilter::make('category_id')->label('Category')->relationship('category', 'name_en'),
+                SelectFilter::make('brand_id')->label(__('admin_common.brand'))->options(fn () => Brand::query()->pluck('name_en', 'id')),
+                SelectFilter::make('category_id')->label(__('admin_common.category'))->relationship('category', 'name_en'),
             ])
             ->recordActions([
-                ReplicateAction::make()->label('Duplicate')
+                ReplicateAction::make()->label(__('admin_catalog.products.duplicate'))
                     ->mutateRecordDataUsing(fn (array $data) => [...$data, 'name_en' => $data['name_en'].' (copy)', 'is_active' => false]),
                 EditAction::make(),
             ]);

@@ -1,0 +1,62 @@
+<?php
+
+return [
+    'nav' => 'Event themes',
+    'model' => 'event theme',
+    'models' => 'event themes',
+    'subheading' => 'Dress the store for Qatar\'s occasions: colours, a banner and the app icon, on the dates you set.',
+    'plan_year' => [
+        'action' => 'Plan the Qatar year',
+        'description' => 'Adds National Day, Sport Day, Ramadan, Garangao, both Eids and New Year for the next twelve months, each with its ready look. Occasions already planned are kept. Islamic dates are estimates: adjust them when Qatar announces.',
+        'none' => 'The year is already planned',
+        'added' => 'Added :count occasions',
+    ],
+    'sections' => [
+        'occasion' => 'Occasion',
+        'when' => 'When',
+        'preview' => 'Preview',
+    ],
+    'fields' => [
+        'preset' => 'Occasion',
+        'preset_help' => 'Picks its colours, banner, icon and next dates. Change anything after.',
+        'headline_en' => 'Banner (English)',
+        'headline_ar' => 'Banner (Arabic)',
+        'primary' => 'Main colour',
+        'accent' => 'Accent',
+        'icon' => 'App icon',
+        'icon_help' => 'Changes on customers\' Android phones the next time they open the app.',
+        'starts' => 'Starts (Doha time)',
+        'ends' => 'Ends (Doha time)',
+        'on' => 'On',
+        'preview_default' => 'Your banner',
+        'icon_caption' => 'App icon on Android',
+    ],
+    'columns' => [
+        'colours' => 'Colours',
+        'from' => 'From',
+        'until' => 'Until',
+    ],
+    'statuses' => [
+        'off' => 'Off',
+        'ended' => 'Ended',
+        'scheduled' => 'Scheduled',
+        'live' => 'Live now',
+        'covered' => 'Covered',
+    ],
+    'presets' => [
+        'national_day' => 'Qatar National Day',
+        'sport_day' => 'National Sport Day',
+        'ramadan' => 'Ramadan',
+        'garangao' => 'Garangao',
+        'eid_al_fitr' => 'Eid al-Fitr',
+        'eid_al_adha' => 'Eid al-Adha',
+        'new_year' => 'New Year',
+        'custom' => 'Custom event',
+    ],
+    'icons' => [
+        'default' => 'Sufra (maroon)',
+        'national_day' => 'National Day (maroon and white)',
+        'ramadan' => 'Ramadan (night blue and gold)',
+        'eid' => 'Eid (emerald and gold)',
+    ],
+];
