@@ -183,7 +183,7 @@ class AlarmNotifications {
           visibility: NotificationVisibility.public,
           ticker: title,
         ),
-        iOS: DarwinNotificationDetails(
+        iOS: const DarwinNotificationDetails(
           presentAlert: true,
           presentBanner: true,
           presentList: true,

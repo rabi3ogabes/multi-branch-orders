@@ -322,7 +322,7 @@ class DriveThru {
     laneName: optText(json['lane_name']),
     lanes: [
       for (final name in jsonValues(json['lanes']))
-        if (optText(name) case final text?) text,
+        ?optText(name),
     ],
     onTheWayAt: optDateTime(json['on_the_way_at']),
     arrivedAt: optDateTime(json['arrived_at']),
