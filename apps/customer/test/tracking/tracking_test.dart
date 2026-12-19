@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import '../storefront/feature_harness.dart';
+import '../support/translations.dart';
 
 RealtimeEvent _event(String name, Map<String, Object?> data) =>
     RealtimeEvent(channel: 'track.tok123', name: name, data: data);
