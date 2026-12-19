@@ -141,6 +141,38 @@ it('widens the search radius after every 3 misses, up to the max', function () {
     expect($trip->refresh()->search_radius_km)->toEqual(6.0);
 });
 
+it('widens the ring when nobody is inside it, a step per offer window, up to the max', function () {
+    // Defaults: 5 km ring, +2 km steps, 12 km at most, 30 s offer window.
+    $outer = $this->kit->driver(24.7600, 46.7000); // ~6.7 km north of the branch
+    $this->kit->deliveryOrder($this->kit->north);
+
+    ($this->tick)();
+    $trip = Trip::query()->sole();
+    expect(DriverOffer::query()->count())->toBe(0)
+        ->and($trip->search_radius_km)->toEqual(5.0);
+
+    // One window with nobody to ask: 7 km, and the driver out there is asked.
+    $this->travel(30)->seconds();
+    ($this->seen)($outer);
+    ($this->tick)();
+    expect($trip->refresh()->search_radius_km)->toEqual(7.0)
+        ->and(($this->offerOf)($outer)?->status)->toBe(OfferStatus::Pending)
+        // No offer was missed: HQ still hears "no driver" if it comes to that.
+        ->and($trip->misses)->toBe(0);
+});
+
+it('never widens the ring past the max while nobody is near', function () {
+    $this->kit->driver(24.9000, 46.7000); // ~22 km: beyond any ring
+    $this->kit->deliveryOrder($this->kit->north);
+    ($this->tick)();
+
+    $this->travel(10)->minutes();
+    ($this->tick)();
+
+    expect(Trip::query()->sole()->search_radius_km)->toEqual(12.0)
+        ->and(DriverOffer::query()->count())->toBe(0);
+});
+
 it('alerts HQ when a trip stays unassigned past alert_after_minutes', function () {
     Event::fake([DispatchAlert::class]);
     $this->kit->setting('dispatch.alert_after_minutes', 3);

@@ -202,7 +202,8 @@ final class Simulator
         }
 
         if (! isset($this->acceptAt[$driver->id])) {
-            $this->acceptAt[$driver->id] = $now->addSeconds(random_int(2, 8));
+            // mt_rand, so a seeded day (simulate:day --seed) plays out the same every run.
+            $this->acceptAt[$driver->id] = $now->addSeconds(mt_rand(2, 8));
             ($this->log)(sprintf('%s offered trip #%d (%s, ETA %d min)', $this->name($driver), $offer->trip_id, $this->money($offer->earnings), (int) ceil($offer->eta_to_branch_s / 60)));
         }
         if ($now->lessThan($this->acceptAt[$driver->id])) {

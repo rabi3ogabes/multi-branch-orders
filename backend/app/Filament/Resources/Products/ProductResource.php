@@ -28,6 +28,7 @@ use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use UnitEnum;
 
@@ -153,7 +154,10 @@ class ProductResource extends Resource
         return $table
             ->defaultSort('sort')
             ->reorderable('sort')
-            ->defaultGroup('category.name_en')
+            // Grouped by category, named in the admin's language.
+            ->defaultGroup(Group::make('category.name_en')
+                ->label(__('admin_common.category'))
+                ->getTitleFromRecordUsing(fn (Product $record): string => $record->category->localized('name')))
             ->modifyQueryUsing(fn ($query) => $query->with(['category', 'brand']))
             ->columns([
                 ImageColumn::make('image_path')->label('')->disk('public')->square()->size(44),
