@@ -36,6 +36,10 @@ final class FirebaseDriver implements IntegrationDriver
             new Field('web_sender_id'),
             new Field('web_app_id'),
             new Field('web_vapid_key', help: true),
+            new Field('android_app_customer', help: true),
+            new Field('android_app_restaurant'),
+            new Field('android_app_driver'),
+            new Field('android_api_key', help: true),
         ];
     }
 
@@ -53,6 +57,10 @@ final class FirebaseDriver implements IntegrationDriver
             'platform.push.web.sender_id' => $settings['web_sender_id'] ?? null,
             'platform.push.web.app_id' => $settings['web_app_id'] ?? null,
             'platform.push.web.vapid_key' => $settings['web_vapid_key'] ?? null,
+            'platform.push.android.api_key' => $settings['android_api_key'] ?? null,
+            'platform.push.android.apps.customer' => $settings['android_app_customer'] ?? null,
+            'platform.push.android.apps.restaurant' => $settings['android_app_restaurant'] ?? null,
+            'platform.push.android.apps.driver' => $settings['android_app_driver'] ?? null,
         ];
     }
 

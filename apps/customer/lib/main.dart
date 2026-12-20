@@ -1,4 +1,5 @@
 import 'package:core/core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 
 import 'src/app.dart';
@@ -12,7 +13,9 @@ Future<void> main() async {
   await bootstrap(
     identity: _identity,
     app: () => const CustomerApp(),
-    // Web push only when FIREBASE_WEB_* is defined; null otherwise.
+    // Web push from FIREBASE_WEB_* when the build defines them, else from
+    // the settings saved in the admin.
     firebaseOptions: webFirebaseOptions(),
+    remotePush: kIsWeb,
   );
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
@@ -7,6 +9,7 @@ import 'package:sentry_flutter/sentry_flutter.dart';
 
 import '../config/app_env.dart';
 import '../i18n/app_locales.dart';
+import '../push/push_setup.dart';
 import 'core_providers.dart';
 
 /// Single entry point used by every app's `main()`:
@@ -18,14 +21,17 @@ import 'core_providers.dart';
 /// );
 /// ```
 ///
-/// Initialises bindings, localisation, Firebase (when [firebaseOptions] is
-/// given) and Sentry (when `SENTRY_DSN` is set), then runs the app inside a
-/// [ProviderScope] with the environment wired in.
+/// Initialises bindings, localisation, Firebase and Sentry (when `SENTRY_DSN`
+/// is set), then runs the app inside a [ProviderScope] with the environment
+/// wired in. Firebase starts from [firebaseOptions] when given; otherwise,
+/// with [remotePush], from the settings saved in the admin ([PushSetup]),
+/// beside the app's start rather than before it.
 Future<void> bootstrap({
   required AppIdentity identity,
   required Widget Function() app,
   AppEnv? env,
   FirebaseOptions? firebaseOptions,
+  bool remotePush = false,
 }) async {
   WidgetsFlutterBinding.ensureInitialized();
   final resolved = env ?? AppEnv.fromEnvironment();
@@ -41,6 +47,8 @@ Future<void> bootstrap({
         FlutterErrorDetails(exception: error, stack: stack, library: 'core/bootstrap'),
       );
     }
+  } else if (remotePush) {
+    unawaited(PushSetup.start(env: resolved, app: identity.name));
   }
 
   Widget root() => ProviderScope(

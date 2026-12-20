@@ -105,6 +105,16 @@ return [
             // Firebase JS SDK (compat build) loaded from gstatic by the worker.
             'sdk_version' => env('FCM_WEB_SDK_VERSION', '10.14.1'),
         ],
+        // The phone apps (GET /push-config): each app's Firebase Android app
+        // ID (1:…:android:…). The key defaults to the web API key above.
+        'android' => [
+            'api_key' => env('FCM_ANDROID_API_KEY'),
+            'apps' => [
+                'customer' => env('FCM_ANDROID_APP_CUSTOMER'),
+                'restaurant' => env('FCM_ANDROID_APP_RESTAURANT'),
+                'driver' => env('FCM_ANDROID_APP_DRIVER'),
+            ],
+        ],
     ],
 
     // Driver dispatch engine (not per company; per-company knobs are the

@@ -11,14 +11,16 @@ import '../data/data_providers.dart';
 import '../data/key_value_store.dart';
 import '../session/session_controller.dart';
 
-/// Firebase web settings, injected at build time:
+/// Firebase web settings: the ones saved in the admin (Settings →
+/// Integrations → Push, served by `GET /push-config`), or, when a build
+/// defines them, the build's own:
 ///
 /// `--dart-define=FIREBASE_WEB_API_KEY=… FIREBASE_WEB_APP_ID=…
 /// FIREBASE_WEB_SENDER_ID=… FIREBASE_WEB_PROJECT_ID=… FIREBASE_WEB_VAPID_KEY=…`
 ///
-/// Without them the app runs without push (`WebPush.supported` is false).
+/// Without either the app runs without push (`WebPush.supported` is false).
 /// The service worker (`/firebase-messaging-sw.js`) is served by the
-/// backend from the same values.
+/// backend from the admin's values.
 @immutable
 class WebPushConfig {
   const WebPushConfig({
@@ -40,6 +42,22 @@ class WebPushConfig {
     authDomain: String.fromEnvironment('FIREBASE_WEB_AUTH_DOMAIN'),
     storageBucket: String.fromEnvironment('FIREBASE_WEB_STORAGE_BUCKET'),
   );
+
+  /// The build's values when it defines them, else the admin's, once
+  /// Firebase has started from them ([PushSetup]).
+  static WebPushConfig get current {
+    const build = fromEnvironment;
+    if (build.isConfigured) return build;
+    final remote = PushSetup.config;
+    if (remote == null) return build;
+    return WebPushConfig(
+      apiKey: remote.apiKey,
+      appId: remote.appId,
+      senderId: remote.senderId,
+      projectId: remote.projectId,
+      vapidKey: remote.vapidKey,
+    );
+  }
 
   final String apiKey;
   final String appId;
@@ -65,7 +83,8 @@ class WebPushConfig {
 }
 
 /// Options for `bootstrap(firebaseOptions: …)`: set only on the web and only
-/// when every FIREBASE_WEB_* value is defined.
+/// when every FIREBASE_WEB_* value is defined. Otherwise the app starts
+/// Firebase from the admin's settings (`remotePush`).
 FirebaseOptions? webFirebaseOptions([WebPushConfig config = WebPushConfig.fromEnvironment]) =>
     kIsWeb && config.isConfigured ? config.options : null;
 
@@ -86,9 +105,12 @@ abstract interface class PushTokenSource {
 
 /// Firebase Cloud Messaging for the web.
 class FirebaseWebTokenSource implements PushTokenSource {
-  const FirebaseWebTokenSource(this.config);
+  const FirebaseWebTokenSource([this._config]);
 
-  final WebPushConfig config;
+  final WebPushConfig? _config;
+
+  /// Read when used, so values that arrive after start-up count.
+  WebPushConfig get config => _config ?? WebPushConfig.current;
 
   @override
   bool get available {
@@ -132,17 +154,31 @@ class WebPush {
     required KeyValueStore store,
     required String appVersion,
     Future<void> Function()? onOptedIn,
+    Future<void> Function()? ready,
   }) : _source = source,
        _auth = auth,
        _store = store,
        _appVersion = appVersion,
-       _onOptedIn = onOptedIn;
+       _onOptedIn = onOptedIn,
+       _ready = ready;
 
   final PushTokenSource _source;
   final AuthApi _auth;
   final KeyValueStore _store;
   final String _appVersion;
   final Future<void> Function()? _onOptedIn;
+
+  /// Completes once Firebase has started (or won't); awaited before
+  /// [supported] is read.
+  final Future<void> Function()? _ready;
+
+  Future<void> _waitUntilReady() async {
+    try {
+      await _ready?.call();
+    } on Object catch (error) {
+      debugPrint('Push: start-up failed: $error');
+    }
+  }
 
   /// Push can work in this build and browser.
   bool get supported => _source.available;
@@ -157,7 +193,10 @@ class WebPush {
   }
 
   /// Whether to offer push now: supported and never offered on this device.
-  Future<bool> shouldOffer() async => supported && !await offered;
+  Future<bool> shouldOffer() async {
+    await _waitUntilReady();
+    return supported && !await offered;
+  }
 
   /// Remembers that the offer was shown, so it isn't shown again.
   Future<void> markOffered() async {
@@ -171,6 +210,7 @@ class WebPush {
   /// Asks the browser for permission and registers the token. True when
   /// this browser will get order updates.
   Future<bool> optIn() async {
+    await _waitUntilReady();
     if (!supported) return false;
     await markOffered();
     try {
@@ -188,6 +228,7 @@ class WebPush {
   /// Re-registers the token when permission was granted earlier (after a
   /// new sign-in, or when FCM rotated it). Never prompts.
   Future<void> resume() async {
+    await _waitUntilReady();
     if (!supported) return;
     try {
       if (await _source.permissionGranted) await _register();
@@ -240,12 +281,15 @@ abstract interface class PushMessageSource {
   Stream<PushMessage> get messages;
 }
 
-/// Firebase Cloud Messaging for the web. Empty when push isn't configured
+/// Firebase Cloud Messaging for the web. Silent when push isn't configured
 /// or Firebase didn't start.
 class FirebaseWebMessageSource implements PushMessageSource {
-  const FirebaseWebMessageSource(this.config);
+  const FirebaseWebMessageSource([this._config]);
 
-  final WebPushConfig config;
+  final WebPushConfig? _config;
+
+  /// Read when used, so values that arrive after start-up count.
+  WebPushConfig get config => _config ?? WebPushConfig.current;
 
   bool get _available {
     if (!kIsWeb || !config.isConfigured) return false;
@@ -258,7 +302,7 @@ class FirebaseWebMessageSource implements PushMessageSource {
 
   @override
   Stream<PushMessage> get messages {
-    if (!_available) return const Stream<PushMessage>.empty();
+    if (!kIsWeb) return const Stream<PushMessage>.empty();
     final subscriptions = <StreamSubscription<RemoteMessage>>[];
     late final StreamController<PushMessage> controller;
 
@@ -277,10 +321,17 @@ class FirebaseWebMessageSource implements PushMessageSource {
 
     controller = StreamController<PushMessage>(
       onListen: () {
-        subscriptions
-          ..add(FirebaseMessaging.onMessage.listen((m) => forward(m, opened: false)))
-          ..add(FirebaseMessaging.onMessageOpenedApp.listen((m) => forward(m, opened: true)));
-        unawaited(deliverLaunchMessage());
+        Future<void> listen() async {
+          // Firebase may still be starting from the admin's settings.
+          await PushSetup.ready;
+          if (controller.isClosed || !_available) return;
+          subscriptions
+            ..add(FirebaseMessaging.onMessage.listen((m) => forward(m, opened: false)))
+            ..add(FirebaseMessaging.onMessageOpenedApp.listen((m) => forward(m, opened: true)));
+          await deliverLaunchMessage();
+        }
+
+        unawaited(listen());
       },
       onCancel: () async {
         for (final subscription in subscriptions) {
@@ -296,11 +347,11 @@ class FirebaseWebMessageSource implements PushMessageSource {
 
 /// Pushes for the running app (see `pushInboxProvider`).
 final pushMessageSourceProvider = Provider<PushMessageSource>(
-  (ref) => const FirebaseWebMessageSource(WebPushConfig.fromEnvironment),
+  (ref) => const FirebaseWebMessageSource(),
 );
 
 final pushTokenSourceProvider = Provider<PushTokenSource>(
-  (ref) => const FirebaseWebTokenSource(WebPushConfig.fromEnvironment),
+  (ref) => const FirebaseWebTokenSource(),
 );
 
 /// Web push. Re-registers on every sign-in when the browser already
@@ -311,6 +362,7 @@ final webPushProvider = Provider<WebPush>((ref) {
     auth: ref.watch(authApiProvider),
     store: ref.watch(keyValueStoreProvider),
     appVersion: ref.watch(appIdentityProvider).version,
+    ready: () => PushSetup.ready,
     onOptedIn: () async {
       try {
         await ref.read(meProvider.notifier).save(pushOptIn: true);

@@ -14,8 +14,10 @@ const _identity = AppIdentity(name: 'restaurant', version: '0.1.0');
 Future<void> onBackgroundPush(RemoteMessage message) => handleBackgroundPush(message.data);
 
 Future<void> main() async {
-  await bootstrap(identity: _identity, app: () => const RestaurantApp());
-  // Only when bootstrap managed to start Firebase (it needs firebaseOptions).
+  // Firebase starts from the push settings saved in the admin.
+  await bootstrap(identity: _identity, app: () => const RestaurantApp(), remotePush: true);
+  await PushSetup.ready;
+  // Only when Firebase started.
   if (!kIsWeb && Firebase.apps.isNotEmpty) {
     FirebaseMessaging.onBackgroundMessage(onBackgroundPush);
   }

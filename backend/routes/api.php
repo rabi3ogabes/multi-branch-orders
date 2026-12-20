@@ -37,6 +37,7 @@ use App\Http\Controllers\Api\V1\MenuController;
 use App\Http\Controllers\Api\V1\OfferController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\Partner\PartnerLoyaltyController;
+use App\Http\Controllers\Api\V1\PushConfigController;
 use App\Http\Controllers\Api\V1\QuoteController;
 use App\Http\Controllers\Api\V1\StaffBranchController;
 use App\Http\Controllers\Api\V1\VehicleController;
@@ -68,6 +69,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::get('offers', OfferController::class)->name('offers.index');
     Route::get('app-theme', AppThemeController::class)->name('app-theme');
     Route::get('map-tiles', MapTilesController::class)->middleware('throttle:60,1')->name('map-tiles');
+    Route::get('push-config', PushConfigController::class)->middleware('throttle:60,1')->name('push-config');
     Route::get('brands/{brand:slug}', [BrandController::class, 'show'])->name('brands.show');
     Route::get('branches/{branch}', [BranchController::class, 'show'])->name('branches.show');
     Route::get('branches/{branch}/menu', MenuController::class)->name('branches.menu');

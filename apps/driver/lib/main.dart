@@ -19,8 +19,10 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Drivers use the phone one-handed in portrait.
   await SystemChrome.setPreferredOrientations(const [DeviceOrientation.portraitUp]);
-  await bootstrap(identity: _identity, app: () => const DriverApp());
-  // Only when bootstrap managed to start Firebase (it needs firebaseOptions).
+  // Firebase starts from the push settings saved in the admin.
+  await bootstrap(identity: _identity, app: () => const DriverApp(), remotePush: true);
+  await PushSetup.ready;
+  // Only when Firebase started.
   if (!kIsWeb && Firebase.apps.isNotEmpty) {
     FirebaseMessaging.onBackgroundMessage(onBackgroundPush);
   }

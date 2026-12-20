@@ -32,6 +32,8 @@ class FirebasePushRegistrar implements PushRegistrar {
   @override
   Future<void> start(Future<void> Function(String token) onToken) async {
     await stop();
+    // Firebase may still be starting from the server's settings.
+    await PushSetup.ready;
     try {
       final service = PushService(onToken: onToken);
       _service = service;

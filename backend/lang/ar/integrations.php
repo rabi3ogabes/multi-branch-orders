@@ -52,6 +52,10 @@ return [
             'web_sender_id' => 'معرّف المرسل',
             'web_app_id' => 'معرّف تطبيق الويب',
             'web_vapid_key' => 'مفتاح إشعارات الويب (VAPID)',
+            'android_app_customer' => 'معرّف تطبيق Android: العميل',
+            'android_app_restaurant' => 'معرّف تطبيق Android: المطعم',
+            'android_app_driver' => 'معرّف تطبيق Android: السائق',
+            'android_api_key' => 'مفتاح Android API',
         ],
         'whatsapp_cloud' => [
             'phone_number_id' => 'معرّف رقم الهاتف',
@@ -78,6 +82,8 @@ return [
             'service_account' => 'من Firebase: إعدادات المشروع ← حسابات الخدمة ← إنشاء مفتاح خاص جديد. الصق الملف كاملًا.',
             'web_api_key' => 'إعدادات المشروع ← عام ← تطبيق الويب. مطلوب لإشعارات المتصفح في تطبيق الويب.',
             'web_vapid_key' => 'إعدادات المشروع ← Cloud Messaging ← شهادات Web Push ← زوج المفاتيح.',
+            'android_app_customer' => 'إعدادات المشروع ← عام ← إضافة تطبيق ← Android، مرة لكل تطبيق: com.multibrand.customer وcom.multibrand.restaurant وcom.multibrand.driver. انسخ معرّف كل تطبيق (1:…:android:…). تأخذه التطبيقات عند فتحها؛ أعد بناء ملفات APK لتصل الإشعارات والتطبيق مغلق أيضًا.',
+            'android_api_key' => 'اختياري. من ملف google-services.json لأي تطبيق Android ‏(current_key). إن تُرك فارغًا يُستخدم مفتاح Web API.',
         ],
         'whatsapp_cloud' => [
             'phone_number_id' => 'من Meta for Developers ← تطبيقك ← WhatsApp ← إعداد API.',
