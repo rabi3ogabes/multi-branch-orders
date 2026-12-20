@@ -49,6 +49,7 @@
         .mya-tag { flex: none; align-self: center; font-size: .7rem; font-weight: 600; padding: .2rem .55rem; border-radius: 999px; }
         .mya-tag--yes { background: rgb(22 163 74 / .1); color: rgb(21 128 61); }
         .dark .mya-tag--yes { color: rgb(134 239 172); }
+        .mya-tag--view { background: var(--mya-soft); color: var(--mya-muted); }
         .mya-side { flex: none; align-self: center; }
         .mya-sub { font-size: .7rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--mya-gold); padding: .7rem 1.1rem .2rem; border-top: 1px dashed var(--mya-line); }
         .mya-req { display: flex; gap: .75rem; align-items: flex-start; padding: .8rem 1.1rem; border-top: 1px solid var(--mya-line); }
@@ -110,7 +111,11 @@
                                 <a class="mya-name" href="{{ $capability->url() }}">{{ $capability->label() }}</a>
                                 <div class="mya-hint">{{ $capability->hint() }}</div>
                             </div>
-                            <span class="mya-tag mya-tag--yes">{{ $t('yours') }}</span>
+                            @if ($capability->viewOnly())
+                                <span class="mya-tag mya-tag--view">{{ $t('view_only') }}</span>
+                            @else
+                                <span class="mya-tag mya-tag--yes">{{ $t('yours') }}</span>
+                            @endif
                         </div>
                     @endforeach
                     @if ($section['ask'] !== [])

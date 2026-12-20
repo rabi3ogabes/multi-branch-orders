@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Branches\Pages;
 use App\Domain\Branches\Models\Branch;
 use App\Domain\Branding\BranchLook;
 use App\Domain\Menu\BranchMenus;
+use App\Filament\Resources\AccessRequests\AccessRequestResource;
 use App\Filament\Resources\Branches\BranchResource;
 use App\Models\User;
 use Filament\Actions\Action;
@@ -28,8 +29,12 @@ class EditBranch extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
-            ActionGroup::make([$this->ownMenuAction(), $this->sharedMenuAction()])
-                ->label(fn (): string => __($this->branch()->menu_mode === BranchMenus::OWN ? 'admin_access.menus.mode_own' : 'admin_access.menus.mode_shared'))
+            ActionGroup::make([$this->ownMenuAction(), $this->menuRequestAction(), $this->sharedMenuAction()])
+                ->label(fn (): string => __(match (true) {
+                    $this->branch()->menu_mode === BranchMenus::OWN => 'admin_access.menus.mode_own',
+                    BranchMenus::pending($this->branch()) !== null => 'admin_access.menus.mode_requested',
+                    default => 'admin_access.menus.mode_shared',
+                }))
                 ->icon(Heroicon::OutlinedBookOpen)
                 ->color('gray')
                 ->button(),
@@ -52,6 +57,9 @@ class EditBranch extends EditRecord
             ->modalDescription(fn (): string => $this->lookHint())
             ->modalSubmitActionLabel(fn (): string => __($this->atOnce() ? 'admin_access.look.save' : 'admin_access.look.send'))
             ->modalWidth('3xl')
+            // The first field that takes focus is a colour: focusing it would pop its picker
+            // open over the form.
+            ->modalAutofocus(false)
             ->visible(fn (): bool => Gate::allows('update', $this->branch()))
             ->fillForm(fn (): array => BranchLook::of($this->branch()))
             ->schema(fn (): array => [
@@ -109,10 +117,14 @@ class EditBranch extends EditRecord
             ->icon(Heroicon::OutlinedDocumentDuplicate)
             ->modalHeading(fn (): string => __('admin_access.menus.own_heading', ['branch' => $this->branch()->localized('name')]))
             ->modalDescription(fn (): string => __($this->menuAtOnce() ? 'admin_access.menus.own_hint' : 'admin_access.menus.own_request_hint'))
+            ->modalSubmitActionLabel(fn (): string => __($this->menuAtOnce() ? 'admin_access.menus.action_own' : 'admin_access.look.send'))
             ->schema(fn (): array => $this->menuAtOnce() ? [] : [
                 Textarea::make('message')->label(__('admin_access.page.why'))->rows(3)->maxLength(2000),
             ])
-            ->visible(fn (): bool => $this->branch()->menu_mode !== BranchMenus::OWN && Gate::allows('update', $this->branch()))
+            ->visible(fn (): bool => $this->branch()->menu_mode !== BranchMenus::OWN
+                && Gate::allows('update', $this->branch())
+                // A request already waits for HQ: the button says so instead.
+                && ($this->menuAtOnce() || BranchMenus::pending($this->branch()) === null))
             ->action(function (array $data): void {
                 $user = auth()->user();
                 if (! $user instanceof User) {
@@ -126,6 +138,18 @@ class EditBranch extends EditRecord
                         : __('admin_access.menus.requested'))
                     ->send();
             });
+    }
+
+    /** While HQ decides on the branch's own menu: where to follow the request. */
+    public function menuRequestAction(): Action
+    {
+        return Action::make('menuRequest')
+            ->label(__('admin_access.menus.pending_item'))
+            ->icon(Heroicon::OutlinedClock)
+            ->url(fn (): string => AccessRequestResource::getUrl('index'))
+            ->visible(fn (): bool => $this->branch()->menu_mode !== BranchMenus::OWN
+                && ! $this->menuAtOnce()
+                && BranchMenus::pending($this->branch()) !== null);
     }
 
     public function sharedMenuAction(): Action
