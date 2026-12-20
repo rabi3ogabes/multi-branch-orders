@@ -1,6 +1,14 @@
 <?php
 
 return [
+    // Printed on the brand print kit, in Arabic and English side by side.
+    'print' => [
+        'headline' => 'Order online',
+        'scan' => 'Scan with your phone camera to see the full menu and order.',
+        'again' => 'Order again',
+        'whatsapp' => 'Or order on WhatsApp',
+        'by' => 'Ordering by',
+    ],
     'look' => [
         'action' => 'Everyday look',
         'heading' => 'The app\'s everyday look',

@@ -91,7 +91,9 @@ Do not start until every box is ticked.
 - [ ] Storefront `/b/{slug}` live and tested on iPhone Safari and Android Chrome (the customer app
       is a PWA).
 - [ ] WhatsApp ordering entry tested ("Hi" → brand list → ordering link).
-- [ ] Packaging QR codes and in-store signs printed with the brand link.
+- [ ] Packaging QR codes and in-store signs printed with the brand link. **Brands › Print kit** makes
+      both: an A5 counter sign and an A4 sheet of 12 stickers (6 cm), with a WhatsApp code too once
+      the WhatsApp number is set. Print at actual size and scan one before printing a batch.
 - [ ] Driver and restaurant apps distributed through internal testing tracks. Public store
       submission is **not** required for the pilot; its blockers are tracked in
       [`docs/store/README.md`](store/README.md).
