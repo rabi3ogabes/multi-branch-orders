@@ -680,7 +680,10 @@ class _BrowserPushRow extends ConsumerWidget {
                   const SizedBox(width: AppSpace.md),
                   Expanded(
                     child: Text(
-                      'customer.notifications.browser_title'.tr(),
+                      (push.onPhone
+                              ? 'customer.notifications.phone_title'
+                              : 'customer.notifications.browser_title')
+                          .tr(),
                       style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
                     ),
                   ),
@@ -688,7 +691,10 @@ class _BrowserPushRow extends ConsumerWidget {
               ),
               const SizedBox(height: AppSpace.xxs),
               Text(
-                'customer.notifications.browser_message'.tr(),
+                (push.onPhone
+                        ? 'customer.notifications.phone_message'
+                        : 'customer.notifications.browser_message')
+                    .tr(),
                 style: theme.textTheme.bodySmall?.copyWith(color: tokens.textMuted),
               ),
               const SizedBox(height: AppSpace.md),
@@ -713,7 +719,7 @@ class _BrowserPushRow extends ConsumerWidget {
     final enabled = await push.optIn();
     messenger.showSnackBar(
       SnackBar(
-        content: Text(enabled ? 'customer.push.enabled'.tr() : 'customer.push.blocked'.tr()),
+        content: Text(blockedOr(push, enabled: enabled)),
       ),
     );
   }

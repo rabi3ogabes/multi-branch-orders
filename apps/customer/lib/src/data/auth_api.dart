@@ -68,7 +68,11 @@ class AuthApi {
   /// Revokes this device's token on the server.
   Future<Result<Object?>> logout() => _client.post('auth/logout', decode: (_) => null);
 
-  /// Registers (or refreshes) this browser's push token.
+  /// Forgets this device's push token on the server, so its pushes stop.
+  Future<Result<Object?>> unregisterDevice(String fcmToken) =>
+      _client.delete('devices', data: {'fcm_token': fcmToken}, decode: (_) => null);
+
+  /// Registers (or refreshes) this browser's or phone's push token.
   Future<Result<Object?>> registerDevice({
     required String fcmToken,
     required String platform,

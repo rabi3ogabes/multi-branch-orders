@@ -10,6 +10,7 @@ import '../data/data_providers.dart';
 import '../data/json.dart';
 import '../data/key_value_store.dart';
 import '../data/models.dart';
+import '../push/web_push.dart';
 import 'session_state.dart';
 
 export 'session_state.dart';
@@ -111,12 +112,18 @@ class SessionController extends Notifier<SessionState> {
     unawaited(_writeUser(_store, user));
   }
 
-  /// Signs this browser out: revokes the token (best effort) and forgets
-  /// the cached profile. The cart and location stay.
+  /// Signs this browser out: stops its pushes, revokes the token (best
+  /// effort) and forgets the cached profile. The cart and location stay.
   Future<void> signOut() async {
     final auth = _auth;
     final tokens = _tokens;
     final store = _store;
+    // While the session can still remove this device's push token.
+    try {
+      await ref.read(webPushProvider).forget();
+    } on Object catch (error) {
+      debugPrint('Session: push not stopped: $error');
+    }
     await auth.logout().timeout(
       const Duration(seconds: 5),
       onTimeout: () => const Failure<Object?>(TimeoutFailure()),

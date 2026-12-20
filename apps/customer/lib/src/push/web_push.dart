@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
@@ -88,19 +89,29 @@ class WebPushConfig {
 FirebaseOptions? webFirebaseOptions([WebPushConfig config = WebPushConfig.fromEnvironment]) =>
     kIsWeb && config.isConfigured ? config.options : null;
 
-/// Where push tokens come from. Swapped for a fake in tests.
+/// Where push tokens come from: the browser or the phone. Swapped for a
+/// fake in tests.
 abstract interface class PushTokenSource {
-  /// Firebase is configured and started in this browser.
+  /// `web`, `android` or `ios`, as `POST /devices` expects.
+  String get platform;
+
+  /// Firebase is configured and started here.
   bool get available;
 
-  /// The browser already allows notifications for this site.
+  /// Notifications are already allowed.
   Future<bool> get permissionGranted;
 
-  /// Shows the browser's permission prompt. True when allowed.
+  /// Shows the permission prompt. True when allowed.
   Future<bool> requestPermission();
 
-  /// The FCM token for this browser, or null.
+  /// The FCM token for this browser or phone, or null.
   Future<String?> token();
+
+  /// New tokens when Firebase rotates this one.
+  Stream<String> get tokenRefresh;
+
+  /// Throws this token away, so a later sign-in gets a fresh one.
+  Future<void> deleteToken();
 }
 
 /// Firebase Cloud Messaging for the web.
@@ -111,6 +122,9 @@ class FirebaseWebTokenSource implements PushTokenSource {
 
   /// Read when used, so values that arrive after start-up count.
   WebPushConfig get config => _config ?? WebPushConfig.current;
+
+  @override
+  String get platform => 'web';
 
   @override
   bool get available {
@@ -139,14 +153,70 @@ class FirebaseWebTokenSource implements PushTokenSource {
   Future<String?> token() => FirebaseMessaging.instance.getToken(
     vapidKey: config.vapidKey.isEmpty ? null : config.vapidKey,
   );
+
+  // Browsers don't announce a new token; it is checked on every sign-in.
+  @override
+  Stream<String> get tokenRefresh => const Stream<String>.empty();
+
+  @override
+  Future<void> deleteToken() => FirebaseMessaging.instance.deleteToken();
 }
 
-/// Web push for order updates.
+/// The phone is Android or iOS (not the web, not a desktop).
+bool get isPhonePlatform =>
+    !kIsWeb &&
+    (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
+
+/// Firebase Cloud Messaging on the phone (Android and iOS builds). Firebase
+/// starts from the admin's settings ([PushSetup]); until they are saved it
+/// isn't started and [available] is false, so push simply stays off.
+class FirebasePhoneTokenSource implements PushTokenSource {
+  const FirebasePhoneTokenSource();
+
+  @override
+  String get platform => defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android';
+
+  @override
+  bool get available {
+    if (!isPhonePlatform) return false;
+    try {
+      return Firebase.apps.isNotEmpty;
+    } on Object {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> get permissionGranted async {
+    final settings = await FirebaseMessaging.instance.getNotificationSettings();
+    return settings.authorizationStatus == AuthorizationStatus.authorized ||
+        settings.authorizationStatus == AuthorizationStatus.provisional;
+  }
+
+  @override
+  Future<bool> requestPermission() async {
+    final settings = await FirebaseMessaging.instance.requestPermission();
+    return settings.authorizationStatus == AuthorizationStatus.authorized ||
+        settings.authorizationStatus == AuthorizationStatus.provisional;
+  }
+
+  @override
+  Future<String?> token() => FirebaseMessaging.instance.getToken();
+
+  @override
+  Stream<String> get tokenRefresh => FirebaseMessaging.instance.onTokenRefresh;
+
+  @override
+  Future<void> deleteToken() => FirebaseMessaging.instance.deleteToken();
+}
+
+/// Push for order updates, in the browser and on the phone.
 ///
 /// Offered once, after the first order (checkout calls [shouldOffer], then
-/// [optIn] or [markOffered]). The token goes to `POST /devices` with
-/// `platform: web`. Every call is a safe no-op when Firebase isn't
-/// configured ([supported] is false).
+/// [optIn] or [markOffered]), never on launch. The token goes to
+/// `POST /devices` with the source's platform, again whenever Firebase
+/// rotates it, and is removed on sign-out ([forget]). Every call is a safe
+/// no-op when Firebase isn't configured ([supported] is false).
 class WebPush {
   WebPush({
     required PushTokenSource source,
@@ -180,8 +250,15 @@ class WebPush {
     }
   }
 
-  /// Push can work in this build and browser.
+  String? _token;
+  StreamSubscription<String>? _refresh;
+
+  /// Push can work in this build and browser or phone.
   bool get supported => _source.available;
+
+  /// A phone build (the permission lives in the phone's settings, not the
+  /// browser's).
+  bool get onPhone => _source.platform != 'web';
 
   /// The prompt was shown before (accepted or not).
   Future<bool> get offered async {
@@ -237,16 +314,73 @@ class WebPush {
     }
   }
 
+  /// Stops this device's pushes before sign-out: removes the token on the
+  /// server (while the session can still do so) and throws it away. Never
+  /// throws, and gives up after a few seconds so sign-out isn't held up.
+  Future<void> forget() async {
+    await _refresh?.cancel();
+    _refresh = null;
+    final token = _token;
+    _token = null;
+    if (token == null) return;
+    try {
+      await _auth.unregisterDevice(token).timeout(const Duration(seconds: 5));
+    } on Object catch (error) {
+      debugPrint('Push: could not remove the token: $error');
+    }
+    try {
+      await _source.deleteToken().timeout(const Duration(seconds: 5));
+    } on Object catch (error) {
+      debugPrint('Push: could not delete the token: $error');
+    }
+  }
+
   Future<bool> _register() async {
     final token = await _source.token();
     if (token == null || token.isEmpty) return false;
+    final registered = await _send(token);
+    if (registered) _watchRotation();
+    return registered;
+  }
+
+  Future<bool> _send(String token) async {
     final result = await _auth.registerDevice(
       fcmToken: token,
-      platform: 'web',
+      platform: _source.platform,
       appVersion: _appVersion,
     );
+    if (result.isSuccess) _token = token;
     return result.isSuccess;
   }
+
+  /// Stops listening for new tokens (the provider is going away).
+  void dispose() {
+    final refresh = _refresh;
+    _refresh = null;
+    if (refresh != null) unawaited(refresh.cancel());
+  }
+
+  /// Registers each new token Firebase hands out, so pushes keep arriving.
+  void _watchRotation() {
+    _refresh ??= _source.tokenRefresh.listen(
+      (token) async {
+        if (token.isEmpty || token == _token) return;
+        try {
+          await _send(token);
+        } on Object catch (error) {
+          debugPrint('Push: could not register the new token: $error');
+        }
+      },
+      onError: (Object error) => debugPrint('Push: token refresh failed: $error'),
+    );
+  }
+}
+
+/// What to say after [WebPush.optIn]: on, or where to allow notifications
+/// (the browser's settings or the phone's).
+String blockedOr(WebPush push, {required bool enabled}) {
+  if (enabled) return 'customer.push.enabled'.tr();
+  return (push.onPhone ? 'customer.push.blocked_phone' : 'customer.push.blocked').tr();
 }
 
 /// A push the app saw while it runs: its `data`, and the notification's
@@ -281,8 +415,8 @@ abstract interface class PushMessageSource {
   Stream<PushMessage> get messages;
 }
 
-/// Firebase Cloud Messaging for the web. Silent when push isn't configured
-/// or Firebase didn't start.
+/// Firebase Cloud Messaging in the browser and on the phone. Silent when
+/// push isn't configured or Firebase didn't start.
 class FirebaseWebMessageSource implements PushMessageSource {
   const FirebaseWebMessageSource([this._config]);
 
@@ -292,7 +426,7 @@ class FirebaseWebMessageSource implements PushMessageSource {
   WebPushConfig get config => _config ?? WebPushConfig.current;
 
   bool get _available {
-    if (!kIsWeb || !config.isConfigured) return false;
+    if (kIsWeb ? !config.isConfigured : !isPhonePlatform) return false;
     try {
       return Firebase.apps.isNotEmpty;
     } on Object {
@@ -302,7 +436,7 @@ class FirebaseWebMessageSource implements PushMessageSource {
 
   @override
   Stream<PushMessage> get messages {
-    if (!kIsWeb) return const Stream<PushMessage>.empty();
+    if (!kIsWeb && !isPhonePlatform) return const Stream<PushMessage>.empty();
     final subscriptions = <StreamSubscription<RemoteMessage>>[];
     late final StreamController<PushMessage> controller;
 
@@ -351,11 +485,11 @@ final pushMessageSourceProvider = Provider<PushMessageSource>(
 );
 
 final pushTokenSourceProvider = Provider<PushTokenSource>(
-  (ref) => const FirebaseWebTokenSource(),
+  (ref) => kIsWeb ? const FirebaseWebTokenSource() : const FirebasePhoneTokenSource(),
 );
 
-/// Web push. Re-registers on every sign-in when the browser already
-/// allows notifications.
+/// Order-update push. Re-registers on every sign-in when notifications are
+/// already allowed.
 final webPushProvider = Provider<WebPush>((ref) {
   final push = WebPush(
     source: ref.watch(pushTokenSourceProvider),
@@ -374,5 +508,6 @@ final webPushProvider = Provider<WebPush>((ref) {
   ref.listen<bool>(sessionControllerProvider.select((s) => s.signedIn), (previous, next) {
     if (next && previous != true) unawaited(push.resume());
   }, fireImmediately: true);
+  ref.onDispose(push.dispose);
   return push;
 });
