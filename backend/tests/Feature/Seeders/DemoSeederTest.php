@@ -89,7 +89,8 @@ it('dresses the demo with brand covers and signature dish photos, keeping upload
         ->and(Product::where('name_en', 'Classic Smash')->sole()->image_path)->toBe('demo/classic-smash.jpg');
 
     $card = Storefronts::brand($burger);
-    expect($card['cover_url'])->toEndWith('/storage/demo/cover-burger-house.jpg');
+    // The apps get the seeded cover as its 1280 px WebP copy.
+    expect($card['cover_url'])->toEndWith('/storage/_thumbs/1280/demo/cover-burger-house.jpg.webp');
 
     $burger->update(['cover_path' => 'brands/covers/mine.jpg']);
     $this->seed(DemoPhotos::class);
