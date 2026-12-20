@@ -74,7 +74,8 @@ class EditBranch extends EditRecord
                 ]),
                 Section::make(__('admin_access.look.colours'))
                     ->description(__('admin_access.look.colours_help', [
-                        'primary' => $this->branch()->brand->colors['primary'] ?? '—',
+                        // Isolated left-to-right, or Arabic shows "#C8102E" as "C8102E#".
+                        'primary' => "\u{2066}".($this->branch()->brand->colors['primary'] ?? '—')."\u{2069}",
                     ]))
                     ->columns(2)
                     ->schema([

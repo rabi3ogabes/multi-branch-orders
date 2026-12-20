@@ -38,7 +38,23 @@ class AdminPanelProvider extends PanelProvider
             ->font('Manrope')
             ->colors([
                 // Sufra maroon. Brands keep their own colours in the apps.
-                'primary' => Color::hex('#8A1538'),
+                // Drawn by hand: generated from the hex, the scale puts the
+                // brand near 800 and its 600 is a rose too light for white
+                // text, so every button came out pale pink. Here 600 is the
+                // brand itself (#8A1538), 800 and 900 its deep and ink tones.
+                'primary' => [
+                    50 => 'oklch(0.975 0.012 10.48)',
+                    100 => 'oklch(0.945 0.028 10.48)',
+                    200 => 'oklch(0.895 0.055 10.48)',
+                    300 => 'oklch(0.79 0.1 10.48)',
+                    400 => 'oklch(0.66 0.15 10.48)',
+                    500 => 'oklch(0.5 0.165 10.48)',
+                    600 => 'oklch(0.4157 0.1506 10.48)',
+                    700 => 'oklch(0.36 0.13 10.2)',
+                    800 => 'oklch(0.3162 0.1092 9.02)',
+                    900 => 'oklch(0.2441 0.0791 7.88)',
+                    950 => 'oklch(0.19 0.06 7.88)',
+                ],
                 'gray' => Color::Stone,
             ])
             ->sidebarCollapsibleOnDesktop()

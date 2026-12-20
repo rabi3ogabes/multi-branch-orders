@@ -307,6 +307,12 @@ html[dir='rtl'] .fi-ta-header-cell {
     border-radius: 0.625rem;
 }
 
+/* A switch that is on reads as the brand. Filament takes the lightest shade
+   that still stands out from the page, which on the maroon scale is a rose. */
+html:not(.dark) .fi-toggle.fi-toggle-on.fi-color-primary {
+    background-color: var(--sufra-maroon);
+}
+
 .fi-input-wrp {
     border-radius: 0.625rem;
 }
