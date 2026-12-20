@@ -303,8 +303,17 @@ class _BalanceHero extends StatelessWidget {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
                     child: Text(
-                      'customer.wallet.earn_rate'.tr(
-                        args: [formatCount(loyalty.pointsPerUnit), loyalty.currency],
+                      'customer.wallet.earn_rate'.plural(
+                        loyalty.pointsPerUnit,
+                        args: [formatCount(loyalty.pointsPerUnit)],
+                        namedArgs: {
+                          'money': isolated(
+                            MoneyText.unit(
+                              currency: loyalty.currency,
+                              locale: Localizations.maybeLocaleOf(context)?.languageCode ?? 'en',
+                            ),
+                          ),
+                        },
                       ),
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: onColor.withValues(alpha: 0.9),
@@ -725,11 +734,21 @@ class _LedgerRow extends StatelessWidget {
     'earn' => Icons.add_circle_outline_rounded,
     'redeem' => Icons.redeem_rounded,
     'referral_bonus' || 'welcome_bonus' => Icons.card_giftcard_rounded,
+    'birthday_bonus' => Icons.cake_rounded,
     'reversal' => Icons.undo_rounded,
+    'expire' => Icons.hourglass_bottom_rounded,
+    'partner_earn' || 'partner_redeem' => Icons.directions_car_rounded,
     'reward_claim' => Icons.redeem_rounded,
     'badge_bonus' => Icons.emoji_events_rounded,
     _ => Icons.tune_rounded,
   };
+
+  /// The row's label; a type this app version doesn't know yet reads as a
+  /// plain "Points update" rather than a raw key.
+  String get _label {
+    final key = 'customer.wallet.type.${entry.type}';
+    return key.tr() == key ? 'customer.wallet.type.other'.tr() : key.tr();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -757,7 +776,7 @@ class _LedgerRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'customer.wallet.type.${entry.type}'.tr(),
+                  _label,
                   style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
                 ),
                 Text(

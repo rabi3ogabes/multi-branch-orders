@@ -17,6 +17,12 @@ void main() {
       expect(MoneyText.format(12345, currency: 'KWD', locale: 'en'), 'KWD\u00A012.345');
     });
 
+    test('writes one whole unit for rates', () {
+      expect(MoneyText.unit(currency: 'QAR', locale: 'en'), 'QAR\u00A01');
+      expect(MoneyText.unit(currency: 'QAR', locale: 'ar'), allOf(contains('ر.ق'), contains('1'), isNot(contains('.00'))));
+      expect(MoneyText.unit(currency: 'KWD', locale: 'en'), 'KWD\u00A01');
+    });
+
     test('converts Arabic-Indic digits to Western digits', () {
       expect(MoneyText.toWesternDigits('١٢٣٫٤٥'), '123.45');
       expect(MoneyText.toWesternDigits('۱۲۳'), '123');
