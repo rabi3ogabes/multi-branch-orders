@@ -1003,7 +1003,10 @@
       "choose_branch_hint": "Pickup and drive-thru orders go to the branch you choose. Delivery comes from a branch that reaches you.",
       "auto_branch": "Pick for me",
       "auto_branch_hint": "The branch that delivers to you, or the nearest one",
-      "delivers_to_you": "Delivers to you"
+      "delivers_to_you": "Delivers to you",
+      "closed_until_short": "Closed now · orders open at {}",
+      "closed_short": "Closed now · not taking orders",
+      "paused_short": "Busy right now · not taking new orders"
     },
     "item": {
       "prep": "{} min prep",

@@ -1,6 +1,7 @@
 import 'package:customer/src/cart/cart_controller.dart';
 import 'package:customer/src/data/models.dart';
 import 'package:customer/src/foodcourt/brand_ratings.dart';
+import 'package:customer/src/shared/formatters.dart';
 import 'package:customer/src/storefront/cart_drawer.dart';
 import 'package:customer/src/storefront/item_sheet.dart';
 import 'package:customer/src/storefront/storefront_controller.dart';
@@ -288,6 +289,35 @@ void main() {
     expect(find.descendant(of: notice, matching: find.text('No delivery to your location · pickup only')), findsOneWidget);
     expect(find.descendant(of: notice, matching: find.text('Change')), findsOneWidget);
     expect(tester.getSize(notice).height, lessThan(60));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a closed branch says when orders open, not that pickup works', (tester) async {
+    final json = storefrontJson();
+    final opensAt = DateTime.utc(2027, 1, 1, 9);
+    final api = FakeCustomerApi()
+      ..storefronts = {
+        'burger-house': Storefront.fromJson({
+          ...json,
+          'branch': {
+            ...(json['branch']! as Map<String, Object?>),
+            'status': 'closed',
+            'opens_at': opensAt.toIso8601String(),
+          },
+          'delivery': {'available': false, 'eta_min': null, 'delivery_fee': 0, 'min_order': 0},
+          'pickup': {'available': false, 'prep_min': 15},
+        }),
+      };
+    final container = featureContainer(api: api);
+    await tester.runAsync(() => placeCustomer(container));
+    await pumpFeature(tester, container, const StorefrontScreen(slug: 'burger-house'));
+    await settle(tester);
+
+    final notice = find.byKey(StorefrontKeys.notice);
+    expect(notice, findsOneWidget);
+    expect(find.descendant(of: notice, matching: find.text('Closed now · orders open at ${clockTime(opensAt)}')), findsOneWidget);
+    expect(find.descendant(of: notice, matching: find.textContaining('pickup only')), findsNothing);
+    expect(find.descendant(of: notice, matching: find.text('Change')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

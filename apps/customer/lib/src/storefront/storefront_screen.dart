@@ -561,7 +561,7 @@ class _StoreHeader extends ConsumerWidget {
                   start: 0.24,
                   end: 0.6,
                   dx: -14,
-                  child: delivery.available ? _FeeLine(store: store) : _DeliveryNotice(hasPoint: hasPoint),
+                  child: delivery.available ? _FeeLine(store: store) : _DeliveryNotice(hasPoint: hasPoint, branch: store.branch),
                 ),
                 const SizedBox(height: AppSpace.md),
                 StoreBeat(
@@ -757,18 +757,29 @@ class _FeeLine extends StatelessWidget {
   }
 }
 
-/// Why delivery is off, in one line: no point yet, or out of range (pickup
-/// still works), with the way to change it.
+/// Why delivery is off, in one line: the branch is closed or paused (nothing
+/// can be ordered yet, so no location fix is offered), no point yet, or out
+/// of range (pickup still works), with the way to change it.
 class _DeliveryNotice extends StatelessWidget {
-  const _DeliveryNotice({required this.hasPoint});
+  const _DeliveryNotice({required this.hasPoint, required this.branch});
 
   final bool hasPoint;
+  final StoreBranch branch;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final fresh = FreshStyle.of(context);
     final primary = theme.colorScheme.primary;
+    final closed = !branch.isOpen;
+    final opensAt = branch.opensAt;
+    final text = !closed
+        ? (hasPoint ? 'customer.store.out_of_range_short'.tr() : 'customer.store.set_location_short'.tr())
+        : branch.status == 'paused'
+        ? 'customer.store.paused_short'.tr()
+        : opensAt != null
+        ? 'customer.store.closed_until_short'.tr(args: [clockTime(opensAt)])
+        : 'customer.store.closed_short'.tr();
     return Container(
       key: StorefrontKeys.notice,
       constraints: const BoxConstraints(minHeight: 44),
@@ -776,17 +787,25 @@ class _DeliveryNotice extends StatelessWidget {
       decoration: BoxDecoration(color: primary.withValues(alpha: 0.07), borderRadius: FreshStyle.pill),
       child: Row(
         children: [
-          Icon(hasPoint ? Icons.wrong_location_outlined : Icons.location_on_outlined, color: primary, size: 18),
+          Icon(
+            closed
+                ? Icons.schedule_rounded
+                : hasPoint
+                ? Icons.wrong_location_outlined
+                : Icons.location_on_outlined,
+            color: primary,
+            size: 18,
+          ),
           const SizedBox(width: AppSpace.sm),
           Expanded(
             child: Text(
-              hasPoint ? 'customer.store.out_of_range_short'.tr() : 'customer.store.set_location_short'.tr(),
+              text,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.bodyMedium?.copyWith(color: fresh.ink),
             ),
           ),
-          TextButton(
+          if (!closed) TextButton(
             style: TextButton.styleFrom(
               foregroundColor: primary,
               visualDensity: VisualDensity.compact,
