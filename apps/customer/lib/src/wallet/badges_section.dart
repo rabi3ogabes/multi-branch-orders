@@ -121,11 +121,38 @@ class BadgesSection extends ConsumerWidget {
   }
 }
 
-/// Each amount is its own direction run, so "94.00 ر.ق / 1,000.00 ر.ق"
-/// keeps progress first in Arabic instead of reading goal first.
 String _amount(BuildContext context, LoyaltyBadge badge, int value, String currency) => badge.isMoney
-    ? isolated(formatMoney(value, currency, locale: Localizations.localeOf(context).languageCode))
+    ? formatMoney(value, currency, locale: Localizations.localeOf(context).languageCode)
     : '$value';
+
+/// "progress / goal". A money badge lays its two amounts out as their own
+/// texts, so progress comes first in reading order in both languages: an
+/// amount and its currency inside one Arabic sentence otherwise read goal
+/// first ("1,000.00 ر.ق / 94.00 ر.ق" from the right).
+class _ProgressText extends StatelessWidget {
+  const _ProgressText({required this.badge, required this.currency, this.style});
+
+  final LoyaltyBadge badge;
+  final String currency;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final progress = _amount(context, badge, badge.progress, currency);
+    final goal = _amount(context, badge, badge.threshold, currency);
+    if (!badge.isMoney) {
+      return Text('customer.badges.progress'.tr(args: [progress, goal]), maxLines: 1, style: style);
+    }
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(progress, style: style),
+        Text(' / ', style: style),
+        Text(goal, style: style),
+      ],
+    );
+  }
+}
 
 class _CountPill extends StatelessWidget {
   const _CountPill({required this.earned, required this.total});
@@ -203,14 +230,23 @@ class _BadgeTile extends StatelessWidget {
                   const SizedBox(height: AppSpace.xxs),
                   FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: Text(
-                      caption,
-                      maxLines: 1,
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: badge.earned ? theme.colorScheme.primary : tokens.textMuted,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+                    child: badge.earned
+                        ? Text(
+                            caption,
+                            maxLines: 1,
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: theme.colorScheme.primary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          )
+                        : _ProgressText(
+                            badge: badge,
+                            currency: currency,
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: tokens.textMuted,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                   ),
                 ],
               ),
@@ -352,13 +388,9 @@ class _BadgeSheet extends StatelessWidget {
                     style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
                   ),
                 ),
-                Text(
-                  'customer.badges.progress'.tr(
-                    args: [
-                      _amount(context, badge, badge.progress, currency),
-                      _amount(context, badge, badge.threshold, currency),
-                    ],
-                  ),
+                _ProgressText(
+                  badge: badge,
+                  currency: currency,
                   style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w800),
                 ),
               ],
