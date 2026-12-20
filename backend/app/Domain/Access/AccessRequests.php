@@ -6,6 +6,7 @@ use App\Domain\Access\Enums\RequestStatus;
 use App\Domain\Access\Enums\RequestType;
 use App\Domain\Access\Models\AccessRequest;
 use App\Domain\Branches\Models\Branch;
+use App\Domain\Branding\BranchLook;
 use App\Domain\Identity\Enums\Role;
 use App\Domain\Tenancy\TenantContext;
 use App\Filament\Resources\AccessRequests\AccessRequestResource;
@@ -97,6 +98,7 @@ final class AccessRequests
             throw new AuthorizationException;
         }
         $request->update(['status' => RequestStatus::Withdrawn]);
+        $this->settle($request);
 
         return $request;
     }
@@ -149,11 +151,25 @@ final class AccessRequests
                 'decided_at' => CarbonImmutable::now(),
                 'decision_note' => $note === null || trim($note) === '' ? null : trim($note),
             ]);
+            $this->settle($request);
         });
 
         $this->tellRequester($request);
 
         return $request;
+    }
+
+    /**
+     * A request that carries a change applies it when approved, and drops
+     * what was uploaded for it when declined or withdrawn.
+     */
+    private function settle(AccessRequest $request): void
+    {
+        if ($request->type !== RequestType::BranchLook) {
+            return;
+        }
+        $look = app(BranchLook::class);
+        $request->status === RequestStatus::Approved ? $look->apply($request) : $look->discard($request);
     }
 
     private function tellHq(AccessRequest $request): void

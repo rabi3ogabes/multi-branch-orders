@@ -32,6 +32,11 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
  * @property string $slug
  * @property string $name_en
  * @property string $name_ar
+ * @property string|null $logo_path the branch's own logo; null follows the brand
+ * @property string|null $cover_path
+ * @property array{primary?: string, secondary?: string}|null $colors
+ * @property string|null $tagline_en
+ * @property string|null $tagline_ar
  * @property string|null $phone
  * @property string|null $address_en
  * @property string|null $address_ar
@@ -70,7 +75,7 @@ class Branch extends Model implements TenantOwned
     use HasLocalizedFields;
 
     protected $fillable = [
-        'company_id', 'brand_id', 'slug', 'name_en', 'name_ar', 'phone', 'address_en', 'address_ar',
+        'company_id', 'brand_id', 'slug', 'name_en', 'name_ar', 'logo_path', 'cover_path', 'colors', 'tagline_en', 'tagline_ar', 'phone', 'address_en', 'address_ar',
         'lat', 'lng', 'delivery_zone', 'timezone', 'opening_hours', 'status', 'paused_until',
         'busy_extra_minutes', 'auto_accept', 'max_parallel_orders', 'auto_throttled', 'google_review_url', 'is_active',
         'drive_thru', 'drive_thru_lanes', 'drive_thru_approach_m', 'drive_thru_arrival_m',
@@ -90,6 +95,7 @@ class Branch extends Model implements TenantOwned
             'zone_max_lat' => 'float',
             'zone_min_lng' => 'float',
             'zone_max_lng' => 'float',
+            'colors' => 'array',
             'delivery_zone' => 'array',
             'opening_hours' => 'array',
             'status' => BranchStatus::class,

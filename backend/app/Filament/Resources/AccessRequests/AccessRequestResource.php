@@ -19,6 +19,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
 
@@ -176,6 +177,9 @@ class AccessRequestResource extends Resource
             ->color('success')
             ->modalHeading(fn (AccessRequest $record): string => __('admin_access.requests.approve_heading', ['subject' => $record->subject]))
             ->modalDescription(fn (AccessRequest $record): string => self::approveHint($record))
+            ->modalContent(fn (AccessRequest $record): ?View => $record->type === RequestType::BranchLook
+                ? view('filament.access.look-preview', ['request' => $record])
+                : null)
             ->schema([
                 Textarea::make('note')->label(__('admin_access.requests.note'))->rows(3)->maxLength(1000),
             ])
@@ -224,6 +228,9 @@ class AccessRequestResource extends Resource
     /** What approving does, so HQ knows what is left to them. */
     private static function approveHint(AccessRequest $record): string
     {
+        if ($record->type === RequestType::BranchLook) {
+            return __('admin_access.requests.approve_look_hint');
+        }
         if ($record->type === RequestType::Access && $record->capability !== null) {
             $area = Capabilities::find($record->capability)?->label() ?? $record->capability;
 
