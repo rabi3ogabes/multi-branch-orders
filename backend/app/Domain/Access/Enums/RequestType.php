@@ -9,6 +9,8 @@ enum RequestType: string
     case Access = 'access';
     /** A feature, a setting or anything else, in the requester's words. */
     case Feature = 'feature';
+    /** A branch's own logo, cover, colours or tagline; applied when HQ approves. */
+    case BranchLook = 'branch_look';
 
     public function label(): string
     {

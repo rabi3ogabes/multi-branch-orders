@@ -188,7 +188,7 @@ final class Storefronts
         $branch = $chosen['branch'];
 
         return [
-            'brand' => self::brand($brand),
+            'brand' => self::brand($brand, $branch),
             'branch' => [
                 'id' => $branch->id,
                 'name' => $branch->localized('name'),
@@ -223,17 +223,23 @@ final class Storefronts
      *
      * @return array{id: int, slug: string, name: string, tagline: string|null, logo_url: string|null, cover_url: string|null, colors: array<string, string>|object}
      */
-    public static function brand(Brand $brand): array
+    public static function brand(Brand $brand, ?Branch $branch = null): array
     {
+        // The serving branch's own look, where it has one, over the brand's.
+        $logo = $branch?->logo_path ?: $brand->logo_path;
+        $cover = $branch?->cover_path ?: $brand->cover_path;
+        $colors = array_merge($brand->colors ?? [], $branch->colors ?? []);
+        $tagline = ($branch === null ? '' : $branch->localized('tagline')) ?: $brand->localized('tagline');
+
         return [
             'id' => $brand->id,
             'slug' => $brand->slug,
             'name' => $brand->localized('name'),
-            'tagline' => $brand->localized('tagline') ?: null,
-            'logo_url' => $brand->logo_path ? asset('storage/'.$brand->logo_path) : null,
+            'tagline' => $tagline ?: null,
+            'logo_url' => $logo ? asset('storage/'.$logo) : null,
             // Without a cover the app falls back to the brand's colours.
-            'cover_url' => app(Thumbnails::class)->asset($brand->cover_path, Thumbnails::COVER),
-            'colors' => $brand->colors ?? (object) [],
+            'cover_url' => app(Thumbnails::class)->asset($cover, Thumbnails::COVER),
+            'colors' => $colors === [] ? (object) [] : $colors,
         ];
     }
 
@@ -246,7 +252,7 @@ final class Storefronts
         $branch = $e['branch'];
 
         return [
-            'brand' => self::brand($branch->brand),
+            'brand' => self::brand($branch->brand, $branch),
             'branch' => [
                 'id' => $branch->id,
                 'name' => $branch->localized('name'),
