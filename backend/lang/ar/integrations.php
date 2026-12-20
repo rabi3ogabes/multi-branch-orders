@@ -1,0 +1,135 @@
+<?php
+
+return [
+    'nav' => 'التكاملات',
+    'model' => 'مزوّد',
+    'models' => 'المزوّدون',
+    'subheading' => 'الخدمات التي ترسل عبرها سفرة: البريد والإشعارات والرسائل النصية وواتساب والخرائط. فعّل مزوّدًا واحدًا لكل قناة، والقناة التي لا مزوّد مفعّلًا لها تستخدم إعدادات الخادم.',
+    'delete_help' => 'ترجع هذه القناة إلى إعدادات الخادم، أو تتوقف إن لم توجد.',
+
+    'channels' => [
+        'email' => 'البريد الإلكتروني',
+        'push' => 'الإشعارات',
+        'sms' => 'الرسائل النصية',
+        'whatsapp' => 'واتساب',
+        'maps' => 'الخرائط',
+    ],
+
+    'drivers' => [
+        'smtp' => 'بريد SMTP',
+        'fcm' => 'Firebase Cloud Messaging',
+        'whatsapp_cloud' => 'واتساب Cloud API (ميتا)',
+        'google_maps' => 'خرائط Google',
+    ],
+
+    'sections' => [
+        'provider' => 'المزوّد',
+        'settings' => 'الاتصال',
+        'settings_help' => 'تُحفظ البيانات السرية مشفّرة ولا تُعرض مرة أخرى.',
+    ],
+
+    'fields' => [
+        'channel' => 'القناة',
+        'driver' => 'الخدمة',
+        'name' => 'الاسم',
+        'name_help' => 'للتمييز فقط، مثل «Office 365» أو «Firebase (الإنتاج)».',
+        'active' => 'مستخدَم',
+        'active_help' => 'تفعيله يوقف المزوّدين الآخرين لنفس القناة.',
+        'secret_kept' => 'محفوظ. اتركه فارغًا لإبقائه.',
+
+        'smtp' => [
+            'host' => 'الخادم',
+            'port' => 'المنفذ',
+            'encryption' => 'الحماية',
+            'username' => 'اسم المستخدم',
+            'password' => 'كلمة المرور',
+            'from_address' => 'عنوان المرسل',
+            'from_name' => 'اسم المرسل',
+        ],
+        'fcm' => [
+            'service_account' => 'حساب الخدمة (JSON)',
+            'web_api_key' => 'مفتاح Web API',
+            'web_sender_id' => 'معرّف المرسل',
+            'web_app_id' => 'معرّف تطبيق الويب',
+            'web_vapid_key' => 'مفتاح إشعارات الويب (VAPID)',
+        ],
+        'whatsapp_cloud' => [
+            'phone_number_id' => 'معرّف رقم الهاتف',
+            'business_account_id' => 'معرّف حساب واتساب للأعمال',
+            'access_token' => 'رمز الوصول',
+            'app_secret' => 'سرّ التطبيق',
+            'verify_token' => 'رمز التحقق من الويب هوك',
+            'display_number' => 'رقم النشاط',
+            'api_version' => 'إصدار Graph API',
+        ],
+        'google_maps' => [
+            'api_key' => 'مفتاح API',
+            'map_type' => 'نمط الخريطة',
+        ],
+    ],
+
+    'help' => [
+        'smtp' => [
+            'host' => 'مثل smtp.office365.com أو smtp.gmail.com',
+            'encryption' => 'TLS (المنفذ 587) لمعظم الخدمات، وSSL للمنفذ 465.',
+            'from_address' => 'يرى العملاء والمديرون الرسائل من هذا العنوان.',
+        ],
+        'fcm' => [
+            'service_account' => 'من Firebase: إعدادات المشروع ← حسابات الخدمة ← إنشاء مفتاح خاص جديد. الصق الملف كاملًا.',
+            'web_api_key' => 'إعدادات المشروع ← عام ← تطبيق الويب. مطلوب لإشعارات المتصفح في تطبيق الويب.',
+            'web_vapid_key' => 'إعدادات المشروع ← Cloud Messaging ← شهادات Web Push ← زوج المفاتيح.',
+        ],
+        'whatsapp_cloud' => [
+            'phone_number_id' => 'من Meta for Developers ← تطبيقك ← WhatsApp ← إعداد API.',
+            'business_account_id' => 'يظهر بجانب معرّف رقم الهاتف، ويُستخدم لمزامنة قوالب الرسائل.',
+            'access_token' => 'رمز دائم لمستخدم نظام لديه صلاحية whatsapp_business_messaging.',
+            'app_secret' => 'من إعدادات التطبيق ← أساسي. يوقّع إشعارات التسليم والردود.',
+            'verify_token' => 'أي كلمة سرية، وأدخل نفسها في Meta مع رابط الاستدعاء :url',
+            'display_number' => 'الرقم الذي يراسله العملاء مع رمز الدولة، مثل ‎+97450000000.',
+        ],
+        'google_maps' => [
+            'api_key' => 'من Google Cloud ← APIs & Services ← Credentials. فعّل Map Tiles API، وقيّد المفتاح بهذا الموقع والتطبيقات.',
+        ],
+    ],
+
+    'options' => [
+        'tls' => 'TLS ‏(STARTTLS)',
+        'ssl' => 'SSL',
+        'none' => 'بدون',
+        'roadmap' => 'خريطة الطرق',
+        'satellite' => 'قمر صناعي',
+        'terrain' => 'تضاريس',
+    ],
+
+    'columns' => [
+        'check' => 'الفحص',
+        'checked_at' => 'آخر فحص',
+        'never_checked' => 'لم يُفحص بعد',
+    ],
+
+    'empty' => [
+        'heading' => 'لا يوجد مزوّدون بعد',
+        'description' => 'أضف مزوّد البريد أو الإشعارات أو الرسائل النصية أو واتساب أو الخرائط. حتى ذلك الحين تُستخدم إعدادات الخادم.',
+    ],
+
+    'check' => [
+        'action' => 'فحص',
+        'heading' => 'فحص :name',
+        'description' => 'يتصل بالخدمة بالإعدادات المحفوظة، ولا يُرسل شيء للعملاء.',
+        'description_send' => 'يرسل رسالة اختبار واحدة بالإعدادات المحفوظة.',
+        'submit' => 'ابدأ الفحص',
+        'recipient' => 'أرسل الاختبار إلى',
+        'ok' => 'يعمل بنجاح',
+        'not_ok' => 'فشل الفحص',
+        'failed' => 'ردّت الخدمة: :reason',
+        'recipient_email' => 'أدخل بريدًا إلكترونيًا للاختبار.',
+        'email_subject' => 'رسالة اختبار من سفرة',
+        'email_body' => 'هذه رسالة اختبار من لوحة سفرة. إعدادات البريد تعمل.',
+        'email_sent' => 'أُرسلت رسالة اختبار إلى :to.',
+        'fcm_json' => 'الصق ملف حساب الخدمة JSON كاملًا من Firebase.',
+        'fcm_ok' => 'قبل Firebase حساب الخدمة (المشروع :project).',
+        'whatsapp_ok' => 'تم الاتصال بـ :name ‏(:number).',
+        'maps_ok' => 'قبلت خرائط Google المفتاح.',
+        'unknown_driver' => 'هذه الخدمة لم تعد متاحة.',
+    ],
+];
