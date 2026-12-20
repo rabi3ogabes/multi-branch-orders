@@ -49,7 +49,8 @@ it('renders the food court with every active brand', function () {
         ->toContain('<link rel="canonical" href="https://order.example.test/?lang=en">')
         ->toContain('<link rel="alternate" hreflang="x-default" href="https://order.example.test/">')
         ->toContain('<meta property="og:title" content="Platter · Order from your favourite restaurants">')
-        ->toContain('<meta property="og:image" content="https://order.example.test/icons/Icon-512.png">')
+        ->toContain('<meta property="og:image" content="https://order.example.test/brand/sufra-share.jpg">')
+        ->toContain('<meta name="twitter:card" content="summary_large_image">')
         ->toContain('href="https://order.example.test/b/burger-house?lang=en"')
         ->toContain('Flame-grilled')
         ->not->toContain('Gone Grill');
@@ -147,4 +148,11 @@ it('answers unknown pages with the branded 404 but leaves the API its JSON 404',
     expect($html)->toContain('Page not found')->toContain('<meta name="robots" content="noindex, nofollow">');
 
     $this->getJson('/api/v1/no-such-endpoint')->assertNotFound()->assertJsonStructure(['message']);
+});
+
+it('ships the share card the pages point at', function () {
+    $card = public_path('brand/sufra-share.jpg');
+
+    expect(is_file($card))->toBeTrue();
+    expect(getimagesize($card))->toMatchArray([0 => 1200, 1 => 630, 'mime' => 'image/jpeg']);
 });

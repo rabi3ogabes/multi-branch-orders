@@ -90,8 +90,9 @@ final class BrandPage
             'canonical' => $canonical,
             'alternates' => $this->urls->alternates($path),
             'image' => $cover ?? $logo ?? $this->urls->defaultImage(),
-            // A wide photo earns the large preview; a square mark stays small.
-            'card' => $cover !== null ? 'summary_large_image' : 'summary',
+            // A wide picture (the cover, or the platform card) earns the large
+            // preview; a square logo stays small.
+            'card' => $cover === null && $logo !== null ? 'summary' : 'summary_large_image',
             'branch' => $branch !== null ? [
                 'name' => $branch->localized('name', $lang),
                 'address' => $branch->localized('address', $lang) ?: null,
