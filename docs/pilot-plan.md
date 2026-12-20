@@ -34,6 +34,19 @@ Do not start until every box is ticked.
 - [ ] Phase 9 acceptance passed: all tests green in CI, load-test targets met (p95 API under
       300 ms, dispatch decision under 2 s), the full-day simulation (`simulate:day`) fires every
       automation correctly.
+      *Done 2026-12-20 on the live server (still on demo data):*
+      - *CI green on every merge.*
+      - *`simulate:day --orders=120` (dry run, rolled back): all 14 automations fired, exit 0.
+        It took 23 minutes on this shared server.*
+      - *A dispatcher pass (`dispatch:tick`) took 0.45–0.58 s, 0.42 s of it PHP start-up, with
+        few open orders.*
+      - *Read latency, measured from the server itself one request at a time, with the server
+        otherwise quiet: p95 is 98 ms for the brand page, 167 ms for `/brands` and 211 ms for a
+        branch menu. `/health` had two slow outliers out of 25 (p95 711 ms).*
+      - *Still open: the k6 load test with 500 customers and 300 drivers. It needs a staging copy
+        on its own server and a separate machine to send the load
+        ([load testing](load-testing.md)). Never run it against this server: it would place real
+        orders and slow the other websites hosted there.*
 - [x] Production deployed on the SixPanel server; `/api/v1/health?strict=1` answers 200 with
       `status: ok` and `ops.status: ok`. *(2026-12-20, multi.athardesign.qa)*
 - [x] `php artisan ops:doctor` on the server reports nothing. *(2026-12-20, in `APP_ENV=demo`:
