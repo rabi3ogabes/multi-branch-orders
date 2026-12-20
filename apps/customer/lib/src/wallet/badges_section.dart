@@ -121,10 +121,8 @@ class BadgesSection extends ConsumerWidget {
   }
 }
 
-/// Each amount is its own direction run, so "94.00 ر.ق / 1,000.00 ر.ق"
-/// keeps progress first in Arabic instead of reading goal first.
 String _amount(BuildContext context, LoyaltyBadge badge, int value, String currency) => badge.isMoney
-    ? isolated(formatMoney(value, currency, locale: Localizations.localeOf(context).languageCode))
+    ? formatMoney(value, currency, locale: Localizations.localeOf(context).languageCode)
     : '$value';
 
 /// "progress / goal". A money badge lays its two amounts out as their own
