@@ -88,7 +88,7 @@ return [
             'display_number' => 'The number customers message, with country code, e.g. +97450000000.',
         ],
         'google_maps' => [
-            'api_key' => 'Google Cloud console → APIs & Services → Credentials. Enable the Map Tiles API, and restrict the key to this site and the apps.',
+            'api_key' => 'Google Cloud console → APIs & Services → Credentials. Enable the Map Tiles API, then restrict the key to that API and to the website :site* (the apps send this address too). Map labels follow each user\'s language.',
         ],
     ],
 

@@ -1,3 +1,4 @@
+import 'package:core/core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,7 +11,8 @@ import '../data/models.dart';
 final offerMapEnabledProvider = Provider<bool>((ref) => true);
 
 /// A small, non-interactive map of the branch and the drop-off areas, so the
-/// driver sees at a glance where the trip goes. OSM tiles, no API key.
+/// driver sees at a glance where the trip goes. Google's tiles while a Maps
+/// provider is on in the admin, OpenStreetMap otherwise.
 class OfferMiniMap extends ConsumerWidget {
   const OfferMiniMap({super.key, required this.offer, required this.brand, this.height = 180});
 
@@ -41,10 +43,7 @@ class OfferMiniMap extends ConsumerWidget {
               interactionOptions: const InteractionOptions(flags: InteractiveFlag.none),
             ),
             children: [
-              TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                userAgentPackageName: 'com.multibrand.driver',
-              ),
+              const _OfferTiles(),
               MarkerLayer(
                 markers: [
                   for (final (index, stop) in stops.indexed)
@@ -77,6 +76,58 @@ class OfferMiniMap extends ConsumerWidget {
     );
   }
 }
+
+/// The map's tiles, labelled in the app's language, with their source in the
+/// bottom-start corner. Nothing until the server answers.
+class _OfferTiles extends ConsumerWidget {
+  const _OfferTiles();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final language = Localizations.localeOf(context).languageCode;
+    final config = switch (ref.watch(mapTileConfigProvider(language))) {
+      AsyncData(:final value) => value,
+      _ => null,
+    };
+    if (config == null) return const SizedBox.shrink();
+    final tokens = AppTokens.of(context);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        TileLayer(
+          urlTemplate: config.urlFor(Theme.of(context).brightness),
+          userAgentPackageName: 'com.multibrand.driver',
+          maxNativeZoom: config.maxZoom,
+          tileProvider: _tileProviders[config] ??= NetworkTileProvider(headers: config.headers),
+        ),
+        if (config.attribution.isNotEmpty)
+          Align(
+            alignment: AlignmentDirectional.bottomStart,
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpace.xs),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: tokens.surfaceRaised.withValues(alpha: 0.8),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                  child: Text(
+                    config.attribution,
+                    textDirection: TextDirection.ltr,
+                    style: TextStyle(fontSize: 10, height: 1.3, color: tokens.textMuted),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// One tile provider per configuration, so a rebuild keeps the tiles it has.
+final _tileProviders = Expando<TileProvider>('tileProviders');
 
 class _Pin extends StatelessWidget {
   const _Pin({required this.color, this.label, this.icon});

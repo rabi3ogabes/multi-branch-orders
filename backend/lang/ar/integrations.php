@@ -88,7 +88,7 @@ return [
             'display_number' => 'الرقم الذي يراسله العملاء مع رمز الدولة، مثل ‎+97450000000.',
         ],
         'google_maps' => [
-            'api_key' => 'من Google Cloud ← APIs & Services ← Credentials. فعّل Map Tiles API، وقيّد المفتاح بهذا الموقع والتطبيقات.',
+            'api_key' => 'من Google Cloud ← APIs & Services ← Credentials. فعّل Map Tiles API، ثم قيّد المفتاح بهذه الواجهة وبالموقع :site* (والتطبيقات ترسل هذا العنوان أيضًا). أسماء الشوارع تظهر بلغة كل مستخدم.',
         ],
     ],
 

@@ -1547,7 +1547,7 @@ class _TrackingMapState extends ConsumerState<_TrackingMap> {
             ),
           ),
           children: [
-            appTileLayer(),
+            const AppTileLayer(),
             if (destination != null)
               // Draws itself from the courier to the door as the page opens.
               scope == null

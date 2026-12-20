@@ -10,6 +10,7 @@ export 'src/errors/app_failure.dart';
 export 'src/errors/error_mapper.dart';
 export 'src/health/health_api.dart';
 export 'src/i18n/app_locales.dart';
+export 'src/maps/map_tiles.dart';
 export 'src/network/api_client.dart';
 export 'src/network/interceptors/auth_interceptor.dart';
 export 'src/network/interceptors/headers_interceptor.dart';

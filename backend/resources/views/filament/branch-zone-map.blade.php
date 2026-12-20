@@ -4,6 +4,7 @@
 --}}
 @php
     $payload = ['lat' => $lat, 'lng' => $lng, 'zone' => $zone];
+    $tiles = app(\App\Domain\Maps\MapTiles::class)->forLocale(app()->getLocale());
 @endphp
 <div
     wire:key="zone-map-{{ md5(json_encode($payload)) }}"
@@ -25,8 +26,8 @@
             }
             const centre = this.data.lat !== null ? [this.data.lat, this.data.lng] : [24.7136, 46.6753];
             const map = L.map(this.$refs.map, { scrollWheelZoom: false }).setView(centre, 12);
-            L.tileLayer(@js(config('platform.maps.tiles')), {
-                attribution: @js(config('platform.maps.attribution')), maxZoom: 19,
+            L.tileLayer(@js($tiles['tiles']), {
+                attribution: @js($tiles['attribution']), maxZoom: @js($tiles['max_zoom']),
             }).addTo(map);
             if (this.data.lat !== null) {
                 L.circleMarker(centre, { radius: 7, color: '#1B1B1B', fillColor: '#8A1538', fillOpacity: 1, weight: 2 }).addTo(map);
