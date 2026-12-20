@@ -15,6 +15,8 @@ class Storefront {
     required this.currency,
     required this.menu,
     this.driveThru = StoreDriveThru.none,
+    this.branches = const [],
+    this.picked = BranchPick.first,
   });
 
   factory Storefront.fromJson(Json json) => Storefront(
@@ -25,6 +27,10 @@ class Storefront {
     driveThru: StoreDriveThru.fromJson(jsonObject(json['drive_thru'])),
     currency: stringOr(json['currency'], 'SAR'),
     menu: Menu.fromJson(jsonObject(json['menu'])),
+    branches: [
+      for (final item in jsonList(json['branches'])) BranchOption.fromJson(jsonObject(item)),
+    ],
+    picked: BranchPick.parse(json['picked']),
   );
 
   final BrandSummary brand;
@@ -36,6 +42,73 @@ class Storefront {
   final StoreDriveThru driveThru;
   final String currency;
   final Menu menu;
+
+  /// Every open-for-business branch of the brand, nearest first, for the
+  /// customer to choose from.
+  final List<BranchOption> branches;
+
+  /// Why [branch] is the one serving.
+  final BranchPick picked;
+}
+
+/// Why the storefront's branch was picked.
+enum BranchPick {
+  /// It delivers to the customer's point (and is the best one that does).
+  delivery,
+
+  /// The nearest one to the customer.
+  nearest,
+
+  /// The customer chose it.
+  chosen,
+
+  /// No point to measure from: the first open one.
+  first;
+
+  static BranchPick parse(Object? value) => switch (value) {
+    'delivery' => delivery,
+    'nearest' => nearest,
+    'chosen' => chosen,
+    _ => first,
+  };
+}
+
+/// One branch of the brand, in the "Change branch" sheet.
+@immutable
+class BranchOption {
+  const BranchOption({
+    required this.id,
+    required this.name,
+    required this.status,
+    this.distanceKm,
+    this.opensAt,
+    this.driveThru = false,
+    this.delivers = false,
+  });
+
+  factory BranchOption.fromJson(Json json) => BranchOption(
+    id: reqInt(json, 'id'),
+    name: stringOr(json['name']),
+    status: stringOr(json['status'], 'open'),
+    distanceKm: optDouble(json['distance_km']),
+    opensAt: optDateTime(json['opens_at']),
+    driveThru: boolOr(json['drive_thru']),
+    delivers: boolOr(json['delivers']),
+  );
+
+  final int id;
+  final String name;
+
+  /// `open`, `busy`, `paused` or `closed`, right now.
+  final String status;
+  final double? distanceKm;
+  final DateTime? opensAt;
+  final bool driveThru;
+
+  /// Whether it delivers to the customer's point.
+  final bool delivers;
+
+  bool get isOpen => status == 'open' || status == 'busy';
 }
 
 /// The branch that would serve the order (or the nearest one for pickup).

@@ -993,7 +993,17 @@
       "delivery_unavailable": "Not available to your location",
       "call": "Call {}",
       "favourite_add": "Save to favourites",
-      "favourite_remove": "Remove from favourites"
+      "favourite_remove": "Remove from favourites",
+      "picked_delivery": "Delivering from",
+      "picked_nearest": "Nearest branch to you",
+      "picked_chosen": "Your branch",
+      "picked_first": "Branch",
+      "change_branch": "Change",
+      "choose_branch": "Choose a branch",
+      "choose_branch_hint": "Pickup and drive-thru orders go to the branch you choose. Delivery comes from a branch that reaches you.",
+      "auto_branch": "Pick for me",
+      "auto_branch_hint": "The branch that delivers to you, or the nearest one",
+      "delivers_to_you": "Delivers to you"
     },
     "item": {
       "prep": "{} min prep",

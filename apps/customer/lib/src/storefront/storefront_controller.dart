@@ -15,8 +15,27 @@ final storefrontProvider = FutureProvider.autoDispose.family<Storefront, String>
   final point = ref.watch(
     locationControllerProvider.select((l) => l == null ? null : (l.lat, l.lng)),
   );
-  return ref.watch(customerApiProvider).storefront(slug, lat: point?.$1, lng: point?.$2);
+  final branchId = ref.watch(chosenBranchProvider(slug));
+  return ref
+      .watch(customerApiProvider)
+      .storefront(slug, lat: point?.$1, lng: point?.$2, branchId: branchId);
 }, retry: featureRetry);
+
+/// The branch the customer chose for [slug], or null to let the app pick
+/// (the one that delivers, else the nearest). Kept while the app runs.
+class ChosenBranch extends Notifier<int?> {
+  ChosenBranch(this.slug);
+
+  final String slug;
+
+  @override
+  int? build() => null;
+
+  /// [branchId] serves from now on; null goes back to the app's pick.
+  void choose(int? branchId) => state = branchId;
+}
+
+final chosenBranchProvider = NotifierProvider.family<ChosenBranch, int?, String>(ChosenBranch.new);
 
 /// What the storefront screen shows on top of the data: the search query
 /// and the category the customer is looking at.

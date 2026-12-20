@@ -151,37 +151,51 @@ final class Storefronts
      *
      * @return array<string, mixed>|null null when the brand has no active branch
      */
-    public function storefront(Brand $brand, ?float $lat, ?float $lng, string $locale, ?CarbonImmutable $now = null): ?array
+    public function storefront(Brand $brand, ?float $lat, ?float $lng, string $locale, ?CarbonImmutable $now = null, ?int $branchId = null): ?array
     {
         $now ??= CarbonImmutable::now();
         $hasPoint = $lat !== null && $lng !== null;
 
+        $covering = collect();
         $delivering = null;
         if ($hasPoint) {
             $covering = $this->zones->branchesCovering($lat, $lng, $brand->id);
             $loads = $this->load->counts($covering->map(fn (array $m) => $m['branch']->id)->values()->all());
-            $delivering = $this->best($covering
-                ->map(fn (array $m) => $this->evaluate($m['branch'], $m['distance_km'], $now, $loads[$m['branch']->id] ?? null)));
+            $covering = $covering->map(fn (array $m) => $this->evaluate($m['branch'], $m['distance_km'], $now, $loads[$m['branch']->id] ?? null));
+            $delivering = $this->best($covering);
         }
 
-        $chosen = $delivering;
-        if ($chosen === null) {
-            $branches = Branch::query()
-                ->with(['hourExceptions' => ZoneService::upcomingExceptions($now)])
-                ->where('brand_id', $brand->id)->where('is_active', true)->orderBy('id')->get();
-            if ($branches->isEmpty()) {
-                return null;
-            }
+        // Every active branch, nearest first: the customer may choose one.
+        $branches = Branch::query()
+            ->with(['hourExceptions' => ZoneService::upcomingExceptions($now)])
+            ->where('brand_id', $brand->id)->where('is_active', true)->orderBy('id')->get();
+        if ($branches->isEmpty()) {
+            return null;
+        }
+        $loads = $this->load->counts($branches->map(fn (Branch $b) => $b->id)->all());
+        $evaluated = $branches->map(fn (Branch $b) => $this->evaluate(
+            $b,
+            $hasPoint ? round(ZoneService::haversineKm($lat, $lng, $b->lat, $b->lng), 2) : null,
+            $now,
+            $loads[$b->id] ?? null,
+        ));
+        $order = fn (Collection $c) => $hasPoint ? $c->sortBy(fn (array $e) => $e['distance_km'])->values() : $c->values();
+        $evaluated = $order($evaluated);
+        $deliversIds = $covering->map(fn (array $e) => $e['branch']->id)->all();
 
-            $loads = $this->load->counts($branches->map(fn (Branch $b) => $b->id)->all());
-            $evaluated = $branches->map(fn (Branch $b) => $this->evaluate(
-                $b,
-                $hasPoint ? round(ZoneService::haversineKm($lat, $lng, $b->lat, $b->lng), 2) : null,
-                $now,
-                $loads[$b->id] ?? null,
-            ));
-            $order = fn (Collection $c) => $hasPoint ? $c->sortBy(fn (array $e) => $e['distance_km'])->values() : $c->values();
-            $chosen = $order($evaluated->filter(fn (array $e) => $e['open']))->first() ?? $order($evaluated)->first();
+        // The customer's choice, else the one that delivers, else the nearest open one.
+        $picked = 'delivery';
+        $chosen = $branchId === null ? null : $evaluated->first(fn (array $e) => $e['branch']->id === $branchId);
+        if ($chosen !== null) {
+            $picked = 'chosen';
+            // It delivers only if it covers the customer's point.
+            $delivering = $covering->first(fn (array $e) => $e['branch']->id === $branchId);
+        } else {
+            $chosen = $delivering;
+        }
+        if ($chosen === null) {
+            $picked = $hasPoint ? 'nearest' : 'first';
+            $chosen = $evaluated->filter(fn (array $e) => $e['open'])->first() ?? $evaluated->first();
         }
 
         /** @var Branch $branch */
@@ -213,6 +227,16 @@ final class Storefronts
                 'prep_min' => $chosen['open'] && $branch->drive_thru ? $chosen['prep_min'] : null,
                 'lanes' => $branch->drive_thru ? $branch->laneNames($locale) : [],
             ],
+            'picked' => $picked,
+            'branches' => $evaluated->map(fn (array $e): array => [
+                'id' => $e['branch']->id,
+                'name' => $e['branch']->localized('name'),
+                'status' => $e['open'] ? $e['branch']->effectiveStatus($now)->value : BranchStatus::Closed->value,
+                'distance_km' => $e['distance_km'],
+                'opens_at' => $e['open'] ? null : $e['opens_at']?->toIso8601ZuluString(),
+                'drive_thru' => $e['branch']->drive_thru,
+                'delivers' => in_array($e['branch']->id, $deliversIds, true),
+            ])->values()->all(),
             'currency' => (string) config('platform.currency'),
             'menu' => $this->menus->forBranch($branch, $locale, $now),
         ];

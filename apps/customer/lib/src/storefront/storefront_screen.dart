@@ -22,6 +22,7 @@ import '../shared/ltr.dart';
 import '../shared/url_opener.dart';
 import '../shared/web_bridge.dart';
 import '../shell/app_routes.dart';
+import 'branch_picker.dart';
 import 'cart_drawer.dart';
 import 'feature_kit.dart';
 import 'item_sheet.dart';
@@ -569,6 +570,9 @@ class _StoreHeader extends ConsumerWidget {
                   dy: 10,
                   child: Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: chips),
                 ),
+                const SizedBox(height: AppSpace.md),
+                // Which branch serves, why, and "Change".
+                StoreBeat(start: 0.32, end: 0.68, dy: 10, child: BranchPickerCard(store: store)),
                 OffersStrip(brandSlug: brand.slug),
                 const SizedBox(height: AppSpace.sm),
               ],

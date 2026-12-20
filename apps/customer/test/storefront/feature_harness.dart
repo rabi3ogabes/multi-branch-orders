@@ -381,8 +381,8 @@ class FakeCustomerApi implements CustomerApi {
   }
 
   @override
-  Future<Storefront> storefront(String slug, {double? lat, double? lng}) async {
-    calls.add('storefront:$slug');
+  Future<Storefront> storefront(String slug, {double? lat, double? lng, int? branchId}) async {
+    calls.add(branchId == null ? 'storefront:$slug' : 'storefront:$slug@$branchId');
     final store = storefronts[slug];
     if (store == null) throw const NotFoundFailure();
     return store;

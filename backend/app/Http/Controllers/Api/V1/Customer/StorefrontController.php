@@ -18,6 +18,8 @@ class StorefrontController extends Controller
         $validated = $request->validate([
             'lat' => ['nullable', 'required_with:lng', 'numeric', 'between:-90,90'],
             'lng' => ['nullable', 'required_with:lat', 'numeric', 'between:-180,180'],
+            // The branch the customer chose; one of this brand's active branches.
+            'branch_id' => ['nullable', 'integer'],
         ]);
 
         $storefront = $storefronts->storefront(
@@ -25,6 +27,7 @@ class StorefrontController extends Controller
             isset($validated['lat']) ? (float) $validated['lat'] : null,
             isset($validated['lng']) ? (float) $validated['lng'] : null,
             app()->getLocale(),
+            branchId: isset($validated['branch_id']) ? (int) $validated['branch_id'] : null,
         );
         abort_if($storefront === null, 404);
 
