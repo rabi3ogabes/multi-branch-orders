@@ -13,7 +13,6 @@ use App\Domain\Orders\Models\Rating;
 use App\Domain\Orders\Pricing\DeliveryFee;
 use App\Domain\Orders\Support\BranchLoad;
 use App\Domain\Orders\Support\PrepTimePredictor;
-use App\Domain\Seo\Thumbnails;
 use App\Domain\Shared\Settings\SettingsService;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Cache\Repository as Cache;
@@ -232,7 +231,7 @@ final class Storefronts
             'tagline' => $brand->localized('tagline') ?: null,
             'logo_url' => $brand->logo_path ? asset('storage/'.$brand->logo_path) : null,
             // Without a cover the app falls back to the brand's colours.
-            'cover_url' => app(Thumbnails::class)->asset($brand->cover_path, Thumbnails::COVER),
+            'cover_url' => $brand->cover_path ? asset('storage/'.$brand->cover_path) : null,
             'colors' => $brand->colors ?? (object) [],
         ];
     }
