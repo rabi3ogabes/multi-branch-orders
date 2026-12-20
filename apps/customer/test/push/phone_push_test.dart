@@ -41,6 +41,8 @@ class _FakeTokenSource implements PushTokenSource {
   Future<void> deleteToken() async {
     deleted = true;
   }
+
+  Future<void> close() => rotations.close();
 }
 
 /// Records what the app tells `POST /devices` and `DELETE /devices`.
@@ -91,7 +93,7 @@ void main() {
     readyCalls = 0;
   });
 
-  tearDown(() => source.rotations.close());
+  tearDown(() => source.close());
 
   test('a phone registers its token as android once the customer says yes', () async {
     final phone = push();
@@ -144,7 +146,7 @@ void main() {
 
     expect(off.asked, isFalse);
     expect(auth.registered, isEmpty);
-    await off.rotations.close();
+    await off.close();
   });
 
   test('a refusal registers nothing', () async {
@@ -152,7 +154,7 @@ void main() {
 
     expect(await push(other: refused).optIn(), isFalse);
     expect(auth.registered, isEmpty);
-    await refused.rotations.close();
+    await refused.close();
   });
 
   test('a browser still registers as web', () async {
@@ -162,6 +164,6 @@ void main() {
     expect(web.onPhone, isFalse);
     expect(await web.optIn(), isTrue);
     expect(auth.registered, [('token-1', 'web')]);
-    await browser.rotations.close();
+    await browser.close();
   });
 }
