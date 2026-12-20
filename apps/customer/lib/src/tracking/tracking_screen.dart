@@ -859,7 +859,7 @@ class _PushOfferCardState extends ConsumerState<_PushOfferCard> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(on ? 'customer.push.enabled'.tr() : 'customer.push.blocked'.tr()),
+          content: Text(blockedOr(push, enabled: on)),
         ),
       );
   }

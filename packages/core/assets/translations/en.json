@@ -831,7 +831,8 @@
       "message": "Get a notification when your order is accepted, on its way and at your door.",
       "enable": "Turn on notifications",
       "enabled": "Notifications are on.",
-      "blocked": "Notifications are blocked. Allow them in your browser settings."
+      "blocked": "Notifications are blocked. Allow them in your browser settings.",
+      "blocked_phone": "Notifications are blocked. Allow them for Sufra in your phone's settings."
     },
     "notifications": {
       "title": "Notifications",
@@ -852,7 +853,9 @@
       "chat_hint": "Questions about an order? We reply right in the chat.",
       "open_failed": "Couldn't open WhatsApp on this device.",
       "browser_title": "Notifications in this browser",
-      "browser_message": "App notifications also need your browser's permission."
+      "browser_message": "App notifications also need your browser's permission.",
+      "phone_title": "Notifications on this phone",
+      "phone_message": "App notifications also need your phone's permission."
     },
     "wa_link": {
       "signing_in": "Signing you in…",

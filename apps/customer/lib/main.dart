@@ -1,5 +1,4 @@
 import 'package:core/core.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 
 import 'src/app.dart';
@@ -13,9 +12,9 @@ Future<void> main() async {
   await bootstrap(
     identity: _identity,
     app: () => const CustomerApp(),
-    // Web push from FIREBASE_WEB_* when the build defines them, else from
-    // the settings saved in the admin.
+    // Push from FIREBASE_WEB_* when a web build defines them, else from the
+    // settings saved in the admin (browser and Android).
     firebaseOptions: webFirebaseOptions(),
-    remotePush: kIsWeb,
+    remotePush: true,
   );
 }
