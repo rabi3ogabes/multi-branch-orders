@@ -9,6 +9,7 @@ use App\Filament\Resources\Brands\Pages\CreateBrand;
 use App\Filament\Resources\Brands\Pages\EditBrand;
 use App\Filament\Resources\Brands\Pages\ListBrands;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\FileUpload;
@@ -111,7 +112,18 @@ class BrandResource extends Resource
                 TextColumn::make('products_count')->counts('products')->label(__('admin_common.products'))->badge()->color('gray'),
                 IconColumn::make('is_active')->label(__('admin_common.live'))->boolean(),
             ])
-            ->recordActions([EditAction::make()]);
+            ->recordActions([self::printKitAction(), EditAction::make()]);
+    }
+
+    /** Opens the brand's counter sign and stickers in a new tab, ready to print. */
+    public static function printKitAction(): Action
+    {
+        return Action::make('printKit')
+            ->label(__('admin_catalog.brands.print_kit.action'))
+            ->icon(Heroicon::OutlinedQrCode)
+            ->color('gray')
+            ->url(fn (Brand $record): string => route('filament.admin.brands.print-kit', ['brand' => $record]))
+            ->openUrlInNewTab();
     }
 
     public static function getPages(): array

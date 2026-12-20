@@ -13,6 +13,7 @@ class EditBrand extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            BrandResource::printKitAction(),
             DeleteAction::make(),
         ];
     }

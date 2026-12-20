@@ -5,6 +5,7 @@ namespace App\Providers\Filament;
 use App\Filament\Navigation\AdminNavigationGroup;
 use App\Filament\Pages\Auth\Login;
 use App\Filament\Pages\Dashboard;
+use App\Http\Controllers\Admin\BrandPrintKitController;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -18,6 +19,7 @@ use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Route;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 class AdminPanelProvider extends PanelProvider
@@ -65,7 +67,11 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->authMiddleware([
                 Authenticate::class,
-            ]);
+            ])
+            ->authenticatedRoutes(function (): void {
+                // Print-ready sheets, outside the admin chrome so they print at true size.
+                Route::get('brands/{brand}/print-kit', BrandPrintKitController::class)->name('brands.print-kit');
+            });
     }
 
     /** Busts the browser cache when a theme file changes. */

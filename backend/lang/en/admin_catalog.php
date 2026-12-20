@@ -12,7 +12,7 @@ return [
         'fields' => [
             'tagline_en' => 'Tagline (English)',
             'tagline_ar' => 'Tagline (Arabic)',
-            'slug_help' => 'Used in links, e.g. /brands/burger-house.',
+            'slug_help' => 'Used in the brand\'s link, e.g. /b/burger-house. Changing it breaks printed QR codes.',
             'company' => 'Company',
             'logo' => 'Logo',
             'cover' => 'Cover photo',
@@ -23,6 +23,20 @@ return [
         ],
         'columns' => [
             'colour' => 'Colour',
+        ],
+        'print_kit' => [
+            'action' => 'Print kit',
+            'title' => 'Print kit · :brand',
+            'intro' => 'A counter sign and packaging stickers that open :brand\'s menu when scanned. Print at 100% scale ("Actual size"), with no margins.',
+            'sign' => 'Counter sign',
+            'sign_size' => 'A5 · one per sheet',
+            'stickers' => 'Packaging stickers',
+            'stickers_size' => 'A4 · 12 per sheet, 6 cm each',
+            'print' => 'Print',
+            'link' => 'Opens',
+            'check' => 'Scan one with a phone before printing a whole batch.',
+            'whatsapp_off' => 'A WhatsApp ordering code joins the sign once the WhatsApp number is set up.',
+            'back' => 'Back to brands',
         ],
     ],
 
