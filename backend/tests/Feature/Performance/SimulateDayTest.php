@@ -36,6 +36,13 @@ it('simulates a day on which every automation fires, then rolls it all back', fu
         expect($output)->toMatch('/PASS\s+'.preg_quote($label, '/').'/u');
     }
 
+    // The loyalty line counts orders, not ledger rows: a badge or referral
+    // bonus on the same order must not make it more than the deliveries.
+    preg_match('/(\d+) delivered order\(s\) earned points/', $output, $earned);
+    preg_match('/Delivered \/ cancelled\s*\|\s*(\d+) \//u', $output, $delivered);
+    expect((int) ($earned[1] ?? -1))->toBeGreaterThan(0)
+        ->toBeLessThanOrEqual((int) ($delivered[1] ?? 0));
+
     // Dry run (the default): nothing it did survives, the clock is real again.
     expect(Order::query()->withoutGlobalScopes()->count())->toBe($orders)
         ->and(User::query()->count())->toBe($users)
