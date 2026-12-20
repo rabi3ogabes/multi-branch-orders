@@ -519,7 +519,7 @@ class _LineRow extends StatelessWidget {
     final theme = Theme.of(context);
     final fresh = FreshStyle.of(context);
     final details = [
-      if (line.optionNames.isNotEmpty) listOf(line.optionNames, context.locale.languageCode),
+      if (line.optionNames.isNotEmpty) listOf(line.optionNames, Localizations.localeOf(context).languageCode),
       ?line.notes,
     ];
     return Padding(
