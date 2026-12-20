@@ -1308,7 +1308,10 @@
       "error": "Couldn't load your wallet",
       "points_label": "points",
       "worth": "Worth {}",
-      "earn_rate": "Earn {} points per {} 1 spent",
+      "earn_rate": {
+        "one": "Earn 1 point for every {money} spent",
+        "other": "Earn {} points for every {money} spent"
+      },
       "tier_label": "Your tier",
       "multiplier": "{}× points",
       "tier_next": "{} points to {}",

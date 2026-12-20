@@ -50,6 +50,22 @@ class MoneyText extends StatelessWidget {
     return westernDigits ? toWesternDigits(text) : text;
   }
 
+  /// One whole unit of [currency], with no decimals: `QAR 1`, `1 ر.ق`. For
+  /// rates such as "a point for every QAR 1 spent".
+  static String unit({required String currency, required String locale, bool westernDigits = true}) {
+    final symbol = _gulfSymbols[currency.toUpperCase()];
+    final formatter = symbol == null
+        ? NumberFormat.simpleCurrency(locale: locale, name: currency, decimalDigits: 0)
+        : NumberFormat.currency(
+            locale: locale,
+            name: currency,
+            symbol: locale.startsWith('ar') ? symbol.ar : symbol.en,
+            decimalDigits: 0,
+          );
+    final text = formatter.format(1);
+    return westernDigits ? toWesternDigits(text) : text;
+  }
+
   /// How Gulf customers write their own currency. Intl's short symbols are
   /// ambiguous here (it prints "Riyal" for QAR), so these are fixed.
   static const Map<String, ({String en, String ar, int digits})> _gulfSymbols = {

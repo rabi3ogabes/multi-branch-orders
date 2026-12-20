@@ -303,8 +303,17 @@ class _BalanceHero extends StatelessWidget {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
                     child: Text(
-                      'customer.wallet.earn_rate'.tr(
-                        args: [formatCount(loyalty.pointsPerUnit), loyalty.currency],
+                      'customer.wallet.earn_rate'.plural(
+                        loyalty.pointsPerUnit,
+                        args: [formatCount(loyalty.pointsPerUnit)],
+                        namedArgs: {
+                          'money': isolated(
+                            MoneyText.unit(
+                              currency: loyalty.currency,
+                              locale: Localizations.maybeLocaleOf(context)?.languageCode ?? 'en',
+                            ),
+                          ),
+                        },
                       ),
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: onColor.withValues(alpha: 0.9),
