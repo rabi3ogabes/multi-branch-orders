@@ -840,22 +840,28 @@ class _StepPicker extends StatelessWidget {
           const SizedBox(height: AppSpace.xl),
           Row(
             children: [
-              if (onBack != null)
-                AppButton(
-                  label: 'customer.builder.back'.tr(),
+              if (onBack != null) ...[
+                RoundIconButton(
                   icon: Icons.arrow_back_rounded,
-                  variant: AppButtonVariant.ghost,
-                  onPressed: onBack,
+                  tooltip: 'customer.builder.back'.tr(),
+                  onTap: onBack,
                 ),
-              const Spacer(),
-              if (following != null)
-                AppButton(
-                  key: DishBuilderKeys.next,
-                  label: 'customer.builder.next'.tr(args: [following.name]),
-                  icon: Icons.arrow_forward_rounded,
-                  variant: AppButtonVariant.secondary,
-                  onPressed: onNext,
+                const SizedBox(width: AppSpace.sm),
+              ],
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: following == null
+                      ? const SizedBox.shrink()
+                      : AppButton(
+                          key: DishBuilderKeys.next,
+                          label: 'customer.builder.next'.tr(args: [following.name]),
+                          icon: Icons.arrow_forward_rounded,
+                          variant: AppButtonVariant.secondary,
+                          onPressed: onNext,
+                        ),
                 ),
+              ),
             ],
           ),
         ],

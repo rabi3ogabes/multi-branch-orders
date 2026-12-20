@@ -5,7 +5,6 @@ import 'package:customer/src/storefront/dish_builder.dart';
 import 'package:customer/src/storefront/item_rules.dart';
 import 'package:customer/src/storefront/item_sheet.dart';
 import 'package:customer/src/storefront/storefront_screen.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'feature_harness.dart';
@@ -48,21 +47,6 @@ Map<String, Object?> _burgerJson() => {
 };
 
 MenuProduct _burger() => MenuProduct.fromJson(_burgerJson());
-
-/// Collects layout errors with their full details (the widget at fault),
-/// which `takeException` alone reduces to one line.
-List<FlutterErrorDetails> _collectErrors() {
-  final errors = <FlutterErrorDetails>[];
-  final previous = FlutterError.onError;
-  FlutterError.onError = errors.add;
-  addTearDown(() => FlutterError.onError = previous);
-  return errors;
-}
-
-void _expectNoErrors(List<FlutterErrorDetails> errors, FlutterExceptionHandler? previous) {
-  FlutterError.onError = previous;
-  expect(errors, isEmpty, reason: errors.map((e) => e.toString()).join('\n\n'));
-}
 
 Storefront _storeWithBuilder() {
   final json = storefrontJson();
@@ -142,8 +126,6 @@ void main() {
   });
 
   testWidgets('a builder dish is built step by step and lands in the cart', (tester) async {
-    final previous = FlutterError.onError;
-    final errors = _collectErrors();
     final api = FakeCustomerApi()..storefronts = {'burger-house': _storeWithBuilder()};
     final container = featureContainer(api: api);
     await pumpFeature(tester, container, const StorefrontScreen(slug: 'burger-house'));
@@ -180,13 +162,10 @@ void main() {
     expect(cart.lines.single.options.map((o) => o.id), [311, 321, 331]);
     expect(cart.subtotal, 3500);
     expect(find.byType(DishBuilder), findsNothing);
-    _expectNoErrors(errors, previous);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('start over brings back the dish as the menu sets it', (tester) async {
-    final previous = FlutterError.onError;
-    final errors = _collectErrors();
     final api = FakeCustomerApi()..storefronts = {'burger-house': _storeWithBuilder()};
     final container = featureContainer(api: api);
     await pumpFeature(tester, container, const StorefrontScreen(slug: 'burger-house'));
@@ -203,7 +182,6 @@ void main() {
     await settle(tester);
     expect(find.byKey(DishBuilderKeys.layer('o311')), findsOneWidget);
     expect(find.byKey(DishBuilderKeys.layer('o312')), findsNothing);
-    _expectNoErrors(errors, previous);
     expect(tester.takeException(), isNull);
   });
 }
