@@ -2,23 +2,32 @@
 
 namespace App\Filament\Resources\Products;
 
+use App\Domain\Access\AccessRequests;
+use App\Domain\Access\Enums\RequestType;
 use App\Domain\Branches\Models\Brand;
+use App\Domain\Identity\Enums\Role;
+use App\Domain\Menu\MenuChoices;
 use App\Domain\Menu\Models\Category;
 use App\Domain\Menu\Models\Product;
+use App\Domain\Orders\Enums\OrderType;
 use App\Filament\Navigation\AdminNavigationGroup;
 use App\Filament\Resources\Products\Pages\CreateProduct;
 use App\Filament\Resources\Products\Pages\EditProduct;
 use App\Filament\Resources\Products\Pages\ListProducts;
 use App\Filament\Support\Money;
+use App\Models\User;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Actions\ReplicateAction;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
@@ -30,6 +39,8 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Gate;
 use UnitEnum;
 
 class ProductResource extends Resource
@@ -65,8 +76,7 @@ class ProductResource extends Resource
             Grid::make(3)->columnSpanFull()->schema([
                 Section::make(__('admin_common.product'))->columnSpan(2)->columns(2)->schema([
                     Select::make('category_id')->label(__('admin_common.category'))
-                        ->options(fn () => Category::with('brand')->orderBy('brand_id')->orderBy('sort')->get()
-                            ->mapWithKeys(fn (Category $c) => [$c->id => $c->brand->name_en.' › '.$c->name_en]))
+                        ->options(fn (?Product $record): array => self::categoryOptions($record))
                         ->searchable()->required()->columnSpanFull(),
                     TextInput::make('name_en')->label(__('admin_common.name_en'))->required()->maxLength(80),
                     TextInput::make('name_ar')->label(__('admin_common.name_ar'))->required()->maxLength(80)->extraInputAttributes(['dir' => 'rtl']),
@@ -80,6 +90,9 @@ class ProductResource extends Resource
                     TextInput::make('calories')->label(__('admin_catalog.products.fields.calories'))->numeric()->minValue(0)->suffix(__('admin_catalog.products.fields.kcal')),
                     Toggle::make('is_featured')->label(__('admin_catalog.products.fields.featured')),
                     Toggle::make('is_active')->label(__('admin_catalog.products.fields.on_the_menu'))->default(true),
+                    CheckboxList::make('channels')->label(__('admin_access.menus.channels'))
+                        ->helperText(__('admin_access.menus.channels_help'))
+                        ->options(collect(OrderType::cases())->mapWithKeys(fn (OrderType $t): array => [$t->value => __('admin_access.menus.channel_'.$t->value)])->all()),
                 ]),
             ]),
             Section::make(__('admin_catalog.products.sections.photo'))->collapsible()->schema([
@@ -131,6 +144,41 @@ class ProductResource extends Resource
     }
 
     /**
+     * Categories the account can put dishes in, named with their menu; on
+     * edit, the dish's own category too.
+     *
+     * @return array<int, string>
+     */
+    private static function categoryOptions(?Product $record): array
+    {
+        $user = self::user();
+
+        $query = Category::query();
+        MenuChoices::limit($query, $user);
+
+        return $query->with('brand')->orderBy('brand_id')->orderBy('branch_id')->orderBy('sort')->get()
+            ->filter(fn (Category $c): bool => $c->id === $record?->category_id || ($user !== null && Gate::forUser($user)->allows('update', $c)))
+            ->mapWithKeys(fn (Category $c): array => [$c->id => MenuChoices::labelOf($c).' › '.$c->localized('name')])
+            ->all();
+    }
+
+    private static function user(): ?User
+    {
+        $user = auth()->user();
+
+        return $user instanceof User ? $user : null;
+    }
+
+    /** @return Builder<Product> */
+    public static function getEloquentQuery(): Builder
+    {
+        $query = Product::query();
+        MenuChoices::limit($query, self::user());
+
+        return $query;
+    }
+
+    /**
      * "Size · required, up to 1" for a choice group's collapsed header.
      *
      * @param  array<string, mixed>  $state
@@ -162,7 +210,8 @@ class ProductResource extends Resource
             ->columns([
                 ImageColumn::make('image_path')->label('')->disk('public')->square()->size(44),
                 TextColumn::make('name_en')->label(__('admin_common.product'))->description(fn (Product $record) => $record->name_ar)->searchable(['name_en', 'name_ar'])->weight('semibold'),
-                TextColumn::make('brand.name_en')->label(__('admin_common.brand'))->badge()->color('gray'),
+                TextColumn::make('brand.name_en')->label(__('admin_common.brand'))->badge()->color('gray')
+                    ->description(fn (Product $record): ?string => $record->branch_id === null ? null : __('admin_access.menus.mode_own').' · '.$record->category->localized('name')),
                 TextColumn::make('base_price')->label(__('admin_catalog.products.fields.price'))->formatStateUsing(fn ($state) => Money::format($state))->sortable(),
                 TextColumn::make('prep_minutes')->label(__('admin_catalog.products.columns.prep'))->suffix(' '.__('admin_common.min'))->sortable(),
                 IconColumn::make('is_featured')->label(__('admin_catalog.products.fields.featured'))->boolean(),
@@ -173,10 +222,47 @@ class ProductResource extends Resource
                 SelectFilter::make('category_id')->label(__('admin_common.category'))->relationship('category', 'name_en'),
             ])
             ->recordActions([
+                self::suggestAction(),
                 ReplicateAction::make()->label(__('admin_catalog.products.duplicate'))
                     ->mutateRecordDataUsing(fn (array $data) => [...$data, 'name_en' => $data['name_en'].' (copy)', 'is_active' => false]),
                 EditAction::make(),
             ]);
+    }
+
+    /**
+     * A branch manager can't edit the shared menu: they suggest the change to HQ.
+     */
+    public static function suggestAction(): Action
+    {
+        return Action::make('suggest')
+            ->label(__('admin_access.menus.suggest'))
+            ->icon(Heroicon::OutlinedChatBubbleLeftEllipsis)
+            ->color('gray')
+            ->modalHeading(fn (Product $record): string => __('admin_access.menus.suggest_heading', ['dish' => $record->localized('name')]))
+            ->modalDescription(__('admin_access.menus.suggest_hint'))
+            ->modalSubmitActionLabel(__('admin_access.page.send'))
+            ->schema([
+                Textarea::make('message')->label(__('admin_access.menus.suggest_field'))->rows(4)->required()->maxLength(2000),
+            ])
+            ->visible(fn (Product $record): bool => self::user()?->hasRole(Role::BranchManager->value) === true
+                && $record->branch_id === null
+                && ! Gate::allows('update', $record))
+            ->action(function (Product $record, array $data): void {
+                $user = self::user();
+                if ($user === null) {
+                    return;
+                }
+                $branchId = $user->branches()->where('branches.brand_id', $record->brand_id)->value('branches.id');
+                app(AccessRequests::class)->submit(
+                    $user,
+                    RequestType::Feature,
+                    __('admin_access.menus.suggest_subject', ['dish' => $record->localized('name')]),
+                    (string) $data['message'],
+                    branchId: $branchId === null ? null : (int) $branchId,
+                    payload: ['product_id' => $record->id],
+                );
+                Notification::make()->success()->title(__('admin_access.page.sent'))->body(__('admin_access.page.sent_hint'))->send();
+            });
     }
 
     public static function getPages(): array

@@ -3,11 +3,13 @@
 namespace App\Domain\Orders\Pricing;
 
 use App\Domain\Branches\Models\Branch;
+use App\Domain\Menu\BranchMenus;
 use App\Domain\Menu\Models\BranchOption;
 use App\Domain\Menu\Models\BranchProduct;
 use App\Domain\Menu\Models\Option;
 use App\Domain\Menu\Models\OptionGroup;
 use App\Domain\Menu\Models\Product;
+use App\Domain\Orders\Enums\OrderType;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
@@ -110,7 +112,7 @@ final class CartPricer
     /**
      * @param  list<CartLine>  $lines
      */
-    public function priceAt(Branch $branch, array $lines, CarbonImmutable $now): PricedCart
+    public function priceAt(Branch $branch, array $lines, CarbonImmutable $now, ?OrderType $type = null): PricedCart
     {
         $productIds = array_map(fn (CartLine $l) => $l->product->id, $lines);
         $optionIds = array_merge([], ...array_map(fn (CartLine $l) => $l->optionIds(), $lines));
@@ -128,7 +130,10 @@ final class CartPricer
         $priced = [];
         foreach ($lines as $line) {
             $override = $productOverrides->get($line->product->id);
-            $available = $override === null || $override->isSellableAt($now);
+            // A dish from another menu, or not offered for this kind of order, can't be sold here.
+            $available = BranchMenus::serves($branch, $line->product)
+                && BranchMenus::offersFor($line->product, $type)
+                && ($override === null || $override->isSellableAt($now));
 
             foreach ($line->options as $option) {
                 $optionOverride = $optionOverrides->get($option->id);

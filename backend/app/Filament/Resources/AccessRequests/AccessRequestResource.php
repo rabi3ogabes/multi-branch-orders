@@ -231,6 +231,9 @@ class AccessRequestResource extends Resource
         if ($record->type === RequestType::BranchLook) {
             return __('admin_access.requests.approve_look_hint');
         }
+        if ($record->type === RequestType::OwnMenu) {
+            return __('admin_access.requests.approve_menu_hint');
+        }
         if ($record->type === RequestType::Access && $record->capability !== null) {
             $area = Capabilities::find($record->capability)?->label() ?? $record->capability;
 
