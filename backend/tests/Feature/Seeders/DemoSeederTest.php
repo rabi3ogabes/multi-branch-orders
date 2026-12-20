@@ -17,8 +17,8 @@ it('seeds a complete demo that can be seeded twice', function () {
     $this->seed(DatabaseSeeder::class);
     $this->seed(DatabaseSeeder::class);
 
-    expect(Brand::count())->toBe(3)
-        ->and(Branch::count())->toBe(6)
+    expect(Brand::count())->toBe(4)
+        ->and(Branch::count())->toBe(7)
         ->and(User::count())->toBe(7)
         ->and(Product::count())->toBeGreaterThan(30);
 
@@ -85,7 +85,7 @@ it('dresses the demo with brand covers and signature dish photos, keeping upload
     $burger = Brand::where('slug', 'burger-house')->sole();
     expect($burger->cover_path)->toBe('demo/cover-burger-house.jpg');
     Storage::disk('public')->assertExists('demo/cover-burger-house.jpg');
-    expect(Product::whereNotNull('image_path')->count())->toBe(6)
+    expect(Product::whereNotNull('image_path')->count())->toBe(11)
         ->and(Product::where('name_en', 'Classic Smash')->sole()->image_path)->toBe('demo/classic-smash.jpg');
 
     $card = Storefronts::brand($burger);

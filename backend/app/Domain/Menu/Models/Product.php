@@ -3,6 +3,8 @@
 namespace App\Domain\Menu\Models;
 
 use App\Domain\Branches\Models\Brand;
+use App\Domain\Menu\Builder\BuilderScene;
+use App\Domain\Menu\Builder\OrderStyle;
 use App\Domain\Menu\Support\FlushesMenuCache;
 use App\Domain\Shared\Concerns\HasLocalizedFields;
 use App\Domain\Tenancy\BelongsToTenant;
@@ -30,6 +32,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property bool $is_featured
  * @property int $sort
  * @property bool $is_active
+ * @property OrderStyle $order_style
+ * @property BuilderScene|null $builder_scene
  * @property-read Category $category
  * @property-read Brand $brand
  */
@@ -43,9 +47,12 @@ class Product extends Model implements TenantOwned
 
     use HasLocalizedFields;
 
+    protected $attributes = ['order_style' => 'standard'];
+
     protected $fillable = [
         'brand_id', 'category_id', 'name_en', 'name_ar', 'description_en', 'description_ar',
         'image_path', 'base_price', 'prep_minutes', 'calories', 'is_featured', 'sort', 'is_active', 'channels',
+        'order_style', 'builder_scene',
     ];
 
     public static function tenantKey(): array
@@ -68,6 +75,8 @@ class Product extends Model implements TenantOwned
             'sort' => 'integer',
             'is_active' => 'boolean',
             'channels' => 'array',
+            'order_style' => OrderStyle::class,
+            'builder_scene' => BuilderScene::class,
         ];
     }
 

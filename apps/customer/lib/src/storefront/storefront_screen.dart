@@ -1695,6 +1695,12 @@ class _MenuRow extends StatelessWidget {
                       ),
                       if (!available)
                         StatusChip(label: 'customer.store.sold_out'.tr())
+                      else if (product.isBuilder)
+                        StatusChip(
+                          tone: StatusTone.brand,
+                          icon: Icons.auto_awesome_rounded,
+                          label: 'customer.builder.badge'.tr(),
+                        )
                       else if (product.isFeatured)
                         StatusChip(
                           tone: StatusTone.warning,

@@ -164,6 +164,9 @@ return [
             'photo' => 'Photo',
             'choices' => 'Choices',
             'choices_help' => 'Sizes, add-ons, removals. "Choose 1" groups need min 1 and max 1.',
+            'choices_builder_help' => 'Each group is a step of the builder, in this order (the base first). Give every option the picture it adds to the dish: a transparent PNG, WebP or SVG, all drawn on the same square canvas so they line up. An option without a picture is still offered, it just adds nothing to the picture.',
+            'style' => 'How customers order it',
+            'style_help' => 'Switch a product between the standard choice list and the visual builder at any time. Prices, rules and kitchen tickets stay the same.',
         ],
         'fields' => [
             'description_en' => 'Description (English)',
@@ -175,6 +178,21 @@ return [
             'kcal' => 'kcal',
             'featured' => 'Featured',
             'on_the_menu' => 'On the menu',
+            'order_style' => 'Ordering style',
+            'scene' => 'Built on',
+        ],
+        'style' => [
+            'standard' => 'Standard',
+            'builder' => 'Visual builder',
+            'standard_help' => 'Customers tick their choices in a list, as today.',
+            'builder_help' => 'Customers build the dish step by step and watch it come together, every choice priced as you set it.',
+        ],
+        'scene' => [
+            'board' => 'Board, seen from above (pizza, flatbread)',
+            'bowl' => 'Bowl, seen from above (pasta, salad, rice)',
+            'plate' => 'Plate, seen from above (tacos, platters)',
+            'stack' => 'Stack, seen from the side (burgers, sandwiches)',
+            'help' => 'From above, each picture lies over the last. In a stack, each sits on the one below and the base\'s top half closes it.',
         ],
         'choices' => [
             'add_group' => 'Add a choice group',
@@ -189,6 +207,8 @@ return [
             'arabic' => 'Arabic',
             'extra_price' => 'Extra price',
             'default' => 'Default',
+            'layer' => 'Picture',
+            'layer_top' => 'Top half',
         ],
         'columns' => [
             'prep' => 'Prep',
