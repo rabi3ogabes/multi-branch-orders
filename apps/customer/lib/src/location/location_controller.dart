@@ -26,7 +26,7 @@ class PickedLocation {
 
   /// What the location chip shows: a saved address label ("Home") or a
   /// short description. Empty for the detected current position; show
-  /// `customer.location.current` then.
+  /// `customer.location.set` ("Location set") then.
   final String label;
 
   /// Set when the point is a saved address, so checkout can send it.

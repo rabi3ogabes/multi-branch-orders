@@ -385,7 +385,7 @@ class LocationChip extends ConsumerWidget {
     final picked = ref.watch(locationControllerProvider);
     final label = picked == null
         ? 'customer.location.choose'.tr()
-        : (picked.isCurrent ? 'customer.location.current'.tr() : picked.label);
+        : (picked.isCurrent ? 'customer.location.set'.tr() : picked.label);
 
     return Pressable(
       onTap: () => unawaited(showLocationPicker(context)),

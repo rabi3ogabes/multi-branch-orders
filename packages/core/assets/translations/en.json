@@ -776,6 +776,7 @@
     "location": {
       "choose": "Set your location",
       "current": "Current location",
+      "set": "Location set",
       "pinned": "Pinned location",
       "change": "Change delivery location",
       "pick_title": "Where should we deliver?",
