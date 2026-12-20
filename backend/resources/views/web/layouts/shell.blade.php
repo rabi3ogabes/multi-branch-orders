@@ -31,7 +31,7 @@
 <meta property="og:image" content="{{ $meta['image'] }}">
 <meta property="og:locale" content="{{ $locale->ogLocale() }}">
 <meta property="og:locale:alternate" content="{{ $locale->ogLocale($locale->other()) }}">
-<meta name="twitter:card" content="summary">
+<meta name="twitter:card" content="{{ $meta['card'] ?? 'summary' }}">
 <meta name="twitter:title" content="{{ $meta['title'] }}">
 <meta name="twitter:description" content="{{ $meta['description'] }}">
 <meta name="twitter:image" content="{{ $meta['image'] }}">
