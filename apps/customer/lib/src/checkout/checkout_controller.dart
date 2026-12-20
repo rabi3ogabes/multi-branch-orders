@@ -19,6 +19,7 @@ const quoteDebounce = Duration(milliseconds: 400);
 enum CheckoutIssue {
   emptyCart,
   signIn,
+  branchClosed,
   needsLocation,
   deliveryUnavailable,
   pickupUnavailable,
@@ -102,16 +103,20 @@ List<CheckoutIssue> checkoutIssues({
   if (cart.isEmpty) return const [CheckoutIssue.emptyCart];
   final issues = <CheckoutIssue>[];
   if (!signedIn) issues.add(CheckoutIssue.signIn);
+  // A closed branch takes no order of any kind: say that once, not that
+  // each way of ordering is unavailable.
+  final closed = store != null && !store.branch.isOpen;
+  if (closed) issues.add(CheckoutIssue.branchClosed);
   final delivery = cart.type == OrderType.delivery;
   if (delivery && !hasDeliveryPoint) issues.add(CheckoutIssue.needsLocation);
-  if (delivery && hasDeliveryPoint && store != null && !store.delivery.available) {
+  if (!closed && delivery && hasDeliveryPoint && store != null && !store.delivery.available) {
     issues.add(CheckoutIssue.deliveryUnavailable);
   }
-  if (cart.type == OrderType.pickup && store != null && !store.pickup.available) {
+  if (!closed && cart.type == OrderType.pickup && store != null && !store.pickup.available) {
     issues.add(CheckoutIssue.pickupUnavailable);
   }
   final driveThru = cart.type == OrderType.driveThru;
-  if (driveThru && store != null && !store.driveThru.available) {
+  if (!closed && driveThru && store != null && !store.driveThru.available) {
     issues.add(CheckoutIssue.driveThruUnavailable);
   }
   if (driveThru && !hasCar) issues.add(CheckoutIssue.carMissing);

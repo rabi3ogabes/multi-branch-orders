@@ -55,6 +55,39 @@ void main() {
       );
     });
 
+    test('a closed branch says so once, instead of each way being unavailable', () {
+      final closed = Storefront.fromJson({
+        ...storefrontJson(),
+        'branch': {
+          ...(storefrontJson()['branch']! as Map<String, Object?>),
+          'status': 'closed',
+          'opens_at': '2026-12-20T09:00:00Z',
+        },
+        'delivery': {'available': false, 'eta_min': null, 'delivery_fee': 0, 'min_order': 3000},
+        'pickup': {'available': false, 'prep_min': null},
+      });
+      for (final type in [OrderType.delivery, OrderType.pickup, OrderType.driveThru]) {
+        final issues = checkoutIssues(
+          cart: _cart(type: type),
+          signedIn: true,
+          hasDeliveryPoint: true,
+          store: closed,
+          quote: _quote,
+          hasCar: true,
+        );
+        expect(issues.first, CheckoutIssue.branchClosed, reason: '$type');
+        expect(
+          issues,
+          isNot(anyOf(
+            contains(CheckoutIssue.deliveryUnavailable),
+            contains(CheckoutIssue.pickupUnavailable),
+            contains(CheckoutIssue.driveThruUnavailable),
+          )),
+          reason: '$type',
+        );
+      }
+    });
+
     test('guests must sign in and delivery needs a point', () {
       final issues = checkoutIssues(
         cart: _cart(),

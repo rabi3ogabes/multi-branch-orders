@@ -192,7 +192,7 @@ final class Storefronts
             'branch' => [
                 'id' => $branch->id,
                 'name' => $branch->localized('name'),
-                'status' => $branch->effectiveStatus($now)->value,
+                'status' => $this->customerStatus($branch, $chosen['open'], $now),
                 'phone' => $branch->phone,
                 'location' => ['lat' => $branch->lat, 'lng' => $branch->lng],
                 'distance_km' => $chosen['distance_km'],
@@ -250,7 +250,7 @@ final class Storefronts
             'branch' => [
                 'id' => $branch->id,
                 'name' => $branch->localized('name'),
-                'status' => $branch->effectiveStatus()->value,
+                'status' => $this->customerStatus($branch, $open, CarbonImmutable::now()),
                 'distance_km' => $e['distance_km'],
             ],
             'eta_min' => $open ? $e['eta_min'] : null,
@@ -304,6 +304,25 @@ final class Storefronts
             'eta_min' => $prep + $travel,
             'delivery_fee' => $km === null ? 0 : $this->fees->for($branch, $km, 0),
         ];
+    }
+
+    /**
+     * The status a customer sees: the branch's own (open, busy, paused,
+     * closed), except that one set to open which can't take an order now
+     * reads "closed" outside its opening hours and "paused" while its
+     * kitchen is too full. Otherwise the apps show "Open now" over a
+     * storefront where nothing can be ordered.
+     */
+    private function customerStatus(Branch $branch, bool $open, CarbonImmutable $now): string
+    {
+        $status = $branch->effectiveStatus($now);
+        if ($open || ! $status->acceptsOrders()) {
+            return $status->value;
+        }
+
+        return ! $branch->is_active || ! $branch->hours()->isOpenAt($now)
+            ? BranchStatus::Closed->value
+            : BranchStatus::Paused->value;
     }
 
     /** When a branch that can't take orders now will again, if known. */

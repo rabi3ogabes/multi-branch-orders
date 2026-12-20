@@ -3,6 +3,7 @@
 use App\Domain\Branches\Enums\BranchStatus;
 use App\Domain\Branches\Models\Branch;
 use App\Domain\Branches\Models\Brand;
+use App\Domain\Branches\Support\OpeningHours;
 use App\Domain\Customers\Models\Customer;
 use App\Domain\Menu\Models\Category;
 use App\Domain\Menu\Models\Product;
@@ -94,6 +95,40 @@ it('serves a storefront with the delivering branch and its menu', function () {
         ->assertJsonPath('data.currency', 'SAR')
         ->assertJsonPath('data.menu.branch_id', $this->kit->north->id)
         ->assertJsonPath('data.menu.categories.0.products.0.name', 'Classic Burger');
+});
+
+it('shows a branch outside its opening hours as closed, with when it opens', function () {
+    // Thursday 10:00 UTC; both Burger House branches open on Mondays only.
+    $hours = array_fill_keys(OpeningHours::DAYS, []);
+    $hours['mon'] = [['09:00', '17:00']];
+    $this->kit->north->update(['opening_hours' => $hours]);
+    $this->kit->south->update(['opening_hours' => $hours]);
+
+    $storefront = $this->getJson('/api/v1/brands/burger-house/storefront?lat='.OrderKit::HOME['lat'].'&lng='.OrderKit::HOME['lng'])
+        ->assertOk()
+        ->assertJsonPath('data.branch.status', 'closed')
+        ->assertJsonPath('data.delivery.available', false)
+        ->assertJsonPath('data.pickup.available', false);
+    expect($storefront->json('data.branch.opens_at'))->not->toBeNull();
+
+    $entry = collect($this->getJson('/api/v1/foodcourt?lat='.OrderKit::HOME['lat'].'&lng='.OrderKit::HOME['lng'])->json('data'))
+        ->firstWhere('brand.slug', 'burger-house');
+    expect($entry['open'])->toBeFalse()
+        ->and($entry['branch']['status'])->toBe('closed')
+        ->and($entry['opens_at'])->not->toBeNull();
+});
+
+it('shows a branch whose kitchen is too full as paused', function () {
+    foreach ([$this->kit->north, $this->kit->south] as $branch) {
+        $branch->update(['max_parallel_orders' => 1]);
+        $this->kit->order($branch, ['status' => 'preparing']);
+        $this->kit->order($branch, ['status' => 'preparing']);
+    }
+
+    $this->getJson('/api/v1/brands/burger-house/storefront?lat='.OrderKit::HOME['lat'].'&lng='.OrderKit::HOME['lng'])
+        ->assertOk()
+        ->assertJsonPath('data.branch.status', 'paused')
+        ->assertJsonPath('data.delivery.available', false);
 });
 
 it('serves the storefront for pickup without a location or outside the zones', function () {

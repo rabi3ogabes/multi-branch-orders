@@ -19,6 +19,7 @@ import '../session/otp_sheet.dart';
 import '../session/session_controller.dart';
 import '../shared/brand_theme.dart';
 import '../shared/failure_text.dart';
+import '../shared/formatters.dart';
 import '../shared/soft_section.dart';
 import '../shell/app_routes.dart';
 import '../storefront/cart_drawer.dart';
@@ -718,7 +719,12 @@ class _DriveThruBranchSection extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(branch.name, style: theme.textTheme.titleMedium),
-                if (!driveThru.available)
+                if (!branch.isOpen)
+                  Text(
+                    _closedText(branch),
+                    style: theme.textTheme.bodySmall?.copyWith(color: tokens.danger),
+                  )
+                else if (!driveThru.available)
                   Text(
                     'customer.drive_thru.unavailable'.tr(),
                     style: theme.textTheme.bodySmall?.copyWith(color: tokens.danger),
@@ -1331,6 +1337,7 @@ class _SummaryCard extends ConsumerWidget {
       switch (issue) {
         CheckoutIssue.emptyCart => 'customer.cart_drawer.empty_title'.tr(),
         CheckoutIssue.signIn => 'customer.checkout.issue.sign_in'.tr(),
+        CheckoutIssue.branchClosed => _closedText(store?.branch),
         CheckoutIssue.needsLocation => 'customer.checkout.issue.needs_location'.tr(),
         CheckoutIssue.deliveryUnavailable => 'customer.checkout.issue.delivery_unavailable'.tr(),
         CheckoutIssue.pickupUnavailable => 'customer.checkout.issue.pickup_unavailable'.tr(),
@@ -1606,4 +1613,12 @@ String discountLabel(Quote quote) {
     CouponType.bogo when couponOnly => 'customer.checkout.discount_bogo'.tr(),
     _ => 'customer.checkout.discount'.tr(),
   };
+}
+
+/// "Closed · Opens at 12:00", or "Closed" when the reopening time isn't known.
+String _closedText(StoreBranch? branch) {
+  final opensAt = branch?.opensAt;
+  final closed = 'customer.store.closed'.tr();
+  if (opensAt == null) return closed;
+  return '$closed · ${'customer.store.opens_at'.tr(args: [clockTime(opensAt)])}';
 }
