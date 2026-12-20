@@ -1128,7 +1128,7 @@
       "link_copied": "Tracking link copied",
       "arriving_in": "Arriving in",
       "ready_in": "Ready in",
-      "any_moment": "Any moment now",
+      "any_moment": "a moment",
       "promised": "Expected by {}",
       "delivered_body": "Enjoy your meal!",
       "failed_body": "This order didn't go through. Any payment will be refunded.",

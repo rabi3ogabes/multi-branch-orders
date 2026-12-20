@@ -95,7 +95,7 @@ class _StorefrontScreenState extends ConsumerState<StorefrontScreen> with Ticker
   final _viewportKey = AnchorKey();
   final _search = TextEditingController();
   final Map<int, AnchorKey> _sectionKeys = {};
-  int? _attachedBrandId;
+  Storefront? _attachedStore;
   bool _jumping = false;
   StorePage _page = StorePage.menu;
 
@@ -126,8 +126,10 @@ class _StorefrontScreenState extends ConsumerState<StorefrontScreen> with Ticker
   }
 
   void _onLoaded(Storefront store) {
-    if (_attachedBrandId == store.brand.id) return;
-    _attachedBrandId = store.brand.id;
+    // A store loaded again (another language, a refresh) is attached again,
+    // so the cart takes its names and prices.
+    if (identical(_attachedStore, store)) return;
+    _attachedStore = store;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       ref.read(cartControllerProvider.notifier).attachStore(store);

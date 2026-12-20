@@ -21,6 +21,10 @@ String formatKm(double km) {
 /// distance after it out of order ("0.7 · West Bay كم").
 String isolated(String text) => '\u2068$text\u2069';
 
+/// [items] as one list in [languageCode]: `Large, Cheese` or `كبير، جبنة`.
+String listOf(Iterable<String> items, String languageCode) =>
+    items.join(languageCode == 'ar' ? '، ' : ', ');
+
 /// `HH:mm` in device local time.
 String clockTime(DateTime time) {
   final local = time.toLocal();

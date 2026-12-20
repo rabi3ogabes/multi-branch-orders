@@ -24,6 +24,11 @@ void main() {
     expect(identical(container.read(customerApiProvider), first), isFalse);
   });
 
+  test('listOf joins with the comma of the language', () {
+    expect(listOf(['Large', 'Cheese'], 'en'), 'Large, Cheese');
+    expect(listOf(['كبير', 'جبنة'], 'ar'), 'كبير، جبنة');
+  });
+
   test('isolated keeps a name as its own direction run', () {
     expect(isolated('West Bay'), '\u2068West Bay\u2069');
   });

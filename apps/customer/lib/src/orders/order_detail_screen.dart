@@ -322,7 +322,7 @@ class _OrderBodyState extends ConsumerState<_OrderBody> {
                             ),
                             if (item.options.isNotEmpty)
                               Text(
-                                item.options.join('، '),
+                                listOf(item.options, Localizations.localeOf(context).languageCode),
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: fresh.sub,
                                 ),

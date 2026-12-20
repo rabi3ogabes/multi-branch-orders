@@ -45,16 +45,25 @@ class CartController extends Notifier<CartState> {
 
   /// Remembers [store] as the brand being browsed. An empty cart takes its
   /// brand, branch and a sensible order type at once.
+  ///
+  /// A cart of the same brand takes the store's current menu: each line's
+  /// product and options come back in the store's language and at its
+  /// prices, so a cart filled in English reads in Arabic after a language
+  /// switch. Anything the menu no longer lists keeps its saved copy; the
+  /// checkout quote still decides what can be ordered.
   void attachStore(Storefront store) {
     _store = store;
     if (state.isEmpty) {
       state = _branded(CartState(type: state.type, points: 0), store);
     } else if (state.brandId == store.brand.id) {
-      state = state.copyWith(
+      final next = state.copyWith(
         branchId: store.branch.id,
         brandName: store.brand.name,
         brandSlug: store.brand.slug,
+        lines: [for (final line in state.lines) _fromMenu(line, store.menu)],
       );
+      // Persisted, so a reload opens in the same language.
+      _save(next);
     }
   }
 
@@ -206,6 +215,16 @@ class CartController extends Notifier<CartState> {
   }
 
   // ---------------------------------------------------------------------------
+
+  /// [line] with its product and options as [menu] has them now.
+  static CartLine _fromMenu(CartLine line, Menu menu) {
+    final product = menu.productById(line.product.id);
+    if (product == null) return line;
+    return line.copyWith(
+      product: product,
+      options: [for (final option in line.options) product.optionById(option.id) ?? option],
+    );
+  }
 
   static bool _requiredGroupsMet(MenuProduct product, List<MenuOption> options) {
     for (final group in product.optionGroups) {
