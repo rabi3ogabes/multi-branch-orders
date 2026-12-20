@@ -105,9 +105,13 @@ class IntegrationResource extends Resource
                         $set('driver', array_key_first($options));
                     }),
                 Select::make('driver')->label(__('integrations.fields.driver'))
-                    ->options(fn (Get $get) => IntegrationDrivers::options(IntegrationChannel::tryFrom((string) $get('channel'))))
+                    ->options(function (Get $get): array {
+                        $channel = IntegrationChannel::tryFrom((string) $get('channel'));
+
+                        return $channel === null ? [] : IntegrationDrivers::options($channel);
+                    })
                     ->required()->live()
-                    ->disabledOn('edit'),
+                    ->disabled(fn (Get $get, string $operation) => $operation === 'edit' || IntegrationChannel::tryFrom((string) $get('channel')) === null),
                 TextInput::make('name')->label(__('integrations.fields.name'))
                     ->required()->maxLength(80)
                     ->helperText(__('integrations.fields.name_help')),
