@@ -125,6 +125,7 @@ class DemoSeeder extends Seeder
             $this->seedDriveThru();
             AppTheme::planYear();
             $this->call(DemoPhotos::class);
+            $this->call(DemoBuilder::class);
         });
     }
 

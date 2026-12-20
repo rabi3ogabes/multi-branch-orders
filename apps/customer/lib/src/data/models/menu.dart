@@ -74,6 +74,7 @@ class MenuProduct {
     this.optionGroups = const [],
     this.isFeatured = false,
     this.calories,
+    this.builderScene,
   });
 
   factory MenuProduct.fromJson(Json json) => MenuProduct(
@@ -87,6 +88,9 @@ class MenuProduct {
     optionGroups: [for (final g in jsonList(json['option_groups'])) OptionGroup.fromJson(g)],
     isFeatured: boolOr(json['is_featured']),
     calories: optInt(json['calories']),
+    builderScene: json['order_style'] == 'builder'
+        ? BuilderScene.parse(jsonObject(json['builder'])['scene'])
+        : null,
   );
 
   final int id;
@@ -103,6 +107,14 @@ class MenuProduct {
   final List<OptionGroup> optionGroups;
   final bool isFeatured;
   final int? calories;
+
+  /// Where the dish is built when the admin chose the visual builder for it;
+  /// null for the standard list of choices.
+  final BuilderScene? builderScene;
+
+  /// Ordered with the visual dish builder rather than the item sheet. Needs
+  /// steps to build with.
+  bool get isBuilder => builderScene != null && optionGroups.isNotEmpty;
 
   bool get hasOptions => optionGroups.isNotEmpty;
 
@@ -134,8 +146,68 @@ class MenuProduct {
     'prep_minutes': prepMinutes,
     'is_featured': isFeatured,
     'calories': calories,
+    'order_style': builderScene == null ? 'standard' : 'builder',
+    'builder': builderScene == null ? null : {'scene': builderScene!.name},
     'option_groups': [for (final g in optionGroups) g.toJson()],
   };
+}
+
+/// The surface a builder dish is put together on.
+enum BuilderScene {
+  /// Seen from above, on a stone board: pizza, flatbread.
+  board,
+
+  /// Seen from above, in a bowl: pasta, salad, rice.
+  bowl,
+
+  /// Seen from above, on a plate: tacos, platters.
+  plate,
+
+  /// Seen from the side, each layer on the one below: burgers, sandwiches.
+  stack;
+
+  /// The scene named [value], the board when unknown.
+  static BuilderScene parse(Object? value) {
+    for (final scene in values) {
+      if (scene.name == value) return scene;
+    }
+    return board;
+  }
+
+  bool get isStack => this == stack;
+}
+
+/// The picture a choice adds to a builder dish: a transparent image drawn on
+/// the same canvas as the others, and its height over its width.
+@immutable
+class LayerArt {
+  const LayerArt({required this.url, required this.aspect});
+
+  static LayerArt? fromJson(Object? value) {
+    final json = jsonObjectOrNull(value);
+    final url = optText(json?['url']);
+    if (json == null || url == null) return null;
+    final aspect = doubleOr(json['aspect'], 1);
+    return LayerArt(url: url, aspect: aspect > 0 ? aspect : 1);
+  }
+
+  final String url;
+
+  /// Height divided by width.
+  final double aspect;
+
+  bool get isSvg => isSvgUrl(url);
+
+  /// Whether [url] points at an SVG drawing rather than a raster image.
+  static bool isSvgUrl(String url) => Uri.tryParse(url)?.path.toLowerCase().endsWith('.svg') ?? false;
+
+  Json toJson() => {'url': url, 'aspect': aspect};
+
+  @override
+  bool operator ==(Object other) => other is LayerArt && other.url == url && other.aspect == aspect;
+
+  @override
+  int get hashCode => Object.hash(url, aspect);
 }
 
 @immutable
@@ -195,6 +267,8 @@ class MenuOption {
     required this.priceDelta,
     this.available = true,
     this.isDefault = false,
+    this.layer,
+    this.layerTop,
   });
 
   factory MenuOption.fromJson(Json json) => MenuOption(
@@ -203,6 +277,8 @@ class MenuOption {
     priceDelta: intOr(json['price_delta']),
     available: boolOr(json['is_available'] ?? json['available'], true),
     isDefault: boolOr(json['is_default']),
+    layer: LayerArt.fromJson(json['layer']),
+    layerTop: LayerArt.fromJson(json['layer_top']),
   );
 
   final int id;
@@ -213,12 +289,20 @@ class MenuOption {
   final bool available;
   final bool isDefault;
 
+  /// What this choice adds to a builder dish's picture, if anything.
+  final LayerArt? layer;
+
+  /// For a stack: the part that closes it, on top of everything (a bun's crown).
+  final LayerArt? layerTop;
+
   Json toJson() => {
     'id': id,
     'name': name,
     'price_delta': priceDelta,
     'is_available': available,
     'is_default': isDefault,
+    'layer': layer?.toJson(),
+    'layer_top': layerTop?.toJson(),
   };
 
   @override

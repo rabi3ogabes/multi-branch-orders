@@ -3,6 +3,9 @@
 namespace App\Domain\Menu;
 
 use App\Domain\Branches\Models\Branch;
+use App\Domain\Menu\Builder\BuilderScene;
+use App\Domain\Menu\Builder\LayerArt;
+use App\Domain\Menu\Builder\OrderStyle;
 use App\Domain\Menu\Models\BranchOption;
 use App\Domain\Menu\Models\BranchProduct;
 use App\Domain\Menu\Models\Category;
@@ -140,6 +143,11 @@ final class MenuBuilder
             'channels' => $product->channels === null || $product->channels === [] ? null : $product->channels,
             'is_available' => $inStock,
             'available_again_at' => $override?->sold_out ? null : $soldOutUntil?->toIso8601ZuluString(),
+            // standard: a list of choices; builder: the dish is built on screen.
+            'order_style' => $product->order_style->value,
+            'builder' => $product->order_style === OrderStyle::Builder
+                ? ['scene' => ($product->builder_scene ?? BuilderScene::Board)->value]
+                : null,
             'option_groups' => $product->optionGroups
                 ->map(fn (OptionGroup $group) => [
                     'id' => $group->id,
@@ -158,6 +166,9 @@ final class MenuBuilder
                                 'price_delta' => $option->price_delta,
                                 'is_default' => $option->is_default,
                                 'is_available' => $override === null || $override->inStockAt($now),
+                                // What it adds to a built dish, and a stack's top half.
+                                'layer' => self::layer($option->layer_path, $option->layer_aspect),
+                                'layer_top' => self::layer($option->layer_top_path, $option->layer_top_aspect),
                             ];
                         })
                         ->values()
@@ -166,5 +177,13 @@ final class MenuBuilder
                 ->values()
                 ->all(),
         ];
+    }
+
+    /** @return array{url: string, aspect: float}|null */
+    private static function layer(?string $path, ?float $aspect): ?array
+    {
+        $url = LayerArt::url($path);
+
+        return $url === null ? null : ['url' => $url, 'aspect' => $aspect ?? 1.0];
     }
 }

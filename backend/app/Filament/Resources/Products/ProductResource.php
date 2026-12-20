@@ -6,6 +6,8 @@ use App\Domain\Access\AccessRequests;
 use App\Domain\Access\Enums\RequestType;
 use App\Domain\Branches\Models\Brand;
 use App\Domain\Identity\Enums\Role;
+use App\Domain\Menu\Builder\BuilderScene;
+use App\Domain\Menu\Builder\OrderStyle;
 use App\Domain\Menu\MenuChoices;
 use App\Domain\Menu\Models\Category;
 use App\Domain\Menu\Models\Product;
@@ -27,10 +29,13 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Forms\Components\ToggleButtons;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
@@ -99,8 +104,39 @@ class ProductResource extends Resource
                 FileUpload::make('image_path')->hiddenLabel()->image()->imageEditor()->imageAspectRatio('4:3')
                     ->disk('public')->directory('products')->maxSize(4096),
             ]),
+            Section::make(__('admin_catalog.products.sections.style'))
+                ->description(__('admin_catalog.products.sections.style_help'))
+                ->columns(2)
+                ->schema([
+                    ToggleButtons::make('order_style')->label(__('admin_catalog.products.fields.order_style'))
+                        ->options([
+                            OrderStyle::Standard->value => OrderStyle::Standard->label(),
+                            OrderStyle::Builder->value => OrderStyle::Builder->label(),
+                        ])
+                        ->icons([
+                            OrderStyle::Standard->value => Heroicon::OutlinedListBullet,
+                            OrderStyle::Builder->value => Heroicon::OutlinedSparkles,
+                        ])
+                        ->inline()
+                        ->default(OrderStyle::Standard->value)
+                        ->required()
+                        ->live()
+                        ->helperText(fn (Get $get): string => self::text(self::isBuilder($get('order_style'))
+                            ? 'admin_catalog.products.style.builder_help'
+                            : 'admin_catalog.products.style.standard_help')),
+                    Select::make('builder_scene')->label(__('admin_catalog.products.fields.scene'))
+                        ->options(BuilderScene::options())
+                        ->default(BuilderScene::Board->value)
+                        ->selectablePlaceholder(false)
+                        ->live()
+                        ->helperText(__('admin_catalog.products.scene.help'))
+                        ->visible(fn (Get $get): bool => self::isBuilder($get('order_style')))
+                        ->required(fn (Get $get): bool => self::isBuilder($get('order_style'))),
+                ]),
             Section::make(__('admin_catalog.products.sections.choices'))
-                ->description(__('admin_catalog.products.sections.choices_help'))
+                ->description(fn (Get $get): string => self::text(self::isBuilder($get('order_style'))
+                    ? 'admin_catalog.products.sections.choices_builder_help'
+                    : 'admin_catalog.products.sections.choices_help'))
                 ->schema([
                     Repeater::make('optionGroups')->hiddenLabel()
                         ->relationship()
@@ -124,20 +160,8 @@ class ProductResource extends Resource
                                 ->columns(5)
                                 ->defaultItems(1)
                                 ->addActionLabel(__('admin_catalog.products.choices.add_option'))
-                                ->table([
-                                    Repeater\TableColumn::make(__('admin_catalog.products.choices.english')),
-                                    Repeater\TableColumn::make(__('admin_catalog.products.choices.arabic')),
-                                    Repeater\TableColumn::make(__('admin_catalog.products.choices.extra_price')),
-                                    Repeater\TableColumn::make(__('admin_catalog.products.choices.default')),
-                                    Repeater\TableColumn::make(__('admin_common.active')),
-                                ])
-                                ->schema([
-                                    TextInput::make('name_en')->required(),
-                                    TextInput::make('name_ar')->required()->extraInputAttributes(['dir' => 'rtl']),
-                                    Money::input('price_delta')->minValue(null)->default(0),
-                                    Toggle::make('is_default'),
-                                    Toggle::make('is_active')->default(true),
-                                ]),
+                                ->table(fn (Get $get): array => self::optionColumns($get('../../order_style'), $get('../../builder_scene')))
+                                ->schema(fn (Get $get): array => self::optionFields($get('../../order_style'), $get('../../builder_scene'))),
                         ]),
                 ]),
         ]);
@@ -272,5 +296,62 @@ class ProductResource extends Resource
             'create' => CreateProduct::route('/create'),
             'edit' => EditProduct::route('/{record}/edit'),
         ];
+    }
+
+    private static function isBuilder(mixed $style): bool
+    {
+        return ($style instanceof OrderStyle ? $style->value : $style) === OrderStyle::Builder->value;
+    }
+
+    private static function isStack(mixed $scene): bool
+    {
+        return ($scene instanceof BuilderScene ? $scene->value : $scene) === BuilderScene::Stack->value;
+    }
+
+    private static function text(string $key): string
+    {
+        $text = __($key);
+
+        return is_string($text) ? $text : $key;
+    }
+
+    /**
+     * The options table's columns: a built dish adds each choice's picture,
+     * and a stacked one the top half of its base.
+     *
+     * @return list<Repeater\TableColumn>
+     */
+    private static function optionColumns(mixed $style, mixed $scene): array
+    {
+        return array_values(array_filter([
+            Repeater\TableColumn::make(self::text('admin_catalog.products.choices.english')),
+            Repeater\TableColumn::make(self::text('admin_catalog.products.choices.arabic')),
+            Repeater\TableColumn::make(self::text('admin_catalog.products.choices.extra_price')),
+            self::isBuilder($style) ? Repeater\TableColumn::make(self::text('admin_catalog.products.choices.layer')) : null,
+            self::isBuilder($style) && self::isStack($scene) ? Repeater\TableColumn::make(self::text('admin_catalog.products.choices.layer_top')) : null,
+            Repeater\TableColumn::make(self::text('admin_catalog.products.choices.default')),
+            Repeater\TableColumn::make(self::text('admin_common.active')),
+        ]));
+    }
+
+    /** @return list<Component> */
+    private static function optionFields(mixed $style, mixed $scene): array
+    {
+        $layer = fn (string $name): FileUpload => FileUpload::make($name)
+            ->acceptedFileTypes(['image/png', 'image/webp', 'image/svg+xml'])
+            ->disk('public')->directory('builder')
+            ->maxSize(2048)
+            ->imagePreviewHeight('56')
+            ->panelLayout('compact');
+
+        return array_values(array_filter([
+            TextInput::make('name_en')->required(),
+            TextInput::make('name_ar')->required()->extraInputAttributes(['dir' => 'rtl']),
+            Money::input('price_delta')->minValue(null)->default(0),
+            self::isBuilder($style) ? $layer('layer_path') : null,
+            self::isBuilder($style) && self::isStack($scene) ? $layer('layer_top_path') : null,
+            Toggle::make('is_default'),
+            Toggle::make('is_active')->default(true),
+        ]));
     }
 }

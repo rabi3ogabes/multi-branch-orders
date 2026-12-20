@@ -1033,6 +1033,17 @@
       "pairing_add": "Add {}",
       "pairing_added": "Added to your cart"
     },
+    "builder": {
+      "badge": "Build your own",
+      "step": "Step {} of {}",
+      "next": "Next: {}",
+      "back": "Back",
+      "reset": "Start over",
+      "start": "Your dish takes shape here as you choose",
+      "canvas": "Your dish so far: {}",
+      "nothing_yet": "nothing yet",
+      "finish": "Choose your {} to finish"
+    },
     "cart_drawer": {
       "title": "Your cart",
       "empty_title": "Your cart is empty",

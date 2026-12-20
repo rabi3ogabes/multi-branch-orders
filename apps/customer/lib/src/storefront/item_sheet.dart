@@ -9,6 +9,7 @@ import 'package:ui_kit/ui_kit.dart';
 import '../cart/cart_controller.dart';
 import '../data/models.dart';
 import '../shared/brand_theme.dart';
+import 'dish_builder.dart';
 import 'feature_kit.dart';
 import 'item_rules.dart';
 
@@ -24,12 +25,14 @@ abstract final class ItemSheetKeys {
 
 /// Opens [product] of [store]: options with their min/max rules, quantity
 /// and notes. A dialog on wide screens, a bottom sheet on phones. Completes
-/// with true when the item went into the cart.
+/// with true when the item went into the cart. A dish the admin set to the
+/// visual builder opens the builder instead.
 Future<bool> showItemSheet(
   BuildContext context, {
   required Storefront store,
   required MenuProduct product,
 }) async {
+  if (product.isBuilder) return showDishBuilder(context, store: store, product: product);
   final content = BrandThemed(
     primaryColor: store.brand.primaryColor,
     child: ItemSheet(store: store, product: product),
