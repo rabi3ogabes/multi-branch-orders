@@ -140,14 +140,14 @@
                     this.render(this.data);
                 },
                 setTiles() {
-                    const tiles = @js(config('platform.maps'));
+                    const tiles = @js(app(\App\Domain\Maps\MapTiles::class)->forLocale(app()->getLocale()));
                     const dark = document.documentElement.classList.contains('dark');
                     const url = dark && tiles.tiles_dark ? tiles.tiles_dark : tiles.tiles;
                     state.map.getContainer().classList.toggle('map-tiles-dimmed', dark && ! tiles.tiles_dark);
                     state.map.getContainer().classList.toggle('map-tiles-muted', ! dark && tiles.tiles.includes('tile.openstreetmap.org'));
                     if (state.tiles && state.tiles._url === url) return;
                     if (state.tiles) state.map.removeLayer(state.tiles);
-                    state.tiles = L.tileLayer(url, { attribution: tiles.attribution, maxZoom: 19 }).addTo(state.map);
+                    state.tiles = L.tileLayer(url, { attribution: tiles.attribution, maxZoom: tiles.max_zoom }).addTo(state.map);
                 },
                 esc(v) {
                     return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

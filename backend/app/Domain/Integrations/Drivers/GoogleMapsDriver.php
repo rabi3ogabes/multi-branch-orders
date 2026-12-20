@@ -5,6 +5,7 @@ namespace App\Domain\Integrations\Drivers;
 use App\Domain\Integrations\CheckResult;
 use App\Domain\Integrations\Field;
 use App\Domain\Integrations\IntegrationChannel;
+use App\Domain\Maps\MapTiles;
 use Illuminate\Support\Facades\Http;
 use Throwable;
 
@@ -47,11 +48,11 @@ final class GoogleMapsDriver implements IntegrationDriver
     {
         try {
             $response = Http::acceptJson()->timeout(10)
-                ->post(self::TILE_SESSION_URL.'?key='.rawurlencode((string) ($settings['api_key'] ?? '')), [
-                    'mapType' => (string) ($settings['map_type'] ?? 'roadmap'),
-                    'language' => 'en-US',
-                    'region' => 'QA',
-                ]);
+                ->withHeaders(['Referer' => MapTiles::referer()])
+                ->post(
+                    self::TILE_SESSION_URL.'?key='.rawurlencode((string) ($settings['api_key'] ?? '')),
+                    MapTiles::sessionBody((string) ($settings['map_type'] ?? 'roadmap'), 'en'),
+                );
         } catch (Throwable $e) {
             return CheckResult::failed(__('integrations.check.failed', ['reason' => $e->getMessage()]));
         }

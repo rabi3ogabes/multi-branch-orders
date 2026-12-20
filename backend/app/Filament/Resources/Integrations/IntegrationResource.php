@@ -9,6 +9,7 @@ use App\Domain\Integrations\IntegrationChannel;
 use App\Domain\Integrations\IntegrationDrivers;
 use App\Domain\Integrations\Integrations;
 use App\Domain\Integrations\Models\Integration;
+use App\Domain\Maps\MapTiles;
 use App\Filament\Navigation\AdminNavigationGroup;
 use App\Filament\Resources\Integrations\Pages\CreateIntegration;
 use App\Filament\Resources\Integrations\Pages\EditIntegration;
@@ -138,7 +139,7 @@ class IntegrationResource extends Resource
     private static function input(IntegrationDriver $driver, Field $field): Component
     {
         $label = self::text("integrations.fields.{$driver->key()}.{$field->key}") ?? $field->key;
-        $help = $field->help ? self::text("integrations.help.{$driver->key()}.{$field->key}", ['url' => url('/webhooks/whatsapp')]) : null;
+        $help = $field->help ? self::text("integrations.help.{$driver->key()}.{$field->key}", ['url' => url('/webhooks/whatsapp'), 'site' => MapTiles::referer()]) : null;
 
         if ($field->type === Field::SELECT) {
             return Select::make($field->key)->label($label)->helperText($help)

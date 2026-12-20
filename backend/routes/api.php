@@ -31,6 +31,7 @@ use App\Http\Controllers\Api\V1\Driver\DriverOrderController;
 use App\Http\Controllers\Api\V1\Driver\DriverProfileController;
 use App\Http\Controllers\Api\V1\Driver\DriverTripController;
 use App\Http\Controllers\Api\V1\HealthController;
+use App\Http\Controllers\Api\V1\MapTilesController;
 use App\Http\Controllers\Api\V1\Marketing\MarketingOpenController;
 use App\Http\Controllers\Api\V1\MenuController;
 use App\Http\Controllers\Api\V1\OfferController;
@@ -66,6 +67,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::get('brands', [BrandController::class, 'index'])->name('brands.index');
     Route::get('offers', OfferController::class)->name('offers.index');
     Route::get('app-theme', AppThemeController::class)->name('app-theme');
+    Route::get('map-tiles', MapTilesController::class)->middleware('throttle:60,1')->name('map-tiles');
     Route::get('brands/{brand:slug}', [BrandController::class, 'show'])->name('brands.show');
     Route::get('branches/{branch}', [BranchController::class, 'show'])->name('branches.show');
     Route::get('branches/{branch}/menu', MenuController::class)->name('branches.menu');

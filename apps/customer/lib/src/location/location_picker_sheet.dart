@@ -201,7 +201,7 @@ class _LocationPickerSheetState extends ConsumerState<LocationPickerSheet> {
                           maxZoom: 19,
                           onPositionChanged: (camera, hasGesture) => _center = camera.center,
                         ),
-                        children: [appTileLayer()],
+                        children: const [AppTileLayer()],
                       )
                     else
                       const MapPlaceholder(),
