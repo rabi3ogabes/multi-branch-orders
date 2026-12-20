@@ -43,6 +43,9 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->sidebarCollapsibleOnDesktop()
             ->sidebarWidth('18rem')
+            // The bell: requests to HQ and their answers.
+            ->databaseNotifications()
+            ->databaseNotificationsPolling('30s')
             ->navigationGroups(AdminNavigationGroup::navigationGroups())
             // The maroon rail and the theme; sections open when pressed, one at a time.
             ->renderHook(PanelsRenderHook::HEAD_END, fn (): string => '<link rel="stylesheet" href="'.e(asset('css/sufra/admin.css')).'?v='.self::assetVersion('css/sufra/admin.css').'">'
