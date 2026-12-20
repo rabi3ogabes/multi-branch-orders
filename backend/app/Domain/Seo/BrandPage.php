@@ -121,7 +121,7 @@ final class BrandPage
                 $items[] = [
                     'name' => $product['name'],
                     'description' => $product['description'],
-                    'image' => $this->thumbs->originalUrl($product['image_url']),
+                    'image' => $product['image_url'],
                     // The menu draws photos at 112 px: send a small WebP
                     // rather than the full upload, the original if it can't.
                     'thumb' => $this->thumbs->forUrl($product['image_url'], 240) ?? $product['image_url'],
@@ -221,7 +221,7 @@ final class BrandPage
                     '@type' => 'MenuItem',
                     'name' => $product['name'],
                     'description' => $product['description'],
-                    'image' => $this->thumbs->originalUrl($product['image_url']),
+                    'image' => $product['image_url'],
                     'offers' => [
                         '@type' => 'Offer',
                         'price' => Money::major($product['price'], $currency),
