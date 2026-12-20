@@ -22,6 +22,7 @@ use App\Domain\Drivers\Models\Driver;
 use App\Domain\Identity\DeviceRegistry;
 use App\Domain\Identity\Enums\Role;
 use App\Domain\Identity\Enums\UserType;
+use App\Domain\Loyalty\Enums\LedgerType;
 use App\Domain\Marketing\Campaigns\CampaignDefaults;
 use App\Domain\Marketing\Triggers\RatingFollowUp;
 use App\Domain\Marketing\Triggers\RatingRequestTrigger;
@@ -849,7 +850,7 @@ final class DaySimulation
             ->where('attempted_at', '>=', $this->start)
             ->get(['trigger', 'outcome'])
             ->map(fn (object $row): string => sprintf('%s %s', $row->trigger ?? '?', $row->outcome ?? '?'));
-        $points = $ids === [] ? 0 : DB::table('loyalty_ledger')->whereIn('order_id', $orders->filter(fn (Order $o) => $o->status === OrderStatus::Delivered)->modelKeys())->where('points', '>', 0)->count();
+        $points = $ids === [] ? 0 : DB::table('loyalty_ledger')->whereIn('order_id', $orders->filter(fn (Order $o) => $o->status === OrderStatus::Delivered)->modelKeys())->where('type', LedgerType::Earn->value)->where('points', '>', 0)->distinct()->count('order_id');
         $rejected = $byKind('reject')->filter(fn (Order $o) => $o->status === OrderStatus::Rejected)->count();
         $cancelled = $byKind('cancel')->filter(fn (Order $o) => $o->status === OrderStatus::CancelledByCustomer)->count();
         $manual = $deliveries->filter(fn (Order $o) => $o->trip_id === null)->count();
