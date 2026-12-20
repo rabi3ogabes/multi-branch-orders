@@ -10,6 +10,7 @@ use App\Domain\Menu\Models\Option;
 use App\Domain\Menu\Models\OptionGroup;
 use App\Domain\Menu\Models\Product;
 use App\Domain\Menu\Support\MenuCache;
+use App\Domain\Seo\Thumbnails;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Support\Collection;
@@ -125,7 +126,7 @@ final class MenuBuilder
             'id' => $product->id,
             'name' => $product->localized('name', $locale),
             'description' => $product->localized('description', $locale) ?: null,
-            'image_url' => $product->image_path ? asset('storage/'.$product->image_path) : null,
+            'image_url' => app(Thumbnails::class)->asset($product->image_path, Thumbnails::DISH),
             'price' => $override->price_override ?? $product->base_price,
             'base_price' => $product->base_price,
             'prep_minutes' => $product->prep_minutes,
