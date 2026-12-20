@@ -10,6 +10,7 @@ use App\Domain\Menu\Models\Category;
 use App\Domain\Menu\Models\Option;
 use App\Domain\Menu\Models\OptionGroup;
 use App\Domain\Menu\Models\Product;
+use App\Domain\Seo\Thumbnails;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
@@ -61,7 +62,7 @@ final class BranchStock
                 ->map(fn (Product $p) => [
                     'id' => $p->id,
                     'name' => $p->localized('name', $locale),
-                    'image_url' => $p->image_path ? asset('storage/'.$p->image_path) : null,
+                    'image_url' => app(Thumbnails::class)->asset($p->image_path, Thumbnails::DISH),
                     ...$this->state($productOverrides->get($p->id), $now),
                     'option_groups' => $p->optionGroups->map(fn (OptionGroup $g) => [
                         'id' => $g->id,
