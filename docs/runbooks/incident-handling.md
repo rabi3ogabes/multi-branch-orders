@@ -155,11 +155,28 @@ reroute, dispatch, SLA alerts, daily summaries, campaigns, reports, prep-time tr
 
 ## 5. Roll back a deploy
 
-The platform is hosted on a SixPanel server. Each deploy is a release.
+The platform is hosted on a SixPanel server as a PHP website. SixPanel updates it **in place**
+from `main` and keeps no earlier releases to switch back to, so there is no "previous release"
+button. Two things still protect you:
 
-1. In SixPanel, open the project's **Deploys** page.
-2. Pick the **previous release** that was healthy and roll back to it.
-3. Check `/api/v1/health`, sign in to `/admin`, open the Control tower, and place a test order.
+- **A deploy that fails partway undoes itself.** SixPanel keeps a copy of the files it is about to
+  replace and puts them back. Check `/api/v1/health?strict=1`: if it answers `ok`, the old code
+  is still live and nothing more is needed.
+- **Bad code that deployed fine is undone in git**, the same way it arrived:
+  1. On GitHub, open the pull request that caused it and press **Revert**. GitHub opens a new
+     pull request that undoes it. (From a terminal: `git revert -m 1 <merge commit>` on a new
+     branch, then open a pull request.) Several bad merges: revert the newest first.
+  2. Wait for CI (about 5 minutes), then merge it.
+  3. In SixPanel, press **Deploy** on the `multi` website (or ask the on-call engineer to). The
+     deploy pulls `main`, runs migrations, and restarts the queue worker and Reverb by itself.
+  4. Check `/api/v1/health`, sign in to `/admin`, open the Control tower, and place a test order.
+
+  Rehearsed on 2026-12-20: live 32 seconds after the merge, about 6 minutes in all with CI.
+  Bring the change back later the same way: revert the revert, once it is fixed.
+
+- **Data damaged** (not code): SixPanel **Backups** restores the database from the nightly
+  backup. That loses every order since the backup, so it is the last resort; see the caution
+  below.
 
 **Database caution.** Each deploy runs `php artisan migrate --force`. Rolling back the code does
 **not** undo migrations. The previous release keeps working on the newer schema only when the new
@@ -168,8 +185,8 @@ that way and review it before deploy. If a migration itself is the problem, stop
 engineer: never run `migrate:rollback` or a restore on production without a fresh backup and a
 second person.
 
-After any rollback, also run `php artisan queue:restart` so workers load the old code, and note
-the release in the incident log.
+The deploy restarts the queue workers itself (`queue:restart` is one of its commands). Note the
+reverted pull request in the incident log.
 
 ## 6. After the incident
 
