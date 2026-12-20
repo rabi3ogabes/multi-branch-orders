@@ -134,7 +134,8 @@ it('renders a different head per brand', function () {
     expect($html)
         ->toContain('<title>Green Bowl · Menu and online ordering</title>')
         ->toContain('<meta name="theme-color" content="#2E7D32">')
-        ->toContain('<meta property="og:image" content="https://order.example.test/icons/Icon-512.png">')
+        ->toContain('<meta property="og:image" content="https://order.example.test/brand/sufra-share.jpg">')
+        ->toContain('<meta name="twitter:card" content="summary_large_image">')
         ->not->toContain('Burger House')
         ->toContain('The menu is being prepared.');
 });

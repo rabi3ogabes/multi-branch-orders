@@ -44,9 +44,12 @@ final class SiteUrls
         return $path !== null && $path !== '' ? $this->to('storage/'.ltrim($path, '/')) : null;
     }
 
-    /** The PWA icon, used when a brand has no logo. */
+    /**
+     * The platform's 1200×630 share card, for pages without a picture of
+     * their own. Its source is brand/share-card/share-card.html.
+     */
     public function defaultImage(): string
     {
-        return $this->to('icons/Icon-512.png');
+        return $this->to('brand/sufra-share.jpg');
     }
 }
