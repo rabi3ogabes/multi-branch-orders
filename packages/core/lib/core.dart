@@ -16,6 +16,7 @@ export 'src/network/interceptors/auth_interceptor.dart';
 export 'src/network/interceptors/headers_interceptor.dart';
 export 'src/network/interceptors/retry_interceptor.dart';
 export 'src/push/push_service.dart';
+export 'src/push/push_setup.dart';
 export 'src/realtime/pusher_message.dart';
 export 'src/realtime/reverb_client.dart';
 export 'src/result/result.dart';

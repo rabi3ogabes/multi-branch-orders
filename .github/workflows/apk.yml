@@ -76,6 +76,31 @@ jobs:
           done
           grep -n "uses-permission" "$manifest"
 
+      - name: Firebase values from the site (push while the app is closed)
+        # Settings → Integrations → Push holds each app's Firebase Android app
+        # ID. Written as the string resources Firebase reads at start-up, so
+        # the app starts Firebase natively and pushes reach it even when it is
+        # closed. Without them the app still gets them while it is open.
+        run: |
+          res=apps/${{ matrix.app }}/android/app/src/main/res/values
+          json=$(curl -fsS --max-time 20 "${SITE%/}/api/v1/push-config?app=${{ matrix.app }}&platform=android" || echo '{}')
+          if [ "$(echo "$json" | jq -r '.data.enabled // false')" != "true" ]; then
+            echo "No Firebase Android app for ${{ matrix.app }} on $SITE yet: push starts from the server's settings when the app opens."
+            exit 0
+          fi
+          mkdir -p "$res"
+          esc() { echo "$json" | jq -r ".data.$1" | sed 's/&/\&amp;/g; s/</\&lt;/g'; }
+          cat > "$res/firebase.xml" <<XML
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string name="google_app_id" translatable="false">$(esc app_id)</string>
+              <string name="gcm_defaultSenderId" translatable="false">$(esc sender_id)</string>
+              <string name="google_api_key" translatable="false">$(esc api_key)</string>
+              <string name="project_id" translatable="false">$(esc project_id)</string>
+          </resources>
+          XML
+          echo "Firebase app $(esc app_id) written for ${{ matrix.app }}."
+
       - name: Build APK
         working-directory: apps/${{ matrix.app }}
         run: |

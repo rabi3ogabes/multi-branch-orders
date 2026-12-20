@@ -52,6 +52,10 @@ return [
             'web_sender_id' => 'Sender ID',
             'web_app_id' => 'Web app ID',
             'web_vapid_key' => 'Web push key (VAPID)',
+            'android_app_customer' => 'Android app ID: customer',
+            'android_app_restaurant' => 'Android app ID: restaurant',
+            'android_app_driver' => 'Android app ID: driver',
+            'android_api_key' => 'Android API key',
         ],
         'whatsapp_cloud' => [
             'phone_number_id' => 'Phone number ID',
@@ -78,6 +82,8 @@ return [
             'service_account' => 'Firebase console → Project settings → Service accounts → Generate new private key. Paste the whole file.',
             'web_api_key' => 'Project settings → General → your web app. Needed for browser push on the web app.',
             'web_vapid_key' => 'Project settings → Cloud Messaging → Web Push certificates → Key pair.',
+            'android_app_customer' => 'Project settings → General → Add app → Android, once per app: com.multibrand.customer, com.multibrand.restaurant and com.multibrand.driver. Copy each App ID (1:…:android:…). The apps pick them up when they open; rebuild the APKs so pushes also arrive while an app is closed.',
+            'android_api_key' => 'Optional. From the google-services.json of any of the Android apps (current_key). Empty uses the web API key.',
         ],
         'whatsapp_cloud' => [
             'phone_number_id' => 'Meta for Developers → your app → WhatsApp → API setup.',
