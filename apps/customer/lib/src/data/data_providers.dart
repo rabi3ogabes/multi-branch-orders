@@ -12,10 +12,24 @@ import 'marketing_api.dart';
 import 'models.dart';
 import 'notification_preferences_api.dart';
 
+/// The language the server writes names, menus and statuses in. The app
+/// sets it when the UI language changes; everything loaded through
+/// [customerApiProvider] then loads again in that language.
+class ContentLanguage extends Notifier<String> {
+  @override
+  String build() => ref.read(apiClientProvider).language;
+
+  void set(String code) => state = code;
+}
+
+final contentLanguageProvider = NotifierProvider<ContentLanguage, String>(ContentLanguage.new);
+
 /// Every customer endpoint. Override in tests with a fake.
-final customerApiProvider = Provider<CustomerApi>(
-  (ref) => CustomerApi(ref.watch(apiClientProvider)),
-);
+final customerApiProvider = Provider<CustomerApi>((ref) {
+  // A new language: storefronts, brands and orders load again, translated.
+  ref.watch(contentLanguageProvider);
+  return CustomerApi(ref.watch(apiClientProvider));
+});
 
 final authApiProvider = Provider<AuthApi>((ref) => AuthApi(ref.watch(apiClientProvider)));
 

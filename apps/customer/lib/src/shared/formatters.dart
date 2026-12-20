@@ -16,6 +16,11 @@ String formatKm(double km) {
       : rounded.toStringAsFixed(1);
 }
 
+/// [text] as its own direction run, for a name set beside numbers or other
+/// words. Without it an English branch name in an Arabic line pulls the
+/// distance after it out of order ("0.7 · West Bay كم").
+String isolated(String text) => '\u2068$text\u2069';
+
 /// `HH:mm` in device local time.
 String clockTime(DateTime time) {
   final local = time.toLocal();

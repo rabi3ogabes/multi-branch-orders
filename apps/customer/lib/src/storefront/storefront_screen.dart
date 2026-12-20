@@ -1027,7 +1027,7 @@ class _StoreInfo extends ConsumerWidget {
       _InfoRow(
         icon: Icons.storefront_rounded,
         label: 'customer.store.info_branch'.tr(),
-        value: km == null ? branch.name : '${branch.name}  ·  ${'customer.store.km_away'.tr(args: [formatKm(km)])}',
+        value: km == null ? branch.name : '${isolated(branch.name)}  ·  ${'customer.store.km_away'.tr(args: [formatKm(km)])}',
       ),
       _InfoRow(
         icon: Icons.schedule_rounded,

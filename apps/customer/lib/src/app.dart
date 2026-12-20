@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'cart/cart_sync.dart';
+import 'data/data_providers.dart';
 import 'data/models.dart';
 import 'push/web_push.dart';
 import 'settings/app_settings.dart';
@@ -40,8 +41,15 @@ class _CustomerAppState extends ConsumerState<CustomerApp> {
   Widget build(BuildContext context) {
     final locale = context.locale;
     final arabic = AppLocales.isRtl(locale);
-    // Keep the API's Accept-Language in step with the UI language.
+    // Keep the API's Accept-Language in step with the UI language, and load
+    // what was fetched in the old one again (a `?lang=` link switches only
+    // after the first screen has asked for its data).
     ref.read(apiClientProvider).language = locale.languageCode;
+    if (ref.read(contentLanguageProvider) != locale.languageCode) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ref.read(contentLanguageProvider.notifier).set(locale.languageCode);
+      });
+    }
 
     // A `?lang=` link switches the language once.
     ref.listen<String?>(localeRequestProvider, (_, next) {
