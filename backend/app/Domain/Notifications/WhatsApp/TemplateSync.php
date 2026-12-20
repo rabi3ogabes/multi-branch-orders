@@ -30,7 +30,7 @@ final class TemplateSync
         $waba = (string) config('whatsapp.cloud.business_account_id');
         $token = (string) config('whatsapp.cloud.access_token');
         if ($waba === '' || $token === '') {
-            throw new RuntimeException('Set WHATSAPP_BUSINESS_ACCOUNT_ID and WHATSAPP_ACCESS_TOKEN to sync templates.');
+            throw new RuntimeException('Add the WhatsApp provider in Settings → Integrations (or set WHATSAPP_BUSINESS_ACCOUNT_ID and WHATSAPP_ACCESS_TOKEN) to sync templates.');
         }
 
         $startedAt = now()->subSecond()->startOfSecond()->toImmutable();

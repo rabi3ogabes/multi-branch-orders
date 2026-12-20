@@ -37,8 +37,18 @@ final class FcmPushSender implements PushSender, PushTopics
     public function __construct(
         private readonly Cache $cache,
         private readonly string $projectId,
-        private readonly string $credentialsPath,
+        /** A path to the service-account JSON file, or the JSON itself (as saved in the admin). */
+        private readonly string $credentials,
     ) {}
+
+    /**
+     * Exchanges the service account for a fresh access token, without the
+     * cache: the admin's connection check. Throws when Google refuses.
+     */
+    public function verify(): void
+    {
+        $this->fetchAccessToken();
+    }
 
     public function send(PushMessage $message, array $tokens): array
     {
@@ -220,6 +230,17 @@ final class FcmPushSender implements PushSender, PushTopics
             return $cached;
         }
 
+        [$token, $ttl] = $this->fetchAccessToken();
+        $this->cache->put($key, $token, $ttl);
+
+        return $token;
+    }
+
+    /**
+     * @return array{0: string, 1: int} the token and how long to keep it, in seconds
+     */
+    private function fetchAccessToken(): array
+    {
         $credentials = $this->credentials();
         $tokenUri = $credentials['token_uri'] ?? self::DEFAULT_TOKEN_URI;
         $now = time();
@@ -242,10 +263,7 @@ final class FcmPushSender implements PushSender, PushTopics
             throw new RuntimeException('FCM: could not obtain an access token (HTTP '.$response->status().').');
         }
 
-        $ttl = max(60, (int) $response->json('expires_in', 3600) - 120);
-        $this->cache->put($key, $token, $ttl);
-
-        return $token;
+        return [$token, max(60, (int) $response->json('expires_in', 3600) - 120)];
     }
 
     /**
@@ -253,11 +271,13 @@ final class FcmPushSender implements PushSender, PushTopics
      */
     private function credentials(): array
     {
-        $json = is_file($this->credentialsPath) ? file_get_contents($this->credentialsPath) : false;
+        $json = str_starts_with(ltrim($this->credentials), '{')
+            ? $this->credentials
+            : (is_file($this->credentials) ? file_get_contents($this->credentials) : false);
         $data = $json === false ? null : json_decode($json, true);
 
         if (! is_array($data) || ! is_string($data['client_email'] ?? null) || ! is_string($data['private_key'] ?? null)) {
-            throw new RuntimeException('FCM: FCM_CREDENTIALS must point to a service-account JSON file.');
+            throw new RuntimeException('FCM: the credentials must be a service-account JSON file or its contents.');
         }
 
         $credentials = ['client_email' => $data['client_email'], 'private_key' => $data['private_key']];

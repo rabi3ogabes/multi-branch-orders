@@ -57,6 +57,12 @@ return [
         'tiles' => env('MAP_TILE_URL', 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'),
         'tiles_dark' => env('MAP_TILE_URL_DARK'),
         'attribution' => env('MAP_TILE_ATTRIBUTION', '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'),
+        // osm | google. Google is set by an active Maps provider in the admin.
+        'provider' => env('MAP_PROVIDER', 'osm'),
+        'google' => [
+            'api_key' => env('GOOGLE_MAPS_API_KEY'),
+            'map_type' => env('GOOGLE_MAPS_TYPE', 'roadmap'),
+        ],
     ],
 
     'otp' => [
@@ -94,6 +100,8 @@ return [
             'project_id' => env('FCM_WEB_PROJECT_ID'),
             'sender_id' => env('FCM_WEB_SENDER_ID'),
             'app_id' => env('FCM_WEB_APP_ID'),
+            // Web Push certificate key pair (Firebase console → Cloud Messaging).
+            'vapid_key' => env('FCM_WEB_VAPID_KEY'),
             // Firebase JS SDK (compat build) loaded from gstatic by the worker.
             'sdk_version' => env('FCM_WEB_SDK_VERSION', '10.14.1'),
         ],

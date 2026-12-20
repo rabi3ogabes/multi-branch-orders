@@ -4,6 +4,7 @@ use App\Providers\AppServiceProvider;
 use App\Providers\ControlTowerServiceProvider;
 use App\Providers\Filament\AdminPanelProvider;
 use App\Providers\HorizonServiceProvider;
+use App\Providers\IntegrationsServiceProvider;
 use App\Providers\MarketingTriggersServiceProvider;
 use App\Providers\OpsServiceProvider;
 use App\Providers\PrepTimeServiceProvider;
@@ -20,4 +21,5 @@ return [
     ReportsServiceProvider::class,
     PrepTimeServiceProvider::class,
     OpsServiceProvider::class,
+    IntegrationsServiceProvider::class,
 ];
