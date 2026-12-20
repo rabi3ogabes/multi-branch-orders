@@ -57,6 +57,37 @@ void main() {
     expect(state.shortfall(3000), 0);
   });
 
+  test('a store loaded in another language renames the cart', () async {
+    final container = makeContainer();
+    final cart = container.read(cartControllerProvider.notifier);
+    final english = storefront();
+    final burger = english.menu.productById(10)!;
+    await cart.add(burger, 2, [burger.optionById(5)!], 'no onions', store: english);
+    cart.attachStore(english);
+
+    final json = storefrontJson(name: 'برجر هاوس');
+    final menu = json['menu']! as Map<String, Object?>;
+    final products = ((menu['categories']! as List).first as Map<String, Object?>)['products']! as List;
+    final product = products.first as Map<String, Object?>;
+    product['name'] = 'كلاسيك برجر';
+    final size = (product['option_groups']! as List).first as Map<String, Object?>;
+    ((size['options']! as List)[1] as Map<String, Object?>)['name'] = 'كبير';
+    cart.attachStore(Storefront.fromJson(json));
+
+    final state = container.read(cartControllerProvider);
+    final line = state.lines.single;
+    expect(state.brandName, 'برجر هاوس');
+    expect(line.product.name, 'كلاسيك برجر');
+    expect(line.optionNames, ['كبير']);
+    expect(line.quantity, 2);
+    expect(line.notes, 'no onions');
+    expect(state.subtotal, 2 * 3000);
+
+    // Kept on the device, so a reload opens in the same language.
+    await Future<void>.delayed(Duration.zero);
+    expect(store.values[StoreKeys.cart], contains('كلاسيك برجر'));
+  });
+
   test('quantity changes, removal and clear', () async {
     final container = makeContainer();
     final cart = container.read(cartControllerProvider.notifier);

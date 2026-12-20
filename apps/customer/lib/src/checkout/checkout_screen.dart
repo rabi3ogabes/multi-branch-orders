@@ -1391,7 +1391,7 @@ class _SummaryCard extends ConsumerWidget {
                     child: Text(
                       line.optionNames.isEmpty
                           ? line.product.name
-                          : '${line.product.name} (${line.optionNames.join('، ')})',
+                          : '${line.product.name} (${listOf(line.optionNames, context.locale.languageCode)})',
                       style: theme.textTheme.bodyMedium,
                     ),
                   ),

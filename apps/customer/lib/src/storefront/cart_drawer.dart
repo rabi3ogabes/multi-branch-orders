@@ -7,6 +7,7 @@ import 'package:ui_kit/ui_kit.dart';
 import '../cart/cart_controller.dart';
 import '../data/models.dart';
 import '../shared/brand_theme.dart';
+import '../shared/formatters.dart';
 import '../shared/ltr.dart';
 import '../shell/app_routes.dart';
 import 'feature_kit.dart';
@@ -518,7 +519,7 @@ class _LineRow extends StatelessWidget {
     final theme = Theme.of(context);
     final fresh = FreshStyle.of(context);
     final details = [
-      if (line.optionNames.isNotEmpty) line.optionNames.join('، '),
+      if (line.optionNames.isNotEmpty) listOf(line.optionNames, context.locale.languageCode),
       ?line.notes,
     ];
     return Padding(
