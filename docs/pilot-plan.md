@@ -34,11 +34,13 @@ Do not start until every box is ticked.
 - [ ] Phase 9 acceptance passed: all tests green in CI, load-test targets met (p95 API under
       300 ms, dispatch decision under 2 s), the full-day simulation (`simulate:day`) fires every
       automation correctly.
-- [ ] Production deployed on the SixPanel server; `/api/v1/health?strict=1` answers 200 with
-      `status: ok` and `ops.status: ok`.
-- [ ] `php artisan ops:doctor` on the server reports nothing.
-- [ ] Scheduler, queue worker and Reverb processes running (the three `cron` entries in
-      `sixpanel.json`).
+- [x] Production deployed on the SixPanel server; `/api/v1/health?strict=1` answers 200 with
+      `status: ok` and `ops.status: ok`. *(2026-12-20, multi.athardesign.qa)*
+- [x] `php artisan ops:doctor` on the server reports nothing. *(2026-12-20, in `APP_ENV=demo`:
+      run it again after switching to production drivers, below.)*
+- [x] Scheduler, queue worker and Reverb processes running (the three `cron` entries in
+      `sixpanel.json`). *(2026-12-20: health reports the scheduler and queue OK; `reverb:start` on
+      127.0.0.1:8090 and `queue:work` both restart with every deploy.)*
 - [ ] Production environment switched off test drivers. The `sixpanel.json` defaults are safe to
       boot but not to launch:
   - `PUSH_DRIVER=fcm` with `FCM_PROJECT_ID` and `FCM_CREDENTIALS` (the default `log` sends no
@@ -48,8 +50,13 @@ Do not start until every box is ticked.
   - WhatsApp Cloud API configured (`docs/whatsapp.md`) and the `otp_code` authentication template
     approved in Arabic and English: production sends sign-in codes by WhatsApp only
 - [ ] Error tracking on (`SENTRY_LARAVEL_DSN`) and an uptime monitor on `/api/v1/health?strict=1`.
-- [ ] Daily database backup running, and **one restore drill done** on a copy.
-- [ ] The rollback path rehearsed once (SixPanel **Deploys** → previous release).
+- [x] Daily database backup running, and **one restore drill done** on a copy. *(2026-12-20:
+      daily at 00:30 Qatar time, kept 7 daily / 4 weekly / 6 monthly; the drill restored all 73
+      tables and every row of `site_multi_app` into a throwaway copy.)* Still open: a copy **off**
+      this server, and the backup password saved somewhere safe (SixPanel **Backups**).
+- [x] The rollback path rehearsed once: a revert PR, CI, merge, deploy (see the
+      [incident runbook](runbooks/incident-handling.md#5-roll-back-a-deploy)). *(2026-12-20: #60
+      reverted #59 and was live 32 s after the merge, about 6 minutes with CI; #61 put it back.)*
 
 ### Business setup (admin panel)
 
