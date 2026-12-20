@@ -33,7 +33,7 @@ class AppTileLayer extends ConsumerWidget {
     fit: StackFit.expand,
     children: [
       TileLayer(
-        urlTemplate: config.urlFor(Theme.of(context).brightness),
+        urlTemplate: config.urlFor(dark: Theme.of(context).brightness == Brightness.dark),
         userAgentPackageName: 'com.multibrand.customer',
         maxNativeZoom: config.maxZoom,
         tileProvider: _tileProviders[config] ??= NetworkTileProvider(headers: config.headers),

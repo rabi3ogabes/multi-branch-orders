@@ -1,5 +1,3 @@
-import 'dart:ui' show Brightness;
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -58,7 +56,8 @@ class MapTileConfig {
 
   bool get isGoogle => provider == 'google';
 
-  String urlFor(Brightness brightness) => brightness == Brightness.dark ? (urlDark ?? url) : url;
+  /// The night style in dark mode, when there is one.
+  String urlFor({required bool dark}) => dark ? (urlDark ?? url) : url;
 
   /// Sent with every tile request from the phone apps. Browsers send their
   /// own page address and refuse a script setting it.

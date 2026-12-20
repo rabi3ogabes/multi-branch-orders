@@ -1,5 +1,3 @@
-import 'dart:ui' show Brightness;
-
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -18,8 +16,8 @@ void main() {
 
     expect(config.isGoogle, isTrue);
     expect(config.maxZoom, 20);
-    expect(config.urlFor(Brightness.light), contains('session=a'));
-    expect(config.urlFor(Brightness.dark), contains('session=b'));
+    expect(config.urlFor(dark: false), contains('session=a'));
+    expect(config.urlFor(dark: true), contains('session=b'));
     expect(config.headers, {'Referer': 'https://multi.athardesign.qa/'});
   });
 
@@ -36,7 +34,7 @@ void main() {
     });
 
     expect(config.isGoogle, isFalse);
-    expect(config.urlFor(Brightness.dark), 'https://tile.openstreetmap.org/{z}/{x}/{y}.png');
+    expect(config.urlFor(dark: true), 'https://tile.openstreetmap.org/{z}/{x}/{y}.png');
     expect(config.headers, isEmpty);
   });
 
