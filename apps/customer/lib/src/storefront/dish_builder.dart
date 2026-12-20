@@ -48,8 +48,8 @@ Future<bool> showDishBuilder(
           shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(28))),
           insetPadding: const EdgeInsets.all(AppSpace.xl),
           child: SizedBox(
-            width: math.min(1080, size.width - 2 * AppSpace.xl),
-            height: math.min(780, size.height * 0.9),
+            width: math.min(1080.0, size.width - 2 * AppSpace.xl),
+            height: math.min(780.0, size.height * 0.9),
             child: content,
           ),
         );
