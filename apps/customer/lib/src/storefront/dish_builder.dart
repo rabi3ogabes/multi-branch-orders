@@ -899,11 +899,11 @@ class _IngredientTile extends StatelessWidget {
       ),
       // A stack layer is a wide slice: shown whole. A layer seen from
       // above covers the dish: shown close up.
-      final layer? when scene.isStack => Padding(
+      LayerArt layer when scene.isStack => Padding(
         padding: const EdgeInsets.all(AppSpace.sm),
         child: Center(child: _LayerImage(art: layer, fit: BoxFit.contain)),
       ),
-      final layer? => Transform.scale(scale: 1.9, child: _LayerImage(art: layer, fit: BoxFit.contain)),
+      LayerArt layer => Transform.scale(scale: 1.9, child: _LayerImage(art: layer, fit: BoxFit.contain)),
     };
 
     return Semantics(
