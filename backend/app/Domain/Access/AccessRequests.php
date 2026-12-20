@@ -8,6 +8,7 @@ use App\Domain\Access\Models\AccessRequest;
 use App\Domain\Branches\Models\Branch;
 use App\Domain\Branding\BranchLook;
 use App\Domain\Identity\Enums\Role;
+use App\Domain\Menu\BranchMenus;
 use App\Domain\Tenancy\TenantContext;
 use App\Filament\Resources\AccessRequests\AccessRequestResource;
 use App\Models\User;
@@ -165,6 +166,14 @@ final class AccessRequests
      */
     private function settle(AccessRequest $request): void
     {
+        if ($request->type === RequestType::OwnMenu && $request->status === RequestStatus::Approved) {
+            $branch = Branch::query()->withoutGlobalScopes()->find($request->branch_id);
+            if ($branch !== null) {
+                app(BranchMenus::class)->separate($branch);
+            }
+
+            return;
+        }
         if ($request->type !== RequestType::BranchLook) {
             return;
         }

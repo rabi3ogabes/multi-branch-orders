@@ -4,12 +4,15 @@ namespace App\Filament\Resources\Branches\Pages;
 
 use App\Domain\Branches\Models\Branch;
 use App\Domain\Branding\BranchLook;
+use App\Domain\Menu\BranchMenus;
 use App\Filament\Resources\Branches\BranchResource;
 use App\Models\User;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
@@ -25,6 +28,11 @@ class EditBranch extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            ActionGroup::make([$this->ownMenuAction(), $this->sharedMenuAction()])
+                ->label(fn (): string => __($this->branch()->menu_mode === BranchMenus::OWN ? 'admin_access.menus.mode_own' : 'admin_access.menus.mode_shared'))
+                ->icon(Heroicon::OutlinedBookOpen)
+                ->color('gray')
+                ->button(),
             $this->lookAction(),
             DeleteAction::make(),
         ];
@@ -91,6 +99,62 @@ class EditBranch extends EditRecord
                     ->body(__('admin_access.look.sent_hint'))
                     ->send();
             });
+    }
+
+    /** The brand menu copied to the branch to edit freely (a branch manager asks HQ). */
+    public function ownMenuAction(): Action
+    {
+        return Action::make('ownMenu')
+            ->label(fn (): string => __($this->menuAtOnce() ? 'admin_access.menus.action_own' : 'admin_access.menus.action_request_own'))
+            ->icon(Heroicon::OutlinedDocumentDuplicate)
+            ->modalHeading(fn (): string => __('admin_access.menus.own_heading', ['branch' => $this->branch()->localized('name')]))
+            ->modalDescription(fn (): string => __($this->menuAtOnce() ? 'admin_access.menus.own_hint' : 'admin_access.menus.own_request_hint'))
+            ->schema(fn (): array => $this->menuAtOnce() ? [] : [
+                Textarea::make('message')->label(__('admin_access.page.why'))->rows(3)->maxLength(2000),
+            ])
+            ->visible(fn (): bool => $this->branch()->menu_mode !== BranchMenus::OWN && Gate::allows('update', $this->branch()))
+            ->action(function (array $data): void {
+                $user = auth()->user();
+                if (! $user instanceof User) {
+                    return;
+                }
+                $request = app(BranchMenus::class)->makeOwn($user, $this->branch(), $data['message'] ?? null);
+                $this->branch()->refresh();
+                Notification::make()->success()
+                    ->title($request === null
+                        ? __('admin_access.menus.own_done', ['branch' => $this->branch()->localized('name')])
+                        : __('admin_access.menus.requested'))
+                    ->send();
+            });
+    }
+
+    public function sharedMenuAction(): Action
+    {
+        return Action::make('sharedMenu')
+            ->label(__('admin_access.menus.action_share'))
+            ->icon(Heroicon::OutlinedArrowUturnLeft)
+            ->requiresConfirmation()
+            ->modalHeading(fn (): string => __('admin_access.menus.share_heading', ['branch' => $this->branch()->localized('name')]))
+            ->modalDescription(__('admin_access.menus.share_hint'))
+            ->visible(fn (): bool => $this->branch()->menu_mode === BranchMenus::OWN && $this->menuAtOnce())
+            ->action(function (): void {
+                $user = auth()->user();
+                if (! $user instanceof User) {
+                    return;
+                }
+                app(BranchMenus::class)->share($user, $this->branch());
+                $this->branch()->refresh();
+                Notification::make()->success()
+                    ->title(__('admin_access.menus.share_done', ['branch' => $this->branch()->localized('name')]))
+                    ->send();
+            });
+    }
+
+    private function menuAtOnce(): bool
+    {
+        $user = auth()->user();
+
+        return $user instanceof User && BranchMenus::switchesAtOnce($user, $this->branch());
     }
 
     private function branch(): Branch

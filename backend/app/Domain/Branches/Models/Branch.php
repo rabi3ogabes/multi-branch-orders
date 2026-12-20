@@ -37,6 +37,7 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
  * @property array{primary?: string, secondary?: string}|null $colors
  * @property string|null $tagline_en
  * @property string|null $tagline_ar
+ * @property string $menu_mode 'shared' (the brand menu) or 'own'
  * @property string|null $phone
  * @property string|null $address_en
  * @property string|null $address_ar
@@ -75,7 +76,7 @@ class Branch extends Model implements TenantOwned
     use HasLocalizedFields;
 
     protected $fillable = [
-        'company_id', 'brand_id', 'slug', 'name_en', 'name_ar', 'logo_path', 'cover_path', 'colors', 'tagline_en', 'tagline_ar', 'phone', 'address_en', 'address_ar',
+        'company_id', 'brand_id', 'slug', 'name_en', 'name_ar', 'logo_path', 'cover_path', 'colors', 'tagline_en', 'tagline_ar', 'menu_mode', 'phone', 'address_en', 'address_ar',
         'lat', 'lng', 'delivery_zone', 'timezone', 'opening_hours', 'status', 'paused_until',
         'busy_extra_minutes', 'auto_accept', 'max_parallel_orders', 'auto_throttled', 'google_review_url', 'is_active',
         'drive_thru', 'drive_thru_lanes', 'drive_thru_approach_m', 'drive_thru_arrival_m',

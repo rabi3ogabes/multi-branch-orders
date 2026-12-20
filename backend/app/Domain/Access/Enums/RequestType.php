@@ -11,6 +11,8 @@ enum RequestType: string
     case Feature = 'feature';
     /** A branch's own logo, cover, colours or tagline; applied when HQ approves. */
     case BranchLook = 'branch_look';
+    /** A branch's own copy of the brand menu; made when HQ approves. */
+    case OwnMenu = 'own_menu';
 
     public function label(): string
     {

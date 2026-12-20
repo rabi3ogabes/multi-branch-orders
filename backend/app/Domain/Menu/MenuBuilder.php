@@ -16,7 +16,8 @@ use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Support\Collection;
 
 /**
- * A branch's menu: the brand menu with the branch's overrides merged in.
+ * A branch's menu: the brand's shared menu with the branch's overrides
+ * merged in, or the branch's own menu.
  *
  * - Products a branch switched off are left out.
  * - Products or options the kitchen marked sold out are shown as sold out;
@@ -75,8 +76,11 @@ final class MenuBuilder
             ->sort()
             ->values();
 
+        // The brand's shared menu, or the branch's own.
+        $owner = BranchMenus::menuOwner($branch);
         $categories = Category::withoutGlobalScopes()
             ->where('brand_id', $branch->brand_id)
+            ->where('branch_id', $owner)
             ->where('is_active', true)
             ->orderBy('sort')->orderBy('id')
             ->with(['products' => fn ($q) => $q->withoutGlobalScopes()->where('is_active', true)->orderBy('sort')->orderBy('id')
@@ -132,6 +136,8 @@ final class MenuBuilder
             'prep_minutes' => $product->prep_minutes,
             'calories' => $product->calories,
             'is_featured' => $product->is_featured,
+            // Order types it is offered for; null: all of them.
+            'channels' => $product->channels === null || $product->channels === [] ? null : $product->channels,
             'is_available' => $inStock,
             'available_again_at' => $override?->sold_out ? null : $soldOutUntil?->toIso8601ZuluString(),
             'option_groups' => $product->optionGroups

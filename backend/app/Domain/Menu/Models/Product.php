@@ -16,6 +16,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * @property int $id
  * @property int $brand_id
+ * @property int|null $branch_id its category's: set on a branch's own menu
+ * @property list<string>|null $channels order types it is offered for; null = all
  * @property int $category_id
  * @property string $name_en
  * @property string $name_ar
@@ -43,7 +45,7 @@ class Product extends Model implements TenantOwned
 
     protected $fillable = [
         'brand_id', 'category_id', 'name_en', 'name_ar', 'description_en', 'description_ar',
-        'image_path', 'base_price', 'prep_minutes', 'calories', 'is_featured', 'sort', 'is_active',
+        'image_path', 'base_price', 'prep_minutes', 'calories', 'is_featured', 'sort', 'is_active', 'channels',
     ];
 
     public static function tenantKey(): array
@@ -65,16 +67,21 @@ class Product extends Model implements TenantOwned
             'is_featured' => 'boolean',
             'sort' => 'integer',
             'is_active' => 'boolean',
+            'channels' => 'array',
         ];
     }
 
     protected static function booted(): void
     {
-        // A product always belongs to its category's brand.
+        // A product always belongs to its category's brand and menu.
         static::saving(function (Product $product): void {
             if ($product->isDirty('category_id') || ! $product->brand_id) {
-                $product->brand_id = (int) Category::withoutGlobalScopes()
-                    ->whereKey($product->category_id)->value('brand_id');
+                $category = Category::withoutGlobalScopes()->whereKey($product->category_id)->first(['brand_id', 'branch_id']);
+                $product->brand_id = (int) $category?->brand_id;
+                $product->branch_id = $category?->branch_id;
+            }
+            if ($product->channels === []) {
+                $product->channels = null;
             }
         });
     }

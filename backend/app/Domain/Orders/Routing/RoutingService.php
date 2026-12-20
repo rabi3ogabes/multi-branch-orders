@@ -131,7 +131,7 @@ final class RoutingService
             return new RouteUnavailable('overloaded', __('orders.unavailable.overloaded'));
         }
 
-        $cart = $this->pricer->priceAt($branch, $lines, $now);
+        $cart = $this->pricer->priceAt($branch, $lines, $now, $type);
         if (! $cart->isAvailable()) {
             $names = $cart->unavailableNames();
 

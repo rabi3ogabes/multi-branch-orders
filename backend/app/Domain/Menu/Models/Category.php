@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * @property int $id
  * @property int $brand_id
+ * @property int|null $branch_id set on a branch's own menu; null on the brand's shared menu
  * @property string $name_en
  * @property string $name_ar
  * @property int $sort
@@ -32,7 +33,7 @@ class Category extends Model implements TenantOwned
 
     use HasLocalizedFields;
 
-    protected $fillable = ['brand_id', 'name_en', 'name_ar', 'sort', 'is_active'];
+    protected $fillable = ['brand_id', 'branch_id', 'name_en', 'name_ar', 'sort', 'is_active'];
 
     public static function tenantKey(): array
     {
