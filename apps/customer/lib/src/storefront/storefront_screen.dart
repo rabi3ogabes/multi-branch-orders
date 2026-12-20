@@ -48,6 +48,7 @@ abstract final class StorefrontKeys {
   static const rating = ValueKey('store.rating');
   static const verified = ValueKey('store.verified');
   static const notice = ValueKey('store.notice');
+  static const noticeAction = ValueKey('store.notice.action');
   static const menuTab = ValueKey('store.page.menu');
   static const infoTab = ValueKey('store.page.info');
   static const info = ValueKey('store.info');
@@ -561,7 +562,7 @@ class _StoreHeader extends ConsumerWidget {
                   start: 0.24,
                   end: 0.6,
                   dx: -14,
-                  child: delivery.available ? _FeeLine(store: store) : _DeliveryNotice(hasPoint: hasPoint, branch: store.branch),
+                  child: delivery.available ? _FeeLine(store: store) : _DeliveryNotice(hasPoint: hasPoint, store: store),
                 ),
                 const SizedBox(height: AppSpace.md),
                 StoreBeat(
@@ -757,29 +758,53 @@ class _FeeLine extends StatelessWidget {
   }
 }
 
-/// Why delivery is off, in one line: the branch is closed or paused (nothing
-/// can be ordered yet, so no location fix is offered), no point yet, or out
-/// of range (pickup still works), with the way to change it.
-class _DeliveryNotice extends StatelessWidget {
-  const _DeliveryNotice({required this.hasPoint, required this.branch});
+/// Why delivery is off, in one line, with the way out:
+/// - the branch is closed or paused: when orders open (nothing to change);
+/// - the customer chose a branch that does not reach them while another
+///   one does: switch to that one;
+/// - no point yet, or out of every branch's range (pickup still works):
+///   set or change the location.
+class _DeliveryNotice extends ConsumerWidget {
+  const _DeliveryNotice({required this.hasPoint, required this.store});
 
   final bool hasPoint;
-  final StoreBranch branch;
+  final Storefront store;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final fresh = FreshStyle.of(context);
     final primary = theme.colorScheme.primary;
+    final branch = store.branch;
     final closed = !branch.isOpen;
     final opensAt = branch.opensAt;
-    final text = !closed
-        ? (hasPoint ? 'customer.store.out_of_range_short'.tr() : 'customer.store.set_location_short'.tr())
-        : branch.status == 'paused'
-        ? 'customer.store.paused_short'.tr()
-        : opensAt != null
-        ? 'customer.store.closed_until_short'.tr(args: [clockTime(opensAt)])
-        : 'customer.store.closed_short'.tr();
+    final delivering = hasPoint && !closed
+        ? store.branches.where((b) => b.delivers && b.id != branch.id).firstOrNull
+        : null;
+
+    final String text;
+    final IconData icon;
+    String? action;
+    VoidCallback? onAction;
+    if (closed) {
+      icon = Icons.schedule_rounded;
+      text = branch.status == 'paused'
+          ? 'customer.store.paused_short'.tr()
+          : opensAt != null
+          ? 'customer.store.closed_until_short'.tr(args: [clockTime(opensAt)])
+          : 'customer.store.closed_short'.tr();
+    } else if (delivering != null) {
+      icon = Icons.storefront_rounded;
+      text = 'customer.store.branch_no_delivery'.tr();
+      action = 'customer.store.use_branch'.tr(args: [delivering.name]);
+      onAction = () => ref.read(chosenBranchProvider(store.brand.slug).notifier).choose(delivering.id);
+    } else {
+      icon = hasPoint ? Icons.wrong_location_outlined : Icons.location_on_outlined;
+      text = hasPoint ? 'customer.store.out_of_range_short'.tr() : 'customer.store.set_location_short'.tr();
+      action = hasPoint ? 'customer.store.change'.tr() : 'customer.store.set'.tr();
+      onAction = () => unawaited(showLocationPicker(context));
+    }
+
     return Container(
       key: StorefrontKeys.notice,
       constraints: const BoxConstraints(minHeight: 44),
@@ -787,15 +812,7 @@ class _DeliveryNotice extends StatelessWidget {
       decoration: BoxDecoration(color: primary.withValues(alpha: 0.07), borderRadius: FreshStyle.pill),
       child: Row(
         children: [
-          Icon(
-            closed
-                ? Icons.schedule_rounded
-                : hasPoint
-                ? Icons.wrong_location_outlined
-                : Icons.location_on_outlined,
-            color: primary,
-            size: 18,
-          ),
+          Icon(icon, color: primary, size: 18),
           const SizedBox(width: AppSpace.sm),
           Expanded(
             child: Text(
@@ -805,15 +822,17 @@ class _DeliveryNotice extends StatelessWidget {
               style: theme.textTheme.bodyMedium?.copyWith(color: fresh.ink),
             ),
           ),
-          if (!closed) TextButton(
-            style: TextButton.styleFrom(
-              foregroundColor: primary,
-              visualDensity: VisualDensity.compact,
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+          if (action != null)
+            TextButton(
+              key: StorefrontKeys.noticeAction,
+              style: TextButton.styleFrom(
+                foregroundColor: primary,
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+              ),
+              onPressed: onAction,
+              child: Text(action),
             ),
-            onPressed: () => unawaited(showLocationPicker(context)),
-            child: Text(hasPoint ? 'customer.store.change'.tr() : 'customer.store.set'.tr()),
-          ),
         ],
       ),
     );

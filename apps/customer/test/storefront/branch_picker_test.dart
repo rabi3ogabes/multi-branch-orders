@@ -71,6 +71,34 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a chosen branch that does not deliver offers the one that does', (tester) async {
+    // The customer picked West Bay, open but out of reach; Olaya delivers.
+    final store = Storefront.fromJson({
+      ...storefrontJson(),
+      'picked': 'chosen',
+      'branch': {'id': 4, 'name': 'West Bay', 'status': 'open', 'location': {'lat': 25.3, 'lng': 51.5}, 'distance_km': 6.8, 'opens_at': null},
+      'delivery': {'available': false, 'eta_min': null, 'delivery_fee': 0, 'min_order': 0},
+      'branches': [
+        {'id': 3, 'name': 'Olaya', 'status': 'open', 'distance_km': 2.4, 'drive_thru': false, 'delivers': true},
+        {'id': 4, 'name': 'West Bay', 'status': 'open', 'distance_km': 6.8, 'drive_thru': true, 'delivers': false},
+      ],
+    });
+    final api = FakeCustomerApi()..storefronts = {'burger-house': store};
+    final container = featureContainer(api: api);
+    await tester.runAsync(() => placeCustomer(container));
+    await pumpFeature(tester, container, const StorefrontScreen(slug: 'burger-house'));
+    await settle(tester);
+
+    final notice = find.byKey(StorefrontKeys.notice);
+    expect(find.descendant(of: notice, matching: find.text("This branch doesn't deliver to you")), findsOneWidget);
+    expect(find.descendant(of: notice, matching: find.text('Use Olaya')), findsOneWidget);
+
+    await tester.tap(find.byKey(StorefrontKeys.noticeAction));
+    await settle(tester);
+    expect(container.read(chosenBranchProvider('burger-house')), 3);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('with one branch there is nothing to change', (tester) async {
     final container = featureContainer(api: FakeCustomerApi());
     await pumpFeature(tester, container, const StorefrontScreen(slug: 'burger-house'));

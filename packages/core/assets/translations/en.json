@@ -1006,7 +1006,9 @@
       "delivers_to_you": "Delivers to you",
       "closed_until_short": "Closed now · orders open at {}",
       "closed_short": "Closed now · not taking orders",
-      "paused_short": "Busy right now · not taking new orders"
+      "paused_short": "Busy right now · not taking new orders",
+      "branch_no_delivery": "This branch doesn't deliver to you",
+      "use_branch": "Use {}"
     },
     "item": {
       "prep": "{} min prep",
