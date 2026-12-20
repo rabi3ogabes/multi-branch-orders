@@ -41,20 +41,24 @@ return [
     ],
 
     'events' => [
-        'order.accepted' => 'Order confirmed',
-        'order.on_the_way' => 'Order on its way',
-        'order.arrived' => 'Driver at the door',
-        'order.delivered' => 'Order delivered',
-        'order.ready' => 'Ready for pickup',
-        'order.ready_drive_thru' => 'Ready at the drive-thru',
-        'order.cancelled' => 'Order cancelled',
-        'order.failed' => 'Delivery failed',
-        'order.rerouted' => 'Order moved to another branch',
-        'manager.unaccepted' => 'Order waiting to be accepted',
-        'manager.sla_breach' => 'Order running late',
-        'manager.car_waiting' => 'Car waiting at the window',
-        'manager.low_rating' => 'Low rating',
-        'manager.summary' => 'Daily summary',
+        'order' => [
+            'accepted' => 'Order confirmed',
+            'on_the_way' => 'Order on its way',
+            'arrived' => 'Driver at the door',
+            'delivered' => 'Order delivered',
+            'ready' => 'Ready for pickup',
+            'ready_drive_thru' => 'Ready at the drive-thru',
+            'cancelled' => 'Order cancelled',
+            'failed' => 'Delivery failed',
+            'rerouted' => 'Order moved to another branch',
+        ],
+        'manager' => [
+            'unaccepted' => 'Order waiting to be accepted',
+            'sla_breach' => 'Order running late',
+            'car_waiting' => 'Car waiting at the window',
+            'low_rating' => 'Low rating',
+            'summary' => 'Daily summary',
+        ],
     ],
 
     'empty' => [

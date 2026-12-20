@@ -1,6 +1,7 @@
 <?php
 
 use App\Domain\Identity\Enums\Role;
+use App\Domain\Notifications\Templates\MessageEvents;
 use App\Domain\Notifications\Templates\Models\MessageTemplate;
 use App\Filament\Resources\MessageTemplates\MessageTemplateResource;
 use App\Filament\Resources\MessageTemplates\Pages\CreateMessageTemplate;
@@ -136,9 +137,19 @@ describe('admin', function () {
         $this->actingAs($this->hq);
 
         expect(MessageTemplateResource::getNavigationLabel())->toBe('قوالب الرسائل');
+        foreach (MessageEvents::all() as $event) {
+            expect($event->label())->not->toContain('message_templates.');
+        }
+        app()->setLocale('en');
+        foreach (MessageEvents::all() as $event) {
+            expect($event->label())->not->toContain('message_templates.');
+        }
+        expect(MessageEvents::find('order.accepted')?->label())->toBe('Order confirmed');
+        app()->setLocale('ar');
         Livewire::test(CreateMessageTemplate::class)
             ->fillForm(['event' => 'order.accepted'])
             ->assertSee('النص لطلبات الاستلام من السيارة')
+            ->assertSee('تأكيد الطلب')
             ->assertSee('معاينة');
     });
 });

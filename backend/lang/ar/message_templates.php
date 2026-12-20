@@ -41,20 +41,24 @@ return [
     ],
 
     'events' => [
-        'order.accepted' => 'تأكيد الطلب',
-        'order.on_the_way' => 'الطلب في الطريق',
-        'order.arrived' => 'المندوب عند الباب',
-        'order.delivered' => 'تم التوصيل',
-        'order.ready' => 'جاهز للاستلام',
-        'order.ready_drive_thru' => 'جاهز عند نافذة السيارات',
-        'order.cancelled' => 'إلغاء الطلب',
-        'order.failed' => 'تعذّر التوصيل',
-        'order.rerouted' => 'نقل الطلب إلى فرع آخر',
-        'manager.unaccepted' => 'طلب بانتظار القبول',
-        'manager.sla_breach' => 'طلب متأخر',
-        'manager.car_waiting' => 'سيارة تنتظر عند النافذة',
-        'manager.low_rating' => 'تقييم منخفض',
-        'manager.summary' => 'الملخص اليومي',
+        'order' => [
+            'accepted' => 'تأكيد الطلب',
+            'on_the_way' => 'الطلب في الطريق',
+            'arrived' => 'المندوب عند الباب',
+            'delivered' => 'تم التوصيل',
+            'ready' => 'جاهز للاستلام',
+            'ready_drive_thru' => 'جاهز عند نافذة السيارات',
+            'cancelled' => 'إلغاء الطلب',
+            'failed' => 'تعذّر التوصيل',
+            'rerouted' => 'نقل الطلب إلى فرع آخر',
+        ],
+        'manager' => [
+            'unaccepted' => 'طلب بانتظار القبول',
+            'sla_breach' => 'طلب متأخر',
+            'car_waiting' => 'سيارة تنتظر عند النافذة',
+            'low_rating' => 'تقييم منخفض',
+            'summary' => 'الملخص اليومي',
+        ],
     ],
 
     'empty' => [
