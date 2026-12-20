@@ -231,7 +231,7 @@ final class Storefronts
             'branches' => $evaluated->map(fn (array $e): array => [
                 'id' => $e['branch']->id,
                 'name' => $e['branch']->localized('name'),
-                'status' => $e['open'] ? $e['branch']->effectiveStatus($now)->value : BranchStatus::Closed->value,
+                'status' => $this->customerStatus($e['branch'], $e['open'], $now),
                 'distance_km' => $e['distance_km'],
                 'opens_at' => $e['open'] ? null : $e['opens_at']?->toIso8601ZuluString(),
                 'drive_thru' => $e['branch']->drive_thru,

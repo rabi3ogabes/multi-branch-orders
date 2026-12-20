@@ -54,11 +54,11 @@ it('serves the branch the customer chose, delivering only if it reaches them', f
         ->assertJsonPath('data.delivery.available', false);
 });
 
-it('shows a closed branch as closed in the list, and ignores another brand’s branch', function () {
+it('shows a paused branch as paused in the list, and ignores another brand’s branch', function () {
     $this->kit->south->update(['status' => BranchStatus::Paused, 'paused_until' => $this->now->addMinutes(30)]);
 
     $south = collect(storefrontAt(OrderKit::HOME)->json('data.branches'))->firstWhere('id', $this->kit->south->id);
-    expect($south['status'])->toBe('closed')
+    expect($south['status'])->toBe('paused')
         ->and($south['opens_at'])->not->toBeNull();
 
     storefrontAt(OrderKit::HOME, 999999)
