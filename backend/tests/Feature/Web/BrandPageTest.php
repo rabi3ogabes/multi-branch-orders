@@ -7,6 +7,7 @@ use App\Domain\Menu\Models\Category;
 use App\Domain\Menu\Models\Product;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 
 uses(RefreshDatabase::class);
@@ -82,7 +83,7 @@ it('renders the brand head in Arabic by default', function () {
         ->toContain('<html lang="ar" dir="rtl"')
         ->toContain('<title>بيت البرجر · القائمة والطلب أونلاين</title>')
         ->toContain('<meta name="theme-color" content="#C8102E">')
-        ->toContain('<link rel="canonical" href="https://order.example.test/b/burger-house?lang=ar">')
+        ->toContain('<link rel="canonical" href="https://order.example.test/b/burger-house">')
         ->toContain('<meta property="og:image" content="https://order.example.test/storage/brands/burger-house.png">')
         ->toContain('<meta name="twitter:card" content="summary">')
         ->toContain('<meta property="og:locale" content="ar_SA">')
@@ -246,6 +247,32 @@ it('lazy-loads menu images with explicit dimensions and keeps the CSS inline and
 
     preg_match('#<style>(.*?)</style>#s', $html, $css);
     expect(strlen($css[1]))->toBeLessThan(6 * 1024);
+});
+
+it('draws menu photos from small WebP copies and keeps the originals for search', function () {
+    Storage::fake('public');
+    $img = imagecreatetruecolor(900, 900);
+    ob_start();
+    imagejpeg($img);
+    Storage::disk('public')->put('products/classic.jpg', (string) ob_get_clean());
+
+    $response = $this->get('/b/burger-house?lang=en');
+    $thumb = 'https://order.example.test/storage/_thumbs/240/products/classic.jpg.webp';
+    $thumb2x = 'https://order.example.test/storage/_thumbs/480/products/classic.jpg.webp';
+
+    expect((string) $response->getContent())
+        ->toContain('<img class="thumb" src="'.$thumb.'" srcset="'.$thumb.' 1x, '.$thumb2x.' 2x" alt="Classic Burger"');
+    expect(jsonLdOf($response)['hasMenu']['hasMenuSection'][0]['hasMenuItem'][0]['image'])
+        ->toEndWith('/storage/products/classic.jpg');
+});
+
+it('names the plain URL as its own canonical and each ?lang URL as its own', function () {
+    expect((string) $this->get('/b/burger-house', ['Accept-Language' => 'en'])->getContent())
+        ->toContain('<link rel="canonical" href="https://order.example.test/b/burger-house">');
+    expect((string) $this->get('/b/burger-house?lang=ar')->getContent())
+        ->toContain('<link rel="canonical" href="https://order.example.test/b/burger-house?lang=ar">');
+    expect((string) $this->get('/')->getContent())
+        ->toContain('<link rel="canonical" href="https://order.example.test/">');
 });
 
 it('serves the menu fresh after a menu edit despite the page cache', function () {

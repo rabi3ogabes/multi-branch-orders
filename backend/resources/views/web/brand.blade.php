@@ -50,7 +50,7 @@
 <span class="price">{{ $item['price'] }}</span>@unless ($item['available'])<span class="badge">{{ __('web.brand.sold_out', [], $locale->lang) }}</span>@endunless
 </div>
 @if ($item['image'])
-<img class="thumb" src="{{ $item['image'] }}" alt="{{ $item['name'] }}" width="112" height="112" loading="lazy" decoding="async">
+<img class="thumb" src="{{ $item['thumb'] }}"@if ($item['thumb_2x']) srcset="{{ $item['thumb'] }} 1x, {{ $item['thumb_2x'] }} 2x"@endif alt="{{ $item['name'] }}" width="112" height="112" loading="lazy" decoding="async">
 @endif
 </li>
 @endforeach
