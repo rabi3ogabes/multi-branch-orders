@@ -72,7 +72,7 @@ class BranchPickerCard extends ConsumerWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        km == null ? branch.name : '${branch.name}  ·  ${'customer.common.km'.tr(args: [formatKm(km)])}',
+                        km == null ? branch.name : '${isolated(branch.name)}  ·  ${'customer.common.km'.tr(args: [formatKm(km)])}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
