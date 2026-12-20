@@ -52,11 +52,15 @@ class CustomerApi {
 
   /// C2: brand theme, serving branch and full menu in one call. Without a
   /// point, delivery is unavailable and the branch is the pickup one.
-  Future<Storefront> storefront(String slug, {double? lat, double? lng}) => _run(
+  /// With [branchId], that branch serves (the customer chose it).
+  Future<Storefront> storefront(String slug, {double? lat, double? lng, int? branchId}) => _run(
     _client.get(
       'brands/${Uri.encodeComponent(slug)}/storefront',
       auth: false,
-      query: (lat != null && lng != null) ? {'lat': lat, 'lng': lng} : null,
+      query: {
+        if (lat != null && lng != null) ...{'lat': lat, 'lng': lng},
+        'branch_id': ?branchId,
+      },
       decode: (body) => Storefront.fromJson(dataObject(body)),
     ),
   );

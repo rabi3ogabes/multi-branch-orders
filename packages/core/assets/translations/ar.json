@@ -997,7 +997,17 @@
       "delivery_unavailable": "غير متاح إلى موقعك",
       "call": "اتصل بـ {}",
       "favourite_add": "احفظ في المفضلة",
-      "favourite_remove": "أزل من المفضلة"
+      "favourite_remove": "أزل من المفضلة",
+      "picked_delivery": "التوصيل من",
+      "picked_nearest": "أقرب فرع لك",
+      "picked_chosen": "فرعك",
+      "picked_first": "الفرع",
+      "change_branch": "تغيير",
+      "choose_branch": "اختر الفرع",
+      "choose_branch_hint": "طلبات الاستلام والطلب من السيارة تروح للفرع اللي تختاره. التوصيل يكون من فرع يوصل لموقعك.",
+      "auto_branch": "اختر لي",
+      "auto_branch_hint": "الفرع اللي يوصل لك، أو الأقرب",
+      "delivers_to_you": "يوصل لك"
     },
     "item": {
       "prep": "تحضير {} د",
