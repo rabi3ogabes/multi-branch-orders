@@ -1333,7 +1333,14 @@
         "referral_bonus": "Referral bonus",
         "welcome_bonus": "Welcome bonus",
         "reversal": "Reversed",
-        "adjustment": "Adjustment"
+        "adjustment": "Adjustment",
+        "birthday_bonus": "Birthday gift",
+        "expire": "Expired",
+        "partner_earn": "Earned at the drive-thru",
+        "partner_redeem": "Spent at the drive-thru",
+        "reward_claim": "Swapped for a reward",
+        "badge_bonus": "Badge bonus",
+        "other": "Points update"
       },
       "balance_label": "Your points"
     },

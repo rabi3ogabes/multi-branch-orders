@@ -1341,7 +1341,14 @@
         "referral_bonus": "مكافأة دعوة",
         "welcome_bonus": "مكافأة ترحيب",
         "reversal": "مستردة",
-        "adjustment": "تعديل"
+        "adjustment": "تعديل",
+        "birthday_bonus": "هدية عيد الميلاد",
+        "expire": "نقاط منتهية",
+        "partner_earn": "مكتسبة من خدمة السيارات",
+        "partner_redeem": "مستخدمة في خدمة السيارات",
+        "reward_claim": "استبدال بمكافأة",
+        "badge_bonus": "مكافأة وسام",
+        "other": "تحديث النقاط"
       },
       "balance_label": "نقاطك"
     },
