@@ -188,6 +188,20 @@ describe('admin', function () {
             ->and($integration->checked_at)->not->toBeNull();
     });
 
+    it('shows whether each provider was checked, never-checked ones included', function () {
+        $this->actingAs($this->hq);
+        $never = Integration::create(['channel' => 'maps', 'driver' => 'google_maps', 'name' => 'New', 'settings' => ['api_key' => 'k', 'map_type' => 'roadmap']]);
+        $ok = Integration::create(['channel' => 'whatsapp', 'driver' => 'whatsapp_cloud', 'name' => 'Meta', 'settings' => whatsAppSettings()]);
+        $ok->forceFill(['check_ok' => true])->save();
+        $failed = Integration::create(['channel' => 'email', 'driver' => 'smtp', 'name' => 'Mail', 'settings' => ['host' => 'smtp.test']]);
+        $failed->forceFill(['check_ok' => false])->save();
+
+        Livewire::test(ListIntegrations::class)
+            ->assertTableColumnStateSet('check_ok', 'never', $never)
+            ->assertTableColumnStateSet('check_ok', 'ok', $ok)
+            ->assertTableColumnStateSet('check_ok', 'failed', $failed);
+    });
+
     it('reports a refused Maps key', function () {
         $this->actingAs($this->hq);
         Http::fake(['tile.googleapis.com/*' => Http::response(['error' => ['message' => 'API key not valid.']], 400)]);

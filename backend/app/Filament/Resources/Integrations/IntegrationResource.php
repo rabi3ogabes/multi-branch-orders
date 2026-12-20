@@ -212,16 +212,22 @@ class IntegrationResource extends Resource
                     ->icon(fn (IntegrationChannel $state) => $state->icon())
                     ->color('gray'),
                 ToggleColumn::make('is_active')->label(__('integrations.fields.active')),
+                // A never-checked provider shows a grey dash rather than nothing.
                 IconColumn::make('check_ok')->label(__('integrations.columns.check'))
-                    ->icon(fn (?bool $state) => match ($state) {
-                        true => Heroicon::OutlinedCheckCircle,
-                        false => Heroicon::OutlinedExclamationTriangle,
-                        null => Heroicon::OutlinedMinusCircle,
+                    ->state(fn (Integration $record): string => match ($record->check_ok) {
+                        true => 'ok',
+                        false => 'failed',
+                        null => 'never',
                     })
-                    ->color(fn (?bool $state) => match ($state) {
-                        true => 'success',
-                        false => 'danger',
-                        null => 'gray',
+                    ->icon(fn (string $state) => match ($state) {
+                        'ok' => Heroicon::OutlinedCheckCircle,
+                        'failed' => Heroicon::OutlinedExclamationTriangle,
+                        default => Heroicon::OutlinedMinusCircle,
+                    })
+                    ->color(fn (string $state) => match ($state) {
+                        'ok' => 'success',
+                        'failed' => 'danger',
+                        default => 'gray',
                     })
                     ->tooltip(fn (Integration $record) => $record->check_message ?? __('integrations.columns.never_checked')),
                 TextColumn::make('checked_at')->label(__('integrations.columns.checked_at'))
