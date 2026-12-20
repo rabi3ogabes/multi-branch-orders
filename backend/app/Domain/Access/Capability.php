@@ -57,6 +57,25 @@ final readonly class Capability
         return $this->target::canAccess();
     }
 
+    /**
+     * The account may open the area but change nothing in it: a resource that
+     * has an edit page, where the account can neither add a record nor edit
+     * the ones it sees (a branch manager on Brands). Read-only areas such as
+     * logs have no edit page and are not counted here.
+     */
+    public function viewOnly(): bool
+    {
+        if (! is_subclass_of($this->target, Resource::class) || ! array_key_exists('edit', $this->target::getPages())) {
+            return false;
+        }
+        if ($this->target::canCreate()) {
+            return false;
+        }
+        $record = $this->target::getEloquentQuery()->first();
+
+        return $record === null || ! $this->target::canEdit($record);
+    }
+
     public function url(): string
     {
         return is_subclass_of($this->target, Resource::class)

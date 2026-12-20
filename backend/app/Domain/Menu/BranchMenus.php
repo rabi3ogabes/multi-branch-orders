@@ -3,6 +3,7 @@
 namespace App\Domain\Menu;
 
 use App\Domain\Access\AccessRequests;
+use App\Domain\Access\Enums\RequestStatus;
 use App\Domain\Access\Enums\RequestType;
 use App\Domain\Access\Models\AccessRequest;
 use App\Domain\Branches\Models\Branch;
@@ -73,6 +74,11 @@ final class BranchMenus
         if (! Gate::forUser($user)->allows('update', $branch)) {
             throw new AuthorizationException;
         }
+        // One request at a time: asking again while HQ decides changes nothing.
+        $pending = self::pending($branch);
+        if ($pending !== null) {
+            return $pending;
+        }
 
         return $this->requests->submit(
             $user,
@@ -81,6 +87,17 @@ final class BranchMenus
             $message,
             branchId: $branch->id,
         );
+    }
+
+    /** The branch's request for its own menu that HQ has not decided yet. */
+    public static function pending(Branch $branch): ?AccessRequest
+    {
+        return AccessRequest::query()
+            ->where('branch_id', $branch->id)
+            ->where('type', RequestType::OwnMenu->value)
+            ->where('status', RequestStatus::Pending->value)
+            ->latest('id')
+            ->first();
     }
 
     /** Back to the brand's shared menu (its own is kept for later). */

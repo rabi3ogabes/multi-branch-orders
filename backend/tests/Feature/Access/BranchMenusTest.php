@@ -164,6 +164,15 @@ it('sends a branch manager’s own-menu wish to HQ, and makes it on approval', f
     $request = AccessRequest::query()->sole();
     expect($request->type)->toBe(RequestType::OwnMenu);
 
+    // While HQ decides, the page does not offer to ask again, and asking
+    // anyway adds nothing.
+    Livewire::test(EditBranch::class, ['record' => $this->kit->north->getRouteKey()])
+        ->assertActionHidden('ownMenu')
+        ->assertActionVisible('menuRequest');
+    $again = app(BranchMenus::class)->makeOwn($this->branchManager, $this->kit->north, 'Again');
+    expect($again?->id)->toBe($request->id)
+        ->and(AccessRequest::query()->count())->toBe(1);
+
     app(AccessRequests::class)->approve($this->hq, $request);
 
     expect($request->refresh()->status)->toBe(RequestStatus::Approved)

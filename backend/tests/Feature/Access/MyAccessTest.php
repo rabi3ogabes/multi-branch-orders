@@ -8,6 +8,7 @@ use App\Domain\Access\Enums\RequestType;
 use App\Domain\Access\Models\AccessRequest;
 use App\Domain\Branches\Models\Company;
 use App\Domain\Identity\Enums\Role;
+use App\Domain\Tenancy\TenantContext;
 use App\Filament\Pages\MyAccess;
 use App\Filament\Resources\AccessRequests\AccessRequestResource;
 use App\Filament\Resources\AccessRequests\Pages\ListAccessRequests;
@@ -63,6 +64,30 @@ it('reads what each role can open from the areas themselves', function () {
     $branch = availableAreas($this->branchManager);
     expect($branch)->toContain('control_tower', 'drive_thru_window', 'branches', 'reports', 'automation_settings')
         ->not->toContain('coupons', 'users', 'loyalty_rewards');
+});
+
+it('marks an area the account can open but not change as view only', function () {
+    $viewOnly = function (User $user): array {
+        test()->actingAs($user);
+        app(TenantContext::class)->forget();
+
+        return collect(Capabilities::all())
+            ->filter(fn (Capability $c): bool => $c->available() && $c->viewOnly())
+            ->map(fn (Capability $c): string => $c->key)
+            ->values()
+            ->all();
+    };
+
+    // A branch manager sees their brand but changes its look through the
+    // branch, with HQ's approval.
+    expect($viewOnly($this->branchManager))->toBe(['brands']);
+    // Logs have no edit page: they are simply theirs to read.
+    expect($viewOnly($this->brandManager))->toBe([])
+        ->and($viewOnly($this->hq))->toBe([]);
+
+    $this->actingAs($this->branchManager);
+    app(TenantContext::class)->forget();
+    Livewire::test(MyAccess::class)->assertSee(__('admin_access.page.view_only'));
 });
 
 it('shows a branch manager what they manage and what they can ask for', function () {

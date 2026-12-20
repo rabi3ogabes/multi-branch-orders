@@ -107,37 +107,43 @@ class AccessRequestResource extends Resource
                 ->orderByRaw("case when status = 'pending' then 0 else 1 end")
                 ->orderByDesc('created_at'))
             ->columns([
+                // On narrower screens the time sits under the sender and the
+                // type and answer under the request and its status, so the
+                // request and HQ's buttons always fit.
                 TextColumn::make('created_at')
                     ->label(__('admin_access.requests.columns.when'))
                     ->since()
                     ->dateTimeTooltip()
-                    ->sortable(),
+                    ->sortable()
+                    ->visibleFrom($hq ? 'xl' : 'sm'),
                 TextColumn::make('requester.name')
                     ->label(__('admin_access.requests.columns.from'))
-                    ->description(fn (AccessRequest $record): ?string => $record->scopeLabel())
+                    ->description(fn (AccessRequest $record): string => collect([$record->scopeLabel(), $record->created_at->diffForHumans()])->filter()->implode(' · '))
+                    ->wrap()
+                    ->extraAttributes(['style' => 'min-width: 11rem; max-width: 14rem'])
                     ->visible($hq)
                     ->searchable(),
                 TextColumn::make('subject')
                     ->label(__('admin_access.requests.columns.request'))
                     ->weight('medium')
                     ->wrap()
+                    ->extraAttributes(['style' => 'min-width: 15rem'])
                     ->description(fn (AccessRequest $record): ?string => $record->message === null ? null : str($record->message)->limit(140)->toString())
                     ->searchable(),
                 TextColumn::make('type')
                     ->label(__('admin_access.requests.columns.type'))
                     ->badge()
                     ->color('gray')
-                    ->formatStateUsing(fn (RequestType $state): string => $state->label()),
+                    ->formatStateUsing(fn (RequestType $state): string => $state->label())
+                    ->visibleFrom('xl'),
                 TextColumn::make('status')
                     ->label(__('admin_access.requests.columns.status'))
                     ->badge()
                     ->formatStateUsing(fn (RequestStatus $state): string => $state->label())
-                    ->color(fn (RequestStatus $state): string => $state->color()),
-                TextColumn::make('decision_note')
-                    ->label(__('admin_access.requests.columns.answer'))
-                    ->placeholder('—')
-                    ->wrap()
-                    ->description(fn (AccessRequest $record): ?string => self::answeredBy($record)),
+                    ->color(fn (RequestStatus $state): string => $state->color())
+                    ->description(fn (AccessRequest $record): ?string => self::answer($record))
+                    ->extraAttributes(['style' => 'min-width: 11rem; max-width: 18rem'])
+                    ->wrap(),
             ])
             ->filters([
                 SelectFilter::make('status')
@@ -152,6 +158,12 @@ class AccessRequestResource extends Resource
                 self::declineAction(),
                 Action::make('withdraw')
                     ->label(__('admin_access.requests.withdraw'))
+                    // An icon with its name on hover below wide screens, so the row fits.
+                    ->button()
+                    ->outlined()
+                    ->size('sm')
+                    ->labeledFrom('xl')
+                    ->tooltip(__('admin_access.requests.withdraw'))
                     ->icon(Heroicon::OutlinedArrowUturnLeft)
                     ->color('gray')
                     ->requiresConfirmation()
@@ -173,6 +185,12 @@ class AccessRequestResource extends Resource
     {
         return Action::make('approve')
             ->label(__('admin_access.requests.approve'))
+            ->button()
+            ->outlined()
+            ->size('sm')
+            ->labeledFrom('xl')
+            ->tooltip(__('admin_access.requests.approve'))
+            ->modalSubmitActionLabel(__('admin_access.requests.approve'))
             ->icon(Heroicon::OutlinedCheckCircle)
             ->color('success')
             ->modalHeading(fn (AccessRequest $record): string => __('admin_access.requests.approve_heading', ['subject' => $record->subject]))
@@ -196,6 +214,12 @@ class AccessRequestResource extends Resource
     {
         return Action::make('decline')
             ->label(__('admin_access.requests.decline'))
+            ->button()
+            ->outlined()
+            ->size('sm')
+            ->labeledFrom('xl')
+            ->tooltip(__('admin_access.requests.decline'))
+            ->modalSubmitActionLabel(__('admin_access.requests.decline'))
             ->icon(Heroicon::OutlinedXCircle)
             ->color('danger')
             ->modalHeading(fn (AccessRequest $record): string => __('admin_access.requests.decline_heading', ['subject' => $record->subject]))
@@ -212,6 +236,14 @@ class AccessRequestResource extends Resource
     }
 
     /** "Noora, 2 hours ago": who answered, and when. */
+    /** HQ's note, if any, and who answered when: shown under the status. */
+    private static function answer(AccessRequest $record): ?string
+    {
+        $note = $record->decision_note === null ? null : str($record->decision_note)->limit(120)->toString();
+
+        return collect([$note, self::answeredBy($record)])->filter()->implode(' — ') ?: null;
+    }
+
     private static function answeredBy(AccessRequest $record): ?string
     {
         $decider = $record->decider;
