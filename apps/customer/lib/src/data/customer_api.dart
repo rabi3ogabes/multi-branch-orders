@@ -59,7 +59,7 @@ class CustomerApi {
       auth: false,
       query: {
         if (lat != null && lng != null) ...{'lat': lat, 'lng': lng},
-        if (branchId != null) 'branch_id': branchId,
+        'branch_id': ?branchId,
       },
       decode: (body) => Storefront.fromJson(dataObject(body)),
     ),
