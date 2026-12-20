@@ -90,6 +90,9 @@ Do not start until every box is ticked.
 
 - [ ] Storefront `/b/{slug}` live and tested on iPhone Safari and Android Chrome (the customer app
       is a PWA).
+      20 Dec: walked live at phone size (Chrome, Android profile): storefront, item sheet with options,
+      cart, the one-brand cart guard and checkout all work. Found and fixed: a branch outside its
+      opening hours showed "Open now". Still to do: a real iPhone in Safari, and Add to Home Screen.
 - [ ] WhatsApp ordering entry tested ("Hi" → brand list → ordering link).
 - [ ] Packaging QR codes and in-store signs printed with the brand link. **Brands › Print kit** makes
       both: an A5 counter sign and an A4 sheet of 12 stickers (6 cm), with a WhatsApp code too once
