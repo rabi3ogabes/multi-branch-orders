@@ -67,7 +67,7 @@ class ShellController extends Controller
                 'meta' => [
                     'title' => Copy::t('home.title', $lang, ['app' => $site]),
                     'description' => Copy::t('home.description', $lang, ['app' => $site]),
-                    'canonical' => $this->urls->to('/', $lang),
+                    'canonical' => $locale->explicit ? $this->urls->to('/', $lang) : $this->urls->to('/'),
                     'alternates' => $this->urls->alternates('/'),
                     'image' => $this->urls->defaultImage(),
                     'robots' => 'index, follow, max-image-preview:large',

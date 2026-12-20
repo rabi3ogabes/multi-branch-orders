@@ -25,6 +25,7 @@ final class BrandPage
     public function __construct(
         private readonly MenuBuilder $menus,
         private readonly SiteUrls $urls,
+        private readonly Thumbnails $thumbs,
     ) {}
 
     public function branchFor(Brand $brand, ?CarbonImmutable $now = null): ?Branch
@@ -55,7 +56,7 @@ final class BrandPage
      *     card: 'summary'|'summary_large_image',
      *     branch: array{name: string, address: string|null, phone: string|null, hours: list<array{day: string, times: list<string>}>}|null,
      *     currency: string,
-     *     categories: list<array{id: int, name: string, items: list<array{name: string, description: string|null, image: string|null, price: string, available: bool}>}>,
+     *     categories: list<array{id: int, name: string, items: list<array{name: string, description: string|null, image: string|null, thumb: string|null, thumb_2x: string|null, price: string, available: bool}>}>,
      *     json_ld: array<string, mixed>,
      * }
      */
@@ -69,7 +70,9 @@ final class BrandPage
         // The cover photo is what a shared link should show; the logo and
         // then the app icon stand in for a brand without one.
         $cover = $this->urls->storage($brand->cover_path);
-        $canonical = $this->urls->to($path, $lang);
+        // A ?lang= URL names itself; the plain URL is the x-default, which
+        // follows the visitor's language, so it names itself too.
+        $canonical = $locale->explicit ? $this->urls->to($path, $lang) : $this->urls->to($path);
 
         $branch = $this->branchFor($brand);
         $menu = $branch !== null ? $this->menus->forBranch($branch, $lang) : null;
@@ -107,7 +110,7 @@ final class BrandPage
 
     /**
      * @param  array<string, mixed>|null  $menu
-     * @return list<array{id: int, name: string, items: list<array{name: string, description: string|null, image: string|null, price: string, available: bool}>}>
+     * @return list<array{id: int, name: string, items: list<array{name: string, description: string|null, image: string|null, thumb: string|null, thumb_2x: string|null, price: string, available: bool}>}>
      */
     private function categories(?array $menu, string $currency, string $lang): array
     {
@@ -119,6 +122,10 @@ final class BrandPage
                     'name' => $product['name'],
                     'description' => $product['description'],
                     'image' => $product['image_url'],
+                    // The menu draws photos at 112 px: send a small WebP
+                    // rather than the full upload, the original if it can't.
+                    'thumb' => $this->thumbs->forUrl($product['image_url'], 240) ?? $product['image_url'],
+                    'thumb_2x' => $this->thumbs->forUrl($product['image_url'], 480),
                     'price' => Money::display($product['price'], $currency, $lang),
                     'available' => $product['is_available'],
                 ];
