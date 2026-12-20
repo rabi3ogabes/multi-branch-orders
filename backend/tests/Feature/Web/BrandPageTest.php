@@ -139,6 +139,27 @@ it('renders a different head per brand', function () {
         ->toContain('The menu is being prepared.');
 });
 
+it('shares the cover photo as a large card and lists it in the JSON-LD', function () {
+    $this->brand->update(['cover_path' => 'brands/burger-house-cover.jpg']);
+
+    $response = $this->get('/b/burger-house?lang=en')->assertOk();
+    $cover = 'https://order.example.test/storage/brands/burger-house-cover.jpg';
+
+    expect((string) $response->getContent())
+        ->toContain('<meta property="og:image" content="'.$cover.'">')
+        ->toContain('<meta name="twitter:image" content="'.$cover.'">')
+        ->toContain('<meta name="twitter:card" content="summary_large_image">');
+    expect(jsonLdOf($response)['image'])
+        ->toBe([$cover, 'https://order.example.test/storage/brands/burger-house.png']);
+});
+
+it('keeps the small card for a brand with only a logo', function () {
+    $response = $this->get('/b/burger-house?lang=en')->assertOk();
+
+    expect((string) $response->getContent())->toContain('<meta name="twitter:card" content="summary">');
+    expect(jsonLdOf($response)['image'])->toBe('https://order.example.test/storage/brands/burger-house.png');
+});
+
 it('falls back to the platform colour when the brand colour is unsafe', function () {
     $this->brand->update(['colors' => ['primary' => 'red;}</style><script>']]);
 

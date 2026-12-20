@@ -52,6 +52,7 @@ final class BrandPage
      *     canonical: string,
      *     alternates: array<string, string>,
      *     image: string,
+     *     card: 'summary'|'summary_large_image',
      *     branch: array{name: string, address: string|null, phone: string|null, hours: list<array{day: string, times: list<string>}>}|null,
      *     currency: string,
      *     categories: list<array{id: int, name: string, items: list<array{name: string, description: string|null, image: string|null, price: string, available: bool}>}>,
@@ -65,6 +66,9 @@ final class BrandPage
         $name = $brand->localized('name', $lang);
         $tagline = $brand->localized('tagline', $lang) ?: null;
         $logo = $this->urls->storage($brand->logo_path);
+        // The cover photo is what a shared link should show; the logo and
+        // then the app icon stand in for a brand without one.
+        $cover = $this->urls->storage($brand->cover_path);
         $canonical = $this->urls->to($path, $lang);
 
         $branch = $this->branchFor($brand);
@@ -85,7 +89,9 @@ final class BrandPage
             'description' => $description,
             'canonical' => $canonical,
             'alternates' => $this->urls->alternates($path),
-            'image' => $logo ?? $this->urls->defaultImage(),
+            'image' => $cover ?? $logo ?? $this->urls->defaultImage(),
+            // A wide photo earns the large preview; a square mark stays small.
+            'card' => $cover !== null ? 'summary_large_image' : 'summary',
             'branch' => $branch !== null ? [
                 'name' => $branch->localized('name', $lang),
                 'address' => $branch->localized('address', $lang) ?: null,
@@ -94,7 +100,7 @@ final class BrandPage
             ] : null,
             'currency' => $currency,
             'categories' => $categories,
-            'json_ld' => $this->schema($brand, $branch, $menu, $name, $tagline, $logo, $canonical, $currency, $lang),
+            'json_ld' => $this->schema($brand, $branch, $menu, $name, $tagline, $logo, $cover, $canonical, $currency, $lang),
         ];
     }
 
@@ -194,7 +200,7 @@ final class BrandPage
      * @param  array<string, mixed>|null  $menu
      * @return array<string, mixed>
      */
-    private function schema(Brand $brand, ?Branch $branch, ?array $menu, string $name, ?string $tagline, ?string $logo, string $canonical, string $currency, string $lang): array
+    private function schema(Brand $brand, ?Branch $branch, ?array $menu, string $name, ?string $tagline, ?string $logo, ?string $cover, string $canonical, string $currency, string $lang): array
     {
         $categories = $this->menuCategories($menu);
         $prices = [];
@@ -231,7 +237,10 @@ final class BrandPage
             'url' => $canonical,
             'description' => $tagline,
             'logo' => $logo,
-            'image' => $logo,
+            'image' => match (true) {
+                $cover !== null && $logo !== null => [$cover, $logo],
+                default => $cover ?? $logo,
+            },
             'inLanguage' => $lang,
             'acceptsReservations' => false,
             'priceRange' => $prices === [] ? null

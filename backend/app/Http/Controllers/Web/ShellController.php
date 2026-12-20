@@ -125,6 +125,7 @@ class ShellController extends Controller
                     'canonical' => $page['canonical'],
                     'alternates' => $page['alternates'],
                     'image' => $page['image'],
+                    'card' => $page['card'],
                     'robots' => 'index, follow, max-image-preview:large',
                 ],
                 'theme' => $page['theme'],
