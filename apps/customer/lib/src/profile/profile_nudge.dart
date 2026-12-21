@@ -648,9 +648,6 @@ class _SheetFrame extends StatelessWidget {
   Widget build(BuildContext context) => Align(
     alignment: Alignment.topCenter,
     heightFactor: 1,
-    child: ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: maxWidth),
-      child: child,
-    ),
+    child: ConstrainedBox(constraints: BoxConstraints(maxWidth: maxWidth), child: child),
   );
 }
