@@ -73,7 +73,8 @@ return [
 
         'apps' => [
             [
-                'key' => env('REVERB_APP_KEY'),
+                // The same public key as the broadcaster and the apps.
+                'key' => env('REVERB_PUBLIC_KEY', 'multibrand-key'),
                 'secret' => env('REVERB_APP_SECRET'),
                 'app_id' => env('REVERB_APP_ID'),
                 'options' => [

@@ -32,14 +32,19 @@ return [
 
         'reverb' => [
             'driver' => 'reverb',
-            'key' => env('REVERB_APP_KEY'),
+            // The public key every app is built with (REVERB_APP_KEY in the
+            // Flutter builds). Not a secret: it ships inside each app.
+            'key' => env('REVERB_PUBLIC_KEY', 'multibrand-key'),
             'secret' => env('REVERB_APP_SECRET'),
             'app_id' => env('REVERB_APP_ID'),
+            // Events are published straight to Reverb on this machine. The
+            // public address (REVERB_HOST) is for the apps: behind nginx and
+            // Cloudflare, /apps/... there is the website's own 404 page.
             'options' => [
-                'host' => env('REVERB_HOST'),
-                'port' => env('REVERB_PORT', 443),
-                'scheme' => env('REVERB_SCHEME', 'https'),
-                'useTLS' => env('REVERB_SCHEME', 'https') === 'https',
+                'host' => env('REVERB_PUBLISH_HOST', '127.0.0.1'),
+                'port' => env('REVERB_SERVER_PORT', 8080),
+                'scheme' => 'http',
+                'useTLS' => false,
             ],
             'client_options' => [
                 // Guzzle client options: https://docs.guzzlephp.org/en/stable/request-options.html

@@ -85,6 +85,10 @@ class BoardController extends Notifier<BoardState> {
   static const Duration eventDebounce = Duration(milliseconds: 300);
   static const Duration safetyPoll = Duration(seconds: 60);
 
+  /// How often the board reloads while the live feed is down
+  /// ([boardFallbackPollProvider]): a new order still shows within seconds.
+  static const Duration fallbackPoll = Duration(seconds: 15);
+
   /// Server data, by code.
   final Map<String, BoardEntry> _server = {};
 
