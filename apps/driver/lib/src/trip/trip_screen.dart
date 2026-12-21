@@ -108,6 +108,10 @@ class _TripScreenState extends ConsumerState<TripScreen> {
             otp: input.otp ?? '',
             cashCollected: input.cashCollected,
           ),
+          ProofMethod.handed => await _controller.deliverHanded(
+            stop.orderCode,
+            cashCollected: input.cashCollected,
+          ),
           ProofMethod.photo => await _controller.deliverWithPhoto(
             stop.orderCode,
             photoPath: input.photoPath ?? '',

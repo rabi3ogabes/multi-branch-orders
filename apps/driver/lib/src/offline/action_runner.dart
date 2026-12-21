@@ -132,6 +132,21 @@ class ActionRunner {
     );
   }
 
+  /// D11 handed over without a code, through the queue (where the admin
+  /// turned the code off).
+  Future<ActionOutcome<Trip>> deliverHanded(String orderCode, {int? cashCollected}) {
+    final action = PendingAction.deliverHanded(orderCode, cashCollected: cashCollected);
+    return run(
+      action,
+      () => _api.deliver(
+        orderCode,
+        method: ProofMethod.handed,
+        cashCollected: cashCollected,
+        idempotencyKey: action.idempotencyKey,
+      ),
+    );
+  }
+
   /// D12 through the queue.
   Future<ActionOutcome<Trip>> fail(String orderCode, {required FailReason reason, String? note}) {
     final action = PendingAction.fail(orderCode, reason: reason, note: note);

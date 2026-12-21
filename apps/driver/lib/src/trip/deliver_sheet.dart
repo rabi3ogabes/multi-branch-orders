@@ -24,6 +24,12 @@ class DeliverInput {
     : method = ProofMethod.photo,
       otp = null;
 
+  /// Handed over without a code, where the admin turned the code off.
+  const DeliverInput.handed({this.cashCollected})
+    : method = ProofMethod.handed,
+      otp = null,
+      photoPath = null;
+
   final ProofMethod method;
   final String? otp;
   final String? photoPath;
@@ -83,13 +89,16 @@ int? inputToMinor(String text, String currency) {
 /// Keys for widget tests.
 abstract final class DeliverSheetKeys {
   static const otp = ValueKey('deliver-otp');
+  static const handed = ValueKey('deliver-handed');
   static const cash = ValueKey('deliver-cash');
   static const photo = ValueKey('deliver-photo');
   static const confirm = ValueKey('deliver-confirm');
 }
 
 /// Proof of delivery: the customer's 4-digit code, or a photo of the bag at
-/// the door; for cash orders also the amount collected (prefilled, editable).
+/// the door; where the admin turned the code off, a plain "handed over"
+/// instead of the code. For cash orders also the amount collected
+/// (prefilled, editable).
 Future<DeliverInput?> showDeliverSheet(
   BuildContext context, {
   required TripStop stop,
@@ -115,7 +124,7 @@ class _DeliverSheetState extends ConsumerState<DeliverSheet> {
   late final TextEditingController _cash = TextEditingController(
     text: minorToInput(widget.stop.cashToCollect, widget.currency),
   );
-  ProofMethod _method = ProofMethod.otp;
+  late ProofMethod _method = widget.stop.requiresCode ? ProofMethod.otp : ProofMethod.handed;
   String? _photoPath;
   bool _takingPhoto = false;
 
@@ -140,6 +149,7 @@ class _DeliverSheetState extends ConsumerState<DeliverSheet> {
   bool get _proofReady => switch (_method) {
     ProofMethod.otp => _otp.text.length == 4,
     ProofMethod.photo => _photoPath != null,
+    ProofMethod.handed => true,
   };
 
   bool get _canConfirm => _proofReady && (!widget.stop.isCash || _cashMinor != null);
@@ -160,6 +170,7 @@ class _DeliverSheetState extends ConsumerState<DeliverSheet> {
     final input = switch (_method) {
       ProofMethod.otp => DeliverInput.otp(_otp.text, cashCollected: cash),
       ProofMethod.photo => DeliverInput.photo(_photoPath!, cashCollected: cash),
+      ProofMethod.handed => DeliverInput.handed(cashCollected: cash),
     };
     Navigator.of(context).pop(input);
   }
@@ -186,11 +197,18 @@ class _DeliverSheetState extends ConsumerState<DeliverSheet> {
           ],
           SegmentedButton<ProofMethod>(
             segments: [
-              ButtonSegment(
-                value: ProofMethod.otp,
-                icon: const Icon(Icons.pin_rounded),
-                label: Text('driver.deliver.method_otp'.tr()),
-              ),
+              if (stop.requiresCode)
+                ButtonSegment(
+                  value: ProofMethod.otp,
+                  icon: const Icon(Icons.pin_rounded),
+                  label: Text('driver.deliver.method_otp'.tr()),
+                )
+              else
+                ButtonSegment(
+                  value: ProofMethod.handed,
+                  icon: const Icon(Icons.handshake_rounded),
+                  label: Text('driver.deliver.method_handed'.tr()),
+                ),
               ButtonSegment(
                 value: ProofMethod.photo,
                 icon: const Icon(Icons.photo_camera_rounded),
@@ -240,6 +258,7 @@ class _DeliverSheetState extends ConsumerState<DeliverSheet> {
                   ),
                 ],
               ),
+              ProofMethod.handed => const _HandedNote(key: DeliverSheetKeys.handed),
               ProofMethod.photo => _PhotoPicker(
                 key: const ValueKey('photo'),
                 path: _photoPath,
@@ -316,6 +335,34 @@ class CollectCashBanner extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// "Hand the order to the customer": the whole proof where no code is asked.
+class _HandedNote extends StatelessWidget {
+  const _HandedNote({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tokens = AppTokens.of(context);
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.lg),
+      decoration: BoxDecoration(
+        color: tokens.successSoft,
+        borderRadius: AppRadius.lgAll,
+        border: Border.all(color: tokens.success.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.handshake_rounded, color: tokens.success, size: 32),
+          const SizedBox(width: AppSpace.md),
+          Expanded(
+            child: Text('driver.deliver.handed_hint'.tr(), style: theme.textTheme.bodyLarge),
+          ),
+        ],
       ),
     );
   }

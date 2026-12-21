@@ -52,7 +52,10 @@ enum NextAction {
 /// How a delivery is proven (D11).
 enum ProofMethod {
   otp('otp'),
-  photo('photo');
+  photo('photo'),
+
+  /// Handed over without a code: only where the admin turned the code off.
+  handed('handed');
 
   const ProofMethod(this.wire);
 
@@ -175,6 +178,7 @@ class TripStop {
     this.paymentMethod = 'card',
     this.total = 0,
     this.cashToCollect = 0,
+    this.requiresCode = true,
     this.itemsCount = 0,
     this.notes,
     this.arrivedAt,
@@ -194,6 +198,7 @@ class TripStop {
       paymentMethod: stringOr(json['payment_method'], 'card'),
       total: intOr(json['total']),
       cashToCollect: intOr(json['cash_to_collect']),
+      requiresCode: boolOr(json['requires_code'], true),
       itemsCount: intOr(json['items_count']),
       notes: optText(json['notes']),
       arrivedAt: optDateTime(json['arrived_at']),
@@ -233,6 +238,10 @@ class TripStop {
 
   /// Cash to collect on delivery (minor units); 0 for card orders.
   final int cashToCollect;
+
+  /// The customer's 4-digit code is asked for at the door. False where the
+  /// admin turned it off: the driver just confirms the handover.
+  final bool requiresCode;
   final int itemsCount;
   final String? notes;
   final DateTime? arrivedAt;
@@ -261,6 +270,7 @@ class TripStop {
     paymentMethod: paymentMethod,
     total: total,
     cashToCollect: cashToCollect,
+    requiresCode: requiresCode,
     itemsCount: itemsCount,
     notes: notes,
     arrivedAt: arrivedAt ?? this.arrivedAt,

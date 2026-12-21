@@ -20,6 +20,9 @@ abstract final class ActionKinds {
   /// D11 with an OTP. Meta: `order_code`, `cash_collected`.
   static const orderDeliverOtp = 'order.deliver_otp';
 
+  /// D11 handed over without a code. Meta: `order_code`, `cash_collected`.
+  static const orderDeliverHanded = 'order.deliver_handed';
+
   /// D12 `POST driver/orders/{code}/fail`. Meta: `order_code`, `reason`.
   static const orderFail = 'order.fail';
 
@@ -32,6 +35,7 @@ abstract final class ActionKinds {
     tripPickup,
     orderArrived,
     orderDeliverOtp,
+    orderDeliverHanded,
     orderFail,
   };
 }
@@ -107,6 +111,15 @@ class PendingAction {
     body: DriverApi.deliverOtpBody(otp: otp, cashCollected: cashCollected),
     meta: {'order_code': orderCode, 'cash_collected': cashCollected},
   );
+
+  /// D11: handed over without a code.
+  factory PendingAction.deliverHanded(String orderCode, {int? cashCollected}) =>
+      PendingAction.create(
+        kind: ActionKinds.orderDeliverHanded,
+        path: DriverApi.deliverPath(orderCode),
+        body: DriverApi.deliverHandedBody(cashCollected: cashCollected),
+        meta: {'order_code': orderCode, 'cash_collected': cashCollected},
+      );
 
   /// D12: failed delivery.
   factory PendingAction.fail(String orderCode, {required FailReason reason, String? note}) =>

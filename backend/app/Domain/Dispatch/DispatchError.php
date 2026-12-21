@@ -50,6 +50,12 @@ final class DispatchError extends RuntimeException
         return new self('otp', trans_choice('driver.errors.otp', $left, ['left' => $left]), 422);
     }
 
+    /** 422: handed over without the code, where the code is required. */
+    public static function codeRequired(): self
+    {
+        return new self('otp', __('driver.errors.code_required'), 422);
+    }
+
     /** 429: too many wrong codes. */
     public static function otpLocked(int $minutes): self
     {

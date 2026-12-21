@@ -13,6 +13,8 @@ use App\Domain\Identity\Enums\Role;
 use App\Domain\Identity\Models\Device;
 use App\Domain\Notifications\Push\PushSender;
 use App\Domain\Orders\Models\Order;
+use App\Domain\Shared\Settings\SettingLevel;
+use App\Domain\Shared\Settings\SettingsService;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -288,6 +290,25 @@ describe('delivery', function () {
         $deliver('4821')->assertOk()->assertJsonPath('data.status', 'completed');
         $deliver('4821')->assertOk();
         expect($order->refresh()->status->value)->toBe('delivered');
+    });
+
+    it('hands the order over without a code only where the admin turned the code off', function () {
+        [, $order] = ($this->toCustomer)(['payment_method' => 'card', 'payment_status' => 'authorized']);
+        $handOver = fn () => ($this->as)()->postJson("/api/v1/driver/orders/{$order->code}/deliver", ['method' => 'handed']);
+
+        // On by default: the driver must ask for the code.
+        ($this->as)()->getJson('/api/v1/driver/trips/current')->assertOk()->assertJsonPath('data.stops.0.requires_code', true);
+        $handOver()->assertUnprocessable()->assertJsonPath('errors.otp.0', __('driver.errors.code_required'));
+
+        app(SettingsService::class)->set('delivery.require_code', false, SettingLevel::Branch, $order->branch_id);
+
+        ($this->as)()->getJson('/api/v1/driver/trips/current')->assertOk()->assertJsonPath('data.stops.0.requires_code', false);
+        $this->actingAsApp($order->customer->user, 'customer')->getJson("/api/v1/orders/{$order->code}")
+            ->assertOk()
+            ->assertJsonPath('data.delivery.code', null);
+        $handOver()->assertOk()->assertJsonPath('data.status', 'completed');
+        expect($order->refresh()->status->value)->toBe('delivered')
+            ->and($order->proof_method)->toBe('handed');
     });
 
     it('takes a photo as proof and stores it', function () {

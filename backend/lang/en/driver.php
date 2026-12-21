@@ -24,6 +24,7 @@ return [
         'order_codes' => 'The order codes don’t match this trip.',
         'otp' => '{1} Wrong code. 1 try left.|[2,*] Wrong code. :left tries left.',
         'otp_locked' => '{1} Too many wrong codes. Try again in 1 minute.|[2,*] Too many wrong codes. Try again in :minutes minutes.',
+        'code_required' => 'Ask the customer for their 4-digit delivery code.',
         'cash_required' => 'Enter the cash you collected.',
         'cash_not_allowed' => 'This order was paid by card: no cash to collect.',
         'photo_required' => 'Take a photo of the delivery.',

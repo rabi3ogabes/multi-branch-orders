@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\V1;
 
+use App\Domain\Dispatch\DeliveryCode;
 use App\Domain\Loyalty\Enums\LedgerType;
 use App\Domain\Loyalty\Models\LoyaltyEntry;
 use App\Domain\Orders\DriveThru\CheckIns;
@@ -72,7 +73,7 @@ class OrderResource extends JsonResource
                 'location' => ['lat' => $this->delivery_lat, 'lng' => $this->delivery_lng],
                 'address' => $this->delivery_address,
                 'distance_km' => $this->distance_km,
-                'code' => $this->when($this->forCustomer, $this->delivery_otp),
+                'code' => $this->when($this->forCustomer, fn () => DeliveryCode::requiredFor($this->resource) ? $this->delivery_otp : null),
             ] : null,
             'drive_thru' => $this->type === OrderType::DriveThru ? $this->driveThru() : null,
             'timing' => [
