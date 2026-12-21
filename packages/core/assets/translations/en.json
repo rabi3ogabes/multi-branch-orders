@@ -91,6 +91,13 @@
       "item_issue": "Problem with an item",
       "other": "Other reason"
     },
+    "cancel_reasons": {
+      "out_of_stock": "Item out of stock",
+      "too_busy": "Kitchen too busy",
+      "closed": "Branch closed",
+      "customer_unreachable": "Customer unreachable",
+      "other": "Other reason"
+    },
     "offline": {
       "pending": "{} waiting to sync",
       "conflict": "This order changed on another device. The board has been refreshed.",
@@ -150,7 +157,8 @@
       "actions": {
         "start_preparing": "Start preparing",
         "ready": "Ready",
-        "handed_over": "Handed over"
+        "handed_over": "Handed over",
+        "cancel": "Cancel order"
       },
       "timer": {
         "elapsed": "Waiting for",
@@ -200,7 +208,8 @@
           "refunded": "refunded",
           "failed": "failed"
         }
-      }
+      },
+      "next_step": "Next step"
     },
     "stock": {
       "search_hint": "Search items and options",
@@ -360,6 +369,12 @@
       "reject_hint": "Choose a reason. The customer will be told.",
       "reject_pick": "Choose a reason",
       "reject_confirm": "Reject order"
+    },
+    "cancel": {
+      "title": "Cancel #{}",
+      "hint": "Choose a reason. The customer is told at once. This can't be undone.",
+      "pick": "Choose a reason",
+      "confirm": "Cancel order"
     },
     "controls": {
       "title": "Branch controls",

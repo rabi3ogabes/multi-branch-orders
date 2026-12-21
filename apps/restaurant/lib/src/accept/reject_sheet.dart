@@ -50,7 +50,7 @@ class _RejectSheetState extends State<RejectSheet> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (final option in RejectReason.values) ...[
-                  _ReasonTile(
+                  ReasonTile(
                     label: option.labelKey.tr(),
                     selected: option == reason,
                     onTap: () {
@@ -78,8 +78,14 @@ class _RejectSheetState extends State<RejectSheet> {
   }
 }
 
-class _ReasonTile extends StatelessWidget {
-  const _ReasonTile({required this.label, required this.selected, required this.onTap});
+/// One reason in a reject or cancel sheet: a large radio row.
+class ReasonTile extends StatelessWidget {
+  const ReasonTile({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
 
   final String label;
   final bool selected;

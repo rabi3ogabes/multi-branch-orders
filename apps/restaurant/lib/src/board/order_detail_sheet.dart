@@ -13,10 +13,12 @@ import '../data/models.dart';
 import '../shared/failure_text.dart';
 import 'board_order_card.dart';
 import 'drive_thru_line.dart';
+import 'order_next_step.dart';
 import 'order_summary.dart';
 
-/// Opens the full order: the car for drive-thru, items with options and
-/// notes, totals, customer, timeline, and reprint buttons.
+/// Opens the full order: the car for drive-thru, the kitchen's next step
+/// (accept, reject, start preparing, ready, handed over, cancel), items with
+/// options and notes, totals, customer, timeline, and reprint buttons.
 Future<void> showOrderDetailSheet(BuildContext context, Order order) {
   return showAppSheet<void>(context, builder: (_) => OrderDetailSheet(order: order));
 }
@@ -37,6 +39,7 @@ class _OrderDetailSheetState extends ConsumerState<OrderDetailSheet> {
   bool _loading = true;
   bool _printingKitchen = false;
   bool _printingReceipt = false;
+  bool _moving = false;
 
   @override
   void initState() {
@@ -66,6 +69,19 @@ class _OrderDetailSheetState extends ConsumerState<OrderDetailSheet> {
     await actions.reprint(_order, kitchen: kitchen, receipt: !kitchen, notify: notify);
     if (!mounted) return;
     _setPrinting(kitchen: kitchen, busy: false);
+  }
+
+  /// Runs one of the order flows; once the order has moved (or the move is
+  /// queued offline) the sheet closes and the board shows where it went.
+  Future<void> _move(Future<bool> Function() flow) async {
+    setState(() => _moving = true);
+    final moved = await flow();
+    if (!mounted) return;
+    if (moved) {
+      Navigator.of(context).pop();
+      return;
+    }
+    setState(() => _moving = false);
   }
 
   void _setPrinting({required bool kitchen, required bool busy}) {
@@ -119,6 +135,17 @@ class _OrderDetailSheetState extends ConsumerState<OrderDetailSheet> {
         if (order.driveThru case final driveThru?) ...[
           const SizedBox(height: AppSpace.md),
           DriveThruLine(driveThru: driveThru, hold: DriveThruHold.of(order), large: true),
+        ],
+        if (OrderNextStep.hasStep(order)) ...[
+          const SizedBox(height: AppSpace.lg),
+          OrderNextStep(
+            order: order,
+            busy: _moving,
+            onAccept: () => unawaited(_move(() => startAccept(context, ref, order))),
+            onReject: () => unawaited(_move(() => startReject(context, ref, order))),
+            onAdvance: (next) => unawaited(_move(() => startAdvance(context, ref, order, next))),
+            onCancel: () => unawaited(_move(() => startCancel(context, ref, order))),
+          ),
         ],
         const SizedBox(height: AppSpace.lg),
         Flexible(

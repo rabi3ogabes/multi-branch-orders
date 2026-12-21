@@ -176,6 +176,21 @@ enum RejectReason {
   String get labelKey => 'restaurant.reject_reasons.$wire';
 }
 
+/// Reasons a branch gives when it cancels an order it had accepted (sent as
+/// `reason` with `cancelled_by_branch`).
+enum CancelReason {
+  outOfStock('out_of_stock'),
+  tooBusy('too_busy'),
+  closed('closed'),
+  customerUnreachable('customer_unreachable'),
+  other('other');
+
+  const CancelReason(this.wire);
+  final String wire;
+
+  String get labelKey => 'restaurant.cancel_reasons.$wire';
+}
+
 /// E5 `POST /branches/{id}/controls` actions.
 enum BranchControl {
   /// Adds prep time to every channel. Minutes: [allowedMinutes].
