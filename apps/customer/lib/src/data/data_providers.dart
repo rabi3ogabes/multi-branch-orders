@@ -92,10 +92,10 @@ class MeController extends AsyncNotifier<Me?> {
 
   /// C10: updates the profile and shows the server's answer. Throws an
   /// [AppFailure] when the update fails.
-  Future<Me> save({String? name, String? locale, bool? pushOptIn}) async {
+  Future<Me> save({String? name, String? locale, bool? pushOptIn, DateTime? birthday}) async {
     final me = await ref
         .read(customerApiProvider)
-        .updateMe(name: name, locale: locale, pushOptIn: pushOptIn);
+        .updateMe(name: name, locale: locale, pushOptIn: pushOptIn, birthday: birthday);
     if (ref.mounted) _apply(me);
     return me;
   }

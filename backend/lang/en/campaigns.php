@@ -69,6 +69,14 @@ return [
             'title' => 'Happy birthday, {name}',
             'body' => '{points} points are in your wallet, and {offer} is yours with {code} until {date}.',
         ],
+        'treat' => [
+            'title' => 'Happy birthday, {name}! A treat on us',
+            'body' => 'Enjoy {offer} on your order with {code}, valid until {date}. Have a delicious day.',
+        ],
+        'wishes' => [
+            'title' => 'Happy birthday, {name}',
+            'body' => 'Wishing you a wonderful year ahead, from all of us.',
+        ],
     ],
 
     'cross_brand' => [

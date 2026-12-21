@@ -11,6 +11,7 @@ import '../data/data_providers.dart';
 import '../data/models.dart';
 import '../drive_thru/my_cars_section.dart';
 import '../location/location_picker_sheet.dart';
+import '../profile/profile_nudge.dart';
 import '../push/web_push.dart';
 import '../session/session_controller.dart';
 import '../shared/brand_theme.dart';
@@ -53,6 +54,11 @@ class AccountScreen extends ConsumerWidget {
               const SizedBox(height: AppSpace.xl),
               _ProfileCard(user: user, loading: me.isLoading && user == null),
               const SizedBox(height: AppSpace.xl),
+              const ProfileNudgeCard(padding: EdgeInsetsDirectional.only(bottom: AppSpace.xl)),
+              if (user != null) ...[
+                _BirthdayGroup(birthday: user.birthday),
+                const SizedBox(height: AppSpace.md),
+              ],
               const _Shortcuts(),
               const SizedBox(height: AppSpace.xl),
               _SectionTitle('customer.account.addresses'.tr()),
@@ -318,6 +324,43 @@ class _NameDialogState extends State<_NameDialog> {
         ),
       ],
     );
+  }
+}
+
+/// The date of birth: "add it for a treat" until it is set, then shown
+/// with a lock (customers set it once; HQ corrects it on request).
+class _BirthdayGroup extends StatelessWidget {
+  const _BirthdayGroup({required this.birthday});
+
+  final DateTime? birthday;
+
+  @override
+  Widget build(BuildContext context) {
+    final birthday = this.birthday;
+    final muted = AppTokens.of(context).textMuted;
+    return SoftGroup(
+      children: [
+        SoftTile(
+          icon: Icons.cake_rounded,
+          title: 'customer.profile.birthday'.tr(),
+          subtitle: birthday == null
+              ? 'customer.profile.birthday_add'.tr()
+              : formatBirthday(birthday),
+          trailing: birthday == null
+              ? null
+              : Icon(Icons.lock_outline_rounded, size: 20, color: muted),
+          onTap: birthday == null
+              ? () => unawaited(showCompleteProfileSheet(context))
+              : () => _explainLock(context),
+        ),
+      ],
+    );
+  }
+
+  static void _explainLock(BuildContext context) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text('customer.profile.birthday_locked'.tr())));
   }
 }
 

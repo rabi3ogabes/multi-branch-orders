@@ -12,6 +12,7 @@ import '../data/models.dart';
 import '../location/location_controller.dart';
 import '../location/location_picker_sheet.dart';
 import '../orders/orders_providers.dart';
+import '../profile/profile_nudge.dart';
 import '../session/otp_sheet.dart';
 import '../session/session_controller.dart';
 import '../shared/app_refresh.dart';
@@ -969,6 +970,10 @@ class _BrandsViewState extends ConsumerState<_BrandsView> with TickerProviderSta
             _PopularRow(entries: popular, intro: intro, hasOffer: offerForAll ? null : offerSlugs),
           ],
           const OfferHint(),
+          const ProfileNudgeCard(
+            offerSheetAfterDelivery: true,
+            padding: EdgeInsetsDirectional.only(top: AppSpace.xl),
+          ),
           if (again.isNotEmpty) ...[
             const SizedBox(height: AppSpace.xl),
             SectionHeader(title: 'customer.foodcourt.order_again'.tr()),

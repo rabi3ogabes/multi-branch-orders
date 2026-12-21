@@ -33,7 +33,7 @@ it('installs one enabled company campaign per trigger, idempotently', function (
         ->and($rewards['moment'])->toMatchArray(['type' => 'percent', 'value' => 10])
         ->and($rewards['welcome'])->toBeNull()
         ->and($rewards['win_back'])->toBeNull()
-        ->and($rewards['birthday'])->toBeNull();
+        ->and($rewards['birthday'])->toMatchArray(['type' => 'percent', 'value' => 20, 'valid_days' => 7]);
 
     Campaign::query()->where('trigger', 'welcome')->update(['enabled' => false, 'name' => 'Hello!']);
     $this->artisan('campaigns:install-defaults', ['--company' => $this->company->id])->assertSuccessful();

@@ -215,8 +215,12 @@ class CampaignResource extends Resource
                         ]),
                 ]),
 
-            Section::make(__('marketing.admin.campaigns.sections.reward'))
-                ->description(__('marketing.admin.campaigns.reward_help'))
+            Section::make(fn (Get $get) => self::triggerOf($get) === CampaignTrigger::Birthday
+                ? __('marketing.admin.campaigns.sections.birthday_treat')
+                : __('marketing.admin.campaigns.sections.reward'))
+                ->description(fn (Get $get) => self::triggerOf($get) === CampaignTrigger::Birthday
+                    ? __('marketing.admin.campaigns.birthday_treat_help')
+                    : __('marketing.admin.campaigns.reward_help'))
                 ->columns(3)
                 ->schema(MarketingForm::rewardFields('reward')),
 

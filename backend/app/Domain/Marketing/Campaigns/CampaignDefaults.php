@@ -13,6 +13,12 @@ use App\Domain\Marketing\Models\Campaign;
  */
 final class CampaignDefaults
 {
+    /** The birthday treat: 20% off, a week to enjoy it. */
+    public static function birthdayTreat(): CouponSpec
+    {
+        return new CouponSpec('percent', 20, validDays: 7);
+    }
+
     /**
      * The reward each trigger starts with. Win-back steps and birthday points
      * come from the trigger's params, not from a coupon here.
@@ -25,6 +31,7 @@ final class CampaignDefaults
             // Time-boxed by the trigger (offer_minutes); the coupon lives a day at most.
             CampaignTrigger::IdleCapacity => new CouponSpec('percent', 20, validDays: 1),
             CampaignTrigger::Moment => new CouponSpec('percent', 10, validDays: 1),
+            CampaignTrigger::Birthday => self::birthdayTreat(),
             default => null,
         };
     }

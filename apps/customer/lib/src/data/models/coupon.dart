@@ -54,3 +54,50 @@ class RewardCoupon {
   final int value;
   final DateTime? expiresAt;
 }
+
+/// One of the customer's own vouchers (`GET /me/coupons`): the birthday
+/// treat, an apology, a campaign reward… [title] is already in the
+/// customer's language; [reason] says why it was given (`birthday`, …).
+@immutable
+class PersonalCoupon {
+  const PersonalCoupon({
+    required this.code,
+    required this.reason,
+    required this.title,
+    required this.type,
+    this.value = 0,
+    this.maxDiscount,
+    this.minSubtotal = 0,
+    this.expiresAt,
+    this.brandName,
+  });
+
+  factory PersonalCoupon.fromJson(Json json) => PersonalCoupon(
+    code: stringOr(json['code']),
+    reason: stringOr(json['reason']),
+    title: stringOr(json['title']),
+    type: CouponType.parse(json['type']),
+    value: intOr(json['value']),
+    maxDiscount: optInt(json['max_discount']),
+    minSubtotal: intOr(json['min_subtotal']),
+    expiresAt: optDateTime(json['expires_at']),
+    brandName: optText(jsonObjectOrNull(json['brand'])?['name']),
+  );
+
+  final String code;
+  final String reason;
+  final String title;
+  final CouponType type;
+
+  /// Percent points for [CouponType.percent], minor units for
+  /// [CouponType.fixed]; unused by the other types.
+  final int value;
+  final int? maxDiscount;
+  final int minSubtotal;
+  final DateTime? expiresAt;
+
+  /// Set when the voucher only works at one brand.
+  final String? brandName;
+
+  bool get isBirthday => reason == 'birthday';
+}

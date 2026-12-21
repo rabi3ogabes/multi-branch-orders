@@ -21,6 +21,7 @@ import '../storefront/feature_kit.dart';
 import 'badges_section.dart';
 import 'rewards_section.dart';
 import 'stamps_section.dart';
+import 'vouchers_section.dart';
 
 /// C8 for the signed-in customer.
 /// Reloads when the customer signs in or out.
@@ -77,7 +78,8 @@ class WalletScreen extends ConsumerWidget {
             ..invalidate(loyaltyProvider)
             ..invalidate(rewardsProvider)
             ..invalidate(stampsProvider)
-            ..invalidate(badgesProvider);
+            ..invalidate(badgesProvider)
+            ..invalidate(myCouponsProvider);
           await ref.read(loyaltyProvider.future);
         },
         child: switch (loyalty) {
@@ -124,6 +126,7 @@ class _WalletBody extends StatelessWidget {
         const SizedBox(height: AppSpace.lg),
         LoyaltyTierCard(tier: tier),
       ],
+      VouchersSection(currency: loyalty.currency),
       RewardsSection(onClaimed: onRewardClaimed),
       const StampsSection(),
       const BadgesSection(),

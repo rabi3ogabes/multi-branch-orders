@@ -307,6 +307,15 @@ class CustomerApi {
   Future<RewardsWallet> rewards() =>
       _run(_client.get('me/rewards', decode: (body) => RewardsWallet.fromJson(dataObject(body))));
 
+  /// The customer's own vouchers that still work (the birthday treat, an
+  /// apology, a campaign reward…), soonest to end first.
+  Future<List<PersonalCoupon>> myCoupons() => _run(
+    _client.get(
+      'me/coupons',
+      decode: (body) => [for (final coupon in dataList(body)) PersonalCoupon.fromJson(coupon)],
+    ),
+  );
+
   /// Stamp cards: progress on each card and the codes filled cards gave.
   Future<StampWallet> stamps() =>
       _run(_client.get('me/stamps', decode: (body) => StampWallet.fromJson(dataObject(body))));
@@ -381,13 +390,14 @@ class CustomerApi {
   Future<Me> me() => _run(_client.get('me', decode: (body) => Me.fromJson(dataObject(body))));
 
   /// C10: updates the profile and returns it.
-  Future<Me> updateMe({String? name, String? locale, bool? pushOptIn}) => _run(
+  Future<Me> updateMe({String? name, String? locale, bool? pushOptIn, DateTime? birthday}) => _run(
     _client.patch(
       'me',
       data: {
         if (name != null) 'name': name.trim(),
         'locale': ?locale,
         'push_opt_in': ?pushOptIn,
+        if (birthday != null) 'birthday': formatApiDate(birthday),
       },
       decode: (body) => Me.fromJson(dataObject(body)),
     ),
