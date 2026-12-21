@@ -5,6 +5,7 @@ import '../data/models.dart';
 import 'accept_sheet.dart';
 import 'cancel_sheet.dart';
 import 'order_actions.dart';
+import 'prep_time.dart';
 import 'reject_sheet.dart';
 
 /// A snackbar sink that stays valid after [context] is gone.
@@ -17,8 +18,15 @@ Notify notifierFor(BuildContext context) {
   };
 }
 
-/// Accept sheet → accept. Returns true when the order was accepted (or queued).
-Future<bool> startAccept(BuildContext context, WidgetRef ref, Order order) async {
+/// Accepts in one tap with the suggested prep time (the button shows it).
+/// Returns true when the order was accepted (or queued).
+Future<bool> startAccept(BuildContext context, WidgetRef ref, Order order) {
+  final notify = notifierFor(context);
+  return ref.read(orderActionsProvider).accept(order, initialPrepMinutes(order), notify: notify);
+}
+
+/// Accept sheet → accept: for a kitchen that wants another prep time first.
+Future<bool> startAcceptWithTime(BuildContext context, WidgetRef ref, Order order) async {
   final notify = notifierFor(context);
   final actions = ref.read(orderActionsProvider);
   final minutes = await showAcceptSheet(context, order);

@@ -330,6 +330,7 @@ class _ColumnList extends ConsumerWidget {
                   branchName: allBranches ? (order.branch?.name ?? branchNames[order.branchId]) : null,
                   onTap: () => unawaited(showOrderDetailSheet(context, order)),
                   onAccept: () => unawaited(startAccept(context, ref, order)),
+                  onAcceptWithTime: () => unawaited(startAcceptWithTime(context, ref, order)),
                   onReject: () => unawaited(startReject(context, ref, order)),
                   onAdvance: (next) => unawaited(startAdvance(context, ref, order, next)),
                 );

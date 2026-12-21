@@ -142,6 +142,7 @@ class _OrderDetailSheetState extends ConsumerState<OrderDetailSheet> {
             order: order,
             busy: _moving,
             onAccept: () => unawaited(_move(() => startAccept(context, ref, order))),
+            onAcceptWithTime: () => unawaited(_move(() => startAcceptWithTime(context, ref, order))),
             onReject: () => unawaited(_move(() => startReject(context, ref, order))),
             onAdvance: (next) => unawaited(_move(() => startAdvance(context, ref, order, next))),
             onCancel: () => unawaited(_move(() => startCancel(context, ref, order))),

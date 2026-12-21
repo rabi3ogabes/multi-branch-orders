@@ -53,6 +53,11 @@ final locationTrackingProvider = Provider<bool>(
   (ref) => watchListenable(ref, ref.watch(locationUploaderProvider).running),
 );
 
+/// The driver's latest fix while tracking, or null.
+final driverPositionProvider = Provider<LocationPoint?>(
+  (ref) => watchListenable(ref, ref.watch(locationUploaderProvider).lastFix),
+);
+
 /// The latest location problem (permission revoked, location off), or null.
 final locationErrorProvider = Provider<Object?>(
   (ref) => watchListenable(ref, ref.watch(locationUploaderProvider).sourceError),

@@ -68,6 +68,7 @@ class LocationUploader {
   final List<LocationPoint> _buffer = [];
   final ValueNotifier<bool> _running = ValueNotifier<bool>(false);
   final ValueNotifier<Object?> _sourceError = ValueNotifier<Object?>(null);
+  final ValueNotifier<LocationPoint?> _lastFix = ValueNotifier<LocationPoint?>(null);
   StreamSubscription<LocationPoint>? _positions;
   StreamSubscription<bool>? _networkSub;
   Timer? _tick;
@@ -81,6 +82,10 @@ class LocationUploader {
 
   /// True between [start] and [stop].
   ValueListenable<bool> get running => _running;
+
+  /// The latest fix, as it arrives (the trip screen measures the distance to
+  /// the next stop with it).
+  ValueListenable<LocationPoint?> get lastFix => _lastFix;
 
   bool get isRunning => _running.value;
 
@@ -187,6 +192,7 @@ class LocationUploader {
     _sourceError.value = null;
     final withBattery = point.battery == null ? point.copyWith(battery: _battery) : point;
     _last = withBattery;
+    _lastFix.value = withBattery;
     // Points closer together than this replace the previous one.
     final spacing = Duration(
       milliseconds: math.max(1000, math.min(15000, _interval.inMilliseconds ~/ 3)),

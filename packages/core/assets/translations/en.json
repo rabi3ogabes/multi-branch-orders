@@ -370,7 +370,9 @@
       "reject_title": "Reject #{}",
       "reject_hint": "Choose a reason. The customer will be told.",
       "reject_pick": "Choose a reason",
-      "reject_confirm": "Reject order"
+      "reject_confirm": "Reject order",
+      "minutes_short": "{} min",
+      "change_time": "Prep time: {} minutes. Tap to change it before accepting."
     },
     "cancel": {
       "title": "Cancel #{}",
@@ -566,7 +568,8 @@
       "km": "{} km",
       "minutes": "{} min",
       "minutes_short": "{}m",
-      "hours_minutes": "{}h {}m"
+      "hours_minutes": "{}h {}m",
+      "meters": "{} m"
     },
     "home": {
       "greeting": "Hi, {}",
@@ -665,7 +668,9 @@
         "driver_stalled": "The trip was reassigned because you weren't moving toward the branch.",
         "cancelled": "The trip was cancelled.",
         "manual": "Dispatch reassigned this trip."
-      }
+      },
+      "you_are_here": "You're here",
+      "distance_away": "{} away"
     },
     "stop_status": {
       "preparing": "Preparing",

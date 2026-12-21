@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart';
 
+import '../accept/accept_row.dart';
 import '../accept/kitchen_button.dart';
 import '../data/models.dart';
 import 'board_columns.dart';
@@ -28,6 +29,7 @@ class OrderNextStep extends StatelessWidget {
     required this.onReject,
     required this.onAdvance,
     required this.onCancel,
+    this.onAcceptWithTime,
     this.busy = false,
   });
 
@@ -36,6 +38,9 @@ class OrderNextStep extends StatelessWidget {
   final VoidCallback onReject;
   final ValueChanged<OrderStatus> onAdvance;
   final VoidCallback onCancel;
+
+  /// Opens the prep time picker before accepting; null hides it.
+  final VoidCallback? onAcceptWithTime;
 
   /// A move is on its way: buttons wait.
   final bool busy;
@@ -79,33 +84,14 @@ class OrderNextStep extends StatelessWidget {
           ),
           const SizedBox(height: AppSpace.md),
           if (order.status.awaitsAcceptance)
-            Row(
-              children: [
-                Expanded(
-                  flex: 2,
-                  child: KitchenButton(
-                    key: rejectKey,
-                    label: 'restaurant.accept.reject'.tr(),
-                    icon: Icons.close_rounded,
-                    tone: KitchenButtonTone.dangerOutline,
-                    dense: true,
-                    onPressed: busy ? null : onReject,
-                  ),
-                ),
-                const SizedBox(width: AppSpace.sm),
-                Expanded(
-                  flex: 3,
-                  child: KitchenButton(
-                    key: acceptKey,
-                    label: 'restaurant.accept.accept'.tr(),
-                    icon: Icons.check_rounded,
-                    tone: KitchenButtonTone.success,
-                    dense: true,
-                    isLoading: busy,
-                    onPressed: busy ? null : onAccept,
-                  ),
-                ),
-              ],
+            AcceptRow(
+              order: order,
+              onAccept: onAccept,
+              onReject: onReject,
+              onChooseTime: onAcceptWithTime,
+              busy: busy,
+              acceptKey: acceptKey,
+              rejectKey: rejectKey,
             )
           else if (next != null)
             _AdvanceButton(order: order, next: next, busy: busy, onAdvance: onAdvance),

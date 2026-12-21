@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart';
 
+import '../accept/accept_row.dart';
 import '../accept/kitchen_button.dart';
 import '../data/models.dart';
 import 'board_columns.dart';
@@ -31,6 +32,7 @@ class BoardOrderCard extends StatelessWidget {
     required this.entry,
     this.onTap,
     this.onAccept,
+    this.onAcceptWithTime,
     this.onReject,
     this.onAdvance,
     this.branchName,
@@ -40,6 +42,9 @@ class BoardOrderCard extends StatelessWidget {
   final BoardEntry entry;
   final VoidCallback? onTap;
   final VoidCallback? onAccept;
+
+  /// Opens the prep time picker before accepting.
+  final VoidCallback? onAcceptWithTime;
   final VoidCallback? onReject;
 
   /// Moves the order to the given next status (start preparing, ready, handed over).
@@ -197,32 +202,11 @@ class BoardOrderCard extends StatelessWidget {
       if (onAccept == null && onReject == null) return const [];
       return [
         const SizedBox(height: AppSpace.lg),
-        Row(
-          children: [
-            Expanded(
-              flex: 2,
-              child: KitchenButton(
-                label: 'restaurant.accept.reject'.tr(),
-                icon: Icons.close_rounded,
-                tone: KitchenButtonTone.dangerOutline,
-                height: 72,
-                dense: true,
-                onPressed: onReject,
-              ),
-            ),
-            const SizedBox(width: AppSpace.sm),
-            Expanded(
-              flex: 3,
-              child: KitchenButton(
-                label: 'restaurant.accept.accept'.tr(),
-                icon: Icons.check_rounded,
-                tone: KitchenButtonTone.success,
-                height: 72,
-                dense: true,
-                onPressed: onAccept,
-              ),
-            ),
-          ],
+        AcceptRow(
+          order: order,
+          onAccept: onAccept,
+          onReject: onReject,
+          onChooseTime: onAcceptWithTime,
         ),
       ];
     }
