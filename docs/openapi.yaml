@@ -1343,8 +1343,10 @@ paths:
       tags: [Driver]
       summary: D11 · Delivered, with proof
       description: |
-        Proof is the customer's 4-digit code (`otp`) or a door photo (`photo`, multipart). Five wrong
-        codes lock the order for 10 minutes (`429`). Cash orders need `cash_collected` (the amount
+        Proof is the customer's 4-digit code (`otp`) or a door photo (`photo`, multipart). Where the
+        admin turned the code off (`delivery.require_code`, see the stop's `requires_code`) the driver
+        may send `handed` with no proof, and an `otp` is not checked; where it is on, `handed` answers
+        `422` on `otp`. Five wrong codes lock the order for 10 minutes (`429`). Cash orders need `cash_collected` (the amount
         taken, recorded in the driver's cash ledger); card orders must not send it. Delivering an
         order already delivered answers `200`.
       parameters:
@@ -2216,6 +2218,7 @@ components:
               total: { type: integer }
               cash_to_collect: { type: integer }
               items_count: { type: integer }
+              requires_code: { type: boolean, description: "False where the admin turned the delivery code off: deliver with method handed" }
               notes: { type: [string, 'null'] }
               arrived_at: { type: [string, 'null'], format: date-time }
               delivered_at: { type: [string, 'null'], format: date-time }
@@ -2223,7 +2226,7 @@ components:
       type: object
       required: [method]
       properties:
-        method: { type: string, enum: [otp, photo] }
+        method: { type: string, enum: [otp, photo, handed] }
         otp: { type: string, description: 'Required with method otp', example: '4821' }
         photo: { type: string, format: binary, description: 'Required with method photo (jpg, png, webp; 8 MB)' }
         cash_collected: { type: integer, description: Cash orders only, minor units }

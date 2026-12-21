@@ -243,6 +243,15 @@ class TripController extends Notifier<TripState> {
     );
   }
 
+  /// Handed over without a code, where the admin turned the code off.
+  Future<StepResult> deliverHanded(String orderCode, {int? cashCollected}) {
+    return _step(
+      () => ref.read(actionRunnerProvider).deliverHanded(orderCode, cashCollected: cashCollected),
+      TripStepKind.delivered,
+      orderCode: orderCode,
+    );
+  }
+
   /// Delivered with a photo. Never queued: it needs a connection.
   Future<StepResult> deliverWithPhoto(
     String orderCode, {

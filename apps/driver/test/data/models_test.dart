@@ -211,6 +211,27 @@ void main() {
       expect(ProofMethod.fromJson('photo'), ProofMethod.photo);
     });
 
+    test('a stop asks for the code unless the admin turned it off', () {
+      final stop = {
+        'sequence': 1,
+        'order_code': 'K7Q4MZ',
+        'status': 'on_the_way',
+        'address': <String, Object?>{},
+      };
+      expect(TripStop.fromJson(stop).requiresCode, isTrue);
+      expect(TripStop.fromJson({...stop, 'requires_code': false}).requiresCode, isFalse);
+      expect(
+        TripStop.fromJson({...stop, 'requires_code': false}).copyWith(status: 'arrived').requiresCode,
+        isFalse,
+      );
+      expect(ProofMethod.fromJson('handed'), ProofMethod.handed);
+      expect(DriverApi.deliverHandedBody(cashCollected: 6400), {
+        'method': 'handed',
+        'cash_collected': 6400,
+      });
+      expect(DriverApi.deliverHandedBody(), {'method': 'handed'});
+    });
+
     test('a completed trip is no longer active', () {
       final trip = Trip.fromJson(_trip(status: 'completed', nextAction: 'done'));
       expect(trip.isActive, isFalse);

@@ -195,6 +195,8 @@ return [
             'avg_speed_kmh' => 25,
             // Parking, handover, stairs.
             'handoff_minutes' => 5,
+            // The driver asks for the customer's 4-digit code at the door.
+            'require_code' => true,
         ],
 
         // Branch choice: lowest score wins.

@@ -244,7 +244,8 @@ final class TripFlow
     }
 
     /**
-     * Delivered, with proof: the customer's 4-digit code or a photo. Cash
+     * Delivered, with proof: the customer's 4-digit code or a photo, or simply
+     * handed over where the admin turned the code off. Cash
      * orders record the amount collected.
      *
      * @throws DispatchError 422 errors.otp / errors.cash_collected / errors.photo, 429 errors.otp when locked
@@ -277,8 +278,15 @@ final class TripFlow
         }
 
         $photoPath = null;
-        if ($method === ProofMethod::Otp) {
-            $this->checkOtp($order, (string) $otp);
+        $codeRequired = DeliveryCode::requiredFor($order);
+        if ($method === ProofMethod::Handed) {
+            if ($codeRequired) {
+                throw DispatchError::codeRequired();
+            }
+        } elseif ($method === ProofMethod::Otp) {
+            if ($codeRequired) {
+                $this->checkOtp($order, (string) $otp);
+            }
         } else {
             if ($photo === null) {
                 throw DispatchError::photo();

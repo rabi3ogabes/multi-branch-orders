@@ -686,6 +686,8 @@
       "title": "Proof of delivery",
       "method_otp": "Code",
       "method_photo": "Photo",
+      "method_handed": "Handed over",
+      "handed_hint": "Hand the order to the customer, then confirm. No code is needed.",
       "otp_hint": "Ask the customer for their 4-digit code.",
       "take_photo": "Take a photo",
       "retake": "Retake photo",

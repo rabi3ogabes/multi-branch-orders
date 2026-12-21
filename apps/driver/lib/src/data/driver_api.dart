@@ -123,6 +123,13 @@ class DriverApi {
           idempotencyKey: idempotencyKey,
           decode: decodeTrip,
         );
+      case ProofMethod.handed:
+        return _post(
+          deliverPath(orderCode),
+          body: deliverHandedBody(cashCollected: cashCollected),
+          idempotencyKey: idempotencyKey,
+          decode: decodeTrip,
+        );
       case ProofMethod.photo:
         final path = photoPath;
         if (path == null || path.isEmpty) {
@@ -210,6 +217,12 @@ class DriverApi {
   static Map<String, Object?> deliverOtpBody({required String otp, int? cashCollected}) => {
     'method': ProofMethod.otp.wire,
     'otp': otp.trim(),
+    'cash_collected': ?cashCollected,
+  };
+
+  /// Handed over without a code, where the admin turned the code off.
+  static Map<String, Object?> deliverHandedBody({int? cashCollected}) => {
+    'method': ProofMethod.handed.wire,
     'cash_collected': ?cashCollected,
   };
 

@@ -2,6 +2,7 @@
 
 namespace App\Domain\Tracking;
 
+use App\Domain\Dispatch\DeliveryCode;
 use App\Domain\Orders\Enums\OrderType;
 use App\Domain\Orders\Models\Order;
 use App\Domain\Orders\Models\OrderEvent;
@@ -46,7 +47,7 @@ final class TrackingPresenter
                 : null,
             'eta' => self::eta($order, $now),
             'driver' => DriverCard::for($order, withRating: false),
-            'delivery_code' => $final ? null : $order->delivery_otp,
+            'delivery_code' => $final || ! DeliveryCode::requiredFor($order) ? null : $order->delivery_otp,
             'timeline' => $order->events
                 ->where('type', 'status')
                 ->map(fn (OrderEvent $e) => [

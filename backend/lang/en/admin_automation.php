@@ -106,6 +106,10 @@ return [
                 'label' => 'Average driving speed',
                 'help' => 'Used for delivery ETAs.',
             ],
+            'require_code' => [
+                'label' => 'Delivery code (PIN)',
+                'help' => 'The driver asks the customer for their 4-digit code before handing the order over. Turn it off and the driver simply confirms the handover; the customer is no longer shown a code.',
+            ],
             'handoff_minutes' => [
                 'label' => 'Handover time',
                 'help' => 'Parking and handing the order over, added to every delivery ETA.',

@@ -3,6 +3,7 @@
 namespace App\Domain\Dispatch\Presenters;
 
 use App\Domain\Branches\Models\Branch;
+use App\Domain\Dispatch\DeliveryCode;
 use App\Domain\Dispatch\Enums\NextAction;
 use App\Domain\Dispatch\Enums\TripStatus;
 use App\Domain\Dispatch\Models\Trip;
@@ -122,6 +123,8 @@ final class TripPresenter
                 'lng' => $order->delivery_lng,
             ],
             'payment_method' => $order->payment_method->value,
+            // False where the admin turned the delivery code off: the driver just hands it over.
+            'requires_code' => DeliveryCode::requiredFor($order),
             'total' => $order->total,
             'cash_to_collect' => $cash ? $order->total : 0,
             'items_count' => (int) $order->getAttribute('items_count'),
