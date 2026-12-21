@@ -8,6 +8,7 @@ use App\Domain\Identity\Enums\Role;
 use App\Domain\Identity\Enums\UserType;
 use App\Domain\Identity\Otp\PhoneNumber;
 use App\Domain\Tenancy\TenantContext;
+use App\Filament\Actions\SignInAsAction;
 use App\Filament\Navigation\AdminNavigationGroup;
 use App\Filament\Resources\Users\Pages\CreateUser;
 use App\Filament\Resources\Users\Pages\EditUser;
@@ -146,7 +147,7 @@ class UserResource extends Resource
                             ->whereHas('managedBrands', fn (Builder $query) => $query->whereKey($brandId))
                             ->orWhereHas('branches', fn (Builder $query) => $query->where('brand_id', $brandId))))),
             ])
-            ->recordActions([EditAction::make()]);
+            ->recordActions([SignInAsAction::forUser(), EditAction::make()]);
     }
 
     public static function roleLabel(Role $role): string

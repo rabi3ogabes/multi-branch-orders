@@ -7,6 +7,7 @@ use App\Domain\Branches\Models\Branch;
 use App\Domain\Branches\Models\Brand;
 use App\Domain\Branches\Support\GeoJsonPolygon;
 use App\Domain\Branches\Support\OpeningHours;
+use App\Filament\Actions\SignInAsAction;
 use App\Filament\Navigation\AdminNavigationGroup;
 use App\Filament\Resources\Branches\Pages\CreateBranch;
 use App\Filament\Resources\Branches\Pages\EditBranch;
@@ -234,7 +235,7 @@ class BranchResource extends Resource
                 SelectFilter::make('brand_id')->label(__('admin_common.brand'))->options(fn () => Brand::query()->pluck('name_en', 'id')),
                 SelectFilter::make('status')->label(__('admin_common.status'))->options(self::statusOptions('status_short')),
             ])
-            ->recordActions([EditAction::make()]);
+            ->recordActions([SignInAsAction::forBranch(), EditAction::make()]);
     }
 
     public static function getRelations(): array
