@@ -302,6 +302,8 @@ class _ColumnList extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final allBranches = ref.watch(effectiveBoardScopeProvider) == BoardScope.all;
+    final branchNames = allBranches ? ref.watch(staffBranchNamesProvider) : const <int, String>{};
     return RefreshIndicator(
       onRefresh: onRefresh,
       child: entries.isEmpty
@@ -325,6 +327,7 @@ class _ColumnList extends ConsumerWidget {
                 return BoardOrderCard(
                   key: ValueKey(order.code),
                   entry: entry,
+                  branchName: allBranches ? (order.branch?.name ?? branchNames[order.branchId]) : null,
                   onTap: () => unawaited(showOrderDetailSheet(context, order)),
                   onAccept: () => unawaited(startAccept(context, ref, order)),
                   onReject: () => unawaited(startReject(context, ref, order)),
@@ -490,12 +493,18 @@ class _PhoneTab extends StatelessWidget {
 }
 
 /// Slim bar above the columns: branch controls (busy / pause / close today).
-class _BoardToolbar extends StatelessWidget {
+/// Keys the widget tests look for.
+abstract final class BoardScreenKeys {
+  static const scope = Key('board-scope');
+}
+
+class _BoardToolbar extends ConsumerWidget {
   const _BoardToolbar();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final tokens = AppTokens.of(context);
+    final canShowAll = ref.watch(canShowAllBranchesProvider);
     return ColoredBox(
       color: tokens.surfaceSunken,
       child: Padding(
@@ -507,7 +516,12 @@ class _BoardToolbar extends StatelessWidget {
         ),
         child: Row(
           children: [
-            const Spacer(),
+            if (canShowAll)
+              const Expanded(
+                child: Align(alignment: AlignmentDirectional.centerStart, child: _ScopeToggle()),
+              )
+            else
+              const Spacer(),
             SizedBox.square(
               dimension: 56,
               child: IconButton(
@@ -520,6 +534,50 @@ class _BoardToolbar extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// "This branch" or "All branches": every branch the staff member works at,
+/// on one board, each card tagged with its branch.
+class _ScopeToggle extends ConsumerWidget {
+  const _ScopeToggle();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scope = ref.watch(effectiveBoardScopeProvider);
+    final branchCount = ref.watch(staffBranchNamesProvider.select((names) => names.length));
+    final branchName = ref.watch(currentBranchProvider.select((branch) => branch?.name)) ?? '';
+    return SegmentedButton<BoardScope>(
+      key: BoardScreenKeys.scope,
+      showSelectedIcon: false,
+      style: const ButtonStyle(
+        visualDensity: VisualDensity.standard,
+        minimumSize: WidgetStatePropertyAll(Size(0, 48)),
+      ),
+      segments: [
+        ButtonSegment(
+          value: BoardScope.branch,
+          icon: const Icon(Icons.storefront_rounded),
+          label: Text(
+            branchName.isEmpty ? 'restaurant.board.scope_branch'.tr() : branchName,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        ButtonSegment(
+          value: BoardScope.all,
+          icon: const Icon(Icons.dashboard_rounded),
+          label: Text(
+            'restaurant.board.scope_all'.tr(args: ['$branchCount']),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+      selected: {scope},
+      onSelectionChanged: (selection) =>
+          unawaited(ref.read(boardScopeProvider.notifier).set(selection.first)),
     );
   }
 }

@@ -42,6 +42,7 @@ use App\Http\Controllers\Api\V1\Partner\PartnerLoyaltyController;
 use App\Http\Controllers\Api\V1\PushConfigController;
 use App\Http\Controllers\Api\V1\QuoteController;
 use App\Http\Controllers\Api\V1\StaffBranchController;
+use App\Http\Controllers\Api\V1\StaffOrderController;
 use App\Http\Controllers\Api\V1\VehicleController;
 use App\Http\Controllers\Api\V1\ZoneController;
 use App\Http\Middleware\AuthenticateLoyaltyPartner;
@@ -145,6 +146,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         // Restaurant app (token ability app:restaurant; another branch answers 404).
         Route::middleware(EnsureClientApp::class.':restaurant')->group(function () {
             Route::get('staff/branches', StaffBranchController::class)->name('staff.branches');
+            Route::get('staff/orders', StaffOrderController::class)->name('staff.orders');
             Route::get('branches/{branch}/orders', [BranchOrderController::class, 'index'])->name('branches.orders');
             Route::get('branches/{branch}/orders/history', [BranchOrderController::class, 'history'])->name('branches.orders.history');
             Route::post('orders/{order:code}/status', [BranchOrderController::class, 'update'])->name('orders.status');

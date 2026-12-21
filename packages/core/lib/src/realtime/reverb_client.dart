@@ -90,6 +90,10 @@ class ReverbClient {
   final _state = ValueNotifier<RealtimeState>(RealtimeState.disconnected);
   final Map<String, StreamController<RealtimeEvent>> _channels = {};
 
+  /// How many [subscribe] calls hold each channel: the last [unsubscribe]
+  /// leaves it, so two listeners of one channel never cut each other off.
+  final Map<String, int> _holders = {};
+
   RealtimeSocket? _socket;
   StreamSubscription<Object?>? _socketSub;
   Timer? _reconnectTimer;
@@ -125,8 +129,10 @@ class ReverbClient {
   }
 
   /// Events on [channel]. Private channels start with `private-`, presence
-  /// channels with `presence-`. Subscribing twice returns the same stream.
+  /// channels with `presence-`. Subscribing twice returns the same stream;
+  /// each call needs its own [unsubscribe].
   Stream<RealtimeEvent> subscribe(String channel) {
+    _holders[channel] = (_holders[channel] ?? 0) + 1;
     // Closed in unsubscribe() / dispose().
     // ignore: close_sinks
     final existing = _channels[channel];
@@ -140,7 +146,15 @@ class ReverbClient {
     return _channels[channel]!.stream;
   }
 
+  /// Gives up one [subscribe] of [channel]; the channel is left when no
+  /// subscriber holds it any more.
   Future<void> unsubscribe(String channel) async {
+    final holders = (_holders[channel] ?? 1) - 1;
+    if (holders > 0) {
+      _holders[channel] = holders;
+      return;
+    }
+    _holders.remove(channel);
     final controller = _channels.remove(channel);
     if (controller == null) return;
     if (_state.value == RealtimeState.connected) {
@@ -156,6 +170,7 @@ class ReverbClient {
       await c.close();
     }
     _channels.clear();
+    _holders.clear();
     _state.dispose();
   }
 

@@ -24,6 +24,13 @@ class _FakeBoardApi {
   /// When set, the next fetch waits for it.
   Completer<Result<List<Order>>>? gate;
 
+  int allCalls = 0;
+
+  Future<Result<List<Order>>> fetchAll() async {
+    allCalls++;
+    return Success(List.of(orders));
+  }
+
   Future<Result<List<Order>>> fetch(int branchId) async {
     calls++;
     final waitFor = gate;
@@ -55,13 +62,15 @@ class _FakeRunner {
 }
 
 class _Harness {
-  _Harness() {
+  _Harness({BoardScope scope = BoardScope.branch}) {
     container = ProviderContainer.test(
       overrides: [
         boardBranchIdProvider.overrideWith((ref) => 3),
+        effectiveBoardScopeProvider.overrideWith((ref) => scope),
         boardFetchProvider.overrideWith((ref) => api.fetch),
+        boardAllFetchProvider.overrideWith((ref) => api.fetchAll),
         boardStatusActionProvider.overrideWith((ref) => runner.update),
-        branchEventsProvider.overrideWith((ref) => events.stream),
+        boardEventsProvider.overrideWith((ref) => events.stream),
         actionQueueEventsProvider.overrideWith((ref) => queueEvents.stream),
         pendingActionsProvider.overrideWith((ref) => const []),
       ],
@@ -127,6 +136,25 @@ void main() {
     expect(h.codesIn(BoardColumn.preparing), ['COOK']);
     expect(h.codesIn(BoardColumn.ready), ['DONE']);
     expect(h.state.awaiting.map((o) => o.code), ['NEW1', 'NEW2']);
+  });
+
+  test('on All branches it loads every branch and refetches on any branch event', () async {
+    await h.close();
+    h = _Harness(scope: BoardScope.all);
+    h.api.orders = [
+      testOrder('WBAY'),
+      testOrder('LAGN', status: OrderStatus.preparing, placedAt: t0.add(const Duration(minutes: 1))),
+    ];
+    await settle();
+
+    expect(h.api.allCalls, 1);
+    expect(h.api.calls, 0, reason: 'one call for every branch, not one per branch');
+    expect(h.codesIn(BoardColumn.incoming), ['WBAY']);
+    expect(h.codesIn(BoardColumn.preparing), ['LAGN']);
+
+    h.events.add(const OrderStatusChanged(code: 'LAGN', status: OrderStatus.ready));
+    await settle(_afterDebounce);
+    expect(h.api.allCalls, 2);
   });
 
   test('a burst of order events costs one debounced refetch', () async {

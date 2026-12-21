@@ -834,6 +834,22 @@ paths:
                   data: { type: array, items: { $ref: '#/components/schemas/StaffBranch' } }
         '403': { description: Not a restaurant-app token }
 
+  /staff/orders:
+    get:
+      tags: [Restaurant]
+      summary: Open orders of every branch the staff member works at ("All branches" board)
+      description: Oldest first, at most 300. Each order carries its `branch` (id, name, phone, location).
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Order' } }
+        '403': { description: Not a restaurant-app token }
+
   /branches/{id}/orders:
     get:
       tags: [Restaurant]

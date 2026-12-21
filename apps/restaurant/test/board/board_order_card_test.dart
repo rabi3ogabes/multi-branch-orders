@@ -38,6 +38,25 @@ void main() {
   final lateEntry = BoardEntry(order: lateOrder, receivedAt: t0);
   final now = t0.add(const Duration(minutes: 12));
 
+  testWidgets('on All branches the card names its branch; on one branch it does not', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _host(
+        BoardOrderCard(entry: lateEntry, now: now, branchName: 'West Bay Lagoon'),
+        direction: TextDirection.ltr,
+      ),
+    );
+    expect(find.byKey(BoardCardKeys.branch), findsOneWidget);
+    expect(find.text('West Bay Lagoon'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(
+      _host(BoardOrderCard(entry: lateEntry, now: now), direction: TextDirection.ltr),
+    );
+    expect(find.byKey(BoardCardKeys.branch), findsNothing);
+  });
+
   for (final direction in [TextDirection.ltr, TextDirection.rtl]) {
     testWidgets('card shows code, notes and a red timer when late (${direction.name})', (
       tester,

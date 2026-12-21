@@ -4,6 +4,7 @@ import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../board/board_scope.dart';
 import '../session/session_controller.dart';
 import '../shared/listenable_bridge.dart';
 import 'branch_event.dart';
@@ -78,6 +79,35 @@ final branchFeedProvider = Provider<BranchFeed?>((ref) {
 final branchEventsProvider = StreamProvider<BranchEvent>((ref) {
   final feed = ref.watch(branchFeedProvider);
   return feed?.events ?? const Stream<BranchEvent>.empty();
+});
+
+/// Live events for the board: the signed-in branch's feed, plus one feed for
+/// every other branch while the board shows "All branches". The socket
+/// counts subscribers per channel, so these never cut off [branchFeedProvider].
+final boardEventsProvider = StreamProvider<BranchEvent>((ref) {
+  final current = ref.watch(branchFeedProvider);
+  final otherIds = [
+    for (final id in ref.watch(boardBranchIdsProvider))
+      if (id != current?.branchId) id,
+  ];
+  if (otherIds.isEmpty) return current?.events ?? const Stream<BranchEvent>.empty();
+
+  final client = ref.watch(realtimeClientProvider);
+  final others = [for (final id in otherIds) BranchFeed(client: client, branchId: id)..start()];
+  final feeds = [?current, ...others];
+
+  final merged = StreamController<BranchEvent>();
+  final subscriptions = [for (final feed in feeds) feed.events.listen(merged.add)];
+  ref.onDispose(() {
+    for (final subscription in subscriptions) {
+      unawaited(subscription.cancel());
+    }
+    for (final feed in others) {
+      unawaited(feed.dispose());
+    }
+    unawaited(merged.close());
+  });
+  return merged.stream;
 });
 
 /// Socket state for the connection banner.

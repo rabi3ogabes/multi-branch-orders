@@ -109,6 +109,31 @@ void main() {
       expect((frame['data']! as Map<String, Object?>)['auth'], 'key:signature');
     });
 
+    test('keeps a channel while another subscriber still holds it', () async {
+      final events = <RealtimeEvent>[];
+      client.connect();
+      client.subscribe('private-branch.4');
+      final second = client.subscribe('private-branch.4').listen(events.add);
+      establish();
+      await _flush();
+      await _flush();
+
+      await client.unsubscribe('private-branch.4');
+      expect(socket.sent.where((f) => f['event'] == 'pusher:unsubscribe'), isEmpty);
+
+      socket.serverSends({
+        'event': 'OrderStatusChanged',
+        'channel': 'private-branch.4',
+        'data': jsonEncode({'order_id': 9}),
+      });
+      await _flush();
+      expect(events, hasLength(1));
+
+      await client.unsubscribe('private-branch.4');
+      expect(socket.sent.last['event'], 'pusher:unsubscribe');
+      await second.cancel();
+    });
+
     test('answers server pings', () async {
       client.connect();
       establish();

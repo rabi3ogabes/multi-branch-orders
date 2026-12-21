@@ -209,7 +209,9 @@
           "failed": "failed"
         }
       },
-      "next_step": "Next step"
+      "next_step": "Next step",
+      "scope_branch": "This branch",
+      "scope_all": "All branches ({})"
     },
     "stock": {
       "search_hint": "Search items and options",

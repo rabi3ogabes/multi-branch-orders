@@ -15,12 +15,17 @@ import '../realtime/branch_event.dart';
 import '../realtime/branch_feed.dart';
 import '../session/session_controller.dart';
 import 'board_columns.dart';
+import 'board_scope.dart';
 import 'board_state.dart';
 
+export 'board_scope.dart';
 export 'board_state.dart';
 
 /// Loads the open orders of a branch (E2).
 typedef BoardFetch = Future<Result<List<Order>>> Function(int branchId);
+
+/// Loads the open orders of every branch the staff member works at.
+typedef BoardAllFetch = Future<Result<List<Order>>> Function();
 
 /// Moves an order to a new status, now or through the offline queue (E4).
 typedef BoardStatusAction =
@@ -41,6 +46,11 @@ final boardFetchProvider = Provider<BoardFetch>(
   (ref) => ref.watch(restaurantApiProvider).boardOrders,
 );
 
+/// "All branches" source. Override in tests.
+final boardAllFetchProvider = Provider<BoardAllFetch>(
+  (ref) => ref.watch(restaurantApiProvider).allBoardOrders,
+);
+
 /// E4 through the offline queue. Override in tests.
 final boardStatusActionProvider = Provider<BoardStatusAction>(
   (ref) => ref.watch(actionRunnerProvider).updateOrderStatus,
@@ -49,7 +59,8 @@ final boardStatusActionProvider = Provider<BoardStatusAction>(
 /// The board's clock. Override in tests.
 final boardClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
-/// The live board for the current branch.
+/// The live board for the current branch, or for every branch of the staff
+/// member ([BoardScope.all]).
 final boardControllerProvider = NotifierProvider<BoardController, BoardState>(
   BoardController.new,
 );
@@ -102,6 +113,7 @@ class BoardController extends Notifier<BoardState> {
   Timer? _debounce;
   Timer? _poll;
   int? _branchId;
+  bool _allBranches = false;
   int _fetchSeq = 0;
   Future<void>? _running;
   bool _again = false;
@@ -111,12 +123,13 @@ class BoardController extends Notifier<BoardState> {
   @override
   BoardState build() {
     _branchId = ref.watch(boardBranchIdProvider);
+    _allBranches = ref.watch(effectiveBoardScopeProvider) == BoardScope.all;
     _server.clear();
     _overrides.clear();
     _protected.clear();
     _fetchSeq++;
 
-    ref.listen<AsyncValue<BranchEvent>>(branchEventsProvider, (_, next) {
+    ref.listen<AsyncValue<BranchEvent>>(boardEventsProvider, (_, next) {
       if (next case AsyncData(:final value)) _onBranchEvent(value);
     });
     ref.listen<AsyncValue<QueueEvent>>(actionQueueEventsProvider, (_, next) {
@@ -178,12 +191,13 @@ class BoardController extends Notifier<BoardState> {
     final branchId = _branchId;
     if (branchId == null || !ref.mounted) return;
     final seq = _fetchSeq;
-    final fetch = ref.read(boardFetchProvider);
     final startedAt = _now();
     if (!state.hasData && !state.loading) state = state.copyWith(loading: true);
 
-    final result = await fetch(branchId);
-    // Signed out, branch switched, or rebuilt meanwhile: drop the answer.
+    final result = _allBranches
+        ? await ref.read(boardAllFetchProvider)()
+        : await ref.read(boardFetchProvider)(branchId);
+    // Signed out, branch or scope switched, or rebuilt meanwhile: drop the answer.
     if (!ref.mounted || seq != _fetchSeq) return;
 
     switch (result) {

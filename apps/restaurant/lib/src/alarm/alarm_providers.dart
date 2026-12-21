@@ -41,7 +41,8 @@ final alarmControllerProvider = Provider<AlarmController>((ref) {
     if (board.hasData) controller.sync(board.awaiting);
   }, fireImmediately: true);
 
-  ref.listen<AsyncValue<BranchEvent>>(branchEventsProvider, (_, next) {
+  // Every branch on the board, so an escalation at another branch rings too.
+  ref.listen<AsyncValue<BranchEvent>>(boardEventsProvider, (_, next) {
     if (next case AsyncData(value: final OrderEscalated event)) {
       controller.escalate(event.code, event.level);
     }
