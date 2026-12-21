@@ -14,6 +14,7 @@ class StoreTheme {
     this.name,
     this.headline,
     this.icon = 'default',
+    this.brandedRefresh = true,
   });
 
   factory StoreTheme.fromJson(Json json) {
@@ -25,6 +26,7 @@ class StoreTheme {
       primary: stringOr(colors['primary'], '#8A1538'),
       accent: stringOr(colors['accent'], '#D4A24E'),
       icon: stringOr(json['icon'], 'default'),
+      brandedRefresh: boolOr(json['branded_refresh'], true),
     );
   }
 
@@ -40,6 +42,10 @@ class StoreTheme {
 
   /// Launcher icon: `default`, `national_day`, `ramadan` or `eid`.
   final String icon;
+
+  /// Whether pulling a page down to refresh it shows the Sufra mark (HQ's
+  /// switch in the admin) or the platform's standard spinner. On by default.
+  final bool brandedRefresh;
 
   bool get isEvent => key != 'default';
 }

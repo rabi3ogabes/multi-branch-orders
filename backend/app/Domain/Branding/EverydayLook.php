@@ -8,13 +8,18 @@ use App\Domain\Shared\Settings\SettingsService;
 /**
  * The colours the customer app and website wear outside events. HQ picks a
  * ready palette or its own two colours; Sufra's maroon and gold until then.
- * An event theme (AppTheme) still takes over inside its dates.
+ * An event theme (AppTheme) still takes over inside its dates. Also holds
+ * the app's branded touches that outlive events, such as the Sufra mark
+ * drawn when a customer pulls to refresh.
  */
 final class EverydayLook
 {
     public const PRIMARY_KEY = 'branding.primary_color';
 
     public const ACCENT_KEY = 'branding.accent_color';
+
+    /** Whether pulling to refresh shows the Sufra mark (on) or the platform spinner. */
+    public const BRANDED_REFRESH_KEY = 'branding.branded_refresh';
 
     /** Ready palettes: key => [primary, accent]. */
     public const PALETTES = [
@@ -61,6 +66,19 @@ final class EverydayLook
     {
         $this->settings->forget(self::PRIMARY_KEY, SettingLevel::Global);
         $this->settings->forget(self::ACCENT_KEY, SettingLevel::Global);
+    }
+
+    /** Pull to refresh draws the Sufra mark; on until HQ turns it off. */
+    public function brandedRefresh(): bool
+    {
+        $value = $this->settings->get(self::BRANDED_REFRESH_KEY);
+
+        return $value === null ? true : filter_var($value, FILTER_VALIDATE_BOOL);
+    }
+
+    public function setBrandedRefresh(bool $on): void
+    {
+        $this->settings->set(self::BRANDED_REFRESH_KEY, $on, SettingLevel::Global);
     }
 
     /** A fingerprint that changes whenever the look does (page caches). */

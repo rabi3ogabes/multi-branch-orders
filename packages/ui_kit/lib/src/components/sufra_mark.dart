@@ -36,6 +36,19 @@ class SufraMark extends StatelessWidget {
   }
 }
 
+/// The mark's two shapes on its 256 grid, for painters that animate it
+/// (the pull-to-refresh draws the rings in and turns them).
+abstract final class SufraMarkShapes {
+  /// The side of the square grid both paths are drawn on.
+  static const double grid = 256;
+
+  /// The two woven rings (even-odd filled).
+  static Path get rings => _SufraMarkPainter._rings;
+
+  /// The gold dish at the heart.
+  static Path get dish => _SufraMarkPainter._dish;
+}
+
 class _SufraMarkPainter extends CustomPainter {
   const _SufraMarkPainter({required this.plate, required this.rim});
 

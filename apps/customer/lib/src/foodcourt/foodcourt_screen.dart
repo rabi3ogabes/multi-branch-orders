@@ -14,6 +14,7 @@ import '../location/location_picker_sheet.dart';
 import '../orders/orders_providers.dart';
 import '../session/otp_sheet.dart';
 import '../session/session_controller.dart';
+import '../shared/app_refresh.dart';
 import '../shared/brand_theme.dart';
 import '../shared/failure_text.dart';
 import '../shared/formatters.dart';
@@ -1053,7 +1054,7 @@ class _BrandsViewState extends ConsumerState<_BrandsView> with TickerProviderSta
       _ => const _ListSkeleton(),
     };
 
-    final scroller = RefreshIndicator(
+    final scroller = AppRefresh(
       onRefresh: () async {
         ref
           ..invalidate(foodCourtProvider)

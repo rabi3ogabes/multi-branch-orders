@@ -15,6 +15,7 @@ import '../foodcourt/brand_ratings.dart';
 import '../foodcourt/store_intro.dart';
 import '../location/location_controller.dart';
 import '../location/location_picker_sheet.dart';
+import '../shared/app_refresh.dart';
 import '../shared/brand_theme.dart';
 import '../shared/failure_text.dart';
 import '../shared/formatters.dart';
@@ -279,7 +280,7 @@ class _StorefrontScreenState extends ConsumerState<StorefrontScreen> with Ticker
       child: Scaffold(
       // The cart pill floats over the menu's foot.
       extendBody: true,
-      body: RefreshIndicator(
+      body: AppRefresh(
         onRefresh: () async {
           ref.invalidate(storefrontProvider(_slug));
           await ref.read(storefrontProvider(_slug).future);

@@ -10,6 +10,7 @@ import 'package:ui_kit/ui_kit.dart';
 import '../data/data_providers.dart';
 import '../data/models.dart';
 import '../drive_thru/car_parts.dart';
+import '../shared/app_refresh.dart';
 import '../shared/brand_theme.dart';
 import '../shared/failure_text.dart';
 import '../shared/formatters.dart';
@@ -66,7 +67,7 @@ class OrderDetailScreen extends ConsumerWidget {
       );
     }
     return Scaffold(
-      body: RefreshIndicator(
+      body: AppRefresh(
         onRefresh: () async {
           ref.invalidate(orderDetailProvider(code));
           await ref.read(orderDetailProvider(code).future);

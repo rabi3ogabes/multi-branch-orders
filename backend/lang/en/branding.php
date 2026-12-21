@@ -24,6 +24,8 @@ return [
         'saved_body' => 'Customers see it the next time they open the app (within 5 minutes).',
         'reset_done' => 'Back to Sufra\'s maroon and gold',
         'contrast' => 'White text on this colour is hard to read. Pick a deeper shade.',
+        'refresh' => 'Sufra mark on pull to refresh',
+        'refresh_help' => 'When a customer pulls a page down to refresh it, the Sufra mark draws itself in and turns until the page is fresh. Off: the phone\'s standard spinner.',
         'palettes' => [
             'maroon_gold' => 'Maroon and gold (Sufra)',
             'desert_rose' => 'Desert rose',

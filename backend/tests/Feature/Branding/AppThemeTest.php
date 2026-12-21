@@ -31,7 +31,38 @@ it('gives the Sufra default when no event is on', function () {
     $this->getJson('/api/v1/app-theme')->assertOk()->assertExactJson(['data' => [
         'key' => 'default', 'name' => null, 'headline' => null,
         'colors' => ['primary' => '#8A1538', 'accent' => '#D4A24E'], 'icon' => 'default', 'ends_at' => null,
+        'branded_refresh' => true,
     ]]);
+});
+
+it('lets HQ turn the Sufra mark on pull to refresh off and on again', function () {
+    expect(app(EverydayLook::class)->brandedRefresh())->toBeTrue();
+
+    Livewire::actingAs($this->hq)->test(ListAppThemes::class)
+        ->mountAction('everydayLook')
+        ->assertSchemaStateSet(['branded_refresh' => true], 'mountedActionSchema0')
+        ->setActionData(['branded_refresh' => false])
+        ->callMountedAction()
+        ->assertHasNoActionErrors();
+
+    expect(app(EverydayLook::class)->brandedRefresh())->toBeFalse()
+        // The colours were left as they were.
+        ->and(app(EverydayLook::class)->palette())->toBe('maroon_gold');
+    $this->getJson('/api/v1/app-theme')->assertOk()->assertJsonPath('data.branded_refresh', false);
+
+    // An event theme carries the same switch: it is not part of the event's look.
+    CarbonImmutable::setTestNow(CarbonImmutable::parse('2027-12-18 12:00', 'Asia/Qatar'));
+    ($this->theme)(ThemePreset::NationalDay, '2027-12-17', '2027-12-19');
+    $this->getJson('/api/v1/app-theme')->assertJsonPath('data.key', fn (string $key) => str_starts_with($key, 'national_day'))
+        ->assertJsonPath('data.branded_refresh', false);
+
+    Livewire::actingAs($this->hq)->test(ListAppThemes::class)
+        ->mountAction('everydayLook')
+        ->assertSchemaStateSet(['branded_refresh' => false], 'mountedActionSchema0')
+        ->setActionData(['branded_refresh' => true])
+        ->callMountedAction();
+    expect(app(EverydayLook::class)->brandedRefresh())->toBeTrue();
+    $this->getJson('/api/v1/app-theme')->assertJsonPath('data.branded_refresh', true);
 });
 
 it('wears the live event, the shorter window winning, in the asked language', function () {

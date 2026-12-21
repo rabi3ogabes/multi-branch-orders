@@ -84,7 +84,7 @@ class AppTheme extends Model
      * What the apps and the website need, in [$lang]; the Sufra default
      * when [$theme] is null.
      *
-     * @return array{key: string, name: string|null, headline: string|null, colors: array{primary: string, accent: string}, icon: string, ends_at: string|null}
+     * @return array{key: string, name: string|null, headline: string|null, colors: array{primary: string, accent: string}, icon: string, ends_at: string|null, branded_refresh: bool}
      */
     public static function payload(?self $theme, ?string $lang = null): array
     {
@@ -96,6 +96,7 @@ class AppTheme extends Model
                 'colors' => app(EverydayLook::class)->colors(),
                 'icon' => AppIcon::Default->value,
                 'ends_at' => null,
+                'branded_refresh' => app(EverydayLook::class)->brandedRefresh(),
             ];
         }
 
@@ -106,6 +107,7 @@ class AppTheme extends Model
             'colors' => ['primary' => $theme->primary_color, 'accent' => $theme->accent_color],
             'icon' => $theme->icon->value,
             'ends_at' => $theme->ends_at->toIso8601String(),
+            'branded_refresh' => app(EverydayLook::class)->brandedRefresh(),
         ];
     }
 
