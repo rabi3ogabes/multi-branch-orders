@@ -187,3 +187,102 @@
     document.addEventListener('livewire:navigated', start);
     if (window.Alpine && window.Alpine.store && window.Alpine.store('sidebar')) start();
 })();
+
+/*
+ * The side panel. Links to the pages listed in PANEL_PAGES open in a panel
+ * that slides in over the current page, instead of leaving it. The page
+ * loads inside with ?panel=1, so it is the real page: its buttons and forms
+ * work as usual, and its links open in the main window. Ctrl/Cmd-click
+ * still opens the full page, and the panel has a button for it.
+ */
+(() => {
+    const PANEL_PAGES = ['/admin/my-access'];
+    const root = document.documentElement;
+    const arabic = () => (root.lang || '').startsWith('ar');
+    const words = () => (arabic()
+        ? { close: 'إغلاق', full: 'فتح الصفحة كاملة' }
+        : { close: 'Close', full: 'Open the full page' });
+
+    let panel = null;
+    let returnFocus = null;
+
+    const close = () => {
+        if (!panel || !panel.classList.contains('is-open')) return;
+        panel.classList.remove('is-open');
+        panel.setAttribute('aria-hidden', 'true');
+        document.body.style.overflow = '';
+        if (returnFocus && returnFocus.focus) returnFocus.focus();
+    };
+
+    const build = () => {
+        const w = words();
+        const el = document.createElement('div');
+        el.className = 'sufra-panel';
+        el.setAttribute('aria-hidden', 'true');
+        el.innerHTML = '<div class="sufra-panel-scrim" data-close></div>'
+            + '<section class="sufra-panel-sheet" role="dialog" aria-modal="true" aria-labelledby="sufra-panel-title">'
+            + '<header class="sufra-panel-head">'
+            + '<h2 class="sufra-panel-title" id="sufra-panel-title"></h2>'
+            + '<a class="sufra-panel-btn" data-full target="_top" title="' + w.full + '" aria-label="' + w.full + '">'
+            + '<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M4.25 5.5a.75.75 0 0 0-.75.75v8.5c0 .41.34.75.75.75h8.5a.75.75 0 0 0 .75-.75v-4a.75.75 0 0 1 1.5 0v4A2.25 2.25 0 0 1 12.75 17h-8.5A2.25 2.25 0 0 1 2 14.75v-8.5A2.25 2.25 0 0 1 4.25 4h5a.75.75 0 0 1 0 1.5h-5Zm7.25-.75a.75.75 0 0 1 .75-.75h3.5a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0V6.56l-5.22 5.22a.75.75 0 1 1-1.06-1.06l5.22-5.22h-1.69a.75.75 0 0 1-.75-.75Z"/></svg></a>'
+            + '<button type="button" class="sufra-panel-btn" data-close title="' + w.close + '" aria-label="' + w.close + '">'
+            + '<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z"/></svg></button>'
+            + '</header>'
+            + '<div class="sufra-panel-body"><div class="sufra-panel-skeleton" aria-hidden="true"><span></span><span></span><span></span></div></div>'
+            + '</section>';
+        el.addEventListener('click', (event) => {
+            if (event.target.closest('[data-close]')) close();
+        });
+        document.body.appendChild(el);
+        return el;
+    };
+
+    const open = (url, title, trigger) => {
+        panel = panel && document.body.contains(panel) ? panel : build();
+        returnFocus = trigger;
+        panel.querySelector('.sufra-panel-title').textContent = title;
+        panel.querySelector('[data-full]').href = url;
+
+        const body = panel.querySelector('.sufra-panel-body');
+        const src = url + (url.includes('?') ? '&' : '?') + 'panel=1';
+        let frame = body.querySelector('iframe');
+        if (!frame || frame.dataset.src !== src) {
+            if (frame) frame.remove();
+            body.classList.remove('is-ready');
+            frame = document.createElement('iframe');
+            frame.title = title;
+            frame.dataset.src = src;
+            frame.addEventListener('load', () => body.classList.add('is-ready'));
+            frame.src = src;
+            body.appendChild(frame);
+        }
+
+        panel.setAttribute('aria-hidden', 'false');
+        document.body.style.overflow = 'hidden';
+        // Next frame, so the slide plays.
+        requestAnimationFrame(() => requestAnimationFrame(() => panel.classList.add('is-open')));
+        panel.querySelector('button[data-close]').focus({ preventScroll: true });
+    };
+
+    document.addEventListener('click', (event) => {
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const link = event.target.closest('a[href]');
+        if (!link || link.target === '_blank' || link.closest('.sufra-panel')) return;
+        const url = new URL(link.href, location.href);
+        if (url.origin !== location.origin || !PANEL_PAGES.includes(url.pathname)) return;
+        if (location.pathname === url.pathname) return; // already on it
+        event.preventDefault();
+        event.stopPropagation();
+        const label = link.querySelector('.fi-sidebar-item-label');
+        open(url.pathname + url.search, (label ? label.textContent : link.textContent).trim(), link);
+    }, true);
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') close();
+    });
+
+    // A page inside the panel asks to close it (Escape pressed in there).
+    window.addEventListener('message', (event) => {
+        if (event.origin === location.origin && event.data === 'sufra-panel:close') close();
+    });
+})();

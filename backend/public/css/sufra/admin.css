@@ -557,9 +557,9 @@ html[dir='rtl'] .sufra-board__bar span {
 /* ------------------------------------------------ page header band */
 
 /* Every page opens on a maroon band: breadcrumbs, title, subheading and
-   the page's own actions. The dashboard and the drive-thru window draw a
-   maroon bar of their own, so their header stays plain. */
-.fi-page:not(:has(.sufra-welcome__band, .dtw-command)) .fi-header {
+   the page's own actions. The dashboard, the drive-thru window and My
+   access draw a maroon bar of their own, so their header stays plain. */
+.fi-page:not(:has(.sufra-welcome__band, .dtw-command, .mya-hero)) .fi-header {
     position: relative;
     isolation: isolate;
     overflow: hidden;
@@ -574,14 +574,14 @@ html[dir='rtl'] .sufra-board__bar span {
     box-shadow: 0 18px 40px -24px rgb(92 15 38 / 0.75);
 }
 
-html[dir='rtl'] .fi-page:not(:has(.sufra-welcome__band, .dtw-command)) .fi-header {
+html[dir='rtl'] .fi-page:not(:has(.sufra-welcome__band, .dtw-command, .mya-hero)) .fi-header {
     background:
         radial-gradient(120% 160% at 0% 0%, rgb(212 162 78 / 0.24), transparent 46%),
         linear-gradient(225deg, var(--sufra-maroon) 0%, var(--sufra-maroon-deep) 100%);
 }
 
 /* Gold rings in the corner, as on the drive-thru bar. */
-.fi-page:not(:has(.sufra-welcome__band, .dtw-command)) .fi-header::after {
+.fi-page:not(:has(.sufra-welcome__band, .dtw-command, .mya-hero)) .fi-header::after {
     content: '';
     position: absolute;
     z-index: -1;
@@ -595,23 +595,23 @@ html[dir='rtl'] .fi-page:not(:has(.sufra-welcome__band, .dtw-command)) .fi-heade
     pointer-events: none;
 }
 
-.fi-page:not(:has(.sufra-welcome__band, .dtw-command)) .fi-header .fi-header-heading {
+.fi-page:not(:has(.sufra-welcome__band, .dtw-command, .mya-hero)) .fi-header .fi-header-heading {
     color: #fff;
     font-size: clamp(1.45rem, 1.1rem + 1vw, 1.95rem);
     font-weight: 800;
 }
 
-.fi-page:not(:has(.sufra-welcome__band, .dtw-command)) .fi-header .fi-header-subheading {
+.fi-page:not(:has(.sufra-welcome__band, .dtw-command, .mya-hero)) .fi-header .fi-header-subheading {
     color: rgb(255 255 255 / 0.78);
     max-width: 48rem;
 }
 
-.fi-page:not(:has(.sufra-welcome__band, .dtw-command)) .fi-header .fi-breadcrumbs-item-label,
-.fi-page:not(:has(.sufra-welcome__band, .dtw-command)) .fi-header .fi-breadcrumbs-item-separator {
+.fi-page:not(:has(.sufra-welcome__band, .dtw-command, .mya-hero)) .fi-header .fi-breadcrumbs-item-label,
+.fi-page:not(:has(.sufra-welcome__band, .dtw-command, .mya-hero)) .fi-header .fi-breadcrumbs-item-separator {
     color: rgb(255 255 255 / 0.62);
 }
 
-.fi-page:not(:has(.sufra-welcome__band, .dtw-command)) .fi-header a.fi-breadcrumbs-item-label:hover {
+.fi-page:not(:has(.sufra-welcome__band, .dtw-command, .mya-hero)) .fi-header a.fi-breadcrumbs-item-label:hover {
     color: #fff;
 }
 
@@ -621,35 +621,35 @@ html[dir='rtl'] .fi-page:not(:has(.sufra-welcome__band, .dtw-command)) .fi-heade
     font-weight: 700;
 }
 
-.fi-page:not(:has(.sufra-welcome__band, .dtw-command)) .fi-header .fi-btn.fi-color-primary {
+.fi-page:not(:has(.sufra-welcome__band, .dtw-command, .mya-hero)) .fi-header .fi-btn.fi-color-primary {
     background-color: var(--sufra-gold);
     color: var(--sufra-maroon-ink);
     box-shadow: 0 8px 20px -12px rgb(0 0 0 / 0.5);
 }
 
-.fi-page:not(:has(.sufra-welcome__band, .dtw-command)) .fi-header .fi-btn.fi-color-primary:hover {
+.fi-page:not(:has(.sufra-welcome__band, .dtw-command, .mya-hero)) .fi-header .fi-btn.fi-color-primary:hover {
     background-color: var(--sufra-gold-soft);
 }
 
-.fi-page:not(:has(.sufra-welcome__band, .dtw-command)) .fi-header .fi-btn.fi-color-primary .fi-icon {
+.fi-page:not(:has(.sufra-welcome__band, .dtw-command, .mya-hero)) .fi-header .fi-btn.fi-color-primary .fi-icon {
     color: var(--sufra-maroon-ink);
 }
 
-.fi-page:not(:has(.sufra-welcome__band, .dtw-command)) .fi-header .fi-btn:not(.fi-color-primary) {
+.fi-page:not(:has(.sufra-welcome__band, .dtw-command, .mya-hero)) .fi-header .fi-btn:not(.fi-color-primary) {
     background-color: rgb(255 255 255 / 0.1);
     color: #fff;
     box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.24);
 }
 
-.fi-page:not(:has(.sufra-welcome__band, .dtw-command)) .fi-header .fi-btn:not(.fi-color-primary):hover {
+.fi-page:not(:has(.sufra-welcome__band, .dtw-command, .mya-hero)) .fi-header .fi-btn:not(.fi-color-primary):hover {
     background-color: rgb(255 255 255 / 0.18);
 }
 
-.fi-page:not(:has(.sufra-welcome__band, .dtw-command)) .fi-header .fi-btn:not(.fi-color-primary) .fi-icon {
+.fi-page:not(:has(.sufra-welcome__band, .dtw-command, .mya-hero)) .fi-header .fi-btn:not(.fi-color-primary) .fi-icon {
     color: currentColor;
 }
 
-.fi-page:not(:has(.sufra-welcome__band, .dtw-command)) .fi-header .fi-btn.fi-color-danger {
+.fi-page:not(:has(.sufra-welcome__band, .dtw-command, .mya-hero)) .fi-header .fi-btn.fi-color-danger {
     color: #fecaca;
     box-shadow: inset 0 0 0 1px rgb(254 202 202 / 0.4);
 }
@@ -999,5 +999,178 @@ html[dir='rtl'] { --sufra-dir: -1; }
     html.sufra-rail-moving .fi-main-sidebar .fi-sidebar-item-label,
     html.sufra-rail-moving .fi-main-sidebar .fi-sidebar-group-label {
         animation: none !important;
+    }
+}
+
+/* ------------------------------------------------- the side panel */
+
+/* My access opens here, over the page it was pressed on, instead of
+   leaving it. It slides in from the side away from the menu. The page
+   itself loads inside (?panel=1), so its buttons and forms all work.
+   See js/sufra/admin-nav.js. */
+.sufra-panel {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    pointer-events: none;
+}
+
+.sufra-panel-scrim {
+    position: absolute;
+    inset: 0;
+    background: rgb(36 6 15 / 0.42);
+    backdrop-filter: blur(3px);
+    opacity: 0;
+    transition: opacity 320ms ease;
+}
+
+.sufra-panel-sheet {
+    position: absolute;
+    inset-block: 0.75rem;
+    inset-inline-end: 0.75rem;
+    width: min(34rem, calc(100vw - 1.5rem));
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 1.5rem;
+    background: var(--sufra-canvas);
+    box-shadow: 0 40px 90px -30px rgb(36 6 15 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.06);
+    transform: translateX(calc(var(--sufra-dir, 1) * 105%));
+    transition: transform 420ms cubic-bezier(0.22, 0.8, 0.2, 1);
+}
+
+.dark .sufra-panel-sheet {
+    background: #1a1013;
+}
+
+.sufra-panel.is-open {
+    pointer-events: auto;
+}
+
+.sufra-panel.is-open .sufra-panel-scrim {
+    opacity: 1;
+}
+
+.sufra-panel.is-open .sufra-panel-sheet {
+    transform: none;
+}
+
+.sufra-panel-head {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 1rem 1.1rem 1rem 1.25rem;
+    color: #fff;
+    background:
+        radial-gradient(120% 160% at 100% 0%, rgb(212 162 78 / 0.26), transparent 50%),
+        linear-gradient(135deg, var(--sufra-maroon), var(--sufra-maroon-deep));
+}
+
+.sufra-panel-title {
+    flex: 1;
+    min-width: 0;
+    font-size: 1.1rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sufra-panel-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 999px;
+    color: #fff;
+    background: rgb(255 255 255 / 0.1);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2);
+    transition: background-color 200ms ease;
+}
+
+.sufra-panel-btn:hover {
+    background: rgb(255 255 255 / 0.2);
+}
+
+.sufra-panel-btn:focus-visible {
+    outline: 2px solid var(--sufra-gold);
+    outline-offset: 2px;
+}
+
+.sufra-panel-btn svg {
+    width: 1.1rem;
+    height: 1.1rem;
+}
+
+.sufra-panel-body {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+}
+
+.sufra-panel-body iframe {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    opacity: 0;
+    transition: opacity 260ms ease;
+}
+
+.sufra-panel-body.is-ready iframe {
+    opacity: 1;
+}
+
+/* While the page loads: soft shimmering blocks in its shape. */
+.sufra-panel-skeleton {
+    position: absolute;
+    inset: 0;
+    padding: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    transition: opacity 260ms ease;
+}
+
+.sufra-panel-body.is-ready .sufra-panel-skeleton {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.sufra-panel-skeleton span {
+    display: block;
+    border-radius: 1rem;
+    background: linear-gradient(90deg, rgb(61 10 25 / 0.05), rgb(212 162 78 / 0.12), rgb(61 10 25 / 0.05));
+    background-size: 200% 100%;
+    animation: sufra-shimmer 1.4s ease-in-out infinite;
+}
+
+.sufra-panel-skeleton span:nth-child(1) { height: 8.5rem; }
+.sufra-panel-skeleton span:nth-child(2) { height: 3.5rem; }
+.sufra-panel-skeleton span:nth-child(3) { height: 12rem; }
+
+@keyframes sufra-shimmer {
+    from { background-position: 100% 0; }
+    to { background-position: -100% 0; }
+}
+
+@media (max-width: 40rem) {
+    .sufra-panel-sheet {
+        inset: 0;
+        width: 100%;
+        border-radius: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sufra-panel-scrim,
+    .sufra-panel-sheet,
+    .sufra-panel-body iframe {
+        transition: none;
+    }
+
+    .sufra-panel-skeleton span {
+        animation: none;
     }
 }
