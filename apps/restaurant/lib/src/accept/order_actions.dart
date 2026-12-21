@@ -137,7 +137,14 @@ class OrderActions {
   }
 
   TicketData _ticket(Order order) {
-    final branch = _ref.read(currentBranchProvider);
+    // The order's own branch: on "All branches" it may not be this tablet's.
+    final session = _ref.read(sessionControllerProvider);
+    StaffBranch? branch = _ref.read(currentBranchProvider);
+    if (session is SessionSignedIn) {
+      for (final candidate in session.branches) {
+        if (candidate.id == order.branchId) branch = candidate;
+      }
+    }
     return ticketFromOrder(
       order,
       brandName: branch?.brand.name ?? '',

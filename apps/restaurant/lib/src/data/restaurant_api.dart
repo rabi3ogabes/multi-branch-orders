@@ -28,6 +28,13 @@ class RestaurantApi {
     decode: (body) => [for (final o in dataList(body)) Order.fromJson(o)],
   );
 
+  /// Open orders of every branch the staff member works at ("All branches"),
+  /// oldest first; each carries its branch.
+  Future<Result<List<Order>>> allBoardOrders() => _client.get(
+    'staff/orders',
+    decode: (body) => [for (final o in dataList(body)) Order.fromJson(o)],
+  );
+
   /// E3: finished orders, newest first, 25 per page. Dates are branch-local days.
   Future<Result<OrderHistoryPage>> orderHistory(
     int branchId, {

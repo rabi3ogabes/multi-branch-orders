@@ -56,6 +56,7 @@ abstract final class StoreKeys {
   static const sessionBranches = 'restaurant.session.branches';
   static const rememberedBranchId = 'restaurant.session.branch_id';
   static const actionQueue = 'restaurant.offline.queue';
+  static const boardScope = 'restaurant.board.scope';
 
   /// Prefix for feature-owned keys, e.g. `restaurant.printing.printer`.
   static const prefix = 'restaurant.';

@@ -16,6 +16,7 @@ abstract final class BoardCardKeys {
   static const timer = Key('board-card-timer');
   static const note = Key('board-card-note');
   static const code = Key('board-card-code');
+  static const branch = Key('board-card-branch');
 }
 
 /// One order on the board: big code, channel and type, items, customer,
@@ -32,6 +33,7 @@ class BoardOrderCard extends StatelessWidget {
     this.onAccept,
     this.onReject,
     this.onAdvance,
+    this.branchName,
     this.now,
   });
 
@@ -42,6 +44,9 @@ class BoardOrderCard extends StatelessWidget {
 
   /// Moves the order to the given next status (start preparing, ready, handed over).
   final ValueChanged<OrderStatus>? onAdvance;
+
+  /// The order's branch, on the "All branches" board; null on one branch's.
+  final String? branchName;
 
   /// Fixed time for tests; otherwise the shared [BoardTicker].
   final DateTime? now;
@@ -95,6 +100,10 @@ class BoardOrderCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (branchName case final name? when name.isNotEmpty) ...[
+                  _BranchTag(name: name),
+                  const SizedBox(height: AppSpace.sm),
+                ],
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
@@ -258,6 +267,48 @@ class BoardOrderCard extends StatelessWidget {
 }
 
 /// Small icon chip with a screen-reader label (channel, order type).
+/// Which branch the order is for, on the "All branches" board.
+class _BranchTag extends StatelessWidget {
+  const _BranchTag({required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Container(
+        key: BoardCardKeys.branch,
+        padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.sm, AppSpace.xxs, AppSpace.md, AppSpace.xxs),
+        decoration: BoxDecoration(
+          color: scheme.primary.withValues(alpha: 0.10),
+          borderRadius: AppRadius.pillAll,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.storefront_rounded, size: 18, color: scheme.primary),
+            const SizedBox(width: AppSpace.xs),
+            Flexible(
+              child: Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: scheme.primary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _IconTag extends StatelessWidget {
   const _IconTag({required this.icon, required this.label});
 
