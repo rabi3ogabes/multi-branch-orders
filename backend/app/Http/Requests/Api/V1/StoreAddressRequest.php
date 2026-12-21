@@ -25,6 +25,8 @@ class StoreAddressRequest extends FormRequest
             'floor' => ['sometimes', 'nullable', 'string', 'max:20'],
             'apartment' => ['sometimes', 'nullable', 'string', 'max:20'],
             'directions' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'phone' => ['sometimes', 'nullable', 'string', 'max:20', 'regex:/^\+?[0-9 ]{6,20}$/'],
+            'car_plate' => ['sometimes', 'nullable', 'string', 'max:15'],
             'is_default' => ['sometimes', 'boolean'],
         ];
     }

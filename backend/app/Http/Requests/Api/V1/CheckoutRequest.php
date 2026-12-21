@@ -34,6 +34,10 @@ class CheckoutRequest extends QuoteRequest
             'address.floor' => ['sometimes', 'nullable', 'string', 'max:20'],
             'address.apartment' => ['sometimes', 'nullable', 'string', 'max:20'],
             'address.directions' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'address.phone' => ['sometimes', 'nullable', 'string', 'max:20', 'regex:/^\+?[0-9 ]{6,20}$/'],
+            'address.car_plate' => ['sometimes', 'nullable', 'string', 'max:15'],
+            // Keep the pinned point in the customer's addresses for next time.
+            'save_address' => ['sometimes', 'boolean'],
             // Drive-thru: a saved car, or one typed now (kept when save_vehicle).
             'vehicle_id' => ['exclude_unless:type,drive_thru', 'sometimes', 'integer'],
             'vehicle' => ['exclude_unless:type,drive_thru', 'exclude_with:vehicle_id', 'required', 'array'],

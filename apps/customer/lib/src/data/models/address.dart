@@ -15,6 +15,8 @@ class Address {
     this.floor,
     this.apartment,
     this.directions,
+    this.phone,
+    this.carPlate,
     this.isDefault = false,
   });
 
@@ -30,6 +32,8 @@ class Address {
       floor: optText(json['floor']),
       apartment: optText(json['apartment']),
       directions: optText(json['directions']),
+      phone: optText(json['phone']),
+      carPlate: optText(json['car_plate']),
       isDefault: boolOr(json['is_default']),
     );
   }
@@ -43,6 +47,12 @@ class Address {
   final String? floor;
   final String? apartment;
   final String? directions;
+
+  /// Who to call at the door, when not the account's own number.
+  final String? phone;
+
+  /// The car parked at the address, for the driver to spot.
+  final String? carPlate;
   final bool isDefault;
 
   /// Street and building on one line, or null when neither is set.

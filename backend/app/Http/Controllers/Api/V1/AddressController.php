@@ -72,6 +72,8 @@ class AddressController extends Controller
             'floor' => $a->floor,
             'apartment' => $a->apartment,
             'directions' => $a->directions,
+            'phone' => $a->phone,
+            'car_plate' => $a->car_plate,
             'is_default' => $a->is_default,
         ];
     }

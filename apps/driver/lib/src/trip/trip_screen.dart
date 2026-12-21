@@ -400,6 +400,7 @@ class _CustomerTarget extends StatelessWidget {
     final details = [
       if (address.building != null) 'driver.trip.building'.tr(args: [address.building!]),
       if (address.floor != null) 'driver.trip.floor'.tr(args: [address.floor!]),
+      if (address.carPlate != null) 'driver.trip.car_plate'.tr(args: [address.carPlate!]),
     ].join(' · ');
     return _TargetCard(
       eyebrow: 'driver.trip.stop_of'.tr(args: ['${stop.sequence}']),

@@ -16,9 +16,12 @@ return [
         'rejected' => 'اعتذر المطعم عن الطلب',
         'cancelled_by_customer' => 'تم الإلغاء',
         'cancelled_by_branch' => 'ألغى المطعم الطلب',
+        'not_accepted' => 'لم يتمكّن المطعم من تأكيد الطلب في الوقت المحدد',
         'failed_delivery' => 'تعذّر التوصيل',
         'refunded' => 'تم استرداد المبلغ',
     ],
+
+    'saved_address_label' => 'المنزل',
 
     'unavailable' => [
         'outside_zone' => 'لا نوصّل إلى هذا العنوان حاليًا.',

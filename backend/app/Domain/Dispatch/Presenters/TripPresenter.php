@@ -107,7 +107,8 @@ final class TripPresenter
             'ready' => $order->ready_actual_at !== null,
             'customer' => [
                 'name' => $order->customer->user->name,
-                'phone' => $tripActive ? $order->customer->user->phone : null,
+                // The number given with the address, when there is one, is who answers at the door.
+                'phone' => $tripActive ? (self::text($address['phone'] ?? null) ?? $order->customer->user->phone) : null,
             ],
             'address' => [
                 'line' => $address['street'] ?? null,
@@ -115,6 +116,7 @@ final class TripPresenter
                 'building' => $address['building'] ?? null,
                 'floor' => $address['floor'] ?? null,
                 'notes' => $address['directions'] ?? null,
+                'car_plate' => self::text($address['car_plate'] ?? null),
                 'lat' => $order->delivery_lat,
                 'lng' => $order->delivery_lng,
             ],
@@ -156,5 +158,10 @@ final class TripPresenter
         }
 
         return NextAction::Done;
+    }
+
+    private static function text(mixed $value): ?string
+    {
+        return is_string($value) && trim($value) !== '' ? trim($value) : null;
     }
 }

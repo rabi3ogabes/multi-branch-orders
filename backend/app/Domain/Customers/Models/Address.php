@@ -20,6 +20,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string|null $floor
  * @property string|null $apartment
  * @property string|null $directions
+ * @property string|null $phone
+ * @property string|null $car_plate
  * @property bool $is_default
  * @property-read Customer $customer
  */
@@ -27,7 +29,7 @@ class Address extends Model
 {
     use SoftDeletes;
 
-    protected $fillable = ['customer_id', 'label', 'lat', 'lng', 'street', 'building', 'floor', 'apartment', 'directions', 'is_default'];
+    protected $fillable = ['customer_id', 'label', 'lat', 'lng', 'street', 'building', 'floor', 'apartment', 'directions', 'phone', 'car_plate', 'is_default'];
 
     protected function casts(): array
     {
@@ -38,6 +40,7 @@ class Address extends Model
             // Encrypted at rest: never searched by value.
             'street' => 'encrypted',
             'directions' => 'encrypted',
+            'phone' => 'encrypted',
         ];
     }
 
@@ -50,7 +53,7 @@ class Address extends Model
     /**
      * What the driver needs, frozen onto the order.
      *
-     * @return array{label: string, street: string|null, building: string|null, floor: string|null, apartment: string|null, directions: string|null}
+     * @return array{label: string, street: string|null, building: string|null, floor: string|null, apartment: string|null, directions: string|null, phone: string|null, car_plate: string|null}
      */
     public function snapshot(): array
     {
@@ -61,6 +64,8 @@ class Address extends Model
             'floor' => $this->floor,
             'apartment' => $this->apartment,
             'directions' => $this->directions,
+            'phone' => $this->phone,
+            'car_plate' => $this->car_plate,
         ];
     }
 }

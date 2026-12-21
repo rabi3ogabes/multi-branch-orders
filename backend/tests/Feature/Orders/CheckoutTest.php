@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Customers\Models\Address;
 use App\Domain\Customers\Models\Customer;
 use App\Domain\Marketing\Models\Coupon;
 use App\Domain\Orders\Enums\CouponType;
@@ -9,6 +10,7 @@ use App\Domain\Orders\Enums\PaymentStatus;
 use App\Domain\Orders\Models\Order;
 use App\Domain\Orders\Payments\Payments;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\OrderKit;
 
@@ -261,6 +263,39 @@ it('saves addresses and orders to them', function () {
 
     $this->deleteJson("/api/v1/me/addresses/{$id}")->assertNoContent();
     $this->actingAsApp($this->kit->otherCustomer, 'customer')->deleteJson("/api/v1/me/addresses/{$id}")->assertNotFound();
+});
+
+it('keeps the phone and car plate with an address and hands them to the driver', function () {
+    $this->actingAsApp($this->kit->customer, 'customer');
+    $this->postJson('/api/v1/me/addresses', ['label' => 'Home', ...OrderKit::HOME, 'phone' => '+974 5555 1234', 'car_plate' => '123456'])
+        ->assertCreated()
+        ->assertJsonPath('data.phone', '+974 5555 1234')
+        ->assertJsonPath('data.car_plate', '123456');
+    $this->postJson('/api/v1/me/addresses', ['label' => 'Work', ...OrderKit::HOME, 'phone' => 'call me'])
+        ->assertUnprocessable()->assertJsonValidationErrors('phone');
+
+    $address = Address::query()->where('label', 'Home')->sole();
+    expect(DB::table('addresses')->where('id', $address->id)->value('phone'))->not->toContain('5555');
+});
+
+it('saves a point pinned at checkout to the customer’s addresses, once', function () {
+    $pinned = ['save_address' => true, 'address' => ['building' => '9', 'phone' => '+97455550000', 'car_plate' => '777']];
+
+    $order = Order::query()->where('code', ($this->checkout)($this->kit->delivery($pinned))->assertCreated()->json('data.code'))->sole();
+    ($this->checkout)($this->kit->delivery($pinned))->assertCreated();
+
+    $address = Address::query()->where('customer_id', $order->customer_id)->sole();
+    expect($address->label)->toBe('Home')
+        ->and($address->building)->toBe('9')
+        ->and($address->phone)->toBe('+97455550000')
+        ->and($address->car_plate)->toBe('777')
+        ->and($address->is_default)->toBeTrue()
+        ->and($order->address_id)->toBe($address->id)
+        ->and($order->delivery_address)->toMatchArray(['phone' => '+97455550000', 'car_plate' => '777']);
+
+    // Without the flag nothing new is kept.
+    ($this->checkout)($this->kit->delivery(['lat' => OrderKit::HOME['lat'] + 0.01, 'address' => ['building' => '1']]))->assertCreated();
+    expect(Address::query()->where('customer_id', $order->customer_id)->count())->toBe(1);
 });
 
 it('rejects a cart that breaks the menu rules, line by line', function () {

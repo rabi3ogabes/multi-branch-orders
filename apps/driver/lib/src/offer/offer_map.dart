@@ -94,12 +94,7 @@ class _OfferTiles extends ConsumerWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        TileLayer(
-          urlTemplate: config.urlFor(dark: Theme.of(context).brightness == Brightness.dark),
-          userAgentPackageName: 'com.multibrand.driver',
-          maxNativeZoom: config.maxZoom,
-          tileProvider: _tileProviders[config] ??= NetworkTileProvider(headers: config.headers),
-        ),
+        _OwnTileLayer(config: config, dark: Theme.of(context).brightness == Brightness.dark),
         if (config.attribution.isNotEmpty)
           Align(
             alignment: AlignmentDirectional.bottomStart,
@@ -126,8 +121,42 @@ class _OfferTiles extends ConsumerWidget {
   }
 }
 
-/// One tile provider per configuration, so a rebuild keeps the tiles it has.
-final _tileProviders = Expando<TileProvider>('tileProviders');
+/// A [TileLayer] with a tile provider of its own. flutter_map closes a
+/// layer's provider (and its HTTP client) when the layer goes away, so a
+/// provider shared between maps leaves every later map an empty grid; this
+/// one lives and dies with its map, and survives its rebuilds.
+class _OwnTileLayer extends StatefulWidget {
+  const _OwnTileLayer({required this.config, required this.dark});
+
+  final MapTileConfig config;
+  final bool dark;
+
+  @override
+  State<_OwnTileLayer> createState() => _OwnTileLayerState();
+}
+
+class _OwnTileLayerState extends State<_OwnTileLayer> {
+  late TileProvider _provider = _providerFor(widget.config);
+
+  static TileProvider _providerFor(MapTileConfig config) => NetworkTileProvider(headers: {...config.headers});
+
+  @override
+  void didUpdateWidget(_OwnTileLayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The old provider goes with the layer it was given to.
+    if (oldWidget.config != widget.config) _provider = _providerFor(widget.config);
+  }
+
+  @override
+  Widget build(BuildContext context) => TileLayer(
+    // A new provider means a new layer, which closes the old one's.
+    key: ObjectKey(_provider),
+    urlTemplate: widget.config.urlFor(dark: widget.dark),
+    userAgentPackageName: 'com.multibrand.driver',
+    maxNativeZoom: widget.config.maxZoom,
+    tileProvider: _provider,
+  );
+}
 
 class _Pin extends StatelessWidget {
   const _Pin({required this.color, this.label, this.icon});
