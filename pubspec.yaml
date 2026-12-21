@@ -38,6 +38,10 @@ melos:
     platforms:
       description: Generate missing platform folders (android/ios/web) for every app. Never overwrites existing files.
       # flutter create also writes a counter-app test/widget_test.dart; keep it only where the repo tracks one.
-      exec: flutter create --org com.multibrand --platforms=android,ios,web . && (git ls-files --error-unmatch test/widget_test.dart >/dev/null 2>&1 || rm -f test/widget_test.dart)
+      # One app at a time: parallel `flutter create` runs race on Flutter's startup lock and the
+      # shared workspace's pub get, and one of them fails now and then.
+      run: flutter create --org com.multibrand --platforms=android,ios,web . && (git ls-files --error-unmatch test/widget_test.dart >/dev/null 2>&1 || rm -f test/widget_test.dart)
+      exec:
+        concurrency: 1
       packageFilters:
         scope: ["restaurant", "driver", "customer", "ui_kit_gallery"]
