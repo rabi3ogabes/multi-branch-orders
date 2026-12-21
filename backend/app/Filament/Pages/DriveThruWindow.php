@@ -227,8 +227,26 @@ class DriveThruWindow extends Page
             : __('drive_thru.window.min_sec', ['min' => intdiv($seconds, 60), 'sec' => $rest]);
     }
 
+    /**
+     * The branch's lanes, as the stage draws them.
+     *
+     * @return list<string>
+     */
+    public function lanes(): array
+    {
+        return $this->branch()?->laneNames() ?? [];
+    }
+
+    /** Minutes a car may wait at the window, for the target on screen. */
+    public function waitTarget(): ?int
+    {
+        $branch = $this->branch();
+
+        return $branch === null ? null : $this->waitLimit($branch);
+    }
+
     /** The branch's clock, for pickup times. */
-    private function timezone(): string
+    public function timezone(): string
     {
         return $this->branch()->timezone ?? (string) config('app.timezone');
     }
@@ -338,9 +356,14 @@ class DriveThruWindow extends Page
             'swatch' => self::SWATCHES[strtolower($color)] ?? null,
             'make' => (string) ($vehicle['make'] ?? ''),
             'lane' => $order->lane !== null ? ($lanes[$order->lane - 1] ?? __('orders.drive_thru.lane', ['number' => $order->lane])) : null,
+            'lane_number' => $order->lane,
             'distance_m' => $distance,
             'distance' => $distance === null ? null : self::distance($distance),
             'waiting' => $order->customer_arrived_at !== null ? self::minutes($order->customer_arrived_at, $now) : null,
+            // How far into the branch's wait limit the car is, 0–1, for the bar.
+            'wait_share' => $order->customer_arrived_at !== null
+                ? min(1.0, $order->customer_arrived_at->diffInSeconds($now, true) / ($waitLimit * 60))
+                : null,
             // Waited past the branch's limit: the managers have been told.
             'late' => $order->customer_arrived_at !== null
                 && $order->customer_arrived_at->diffInMinutes($now, true) >= $waitLimit,
