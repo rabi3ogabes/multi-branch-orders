@@ -103,7 +103,7 @@ class AppShell extends ConsumerWidget {
       ),
     );
     // Android's back: home asks for a second press before the app closes.
-    return BackToExit(location: location, child: scaffold);
+    return BackToExit(location: location, screenHidden: gated, child: scaffold);
   }
 }
 

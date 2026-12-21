@@ -20,7 +20,11 @@ const _env = AppEnv(
 );
 
 /// The shell over stub screens, at [width], starting on [location].
-Future<GoRouter> _pumpShell(WidgetTester tester, {required double width, String location = '/'}) async {
+Future<GoRouter> _pumpShell(
+  WidgetTester tester, {
+  required double width,
+  String location = '/',
+}) async {
   AppHaptics.enabled = false;
   tester.view
     ..devicePixelRatio = 1
@@ -208,6 +212,8 @@ void main() {
       '/checkout': '/',
       '/b/burger-house': '/',
       '/orders/A1B2C3': '/orders',
+      // A guest sees the sign-in prompt here; back still goes home.
+      '/account': '/',
     };
     for (final MapEntry(key: from, value: to) in cases.entries) {
       testWidgets('back from $from goes to $to', (tester) async {

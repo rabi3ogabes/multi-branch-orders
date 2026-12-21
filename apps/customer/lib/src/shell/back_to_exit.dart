@@ -29,11 +29,21 @@ String? backFallback(String location) {
 ///
 /// The web keeps the browser's own back.
 class BackToExit extends StatefulWidget {
-  const BackToExit({super.key, required this.location, required this.child});
+  const BackToExit({
+    super.key,
+    required this.location,
+    required this.child,
+    this.screenHidden = false,
+  });
 
   /// The current path, e.g. `/t/A1B2C3`.
   final String location;
   final Widget child;
+
+  /// True while the screen is swapped for something else (a guest's sign-in
+  /// prompt). Its navigator is then out of the tree and the router cannot
+  /// handle back at all, so this widget takes back first.
+  final bool screenHidden;
 
   /// How long the second press has.
   static const window = Duration(seconds: 2);
@@ -57,7 +67,22 @@ class _BackToExitState extends State<BackToExit> {
 
   void _onBack(bool didPop, Object? result) {
     if (didPop) return;
+    _goBack();
+  }
 
+  /// Back while the screen is hidden: an open dialog or sheet still closes
+  /// first, then back goes on as anywhere else.
+  Future<bool> _onBackWhileHidden() async {
+    final root = Navigator.maybeOf(context, rootNavigator: true);
+    if (root != null && root.canPop()) {
+      await root.maybePop();
+      return true;
+    }
+    if (mounted) _goBack();
+    return true;
+  }
+
+  void _goBack() {
     final fallback = backFallback(widget.location);
     if (fallback != null) {
       _disarm();
@@ -91,10 +116,12 @@ class _BackToExitState extends State<BackToExit> {
 
   @override
   Widget build(BuildContext context) {
-    return PopScope<Object?>(
+    final scope = PopScope<Object?>(
       canPop: kIsWeb,
       onPopInvokedWithResult: _onBack,
       child: widget.child,
     );
+    if (kIsWeb || !widget.screenHidden) return scope;
+    return BackButtonListener(onBackButtonPressed: _onBackWhileHidden, child: scope);
   }
 }
