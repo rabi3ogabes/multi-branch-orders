@@ -9,12 +9,20 @@ import '../result/result.dart';
 /// One seeded account a demo site offers as a one-tap sign-in.
 @immutable
 class DemoAccount {
-  const DemoAccount({required this.name, required this.phone, required this.role});
+  const DemoAccount({
+    required this.name,
+    required this.phone,
+    required this.role,
+    this.brand,
+    this.branch,
+  });
 
   factory DemoAccount.fromJson(Map<String, Object?> json) => DemoAccount(
     name: json['name'] as String? ?? '',
     phone: json['phone'] as String? ?? '',
     role: json['role'] as String? ?? '',
+    brand: json['brand'] as String?,
+    branch: json['branch'] as String?,
   );
 
   final String name;
@@ -24,6 +32,21 @@ class DemoAccount {
 
   /// `driver`, `branch_manager`… (see `demo.roles` in the translations).
   final String role;
+
+  /// The brand and branch a branch-app account works at; null for the rest.
+  final String? brand;
+  final String? branch;
+
+  /// What its button says: the branch for a branch account (its staff marked
+  /// as such), else the role and first name.
+  String get label {
+    final where = branch;
+    if (where == null || where.isEmpty) {
+      return '${'demo.roles.$role'.tr()} · ${name.split(' ').first}';
+    }
+    final place = [?brand, where].where((part) => part.isNotEmpty).join(' · ');
+    return role == 'branch_staff' ? '$place · ${'demo.roles.$role'.tr()}' : place;
+  }
 }
 
 /// What `GET /demo/accounts` answers on a demo site: the accounts and the
@@ -144,9 +167,7 @@ class DemoSignInPanel extends ConsumerWidget {
                       message: '${account.name} · ${account.phone}',
                       child: ActionChip(
                         avatar: Icon(_icon(account.role), size: 18, color: scheme.primary),
-                        label: Text(
-                          '${'demo.roles.${account.role}'.tr()} · ${account.name.split(' ').first}',
-                        ),
+                        label: Text(account.label),
                         onPressed: enabled ? () => onPick(account, demo.code) : null,
                       ),
                     ),

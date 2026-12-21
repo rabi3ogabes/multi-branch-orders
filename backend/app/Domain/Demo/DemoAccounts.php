@@ -49,20 +49,47 @@ final class DemoAccounts
     }
 
     /**
-     * The accounts that can sign in to [$app], each with its role.
+     * The accounts that can sign in to [$app], each with its role. The branch
+     * app lists one account per branch, brand by brand, each with the brand
+     * and branch it works at, so a tester can sign in as any branch in one
+     * tap; its brand manager follows them.
      *
-     * @return list<array{name: string, phone: string, role: string}>
+     * @return list<array{name: string, phone: string, role: string, brand: string|null, branch: string|null}>
      */
     public static function forApp(ClientApp $app): array
     {
-        return array_values(self::users()
+        $phones = $app === ClientApp::Restaurant ? [...self::PHONES, ...DemoBranchManagers::phones()] : self::PHONES;
+
+        $accounts = self::users($phones, ['roles', 'branches.brand'])
             ->filter(fn (User $user) => $user->hasAnyRole($app->roles()))
-            ->map(fn (User $user) => [
-                'name' => (string) $user->name,
-                'phone' => (string) $user->phone,
-                'role' => (string) $user->getRoleNames()->first(),
-            ])
-            ->all());
+            ->values()
+            ->map(function (User $user, int $position) use ($app): array {
+                $role = (string) $user->getRoleNames()->first();
+                $branch = $app === ClientApp::Restaurant && $role !== Role::BrandManager->value
+                    ? $user->branches->sortBy('id')->first()
+                    : null;
+
+                return [
+                    'name' => (string) $user->name,
+                    'phone' => (string) $user->phone,
+                    'role' => $role,
+                    'brand' => $branch?->brand->localized('name'),
+                    'branch' => $branch?->localized('name'),
+                    // Branches first, brand by brand and the manager before the staff; then the rest as seeded.
+                    'sort' => $branch === null
+                        ? sprintf('1-%03d', $position)
+                        : sprintf('0-%05d-%s-%s-%s', $branch->brand->sort, $branch->brand->localized('name'), $branch->localized('name'), $role === Role::BranchManager->value ? 0 : 1),
+                ];
+            })
+            ->all();
+
+        usort($accounts, fn (array $a, array $b): int => strcmp($a['sort'], $b['sort']));
+
+        return array_map(function (array $account): array {
+            unset($account['sort']);
+
+            return $account;
+        }, $accounts);
     }
 
     /**

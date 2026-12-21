@@ -5,6 +5,7 @@ use App\Domain\Marketing\Models\Coupon;
 use App\Filament\Pages\Auth\Login;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\DemoBranchManagers;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 
@@ -25,10 +26,16 @@ it('lists each app its demo accounts on a demo site', function () {
         ->assertJsonPath('data.accounts.0.role', 'driver')
         ->assertJsonCount(2, 'data.accounts');
 
-    $this->getJson('/api/v1/demo/accounts?app=restaurant')
+    // The branch app: every branch's own account, named by brand and branch, then the brand manager.
+    $restaurant = $this->getJson('/api/v1/demo/accounts?app=restaurant')
         ->assertOk()
-        ->assertJsonPath('data.accounts.0.role', 'brand_manager')
-        ->assertJsonCount(3, 'data.accounts');
+        ->assertJsonCount(count(DemoBranchManagers::phones()) + 3, 'data.accounts')
+        ->json('data.accounts');
+    $branches = array_filter($restaurant, fn (array $account) => $account['branch'] !== null);
+    expect(count($branches))->toBe(count(DemoBranchManagers::phones()) + 2)
+        ->and(array_slice($restaurant, 0, count($branches)))->toBe(array_values($branches))
+        ->and(collect($branches)->every(fn (array $account) => is_string($account['brand']) && $account['brand'] !== ''))->toBeTrue()
+        ->and(end($restaurant))->toMatchArray(['role' => 'brand_manager', 'brand' => null, 'branch' => null]);
 
     $this->getJson('/api/v1/demo/accounts?app=customer')
         ->assertOk()

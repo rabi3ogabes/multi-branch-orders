@@ -12,9 +12,9 @@ import '../data/key_value_store.dart';
 /// easy_localization (`context.setLocale`), which persists it itself.
 @immutable
 class AppSettings {
-  const AppSettings({this.themeMode = ThemeMode.dark, this.largeText = false});
+  const AppSettings({this.themeMode = ThemeMode.system, this.largeText = false});
 
-  /// Kitchens default to dark: less glare, and status colours read better.
+  /// Follows the device: light by day, dark at night (or as the phone is set).
   static const defaults = AppSettings();
 
   /// Multiplier applied on top of the system text scale in large-text mode.
@@ -28,12 +28,14 @@ class AppSettings {
     largeText: largeText ?? this.largeText,
   );
 
-  Json toJson() => {'theme_mode': themeMode.name, 'large_text': largeText};
+  // `theme` replaced `theme_mode` when the default became the device's own
+  // setting: a `dark` saved under the old key was mostly the old default.
+  Json toJson() => {'theme': themeMode.name, 'large_text': largeText};
 
   factory AppSettings.fromJson(Json json) => AppSettings(
     themeMode: ThemeMode.values.firstWhere(
-      (mode) => mode.name == json['theme_mode'],
-      orElse: () => ThemeMode.dark,
+      (mode) => mode.name == json['theme'],
+      orElse: () => ThemeMode.system,
     ),
     largeText: boolOr(json['large_text']),
   );

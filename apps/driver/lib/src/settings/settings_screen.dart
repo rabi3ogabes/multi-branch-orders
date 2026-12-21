@@ -72,6 +72,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   selected: settings.themeMode,
                   options: [
                     (
+                      value: ThemeMode.system,
+                      label: 'driver.settings.theme_system'.tr(),
+                      icon: Icons.brightness_auto_rounded,
+                    ),
+                    (
                       value: ThemeMode.dark,
                       label: 'driver.settings.theme_dark'.tr(),
                       icon: Icons.dark_mode_rounded,
@@ -80,11 +85,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       value: ThemeMode.light,
                       label: 'driver.settings.theme_light'.tr(),
                       icon: Icons.light_mode_rounded,
-                    ),
-                    (
-                      value: ThemeMode.system,
-                      label: 'driver.settings.theme_system'.tr(),
-                      icon: Icons.brightness_auto_rounded,
                     ),
                   ],
                   onChanged: (mode) => unawaited(controller.setThemeMode(mode)),
