@@ -334,3 +334,19 @@ it('records the order status timeline in order and in the customer’s language'
 
     expect(Order::query()->where('code', $code)->sole()->status)->toBe(OrderStatus::Accepted);
 });
+
+it('quotes and places a delivery at the branch the customer picked when it delivers there', function () {
+    $picked = $this->kit->delivery(['branch_id' => $this->kit->south->id]);
+
+    $this->postJson('/api/v1/orders/quote', $picked)
+        ->assertOk()
+        ->assertJsonPath('data.branch.id', $this->kit->south->id);
+
+    $code = ($this->checkout)($picked)->assertCreated()->assertJsonPath('data.branch_id', $this->kit->south->id)->json('data.code');
+    expect(Order::query()->where('code', $code)->sole()->branch_id)->toBe($this->kit->south->id);
+
+    // Another brand's branch is no choice at all: routing picks as usual.
+    $this->postJson('/api/v1/orders/quote', $this->kit->delivery(['branch_id' => 999999]))
+        ->assertOk()
+        ->assertJsonPath('data.branch.id', $this->kit->north->id);
+});

@@ -39,6 +39,10 @@ final class RoutingService
     ) {}
 
     /**
+     * The branch the customer picked themselves ($chosenBranchId, from
+     * "Change branch") cooks the order when it delivers to the address and
+     * can take it now; otherwise the best score wins, as without a choice.
+     *
      * @param  list<CartLine>  $lines
      * @param  list<int>  $excludeBranchIds  branches already tried (rerouting)
      *
@@ -52,6 +56,7 @@ final class RoutingService
         ?Customer $customer = null,
         ?CarbonImmutable $now = null,
         array $excludeBranchIds = [],
+        ?int $chosenBranchId = null,
     ): Quote {
         $now ??= CarbonImmutable::now();
         $candidates = $this->zones->branchesCovering($lat, $lng, $brandId)
@@ -77,6 +82,12 @@ final class RoutingService
 
         if ($quotes === []) {
             throw $this->explain($failures);
+        }
+
+        foreach ($quotes as $quote) {
+            if ($quote->branch->id === $chosenBranchId) {
+                return $quote;
+            }
         }
 
         usort($quotes, fn (Quote $a, Quote $b) => $a->score <=> $b->score);

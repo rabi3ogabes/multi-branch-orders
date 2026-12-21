@@ -107,7 +107,9 @@ final class Checkout
                 [$lat, $lng] = [(float) $input['lat'], (float) $input['lng']];
             }
 
-            $quote = $this->routing->forDelivery($brandId, $lat, $lng, $lines, $customer);
+            // A branch picked with "Change branch" cooks it when it delivers here.
+            $chosen = isset($input['branch_id']) ? (int) $input['branch_id'] : null;
+            $quote = $this->routing->forDelivery($brandId, $lat, $lng, $lines, $customer, chosenBranchId: $chosen);
         } else {
             $branch = Branch::withoutGlobalScopes()->where('brand_id', $brandId)->find((int) $input['branch_id']);
             if ($branch === null) {
