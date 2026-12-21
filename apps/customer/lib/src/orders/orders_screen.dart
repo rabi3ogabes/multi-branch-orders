@@ -9,6 +9,7 @@ import 'package:ui_kit/ui_kit.dart';
 import '../data/models.dart';
 import '../session/otp_sheet.dart';
 import '../session/session_controller.dart';
+import '../shared/app_refresh.dart';
 import '../shared/brand_theme.dart';
 import '../shared/failure_text.dart';
 import '../shared/formatters.dart';
@@ -106,7 +107,7 @@ class OrdersScreen extends ConsumerWidget {
     }
 
     return Scaffold(
-      body: RefreshIndicator(
+      body: AppRefresh(
         onRefresh: () async {
           ref.invalidate(ordersHistoryProvider);
           await ref.read(ordersHistoryProvider.future);

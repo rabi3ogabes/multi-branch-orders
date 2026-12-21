@@ -10,6 +10,7 @@ use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\Grid;
@@ -61,7 +62,7 @@ class ListAppThemes extends ListRecords
             ->fillForm(function (): array {
                 $look = app(EverydayLook::class);
 
-                return ['palette' => $look->palette(), ...$look->colors()];
+                return ['palette' => $look->palette(), ...$look->colors(), 'branded_refresh' => $look->brandedRefresh()];
             })
             ->schema([
                 Grid::make(['default' => 1, 'md' => 2])->schema([
@@ -98,6 +99,9 @@ class ListAppThemes extends ListRecords
                         'icon' => asset(AppIcon::Default->preview()),
                     ])->render())),
                 ]),
+                Toggle::make('branded_refresh')->label(__('branding.look.refresh'))
+                    ->helperText(__('branding.look.refresh_help'))
+                    ->onColor('primary')->default(true),
             ])
             ->extraModalFooterActions(fn (Action $action): array => [
                 $action->makeModalSubmitAction('reset', ['reset' => true])
@@ -105,6 +109,7 @@ class ListAppThemes extends ListRecords
             ])
             ->action(function (array $data, array $arguments): void {
                 $look = app(EverydayLook::class);
+                $look->setBrandedRefresh((bool) ($data['branded_refresh'] ?? true));
                 if ($arguments['reset'] ?? false) {
                     $look->reset();
                     Notification::make()->title(__('branding.look.reset_done'))->success()->send();

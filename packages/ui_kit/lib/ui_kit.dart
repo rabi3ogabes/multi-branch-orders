@@ -15,6 +15,7 @@ export 'src/components/skeleton.dart';
 export 'src/components/state_views.dart';
 export 'src/components/status_chip.dart';
 export 'src/components/sufra_mark.dart';
+export 'src/components/sufra_refresh_indicator.dart';
 export 'src/components/swipe_to_confirm.dart';
 export 'src/motion/arc_flight.dart';
 export 'src/motion/burst.dart';
