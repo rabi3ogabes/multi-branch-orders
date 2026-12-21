@@ -549,7 +549,7 @@ class _CompleteProfileSheetState extends ConsumerState<CompleteProfileSheet> {
       padding: EdgeInsets.only(bottom: insets),
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(AppSpace.xl, 0, AppSpace.xl, AppSpace.xl),
-        child: ContentFrame(
+        child: _SheetFrame(
           maxWidth: 520,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -635,4 +635,22 @@ class _CompleteProfileSheetState extends ConsumerState<CompleteProfileSheet> {
       ),
     );
   }
+}
+
+/// Centres the sheet's content and caps its width on wide screens.
+class _SheetFrame extends StatelessWidget {
+  const _SheetFrame({required this.maxWidth, required this.child});
+
+  final double maxWidth;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.topCenter,
+    heightFactor: 1,
+    child: ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: maxWidth),
+      child: child,
+    ),
+  );
 }
