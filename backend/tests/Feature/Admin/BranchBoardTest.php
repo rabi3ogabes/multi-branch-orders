@@ -3,6 +3,7 @@
 use App\Domain\Customers\Models\Customer;
 use App\Domain\Orders\Board\BoardSnapshot;
 use App\Domain\Orders\Board\BranchBoard;
+use App\Domain\Orders\Board\OrderMoves;
 use App\Domain\Orders\Models\Order;
 use App\Domain\Orders\Models\OrderEvent;
 use App\Domain\Orders\Models\OrderItem;
@@ -209,4 +210,109 @@ it('reads the board in Arabic', function () {
     Livewire::test(BranchOrdersBoard::class)
         ->assertSee('قيد التحضير')
         ->assertSee('طلبات اليوم');
+});
+
+it('lets the branch accept a new order with its prep time, then move it to handed over', function () {
+    $order = ($this->order)('a1', 'pending_acceptance', ['type' => 'pickup', 'promised_at' => null]);
+
+    $this->actingAs($this->world->branchManager);
+    $board = Livewire::test(BranchOrdersBoard::class)->call('openOrder', $order->id);
+
+    $moves = $board->viewData('sheet')['actions'];
+    expect($moves['can'])->toBeTrue()
+        ->and($moves['accept'])->toBe(['default' => 10, 'choices' => OrderMoves::PREP_CHOICES])
+        ->and($moves['reject'])->toBe(OrderMoves::REJECT_REASONS)
+        ->and($moves['next'])->toBeNull()
+        ->and($moves['cancel'])->toBeNull();
+    $board->assertSee('Accept · 10 min')->assertSee('Reject');
+
+    $board->call('moveOrder', 'accepted', null, 25)->assertNotified('Order '.$order->code.' accepted');
+    expect($order->refresh()->status->value)->toBe('accepted')
+        ->and(OrderEvent::query()->where('order_id', $order->id)->where('to_status', 'accepted')->sole())
+        ->actor_id->toBe($this->world->branchManager->id)
+        ->meta->toBe(['prep_minutes' => 25]);
+
+    foreach ([['preparing', 'Start preparing'], ['ready', 'Mark ready'], ['delivered', 'Handed to the customer']] as [$to, $label]) {
+        $next = $board->viewData('sheet')['actions']['next'];
+        expect($next['to'])->toBe($to)->and($next['label'])->toBe($label);
+        $board->call('moveOrder', $to);
+        expect($order->refresh()->status->value)->toBe($to);
+    }
+
+    $done = $board->viewData('sheet')['actions'];
+    expect($done['next'])->toBeNull()->and($done['cancel'])->toBeNull()->and($done['accept'])->toBeNull();
+});
+
+it('rejects or cancels only with a reason from the list', function () {
+    $new = ($this->order)('a1', 'pending_acceptance');
+    $cooking = ($this->order)('a1', 'preparing');
+
+    $this->actingAs($this->world->branchManager);
+    $board = Livewire::test(BranchOrdersBoard::class)->call('openOrder', $new->id);
+
+    $board->call('moveOrder', 'rejected')->assertNotified();
+    $board->call('moveOrder', 'rejected', 'because')->assertNotified();
+    expect($new->refresh()->status->value)->toBe('pending_acceptance');
+
+    $board->call('moveOrder', 'rejected', 'too_busy')->assertNotified('Order '.$new->code.' rejected');
+    expect($new->refresh())->status->value->toBe('rejected')->cancel_reason->toBe('too_busy');
+
+    $board->call('openOrder', $cooking->id);
+    $moves = $board->viewData('sheet')['actions'];
+    expect($moves['cancel'])->toBe(OrderMoves::CANCEL_REASONS)->and($moves['reject'])->toBeNull();
+
+    $board->call('moveOrder', 'cancelled_by_branch', 'customer_unreachable');
+    expect($cooking->refresh())->status->value->toBe('cancelled_by_branch')->cancel_reason->toBe('customer_unreachable');
+});
+
+it('leaves delivery steps to the driver and says so', function () {
+    $ready = ($this->order)('a1', 'ready');
+
+    $this->actingAs($this->world->branchManager);
+    $board = Livewire::test(BranchOrdersBoard::class)->call('openOrder', $ready->id);
+    $moves = $board->viewData('sheet')['actions'];
+
+    expect($moves['next'])->toBeNull()
+        ->and($moves['waiting'])->toBe('Ready. Waiting for a driver to be assigned.')
+        ->and($moves['cancel'])->toBe(OrderMoves::CANCEL_REASONS);
+
+    // Handing a delivery order over at the counter is not a kitchen step.
+    $board->call('moveOrder', 'delivered')->assertNotified('Order '.$ready->code.' has already moved on');
+    expect($ready->refresh()->status->value)->toBe('ready');
+});
+
+it('refuses a move that is out of date or not a kitchen step', function () {
+    $order = ($this->order)('a1', 'accepted');
+
+    $this->actingAs($this->world->branchManager);
+    $board = Livewire::test(BranchOrdersBoard::class)->call('openOrder', $order->id);
+
+    // Someone on the restaurant app moved it on in the meantime.
+    $order->forceFill(['status' => 'preparing'])->save();
+    $board->call('moveOrder', 'preparing')->assertNotified('Order '.$order->code.' has already moved on');
+
+    // Statuses only drivers or the system set.
+    foreach (['picked_up', 'on_the_way', 'refunded', 'nonsense'] as $status) {
+        $board->call('moveOrder', $status);
+    }
+    expect($order->refresh()->status->value)->toBe('preparing');
+});
+
+it('lets HQ run any branch\'s orders, and never moves another branch\'s order', function () {
+    $mine = ($this->order)('a1', 'pending_acceptance');
+    $elsewhere = ($this->order)('a2', 'pending_acceptance');
+
+    $this->actingAs($this->world->hq);
+    Livewire::test(BranchOrdersBoard::class, ['branchId' => $this->world->branches['a1']->id])
+        ->call('openOrder', $mine->id)
+        ->call('moveOrder', 'accepted', null, 15);
+    expect($mine->refresh()->status->value)->toBe('accepted');
+
+    // A branch manager whose sheet points at another branch's order moves nothing.
+    $this->actingAs($this->world->branchManager);
+    Livewire::test(BranchOrdersBoard::class)
+        ->set('openOrderId', $elsewhere->id)
+        ->call('moveOrder', 'accepted', null, 15);
+    expect($elsewhere->refresh()->status->value)->toBe('pending_acceptance')
+        ->and(app(OrderMoves::class)->options($elsewhere, $this->world->branchManager)['can'])->toBeFalse();
 });

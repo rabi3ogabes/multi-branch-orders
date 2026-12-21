@@ -1713,6 +1713,81 @@ html.sufra-embedded .sufra-viewing-as {
     .sbb-card, .sbb-card:hover, .sbb-kpi--button { transition: none; transform: none; }
 }
 
+/* Branch board: the kitchen's buttons in the order sheet (OrderMoves). */
+.sbb-moves {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    padding: 1rem;
+    border-radius: 1.1rem;
+    border: 1px solid color-mix(in srgb, var(--sufra-gold) 45%, transparent);
+    background:
+        radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--sufra-gold) 14%, transparent), transparent 60%),
+        var(--sbb-card);
+    box-shadow: var(--sbb-shadow);
+}
+.sbb-moves-kicker { font-size: 0.7rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--sufra-gold); }
+.sbb-moves-main { display: flex; flex-direction: column; gap: 0.6rem; }
+.sbb-moves-title { font-size: 0.95rem; font-weight: 800; color: var(--sbb-ink); }
+.sbb-moves-hint { font-size: 0.76rem; color: var(--sbb-muted); }
+.sbb-moves-note { display: flex; align-items: center; gap: 0.45rem; font-size: 0.84rem; font-weight: 600; color: var(--sbb-muted); padding: 0.55rem 0.75rem; border-radius: 0.8rem; background: var(--sbb-soft); }
+.sbb-moves-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.sbb-moves-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+.sbb-move-chip {
+    padding: 0.4rem 0.8rem;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--sbb-ink);
+    background: var(--sbb-card);
+    border: 1px solid var(--sbb-line-strong);
+    cursor: pointer;
+    transition: background-color 0.18s, border-color 0.18s, color 0.18s, transform 0.12s;
+}
+.sbb-move-chip:hover { border-color: var(--sufra-gold); }
+.sbb-move-chip:active { transform: scale(0.97); }
+.sbb-move-chip:focus-visible { outline: 2px solid var(--sufra-gold); outline-offset: 2px; }
+.sbb-move-chip[aria-checked='true'] { color: #fff; background: var(--sufra-maroon); border-color: var(--sufra-maroon); box-shadow: 0 8px 18px -10px rgb(138 21 56 / 0.7); }
+.sbb-move-chip--reason[aria-checked='true'] { background: var(--sbb-cancelled); border-color: var(--sbb-cancelled); box-shadow: 0 8px 18px -10px rgb(185 28 28 / 0.6); }
+
+.sbb-move {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 2.75rem;
+    padding: 0.6rem 1.15rem;
+    border-radius: 0.9rem;
+    font-size: 0.92rem;
+    font-weight: 800;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: filter 0.18s, transform 0.12s, box-shadow 0.18s, background-color 0.18s;
+}
+.sbb-move:active:not(:disabled) { transform: scale(0.98); }
+.sbb-move:focus-visible { outline: 2px solid var(--sufra-gold); outline-offset: 2px; }
+.sbb-move:disabled { opacity: 0.55; cursor: not-allowed; }
+.sbb-move--wide { width: 100%; }
+.sbb-move--primary { flex: 1 1 auto; color: #fff; background: linear-gradient(135deg, var(--sufra-maroon), color-mix(in srgb, var(--sufra-maroon) 70%, #000)); box-shadow: 0 12px 24px -14px rgb(138 21 56 / 0.85), inset 0 1px 0 rgb(255 255 255 / 0.18); }
+.sbb-move--primary:hover:not(:disabled) { filter: brightness(1.08); }
+.sbb-move--ready { background: linear-gradient(135deg, var(--sbb-ready), color-mix(in srgb, var(--sbb-ready) 70%, #000)); box-shadow: 0 12px 24px -14px rgb(4 120 87 / 0.85), inset 0 1px 0 rgb(255 255 255 / 0.18); }
+.sbb-move--delivered { background: linear-gradient(135deg, #1c1917, #44403c); box-shadow: 0 12px 24px -14px rgb(28 25 23 / 0.8), inset 0 1px 0 rgb(255 255 255 / 0.14); }
+.sbb-move--danger { flex: 1 1 auto; color: #fff; background: var(--sbb-cancelled); }
+.sbb-move--danger:hover:not(:disabled) { filter: brightness(1.08); }
+.sbb-move--quiet-danger { color: var(--sbb-cancelled); background: var(--sbb-cancelled-soft); }
+.sbb-move--quiet-danger:hover { border-color: color-mix(in srgb, var(--sbb-cancelled) 40%, transparent); }
+.sbb-move--ghost { color: var(--sbb-ink); background: var(--sbb-soft); }
+.sbb-move--ghost:hover { border-color: var(--sbb-line-strong); }
+.sbb-move-icon { width: 1.05rem; height: 1.05rem; flex: none; }
+.sbb-move-link { align-self: flex-start; font-size: 0.8rem; font-weight: 700; color: var(--sbb-muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.sbb-move-link:hover { color: var(--sbb-cancelled); }
+@media (prefers-reduced-motion: reduce) {
+    .sbb-move, .sbb-move-chip { transition: none; }
+    .sbb-move:active:not(:disabled), .sbb-move-chip:active { transform: none; }
+}
+
 /* ------------------------------------------------ demo sign-in picker */
 
 /* The demo accounts under the sign-in form (demo sites only): HQ and the
