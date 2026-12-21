@@ -98,6 +98,22 @@ return [
         ],
     ],
 
+    'upload' => [
+        'label' => 'ملفات Firebase',
+        'help' => 'أسقط الملفات التي يعطيك إياها Firebase فتمتلئ الحقول أدناه: مفتاح حساب الخدمة (.json)، وملف google-services.json لتطبيق Android، وإعدادات تطبيق الويب (firebaseConfig محفوظة كملف .js أو .txt). لا يُحفظ شيء غيرها.',
+        'done' => 'تمت القراءة من ملفاتك',
+        'nothing' => 'لا شيء يُملأ من هذه الملفات',
+        'filled' => 'امتلأ: :fields. اضغط حفظ لإبقائها.',
+        'apple' => 'ملف GoogleService-Info.plist لتطبيقات iPhone، ولم تُبنَ بعد: لا شيء يُملأ منه.',
+        'unknown' => ':file ليس من ملفات Firebase التي تعرفها هذه الصفحة.',
+        'no_match' => 'ملف :kind لا يحوي أيًّا من تطبيقاتنا (com.multibrand.customer أو .restaurant أو .driver).',
+        'kinds' => [
+            'service_account' => 'حساب الخدمة',
+            'android' => 'Android',
+            'web' => 'الويب',
+            'apple' => 'Apple',
+        ],
+    ],
     'options' => [
         'tls' => 'TLS ‏(STARTTLS)',
         'ssl' => 'SSL',

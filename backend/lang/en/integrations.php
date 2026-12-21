@@ -98,6 +98,22 @@ return [
         ],
     ],
 
+    'upload' => [
+        'label' => 'Firebase files',
+        'help' => 'Drop the files Firebase gives you and the fields below fill in: the service account key (.json), google-services.json from an Android app, and the web app’s config (firebaseConfig, saved as .js or .txt). Nothing else is kept.',
+        'done' => 'Read from your files',
+        'nothing' => 'Nothing to fill from these files',
+        'filled' => 'Filled: :fields. Press Save to keep them.',
+        'apple' => 'GoogleService-Info.plist is for the iPhone apps, which are not built yet: nothing to fill from it.',
+        'unknown' => ':file is not a Firebase file this page knows.',
+        'no_match' => 'The :kind file has no app of ours (com.multibrand.customer, .restaurant or .driver).',
+        'kinds' => [
+            'service_account' => 'service account',
+            'android' => 'Android',
+            'web' => 'web',
+            'apple' => 'Apple',
+        ],
+    ],
     'options' => [
         'tls' => 'TLS (STARTTLS)',
         'ssl' => 'SSL',

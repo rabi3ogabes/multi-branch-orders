@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Integrations;
 use App\Domain\Integrations\Drivers\FirebaseDriver;
 use App\Domain\Integrations\Drivers\IntegrationDriver;
 use App\Domain\Integrations\Field;
+use App\Domain\Integrations\FirebaseFiles;
 use App\Domain\Integrations\IntegrationChannel;
 use App\Domain\Integrations\IntegrationDrivers;
 use App\Domain\Integrations\Integrations;
@@ -19,6 +20,7 @@ use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -37,6 +39,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use UnitEnum;
 
 /**
@@ -133,7 +136,63 @@ class IntegrationResource extends Resource
             ->statePath('settings')
             ->columns(2)
             ->visible(fn (Get $get) => $get('driver') === $driver->key())
-            ->schema(array_map(fn (Field $field) => self::input($driver, $field), $driver->fields()));
+            ->schema([
+                ...($driver instanceof FirebaseDriver ? [self::firebaseFiles()] : []),
+                ...array_map(fn (Field $field) => self::input($driver, $field), $driver->fields()),
+            ]);
+    }
+
+    /**
+     * Drop Firebase's files here (service account, google-services.json, the
+     * web config, the Apple plist): each is read and fills the fields below.
+     * The files themselves are not kept.
+     */
+    private static function firebaseFiles(): FileUpload
+    {
+        return FileUpload::make('firebase_files')
+            ->label(__('integrations.upload.label'))
+            ->helperText(__('integrations.upload.help'))
+            ->multiple()
+            ->storeFiles(false)
+            ->dehydrated(false)
+            ->maxSize(512)
+            ->columnSpanFull()
+            ->live()
+            ->afterStateUpdated(function (mixed $state, Set $set): void {
+                if (! is_array($state) || $state === []) {
+                    return;
+                }
+                $filled = [];
+                $notes = [];
+                foreach ($state as $file) {
+                    if (! $file instanceof TemporaryUploadedFile) {
+                        continue;
+                    }
+                    $read = FirebaseFiles::read((string) $file->get());
+                    foreach ($read['values'] as $key => $value) {
+                        $set($key, $value);
+                    }
+                    $notes[] = match (true) {
+                        $read['kind'] === null => self::text('integrations.upload.unknown', ['file' => $file->getClientOriginalName()]),
+                        $read['kind'] === FirebaseFiles::APPLE => self::text('integrations.upload.apple'),
+                        $read['values'] === [] => self::text('integrations.upload.no_match', ['kind' => self::text('integrations.upload.kinds.'.$read['kind']) ?? $read['kind']]),
+                        default => null,
+                    };
+                    $filled = [...$filled, ...array_keys($read['values'])];
+                }
+                $set('firebase_files', []);
+
+                $labels = array_map(fn (string $key) => self::text('integrations.fields.fcm.'.$key) ?? $key, array_values(array_unique($filled)));
+                $body = implode(' ', array_filter([
+                    $labels === [] ? null : self::text('integrations.upload.filled', ['fields' => implode(app()->getLocale() === 'ar' ? '، ' : ', ', $labels)]),
+                    ...$notes,
+                ]));
+                Notification::make()
+                    ->title($labels === [] ? __('integrations.upload.nothing') : __('integrations.upload.done'))
+                    ->body($body)
+                    ->status($labels === [] ? 'warning' : 'success')
+                    ->send();
+            });
     }
 
     private static function input(IntegrationDriver $driver, Field $field): Component
