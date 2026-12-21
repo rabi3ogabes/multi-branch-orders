@@ -370,7 +370,9 @@
       "reject_title": "رفض #{}",
       "reject_hint": "اختر سببًا. سيتم إبلاغ العميل.",
       "reject_pick": "اختر سببًا",
-      "reject_confirm": "رفض الطلب"
+      "reject_confirm": "رفض الطلب",
+      "minutes_short": "{} د",
+      "change_time": "وقت التحضير: {} دقيقة. اضغط لتغييره قبل القبول."
     },
     "cancel": {
       "title": "إلغاء #{}",
@@ -566,7 +568,8 @@
       "km": "{} كم",
       "minutes": "{} د",
       "minutes_short": "{} د",
-      "hours_minutes": "{} س {} د"
+      "hours_minutes": "{} س {} د",
+      "meters": "{} م"
     },
     "home": {
       "greeting": "أهلاً، {}",
@@ -665,7 +668,9 @@
         "driver_stalled": "أُعيد إسناد الرحلة لأنك لم تكن تتجه إلى الفرع.",
         "cancelled": "أُلغيت الرحلة.",
         "manual": "أعاد فريق التوزيع إسناد هذه الرحلة."
-      }
+      },
+      "you_are_here": "وصلت",
+      "distance_away": "على بعد {}"
     },
     "stop_status": {
       "preparing": "قيد التجهيز",

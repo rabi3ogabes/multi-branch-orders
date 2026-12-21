@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:restaurant/src/accept/accept_row.dart';
 import 'package:restaurant/src/accept/cancel_sheet.dart';
 import 'package:restaurant/src/board/order_next_step.dart';
 import 'package:restaurant/src/data/models.dart';
@@ -26,10 +27,11 @@ Widget _host(Widget child, {TextDirection direction = TextDirection.ltr}) {
 class _Calls {
   final List<String> log = [];
 
-  OrderNextStep panel(Order order, {bool busy = false}) => OrderNextStep(
+  OrderNextStep panel(Order order, {bool busy = false, bool withTime = false}) => OrderNextStep(
     order: order,
     busy: busy,
     onAccept: () => log.add('accept'),
+    onAcceptWithTime: withTime ? () => log.add('time') : null,
     onReject: () => log.add('reject'),
     onAdvance: (next) => log.add('advance:${next.wire}'),
     onCancel: () => log.add('cancel'),
@@ -51,6 +53,17 @@ void main() {
     await tester.tap(find.byKey(OrderNextStep.acceptKey));
     await tester.tap(find.byKey(OrderNextStep.rejectKey));
     expect(calls.log, ['accept', 'reject']);
+  });
+
+  testWidgets('accept is one tap; the prep time beside it opens the picker', (tester) async {
+    final calls = _Calls();
+    await tester.pumpWidget(_host(calls.panel(testOrder('NEW002'), withTime: true)));
+
+    expect(find.byKey(AcceptRow.timeKey), findsOneWidget);
+    await tester.tap(find.byKey(AcceptRow.timeKey));
+    await tester.tap(find.byKey(OrderNextStep.acceptKey));
+    expect(calls.log, ['time', 'accept']);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('each kitchen status offers its one step on, and cancel', (tester) async {

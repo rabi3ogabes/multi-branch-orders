@@ -7,10 +7,12 @@ import 'package:go_router/go_router.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import '../data/models.dart';
+import '../location/location_providers.dart';
 import '../shared/failure_text.dart';
 import '../shared/formatters.dart';
 import '../shared/ltr.dart';
 import '../shell/app_routes.dart';
+import 'arrival.dart';
 import 'context_action.dart';
 import 'deliver_sheet.dart';
 import 'fail_sheet.dart';
@@ -29,6 +31,7 @@ abstract final class TripKeys {
   static const navigate = ValueKey('trip-navigate');
   static const waze = ValueKey('trip-waze');
   static const call = ValueKey('trip-call');
+  static const proximity = ValueKey('trip-proximity');
 }
 
 /// The active trip: where to go next, who to call, and one big swipe whose
@@ -83,7 +86,8 @@ class _TripScreenState extends ConsumerState<TripScreen> {
       case ContextHandler.waitReady:
         _resetSwipe();
       case ContextHandler.pickupSheet:
-        final codes = await showPickupSheet(context, trip);
+        // One order: the swipe was the confirmation, no checklist needed.
+        final codes = pickupWithoutSheet(trip) ?? await showPickupSheet(context, trip);
         if (codes == null) {
           _resetSwipe();
           return;
@@ -224,6 +228,8 @@ class _TripBody extends ConsumerWidget {
     final canReportProblem =
         stop != null &&
         (trip.nextAction == NextAction.arriveCustomer || trip.nextAction == NextAction.deliver);
+    final meters = metersToStep(trip, ref.watch(driverPositionProvider));
+    final here = meters != null && meters <= arrivalRadiusMeters;
 
     return Column(
       children: [
@@ -292,6 +298,10 @@ class _TripBody extends ConsumerWidget {
                         ),
                       ),
                     ),
+                  if (meters != null) ...[
+                    _Proximity(meters: meters, here: here),
+                    const SizedBox(height: AppSpace.sm),
+                  ],
                   KeyedSubtree(
                     key: TripKeys.swipe,
                     child: SwipeToConfirm(
@@ -299,7 +309,7 @@ class _TripBody extends ConsumerWidget {
                       label: action.labelKey.tr(),
                       icon: action.icon,
                       enabled: action.enabled && !busy,
-                      color: done ? AppTokens.of(context).success : null,
+                      color: done || here ? AppTokens.of(context).success : null,
                       onConfirmed: () => onSwipe(action),
                     ),
                   ),
@@ -309,6 +319,44 @@ class _TripBody extends ConsumerWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// "1.2 km away", or "You're here" in green within [arrivalRadiusMeters]
+/// of the next stop: the swipe below is then the obvious next move.
+class _Proximity extends StatelessWidget {
+  const _Proximity({required this.meters, required this.here});
+
+  final double meters;
+  final bool here;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tokens = AppTokens.of(context);
+    final color = here ? tokens.success : tokens.textMuted;
+    final distance = meters < 1000
+        ? 'driver.common.meters'.tr(args: ['${(meters / 10).round() * 10}'])
+        : 'driver.common.km'.tr(args: [formatKm(meters / 1000)]);
+    return Semantics(
+      liveRegion: here,
+      child: Row(
+        key: TripKeys.proximity,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(here ? Icons.where_to_vote_rounded : Icons.near_me_rounded, size: 18, color: color),
+          const SizedBox(width: AppSpace.xs),
+          Text(
+            here ? 'driver.trip.you_are_here'.tr() : 'driver.trip.distance_away'.tr(args: [distance]),
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: color,
+              fontWeight: here ? FontWeight.w800 : FontWeight.w600,
+              fontFeatures: AppTypography.tabular,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
