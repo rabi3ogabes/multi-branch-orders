@@ -120,3 +120,28 @@ it('marks a car kept waiting and shows today at the window', function () {
     expect($page->instance()->sections()['window'][0]['late'])->toBeTrue()
         ->and($page->instance()->today())->toBe(['served' => 3, 'average_wait' => '1 min 30 s', 'slow' => false]);
 });
+
+it('lays the window out lane by lane, with free lanes and cars without a lane', function () {
+    $now = CarbonImmutable::now();
+    $inLaneTwo = ($this->car)('ready', ['customer_arrived_at' => $now->subMinutes(2), 'lane' => 2]);
+    ($this->car)('preparing', ['vehicle' => ['plate' => '4321'], 'customer_arrived_at' => $now->subMinute()]);
+
+    $this->actingAs($this->manager);
+    $page = Livewire::test(DriveThruWindow::class)
+        ->assertSeeInOrder(['Lane 1', 'Free', 'Lane 2', '1 car', '123456', 'Lane not set', '4321'])
+        ->assertSee('Target 5 min')
+        ->assertSee('QATAR');
+
+    expect($page->instance()->lanes())->toBe(['Lane 1', 'Lane 2'])
+        ->and($page->instance()->sections()['window'][0])->toMatchArray(['id' => $inLaneTwo->id, 'lane_number' => 2])
+        ->and($page->instance()->sections()['window'][0]['wait_share'])->toBe(0.4);
+});
+
+it('fills the wait bar up to the limit and no further', function () {
+    ($this->car)('ready', ['customer_arrived_at' => CarbonImmutable::now()->subMinutes(12), 'lane' => 1]);
+
+    $this->actingAs($this->manager);
+    $page = Livewire::test(DriveThruWindow::class)->assertSee('width: 100%', false);
+
+    expect($page->instance()->sections()['window'][0]['wait_share'])->toBe(1.0);
+});
