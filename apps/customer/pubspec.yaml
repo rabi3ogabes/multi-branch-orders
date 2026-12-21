@@ -55,3 +55,7 @@ flutter:
   # Brand art for the launch and tracking motion (transparent WebP).
   assets:
     - assets/brand/
+    - assets/signature/bowl/
+    - assets/signature/burger/
+    - assets/signature/pizza/
+    - assets/signature/sushi/
