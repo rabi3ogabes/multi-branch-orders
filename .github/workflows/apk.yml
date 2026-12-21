@@ -13,6 +13,10 @@ on:
         description: Backend address the apps talk to
         default: https://multi.athardesign.qa
         required: true
+      socket_host:
+        description: Live updates (websocket) address the apps connect to
+        default: ws-multi.athardesign.qa
+        required: true
   push:
     branches: [main]
     paths:
@@ -36,6 +40,10 @@ jobs:
         app: [customer, restaurant, driver]
     env:
       SITE: ${{ github.event.inputs.site || 'https://multi.athardesign.qa' }}
+      # Live updates (Reverb) have their own name: the website is PHP, and
+      # nginx there can't hand /app on to the socket server on 127.0.0.1:8090.
+      # ws-multi is a reverse proxy to it, with websockets passed through.
+      SOCKET_HOST: ${{ github.event.inputs.socket_host || 'ws-multi.athardesign.qa' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -126,9 +134,7 @@ jobs:
       - name: Build APK
         working-directory: apps/${{ matrix.app }}
         run: |
-          host="${SITE#https://}"
-          host="${host#http://}"
-          host="${host%%/*}"
+          host="$SOCKET_HOST"
           # Gradle's plugin portal sometimes drops a download: try three times.
           for attempt in 1 2 3; do
             flutter build apk --release \
