@@ -7,8 +7,11 @@ return [
     'sections' => [
         'person' => 'Person',
         'access' => 'Role & access',
+        'customer' => 'Customer',
     ],
     'fields' => [
+        'birthday' => 'Date of birth',
+        'birthday_help' => 'Customers add it once in the app for their birthday treat; only HQ can change it afterwards.',
         'phone_help' => 'They sign in to the apps with a code sent to this number.',
         'email' => 'Email',
         'email_help' => 'Needed only for admin-panel access.',

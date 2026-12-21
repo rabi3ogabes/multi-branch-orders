@@ -127,6 +127,7 @@ return [
             'enabled_help' => 'Off: nobody receives it.',
             'cooldown_help' => 'Hours before the same customer can get it again. Empty uses the default.',
             'reward_help' => 'An optional personal coupon sent with the message. {code} in the message shows it.',
+            'birthday_treat_help' => 'The coupon every customer gets on their birthday, once a year: choose the discount and how many days it stays valid, or “No coupon” to send wishes only. It also waits for them in the app’s wallet.',
             'message_help' => 'Leave a field empty to use the default words shown in grey.',
             'add_step' => 'Add a step',
             'add_moment' => 'Add a moment',
@@ -134,6 +135,7 @@ return [
                 'campaign' => 'Campaign',
                 'rules' => 'When it runs',
                 'reward' => 'Reward',
+                'birthday_treat' => 'Birthday treat',
                 'message' => 'Message',
             ],
             'rules_help' => [

@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\V1\BranchReportController;
 use App\Http\Controllers\Api\V1\BranchStockController;
 use App\Http\Controllers\Api\V1\BrandController;
 use App\Http\Controllers\Api\V1\Customer\BadgeController;
+use App\Http\Controllers\Api\V1\Customer\CouponController;
 use App\Http\Controllers\Api\V1\Customer\DeleteAccountController;
 use App\Http\Controllers\Api\V1\Customer\FoodCourtController;
 use App\Http\Controllers\Api\V1\Customer\LoyaltyController;
@@ -129,6 +130,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::post('me/rewards/{reward}/claim', [RewardController::class, 'claim'])->whereNumber('reward')->middleware('throttle:20,1')->name('me.rewards.claim');
             Route::get('me/stamps', StampCardController::class)->name('me.stamps');
             Route::get('me/badges', BadgeController::class)->name('me.badges');
+            Route::get('me/coupons', CouponController::class)->name('me.coupons');
             Route::get('me/vehicles', [VehicleController::class, 'index'])->name('vehicles.index');
             Route::post('me/vehicles', [VehicleController::class, 'store'])->middleware('throttle:20,1')->name('vehicles.store');
             Route::delete('me/vehicles/{vehicle}', [VehicleController::class, 'destroy'])->whereNumber('vehicle')->name('vehicles.destroy');

@@ -21,6 +21,15 @@ use Illuminate\Support\Facades\DB;
  * are celebrated on the 28th in other years. Company-wide campaign (no
  * brand).
  *
+ * The birthday treat is the campaign's reward: a personal single-use coupon
+ * (reason "birthday", e.g. 20% off for 7 days), issued with the message and
+ * shown in the app's wallet. Once a year, like the points: the attempt is
+ * settled under "birthday:{year}" whatever the outcome.
+ *
+ * Copy: the default text when points went in and no coupon; "reward" with
+ * points and a coupon; "treat" with a coupon only (loyalty off or no bonus
+ * points); "wishes" with neither. Words HQ wrote for the campaign win.
+ *
  * Vars: name, points (+ coupon vars when the campaign has a reward). Link /wallet.
  */
 final class BirthdayTrigger implements Trigger
@@ -100,7 +109,7 @@ final class BirthdayTrigger implements Trigger
             vars: ['points' => $points],
             link: '/wallet',
             reward: $campaign->reward,
-            variants: $campaign->reward === null ? [] : ['reward'],
+            variants: self::variants($campaign->reward !== null, $points > 0),
             now: $now,
         );
 
@@ -131,6 +140,17 @@ final class BirthdayTrigger implements Trigger
 
             return $this->loyalty->append($locked, $companyId, null, LedgerType::BirthdayBonus, $points, $note)->points ?? 0;
         });
+    }
+
+    /** @return list<string> the copy variants to try, in order */
+    public static function variants(bool $coupon, bool $points): array
+    {
+        return match (true) {
+            $coupon && $points => ['reward'],
+            $coupon => ['treat', 'reward'],
+            $points => [],
+            default => ['wishes'],
+        };
     }
 
     public static function isBirthday(CarbonImmutable $birthday, CarbonImmutable $local): bool

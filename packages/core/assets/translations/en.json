@@ -830,6 +830,28 @@
       "theme_dark": "Dark",
       "theme_system": "Auto"
     },
+    "profile": {
+      "nudge_eyebrow": "Birthday treat",
+      "nudge_title": "Add your birthday and get a treat on your day",
+      "nudge_body": "Tell us your name and date of birth, and a gift arrives on your birthday every year.",
+      "nudge_cta": "Add my birthday",
+      "not_now": "Not now",
+      "sheet_title": "A treat on your birthday",
+      "sheet_title_after_order": "Enjoyed your order? There's more on your birthday",
+      "sheet_body": "Complete your profile and we'll send you a birthday gift every year, on your day.",
+      "full_name": "Full name",
+      "name_required": "Please enter your full name.",
+      "birthday": "Date of birth",
+      "birthday_add": "Add it for a treat on your birthday",
+      "birthday_required": "Choose your date of birth.",
+      "birthday_once": "You can set this once, so please check it before saving.",
+      "birthday_locked": "Saved. To correct it, please contact us.",
+      "birthday_picker": "Your date of birth",
+      "birthday_pick": "Done",
+      "save": "Save my details",
+      "saved": "All set. Look out for a treat on your birthday.",
+      "months": "January|February|March|April|May|June|July|August|September|October|November|December"
+    },
     "push": {
       "title": "Order updates",
       "message": "Get a notification when your order is accepted, on its way and at your door.",
@@ -1290,6 +1312,17 @@
       "status_expired": "Expired",
       "applied": "Code added to your order",
       "saved_for_basket": "Code saved: it applies when you check out"
+    },
+    "vouchers": {
+      "title": "Your vouchers",
+      "subtitle": "Personal codes, just for you. Tap Use to add one to your order.",
+      "use": "Use",
+      "valid_until": "Valid until {}",
+      "min_order": "On orders from {}",
+      "at_brand": "At {}",
+      "birthday_badge": "Happy birthday",
+      "copied": "Code copied",
+      "copy": "Copy code"
     },
     "stamps": {
       "title": "Stamp cards",

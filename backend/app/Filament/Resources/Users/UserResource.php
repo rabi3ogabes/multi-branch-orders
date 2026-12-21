@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Users;
 
 use App\Domain\Branches\Models\Branch;
 use App\Domain\Branches\Models\Brand;
+use App\Domain\Customers\Models\Customer;
 use App\Domain\Identity\Enums\Role;
 use App\Domain\Identity\Enums\UserType;
 use App\Domain\Identity\Otp\PhoneNumber;
@@ -16,6 +17,7 @@ use App\Filament\Resources\Users\Pages\ListUsers;
 use App\Models\User;
 use BackedEnum;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -90,6 +92,21 @@ class UserResource extends Resource
                 Select::make('locale')->label(__('admin_users.fields.locale'))->options(['ar' => 'العربية', 'en' => 'English'])->default('ar')->required(),
                 Toggle::make('is_active')->label(__('admin_users.fields.can_sign_in'))->default(true)->inline(false),
             ]),
+            // Customers: their date of birth (the birthday treat). They set it
+            // once in the app; only HQ can correct it, here.
+            Section::make(__('admin_users.sections.customer'))->columns(2)
+                ->visible(fn (?User $record) => $record?->type === UserType::Customer)
+                ->schema([
+                    DatePicker::make('customer_birthday')->label(__('admin_users.fields.birthday'))
+                        ->native(false)->displayFormat('j F Y')->closeOnDateSelection()
+                        ->minDate('1900-01-01')->maxDate(now()->subYears(13))
+                        ->prefixIcon(Heroicon::OutlinedCake)
+                        ->helperText(__('admin_users.fields.birthday_help'))
+                        ->afterStateHydrated(fn (DatePicker $component, ?User $record) => $component->state(
+                            $record?->type === UserType::Customer ? Customer::for($record)->birthday?->format('Y-m-d') : null,
+                        ))
+                        ->dehydrated(false),
+                ]),
             Section::make(__('admin_users.sections.access'))->columns(2)->schema([
                 Select::make('role')->label(__('admin_users.fields.role'))
                     ->options($roleOptions)

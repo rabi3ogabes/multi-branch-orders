@@ -14,6 +14,8 @@ class Me {
     this.ordersCount = 0,
     this.waOptIn = false,
     this.email,
+    this.birthday,
+    this.deliveredOrders = 0,
   });
 
   factory Me.fromJson(Json json) {
@@ -29,8 +31,18 @@ class Me {
       ordersCount: intOr(read('orders_count')),
       waOptIn: boolOr(read('wa_opt_in')),
       email: optText(json['email']),
+      birthday: parseBirthday(read('birthday')),
+      deliveredOrders: intOr(read('delivered_orders')),
     );
   }
+
+  /// `YYYY-MM-DD` as a calendar date (no time zone), or null.
+  static DateTime? parseBirthday(Object? value) {
+    final match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch(optText(value) ?? '');
+    if (match == null) return null;
+    return DateTime(int.parse(match[1]!), int.parse(match[2]!), int.parse(match[3]!));
+  }
+
 
   final int id;
   final String name;
@@ -47,6 +59,16 @@ class Me {
   final bool waOptIn;
   final String? email;
 
+  /// Date of birth (a calendar date). Set once by the customer; after that
+  /// only HQ can change it. A birthday treat arrives on the day.
+  final DateTime? birthday;
+
+  /// Orders delivered so far: the profile nudge first shows after one.
+  final int deliveredOrders;
+
+  /// Name and date of birth are both filled in.
+  bool get profileComplete => name.trim().isNotEmpty && birthday != null;
+
   /// Name, or the phone number when the name is blank.
   String get displayName => name.trim().isEmpty ? phone : name;
 
@@ -61,6 +83,8 @@ class Me {
     'orders_count': ordersCount,
     'wa_opt_in': waOptIn,
     'email': email,
+    'birthday': birthday == null ? null : formatApiDate(birthday!),
+    'delivered_orders': deliveredOrders,
   };
 }
 

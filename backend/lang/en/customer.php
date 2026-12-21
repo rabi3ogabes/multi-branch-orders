@@ -44,4 +44,24 @@ return [
         'duplicate' => 'You already saved a car with this plate.',
         'too_many' => 'You can keep up to :max cars.',
     ],
+
+    'profile' => [
+        'birthday_locked' => 'Your date of birth is already set. To correct it, please contact us.',
+        'birthday_too_young' => 'You need to be at least :age years old.',
+    ],
+
+    // Personal vouchers in the wallet, by why they were given.
+    'coupons' => [
+        'reasons' => [
+            'birthday' => 'Your birthday treat',
+            'apology' => 'With our apologies',
+            'welcome' => 'Welcome gift',
+            'win_back' => 'We miss you',
+            'cross_brand' => 'Try something new',
+            'reward' => 'Your reward',
+            'stamp_card' => 'Stamp card reward',
+            'referral' => 'Invite reward',
+            'default' => 'A voucher for you',
+        ],
+    ],
 ];

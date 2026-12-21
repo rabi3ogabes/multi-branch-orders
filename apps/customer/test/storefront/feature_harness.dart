@@ -8,6 +8,7 @@ import 'package:core/core.dart';
 import 'package:customer/src/cart/cart_controller.dart';
 import 'package:customer/src/data/customer_api.dart';
 import 'package:customer/src/data/data_providers.dart';
+import 'package:customer/src/data/json.dart';
 import 'package:customer/src/data/key_value_store.dart';
 import 'package:customer/src/data/models.dart';
 import 'package:customer/src/location/location_controller.dart';
@@ -239,13 +240,15 @@ Map<String, Object?> foodCourtEntryJson({
   'opens_at': open ? null : '2026-12-18T09:00:00Z',
 };
 
-Map<String, Object?> meJson({int ordersCount = 0}) => {
+Map<String, Object?> meJson({int ordersCount = 0, String? birthday, int deliveredOrders = 0}) => {
   'id': 7,
   'name': 'Noura',
   'phone': '+966500000001',
   'locale': 'en',
   'push_opt_in': false,
   'orders_count': ordersCount,
+  'birthday': birthday,
+  'delivered_orders': deliveredOrders,
 };
 
 Map<String, Object?> loyaltyJson() => {
@@ -588,6 +591,30 @@ class FakeCustomerApi implements CustomerApi {
   Future<RewardCode> claimReward(int id) async {
     calls.add('claimReward:$id');
     return claimResult;
+  }
+
+  /// The customer's own vouchers (`/me/coupons`); none by default.
+  List<PersonalCoupon> couponsResult = const [];
+
+  @override
+  Future<List<PersonalCoupon>> myCoupons() async {
+    calls.add('myCoupons');
+    return couponsResult;
+  }
+
+  /// The last profile change sent (`PATCH /me`).
+  ({String? name, DateTime? birthday})? lastProfile;
+
+  @override
+  Future<Me> updateMe({String? name, String? locale, bool? pushOptIn, DateTime? birthday}) async {
+    calls.add('updateMe');
+    lastProfile = (name: name, birthday: birthday);
+    meResult = Me.fromJson({
+      ...meResult.toJson(),
+      'name': ?name,
+      if (birthday != null) 'birthday': formatApiDate(birthday),
+    });
+    return meResult;
   }
 
   @override
