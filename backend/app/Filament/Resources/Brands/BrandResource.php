@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Brands;
 
+use App\Domain\Branches\Enums\HeroMotion;
 use App\Domain\Branches\Models\Brand;
 use App\Domain\Branches\Models\Company;
 use App\Filament\Actions\SignInAsAction;
@@ -92,6 +93,11 @@ class BrandResource extends Resource
                         ColorPicker::make('colors.primary')->label(__('admin_catalog.brands.fields.primary'))->required()->default('#D98A1F'),
                         ColorPicker::make('colors.secondary')->label(__('admin_catalog.brands.fields.secondary'))->default('#1B1B1B'),
                     ]),
+                    Select::make('hero_motion')->label(__('admin_catalog.brands.fields.hero_motion'))
+                        ->options(HeroMotion::options())
+                        ->placeholder(__('admin_catalog.brands.fields.hero_motion_auto'))
+                        ->helperText(__('admin_catalog.brands.fields.hero_motion_help'))
+                        ->native(false),
                     Grid::make(1)->schema([
                         Toggle::make('is_active')->label(__('admin_common.live_in_app'))->default(true),
                         TextInput::make('sort')->label(__('admin_common.sort'))->numeric()->default(0)->helperText(__('admin_catalog.brands.fields.sort_help')),

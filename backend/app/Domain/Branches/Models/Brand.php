@@ -2,6 +2,7 @@
 
 namespace App\Domain\Branches\Models;
 
+use App\Domain\Branches\Enums\HeroMotion;
 use App\Domain\Menu\Models\Category;
 use App\Domain\Menu\Models\Product;
 use App\Domain\Shared\Concerns\HasLocalizedFields;
@@ -29,6 +30,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $logo_path
  * @property string|null $cover_path
  * @property array{primary?: string, secondary?: string}|null $colors
+ * @property HeroMotion|null $hero_motion The storefront's motion piece; null picks one from the name
  * @property bool $is_active
  * @property int $sort
  * @property-read Company $company
@@ -44,7 +46,7 @@ class Brand extends Model implements TenantOwned
 
     protected $fillable = [
         'company_id', 'slug', 'name_en', 'name_ar', 'tagline_en', 'tagline_ar',
-        'logo_path', 'cover_path', 'colors', 'is_active', 'sort',
+        'logo_path', 'cover_path', 'colors', 'hero_motion', 'is_active', 'sort',
     ];
 
     public static function tenantKey(): array
@@ -56,6 +58,7 @@ class Brand extends Model implements TenantOwned
     {
         return [
             'colors' => 'array',
+            'hero_motion' => HeroMotion::class,
             'is_active' => 'boolean',
             'sort' => 'integer',
         ];

@@ -1806,6 +1806,10 @@ components:
         logo_url: { type: [string, 'null'] }
         cover_url: { type: 'null', description: Brands have no cover image yet }
         colors: { type: object, properties: { primary: { type: string, example: '#C8102E' }, secondary: { type: string } } }
+        hero_motion:
+          type: [string, 'null']
+          enum: [burger, pizza, sushi, coffee, bowl, cloche, null]
+          description: The storefront's signature motion piece, chosen in the admin or guessed from the brand's name; null for none.
     FoodCourtEntry:
       type: object
       properties:
