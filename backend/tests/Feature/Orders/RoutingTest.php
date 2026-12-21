@@ -1,6 +1,7 @@
 <?php
 
 use App\Domain\Branches\Enums\BranchStatus;
+use App\Domain\Branches\Models\Branch;
 use App\Domain\Branches\Support\OpeningHours;
 use App\Domain\Customers\Models\Customer;
 use App\Domain\Menu\Models\BranchOption;
@@ -210,4 +211,30 @@ it('rejects products of another brand and options of another product', function 
         ->toThrow(ValidationException::class, 'This item is no longer on the menu.')
         ->and(fn () => ($this->lines)([['product_id' => $this->kit->fries->id, 'quantity' => 1, 'option_ids' => [$this->kit->options['cheese']->id]]]))
         ->toThrow(ValidationException::class, 'One of the choices is no longer offered.');
+});
+
+it('sends a delivery to the branch the customer picked when it delivers there', function () {
+    $lines = ($this->lines)();
+    $route = fn (?int $chosen) => $this->routing->forDelivery(
+        $this->kit->brand->id, OrderKit::HOME['lat'], OrderKit::HOME['lng'], $lines, chosenBranchId: $chosen,
+    );
+
+    // North is nearer and wins on its own; south was picked and covers home.
+    expect($route(null)->branch->id)->toBe($this->kit->north->id)
+        ->and($route($this->kit->south->id)->branch->id)->toBe($this->kit->south->id);
+});
+
+it('keeps the automatic choice when the picked branch cannot deliver the order', function () {
+    $lines = ($this->lines)();
+    $route = fn (int $chosen) => $this->routing->forDelivery(
+        $this->kit->brand->id, OrderKit::HOME['lat'], OrderKit::HOME['lng'], $lines, chosenBranchId: $chosen,
+    )->branch->id;
+
+    // Picked, but its zone doesn't reach home.
+    $faraway = Branch::factory()->for($this->kit->brand)->at(OrderKit::FAR['lat'], OrderKit::FAR['lng'], 2)->create(['slug' => 'faraway']);
+    expect($route($faraway->id))->toBe($this->kit->north->id);
+
+    // Picked and covering, but paused right now.
+    $this->kit->south->update(['status' => BranchStatus::Paused, 'paused_until' => now()->addHour()]);
+    expect($route($this->kit->south->id))->toBe($this->kit->north->id);
 });

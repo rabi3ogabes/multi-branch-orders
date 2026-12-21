@@ -11,6 +11,7 @@ class CartState {
     this.brandId,
     this.brandSlug,
     this.branchId,
+    this.branchChosen = false,
     this.lines = const [],
     this.type = OrderType.delivery,
     this.couponCode,
@@ -24,6 +25,7 @@ class CartState {
     brandId: optInt(json['brand_id']),
     brandSlug: optText(json['brand_slug']),
     branchId: optInt(json['branch_id']),
+    branchChosen: json['branch_chosen'] == true,
     lines: [for (final line in jsonList(json['lines'])) CartLine.fromJson(line)],
     type: OrderType.parse(json['type']),
     couponCode: optText(json['coupon_code']),
@@ -40,6 +42,10 @@ class CartState {
 
   /// The branch the storefront showed (pickup and drive-thru orders go there).
   final int? branchId;
+
+  /// The customer picked [branchId] themselves ("Change branch"): a delivery
+  /// goes there too when it delivers to the address.
+  final bool branchChosen;
   final List<CartLine> lines;
   final OrderType type;
   final String? couponCode;
@@ -84,6 +90,7 @@ class CartState {
     int? brandId,
     String? brandSlug,
     int? branchId,
+    bool? branchChosen,
     List<CartLine>? lines,
     OrderType? type,
     String? couponCode,
@@ -97,6 +104,7 @@ class CartState {
     brandId: brandId ?? this.brandId,
     brandSlug: brandSlug ?? this.brandSlug,
     branchId: branchId ?? this.branchId,
+    branchChosen: branchChosen ?? this.branchChosen,
     lines: lines ?? this.lines,
     type: type ?? this.type,
     couponCode: clearCoupon ? null : (couponCode ?? this.couponCode),
@@ -110,6 +118,7 @@ class CartState {
     'brand_id': brandId,
     'brand_slug': brandSlug,
     'branch_id': branchId,
+    'branch_chosen': branchChosen,
     'lines': [for (final line in lines) line.toJson()],
     'type': type.apiValue,
     'coupon_code': couponCode,

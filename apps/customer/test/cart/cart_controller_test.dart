@@ -136,6 +136,26 @@ void main() {
     expect(state.lines.single.quantity, 2);
   });
 
+  test('remembers a branch the customer picked, for delivery too', () async {
+    final first = makeContainer();
+    final cart = first.read(cartControllerProvider.notifier);
+    final picked = Storefront.fromJson({...storefrontJson(), 'picked': 'chosen'});
+    final burger = picked.menu.productById(10)!;
+    await cart.add(burger, 1, [burger.optionById(5)!], null, store: picked);
+    expect(first.read(cartControllerProvider).branchChosen, isTrue);
+    await Future<void>.delayed(Duration.zero);
+
+    // Kept with the cart across a restart.
+    final second = makeContainer();
+    second.read(cartControllerProvider);
+    await second.read(cartControllerProvider.notifier).ready;
+    expect(second.read(cartControllerProvider).branchChosen, isTrue);
+
+    // Back to the app's own pick: routing chooses the delivery branch again.
+    second.read(cartControllerProvider.notifier).attachStore(storefront());
+    expect(second.read(cartControllerProvider).branchChosen, isFalse);
+  });
+
   test('persists and restores the cart', () async {
     final first = makeContainer();
     final cart = first.read(cartControllerProvider.notifier);

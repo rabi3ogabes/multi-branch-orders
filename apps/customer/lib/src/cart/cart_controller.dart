@@ -58,6 +58,7 @@ class CartController extends Notifier<CartState> {
     } else if (state.brandId == store.brand.id) {
       final next = state.copyWith(
         branchId: store.branch.id,
+        branchChosen: store.picked == BranchPick.chosen,
         brandName: store.brand.name,
         brandSlug: store.brand.slug,
         lines: [for (final line in state.lines) _fromMenu(line, store.menu)],
@@ -251,6 +252,7 @@ class CartController extends Notifier<CartState> {
       brandId: store.brand.id,
       brandSlug: store.brand.slug,
       branchId: store.branch.id,
+      branchChosen: store.picked == BranchPick.chosen,
       brandName: store.brand.name,
       currency: store.currency,
       type: type,

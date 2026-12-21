@@ -73,6 +73,7 @@ class CustomerApi {
     required int brandId,
     required OrderType type,
     int? branchId,
+    bool branchChosen = false,
     int? addressId,
     double? lat,
     double? lng,
@@ -86,6 +87,7 @@ class CustomerApi {
         brandId: brandId,
         type: type,
         branchId: branchId,
+        branchChosen: branchChosen,
         addressId: addressId,
         lat: lat,
         lng: lng,
@@ -122,6 +124,7 @@ class CustomerApi {
     required int brandId,
     required OrderType type,
     int? branchId,
+    bool branchChosen = false,
     int? addressId,
     double? lat,
     double? lng,
@@ -154,6 +157,7 @@ class CustomerApi {
             brandId: brandId,
             type: type,
             branchId: branchId,
+            branchChosen: branchChosen,
             addressId: addressId,
             lat: lat,
             lng: lng,
@@ -417,12 +421,14 @@ class CustomerApi {
   // ---------------------------------------------------------------------------
 
   /// Fields shared by the quote and the checkout. Pickup and drive-thru go
-  /// to the storefront's branch; the API refuses `branch_id` on delivery
-  /// orders (routing picks the branch).
+  /// to the storefront's branch. A delivery names it only when the customer
+  /// picked it ([branchChosen]): the server cooks it there when that branch
+  /// delivers to the address, and routing picks otherwise.
   static Json _orderBody({
     required int brandId,
     required OrderType type,
     required int? branchId,
+    required bool branchChosen,
     required int? addressId,
     required double? lat,
     required double? lng,
@@ -435,7 +441,7 @@ class CustomerApi {
     return {
       'brand_id': brandId,
       'type': type.apiValue,
-      if (!delivery && branchId != null) 'branch_id': branchId,
+      if (branchId != null && (!delivery || branchChosen)) 'branch_id': branchId,
       if (delivery && addressId != null) 'address_id': addressId,
       if (delivery && addressId == null && lat != null && lng != null) ...{'lat': lat, 'lng': lng},
       'items': [for (final line in lines) line.toQuoteJson()],
