@@ -55,6 +55,9 @@ abstract final class CheckoutKeys {
   static const signIn = ValueKey('checkout.sign_in');
   static const issues = ValueKey('checkout.issues');
   static const pin = ValueKey('checkout.pin');
+  static const quoteProblem = ValueKey('checkout.quote_problem');
+  static const switchToPickup = ValueKey('checkout.switch_to_pickup');
+  static const changeAddress = ValueKey('checkout.change_address');
   static ValueKey<String> payment(PaymentMethod method) => ValueKey('checkout.pay.${method.name}');
   static ValueKey<String> address(int? id) => ValueKey('checkout.address.${id ?? 'pin'}');
 }
@@ -1447,9 +1450,10 @@ class _SummaryCard extends ConsumerWidget {
     final slug = cart.brandSlug;
     final store = slug == null ? null : ref.watch(storefrontProvider(slug)).value;
     final issues = controller.issues();
-    final shown = state.showErrors
-        ? issues
-        : issues.where((i) => i == CheckoutIssue.belowMinimum).toList();
+    // A refused quote has its own message below: "calculating" would be wrong.
+    final shown = (state.showErrors ? issues : issues.where((i) => i == CheckoutIssue.belowMinimum))
+        .where((i) => !(i == CheckoutIssue.noQuote && state.quoteFailed))
+        .toList();
     final currency = quote?.currency ?? cart.currency;
     final placeError = state.placeError;
 
@@ -1491,7 +1495,8 @@ class _SummaryCard extends ConsumerWidget {
                   amount: quote?.subtotal ?? cart.subtotal,
                   currency: currency,
                 ),
-                if (cart.type == OrderType.delivery)
+                // No delivery fee for an address the server can't deliver to.
+                if (cart.type == OrderType.delivery && !state.quoteFailed)
                   SummaryRow(
                     label: deliveryFeeLabel(quote),
                     amount: quote?.deliveryFee ?? store?.delivery.deliveryFee ?? 0,
@@ -1544,20 +1549,7 @@ class _SummaryCard extends ConsumerWidget {
           ],
           if (state.quoteError != null && !state.quoting) ...[
             const SizedBox(height: AppSpace.md),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    failureText(state.quoteError!),
-                    style: theme.textTheme.bodySmall?.copyWith(color: tokens.danger),
-                  ),
-                ),
-                TextButton(
-                  onPressed: controller.refreshQuote,
-                  child: Text('actions.retry'.tr()),
-                ),
-              ],
-            ),
+            _QuoteProblem(state: state, store: store),
           ],
           if (shown.isNotEmpty) ...[
             const SizedBox(height: AppSpace.md),
@@ -1585,7 +1577,8 @@ class _SummaryCard extends ConsumerWidget {
               ],
             ),
           ],
-          if (placeError != null) ...[
+          // Said once: a refused quote already explains why the order can't go.
+          if (placeError != null && state.quoteError == null) ...[
             const SizedBox(height: AppSpace.sm),
             Text(
               failureText(placeError),
@@ -1630,7 +1623,86 @@ class _PlaceButton extends StatelessWidget {
       size: AppButtonSize.large,
       expand: true,
       isLoading: state.placing,
-      onPressed: onPlace,
+      // Nothing to pay for until the quote goes through.
+      onPressed: state.quoteFailed ? null : onPlace,
+    );
+  }
+}
+
+/// Why the order can't be priced, with what actually helps: for an address
+/// nobody delivers to, pickup or another address; otherwise, try again.
+class _QuoteProblem extends ConsumerWidget {
+  const _QuoteProblem({required this.state, required this.store});
+
+  final CheckoutState state;
+  final Storefront? store;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final tokens = AppTokens.of(context);
+    final controller = ref.read(checkoutControllerProvider.notifier);
+    final message = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(Icons.error_outline_rounded, size: 18, color: tokens.danger),
+        const SizedBox(width: AppSpace.xs),
+        Expanded(
+          child: Text(
+            failureText(state.quoteError!),
+            style: theme.textTheme.bodyMedium?.copyWith(color: tokens.danger, fontWeight: FontWeight.w600),
+          ),
+        ),
+      ],
+    );
+
+    if (!state.outsideZone) {
+      return Row(
+        key: CheckoutKeys.quoteProblem,
+        children: [
+          Expanded(child: message),
+          TextButton(onPressed: controller.refreshQuote, child: Text('actions.retry'.tr())),
+        ],
+      );
+    }
+
+    Future<void> changeAddress() async {
+      final picked = await showLocationPicker(context);
+      if (picked != null) controller.setAddress(picked.addressId);
+    }
+
+    final pickup = store?.pickup.available ?? false;
+    return Column(
+      key: CheckoutKeys.quoteProblem,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        message,
+        const SizedBox(height: AppSpace.xs),
+        Text(
+          'customer.checkout.outside_zone_hint'.tr(),
+          style: theme.textTheme.bodySmall?.copyWith(color: tokens.textMuted),
+        ),
+        const SizedBox(height: AppSpace.sm),
+        Wrap(
+          spacing: AppSpace.sm,
+          runSpacing: AppSpace.sm,
+          children: [
+            if (pickup)
+              FilledButton.tonalIcon(
+                key: CheckoutKeys.switchToPickup,
+                onPressed: () => controller.setType(OrderType.pickup),
+                icon: const Icon(Icons.storefront_rounded, size: 18),
+                label: Text('customer.checkout.switch_to_pickup'.tr()),
+              ),
+            OutlinedButton.icon(
+              key: CheckoutKeys.changeAddress,
+              onPressed: () => unawaited(changeAddress()),
+              icon: const Icon(Icons.edit_location_alt_outlined, size: 18),
+              label: Text('customer.checkout.change_address'.tr()),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

@@ -185,12 +185,22 @@ class CheckoutState {
   /// "At a time I choose" is picked but no time yet.
   bool get pickupTimeMissing => start == DriveThruStart.scheduled && pickupAt == null;
 
-  /// The live quote (C3), null until the first answer.
+  /// The live quote (C3), null until the first answer and after a refused
+  /// one: an old price never stays on screen for an order that can't go.
   final Quote? quote;
   final bool quoting;
   final Object? quoteError;
   final bool placing;
   final Object? placeError;
+
+  /// The last quote was refused because no branch delivers to the address.
+  bool get outsideZone => switch (quoteError) {
+    ValidationFailure(:final reason) => reason == 'outside_zone',
+    _ => false,
+  };
+
+  /// Nothing to pay for: the quote failed and no other price stands.
+  bool get quoteFailed => quote == null && quoteError != null;
 
   /// Highlight what's missing (after a first tap on "Place order").
   final bool showErrors;
@@ -210,6 +220,7 @@ class CheckoutState {
     DriveThruStart? start,
     DateTime? pickupAt,
     Quote? quote,
+    bool clearQuote = false,
     bool? quoting,
     Object? quoteError,
     bool clearQuoteError = false,
@@ -229,7 +240,7 @@ class CheckoutState {
     saveCar: saveCar ?? this.saveCar,
     start: start ?? this.start,
     pickupAt: pickupAt ?? this.pickupAt,
-    quote: quote ?? this.quote,
+    quote: clearQuote ? null : (quote ?? this.quote),
     quoting: quoting ?? this.quoting,
     quoteError: clearQuoteError ? null : (quoteError ?? this.quoteError),
     placing: placing ?? this.placing,
@@ -535,7 +546,9 @@ class CheckoutController extends Notifier<CheckoutState> {
       );
     } on AppFailure catch (failure) {
       if (!ref.mounted || seq != _quoteSeq) return;
-      state = state.copyWith(quoting: false, quoteError: failure);
+      // Drop the old price with it: a fee, an arrival time and a live
+      // "Place order" must not stand for an order the server refused.
+      state = state.copyWith(quoting: false, quoteError: failure, clearQuote: true);
     }
   }
 }

@@ -67,12 +67,16 @@ final class ConflictFailure extends AppFailure {
   String get messageKey => 'errors.conflict';
 }
 
-/// Laravel 422: field-level validation errors.
+/// Laravel 422: field-level validation errors, or a refusal with a
+/// machine-readable [reason] (e.g. `outside_zone` when nobody delivers there).
 final class ValidationFailure extends AppFailure {
-  const ValidationFailure({String? message, this.fieldErrors = const {}})
+  const ValidationFailure({String? message, this.fieldErrors = const {}, this.reason})
     : super(message);
 
   final Map<String, List<String>> fieldErrors;
+
+  /// The API's `reason`, when it sent one.
+  final String? reason;
 
   /// First error for a field, ready to show under an input.
   String? errorFor(String field) {

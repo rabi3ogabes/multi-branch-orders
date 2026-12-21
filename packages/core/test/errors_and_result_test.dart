@@ -35,6 +35,17 @@ void main() {
       expect(validation.errorFor('missing'), isNull);
     });
 
+    test('keeps the reason of a 422 refusal', () {
+      final failure = ErrorMapper.fromDio(
+        _response(422, {'reason': 'outside_zone', 'message': 'We don’t deliver to this address yet.'}),
+      );
+      expect(failure, isA<ValidationFailure>());
+      final validation = failure as ValidationFailure;
+      expect(validation.reason, 'outside_zone');
+      expect(validation.serverMessage, 'We don’t deliver to this address yet.');
+      expect((ErrorMapper.fromDio(_response(422, {'message': 'x'})) as ValidationFailure).reason, isNull);
+    });
+
     test('maps auth, conflict and server statuses', () {
       expect(ErrorMapper.fromDio(_response(401, null)), isA<UnauthorizedFailure>());
       expect(ErrorMapper.fromDio(_response(403, null)), isA<ForbiddenFailure>());

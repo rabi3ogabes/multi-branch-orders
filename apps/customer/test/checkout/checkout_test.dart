@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:core/core.dart';
 import 'package:customer/src/cart/cart_controller.dart';
 import 'package:customer/src/checkout/checkout_controller.dart';
 import 'package:customer/src/checkout/checkout_screen.dart';
@@ -12,6 +13,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' show Icons;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ui_kit/ui_kit.dart';
 
 import '../storefront/feature_harness.dart';
 
@@ -291,6 +293,51 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+
+    testWidgets('an address nobody delivers to: no stale price, one message, pickup or another address', (tester) async {
+      final api = FakeCustomerApi();
+      final container = featureContainer(api: api, session: signedInSession());
+      await tester.runAsync(() async {
+        await container.read(cartControllerProvider.notifier).ready;
+        await placeCustomer(container);
+        final store = storefront();
+        final burger = store.menu.productById(10)!;
+        await container.read(cartControllerProvider.notifier).add(burger, 1, [burger.optionById(4)!], null, store: store);
+      });
+      await pumpFeature(tester, container, const CheckoutScreen(), width: 390);
+      await settle(tester);
+      await tester.pump(quoteDebounce);
+      await settle(tester);
+      expect(container.read(checkoutControllerProvider).quote, isNotNull);
+
+      // The server now refuses the address: the earlier price goes with it.
+      const refusal = 'We don’t deliver to this address yet.';
+      api.quoteError = const ValidationFailure(message: refusal, reason: 'outside_zone');
+      container.read(checkoutControllerProvider.notifier).refreshQuote();
+      await tester.pump();
+      await settle(tester);
+
+      final state = container.read(checkoutControllerProvider);
+      expect(state.quote, isNull);
+      expect(state.outsideZone, isTrue);
+      expect(find.byKey(CheckoutKeys.quoteProblem), findsOneWidget);
+      expect(find.text(refusal), findsOneWidget);
+      expect(find.text('Try again'), findsNothing);
+      expect(find.text('Delivery fee'), findsNothing);
+      expect(tester.widget<AppButton>(find.byKey(CheckoutKeys.place)).onPressed, isNull);
+
+      // Pickup is one tap away, and prices again.
+      api.quoteError = null;
+      await tester.ensureVisible(find.byKey(CheckoutKeys.switchToPickup));
+      await tester.tap(find.byKey(CheckoutKeys.switchToPickup));
+      await tester.pump(quoteDebounce);
+      await settle(tester);
+      expect(container.read(cartControllerProvider).type, OrderType.pickup);
+      expect(container.read(checkoutControllerProvider).quote, isNotNull);
+      expect(find.byKey(CheckoutKeys.quoteProblem), findsNothing);
+      expect(tester.widget<AppButton>(find.byKey(CheckoutKeys.place)).onPressed, isNotNull);
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets('signed in, the saved address is chosen for them and shows its blue plate', (tester) async {
       final api = FakeCustomerApi()
