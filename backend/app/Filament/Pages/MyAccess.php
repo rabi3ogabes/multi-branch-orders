@@ -22,6 +22,7 @@ use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Collection;
+use Livewire\Attributes\Locked;
 use UnitEnum;
 
 /**
@@ -39,6 +40,23 @@ class MyAccess extends Page
     protected static ?string $slug = 'my-access';
 
     protected string $view = 'filament.pages.my-access';
+
+    /**
+     * Opened in the admin's side panel (?panel=1): the page alone, without
+     * the menu and top bar around it. See js/sufra/admin-nav.js.
+     */
+    #[Locked]
+    public bool $inPanel = false;
+
+    public function mount(): void
+    {
+        $this->inPanel = request()->query('panel') === '1';
+    }
+
+    public function getLayout(): string
+    {
+        return $this->inPanel ? 'filament-panels::components.layout.base' : parent::getLayout();
+    }
 
     public static function getNavigationLabel(): string
     {
