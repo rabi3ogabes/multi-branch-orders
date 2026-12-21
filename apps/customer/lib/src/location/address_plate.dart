@@ -123,6 +123,11 @@ class _AddressPlateFormState extends State<AddressPlateForm> {
     super.dispose();
   }
 
+  static OutlineInputBorder _slot(double alpha, {double width = 1}) => OutlineInputBorder(
+    borderRadius: BorderRadius.circular(10),
+    borderSide: BorderSide(color: Colors.white.withValues(alpha: alpha), width: width),
+  );
+
   Widget _number(PlateField field, {required double size}) => TextField(
     key: ValueKey('checkout.detail.${field.key}'),
     controller: _controllers[field],
@@ -142,13 +147,22 @@ class _AddressPlateFormState extends State<AddressPlateForm> {
       height: 1.15,
       fontFeatures: const [FontFeature.tabularFigures()],
     ),
-    decoration: InputDecoration.collapsed(
+    // Slots of their own on the plate: a faint white outline that brightens
+    // under the cursor, never the app's input colours.
+    decoration: InputDecoration(
+      isDense: true,
+      filled: false,
+      counterText: '',
+      contentPadding: const EdgeInsets.symmetric(vertical: 6),
       hintText: '0' * field.maxDigits,
       hintStyle: TextStyle(
         color: Colors.white.withValues(alpha: 0.22),
         fontSize: size,
         fontWeight: FontWeight.w800,
       ),
+      border: _slot(0.28),
+      enabledBorder: _slot(0.28),
+      focusedBorder: _slot(0.9, width: 1.6),
     ),
   );
 
