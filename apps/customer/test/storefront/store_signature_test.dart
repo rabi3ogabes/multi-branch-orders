@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:customer/src/data/models.dart';
+import 'package:customer/src/storefront/signature_photos.dart';
 import 'package:customer/src/storefront/store_signature.dart';
 import 'package:customer/src/storefront/storefront_screen.dart';
 import 'package:flutter/material.dart';
@@ -49,6 +52,17 @@ void main() {
     expect(SignatureKind.parse('none'), isNull);
     expect(SignatureKind.parse('ramen'), isNull);
     expect(SignatureKind.parse(null), isNull);
+  });
+
+  test('every photographed piece ships each of its cut-outs, and names a real piece', () {
+    for (final MapEntry(key: piece, value: names) in SignaturePhotos.sets.entries) {
+      expect(SignatureKind.parse(piece), isNotNull, reason: piece);
+      for (final name in names) {
+        expect(File('assets/signature/$piece/$name.webp').existsSync(), isTrue, reason: '$piece/$name');
+      }
+    }
+    expect(SignaturePhotos.has('bowl'), isTrue);
+    expect(SignaturePhotos.has('cloche'), isFalse);
   });
 
   test('the brand keeps its piece through JSON', () {

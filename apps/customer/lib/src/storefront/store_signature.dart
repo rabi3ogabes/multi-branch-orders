@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart';
 
+import 'signature_photos.dart';
 import 'store_motion.dart';
 
 /// The signature pieces a storefront can open with, one per kind of
@@ -101,6 +103,13 @@ class _StoreSignatureState extends State<StoreSignature> with TickerProviderStat
   late final SignatureClock _clock = SignatureClock(_intro, _loop);
   bool _decided = false;
   bool _still = false;
+
+  // A piece built from photographs waits for them (briefly: past
+  // [_photoWait] the painting stands in), so it never opens half painted.
+  static const _photoWait = Duration(milliseconds: 600);
+  bool _ready = false;
+  SignaturePhotos? _photos;
+  Timer? _waiting;
   bool _away = false;
   ScrollController? _scroll;
 
@@ -110,16 +119,35 @@ class _StoreSignatureState extends State<StoreSignature> with TickerProviderStat
     if (!_decided) {
       _decided = true;
       _still = Motion.reduced(context);
-      if (_still) {
-        _intro.value = 1;
+      if (SignaturePhotos.has(widget.kind.name)) {
+        _waiting = Timer(_photoWait, _start);
+        unawaited(_withPhotos(DefaultAssetBundle.of(context)));
       } else {
-        unawaited(_intro.forward().whenComplete(_idle));
+        _start();
       }
     }
     final scroll = StoreMotion.maybeOf(context)?.scroll;
     if (!identical(scroll, _scroll)) {
       _scroll?.removeListener(_onScroll);
       _scroll = scroll?..addListener(_onScroll);
+    }
+  }
+
+  Future<void> _withPhotos(AssetBundle bundle) async {
+    final photos = await SignaturePhotos.load(widget.kind.name, bundle);
+    if (!mounted || photos == null) return;
+    setState(() => _photos = photos);
+    _start();
+  }
+
+  void _start() {
+    _waiting?.cancel();
+    if (!mounted || _ready) return;
+    setState(() => _ready = true);
+    if (_still) {
+      _intro.value = 1;
+    } else {
+      unawaited(_intro.forward().whenComplete(_idle));
     }
   }
 
@@ -145,6 +173,7 @@ class _StoreSignatureState extends State<StoreSignature> with TickerProviderStat
 
   @override
   void dispose() {
+    _waiting?.cancel();
     _scroll?.removeListener(_onScroll);
     _intro.dispose();
     _loop.dispose();
@@ -159,12 +188,20 @@ class _StoreSignatureState extends State<StoreSignature> with TickerProviderStat
       page: FreshStyle.of(context).page,
       dark: theme.brightness == Brightness.dark,
     );
+    final size = Size(widget.size, widget.size * StoreSignature.aspect);
+    if (!_ready) return SizedBox.fromSize(size: size);
     return IgnorePointer(
       child: ExcludeSemantics(
         child: RepaintBoundary(
           child: CustomPaint(
-            size: Size(widget.size, widget.size * StoreSignature.aspect),
-            painter: SignaturePainter(kind: widget.kind, clock: _clock, palette: palette, dir: Motion.dir(context)),
+            size: size,
+            painter: SignaturePainter(
+              kind: widget.kind,
+              clock: _clock,
+              palette: palette,
+              dir: Motion.dir(context),
+              photos: _photos,
+            ),
           ),
         ),
       ),
@@ -194,13 +231,16 @@ class SignaturePalette {
 /// directly, so the motion is the same on every device. Mirrored in
 /// right-to-left layouts, so every path follows the reading way.
 class SignaturePainter extends CustomPainter {
-  SignaturePainter({required this.kind, required this.clock, required this.palette, required this.dir})
+  SignaturePainter({required this.kind, required this.clock, required this.palette, required this.dir, this.photos})
     : super(repaint: clock.both);
 
   final SignatureKind kind;
   final SignatureClock clock;
   final SignaturePalette palette;
   final double dir;
+
+  /// The piece's photographs, when it is built from them.
+  final SignaturePhotos? photos;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -213,7 +253,7 @@ class SignaturePainter extends CustomPainter {
         ..translate(_Art.w, 0)
         ..scale(-1, 1);
     }
-    final art = _Art(canvas, clock, palette)..stage();
+    final art = _Art(canvas, clock, palette, photos)..stage();
     switch (kind) {
       case SignatureKind.burger:
         art.burger();
@@ -233,12 +273,16 @@ class SignaturePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(SignaturePainter oldDelegate) =>
-      oldDelegate.kind != kind || oldDelegate.palette != palette || oldDelegate.dir != dir || oldDelegate.clock != clock;
+      oldDelegate.kind != kind ||
+      oldDelegate.palette != palette ||
+      oldDelegate.dir != dir ||
+      oldDelegate.clock != clock ||
+      !identical(oldDelegate.photos, photos);
 }
 
 /// One frame of a piece, on a 200 × 170 stage whose floor is at y = 150.
 class _Art {
-  _Art(this.c, this.clock, this.palette);
+  _Art(this.c, this.clock, this.palette, this.photos);
 
   static const double w = 200;
   static const double floor = 150;
@@ -247,6 +291,7 @@ class _Art {
   final Canvas c;
   final SignatureClock clock;
   final SignaturePalette palette;
+  final SignaturePhotos? photos;
 
   double get s => clock.s;
   double get t => clock.t;
@@ -303,6 +348,20 @@ class _Art {
       ..translate(-w / 2, -foot);
     faded(Motion.span(s, start, start + fall * 0.4, Curves.linear), draw);
     c.restore();
+  }
+
+  /// [image] drawn into [dst].
+  void photo(ui.Image image, Rect dst) => c.drawImageRect(
+    image,
+    Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+    dst,
+    Paint()..filterQuality = FilterQuality.medium,
+  );
+
+  /// Where [image] stands [width] wide, centred on [x], its foot at [foot].
+  static Rect standing(ui.Image image, double x, double foot, double width) {
+    final height = width * image.height / image.width;
+    return Rect.fromLTWH(x - width / 2, foot - height, width, height);
   }
 
   /// A soft contact shadow on the floor.
@@ -1245,6 +1304,11 @@ class _Art {
   }();
 
   void bowl() {
+    final photos = this.photos;
+    if (photos != null) {
+      _photoBowl(photos);
+      return;
+    }
     final q = Motion.span(s, 0.14, _bowlLand, Curves.linear);
     if (q <= 0) return;
     final base = shade(palette.brand, 0.42);
@@ -1302,6 +1366,56 @@ class _Art {
     sheen(bodyPath, const Rect.fromLTRB(20, 92, 180, 150), sheenAt(1.82), 0.22);
     glint(const Offset(44, 96), 5, twinkle(1.85, 0.35));
     glint(const Offset(150, 84), 3.6, twinkle(2.0, 0.65));
+  }
+
+  // The photographed bowl: its rim, measured on the photo, spans x 22–178
+  // with its front lip at y 113, as the painted one does.
+  static const _photoRim = Rect.fromLTRB(22, 44.3, 178, 113);
+  static final Path _photoInside = Path()
+    ..addOval(_photoRim.deflate(3))
+    ..addRect(Rect.fromLTRB(-40, -200, 240, _photoRim.center.dy));
+
+  /// The bowl from photographs: it lands, the leaves fall in, then avocado,
+  /// chicken and tomatoes, each settling inside the rim, and sesame last.
+  void _photoBowl(SignaturePhotos p) {
+    final bowl = p['bowl'];
+    final greens = p['greens'];
+    final avocado = p['avocado'];
+    final chicken = p['chicken'];
+    final tomato = p['tomato'];
+    if (bowl == null || greens == null || avocado == null || chicken == null || tomato == null) return;
+    final q = Motion.span(s, 0.14, _bowlLand, Curves.linear);
+    if (q <= 0) return;
+    shadow(const Offset(100, 150), 116 * Motion.lerp(0.6, 1, q), 13, 0.4 * q * q, 6);
+    drop(0.14, () => photo(bowl, standing(bowl, 100, 150, 156)), height: 60, fall: _bowlLand - 0.14, give: 0.08);
+
+    final settle = 1 - 0.08 * Motion.ring(s - _bowlLand, freq: 3.2, decay: 9);
+    final breathe = 0.006 * clock.wave(1) * idle;
+    c
+      ..save()
+      ..translate(100, floor)
+      ..scale(1 + breathe, settle - breathe)
+      ..translate(-100, -floor)
+      ..clipPath(_photoInside);
+    drop(_greensAt, () => photo(greens, standing(greens, 100, 106, 142)), height: 110, fall: 0.3, foot: 104, give: 0.16);
+    drop(_avocadoAt, () => photo(avocado, standing(avocado, 68, 96, 64)), height: 110, fall: 0.3, foot: 96, give: 0.18);
+    drop(_tomatoAt, () => photo(chicken, standing(chicken, 134, 98, 72)), height: 110, fall: 0.3, foot: 98, give: 0.18);
+    drop(_chickenAt, () => photo(tomato, standing(tomato, 102, 106, 54)), height: 110, fall: 0.3, foot: 106, give: 0.22);
+    for (final seed in _seeds) {
+      final start = 1.46 + seed.delay;
+      final f = Motion.span(s, start, start + 0.32, Curves.easeIn);
+      if (f <= 0) continue;
+      c
+        ..save()
+        ..translate(seed.at.dx, seed.at.dy - 60 * (1 - f))
+        ..rotate(seed.turn + 3 * (1 - f))
+        ..drawOval(Rect.fromCenter(center: Offset.zero, width: 3.4, height: 1.8), fill(const Color(0xFFF7EBCF).withValues(alpha: math.min(1.0, f * 3))))
+        ..restore();
+    }
+    c.restore();
+
+    glint(const Offset(40, 92), 5, twinkle(1.85, 0.35));
+    glint(const Offset(156, 70), 3.6, twinkle(2.0, 0.65));
   }
 
   static Path _bowlBody() => Path()
