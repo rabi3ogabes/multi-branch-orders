@@ -305,6 +305,7 @@ class DeliveryAddress {
     this.floor,
     this.apartment,
     this.directions,
+    this.carPlate,
   });
 
   factory DeliveryAddress.fromJson(Json json) => DeliveryAddress(
@@ -314,6 +315,7 @@ class DeliveryAddress {
     floor: optText(json['floor']),
     apartment: optText(json['apartment']),
     directions: optText(json['directions']),
+    carPlate: optText(json['car_plate']),
   );
 
   final String? label;
@@ -322,6 +324,9 @@ class DeliveryAddress {
   final String? floor;
   final String? apartment;
   final String? directions;
+
+  /// The car parked at the address.
+  final String? carPlate;
 
   /// Street, building, floor and apartment on one line (directions excluded).
   String get oneLine =>

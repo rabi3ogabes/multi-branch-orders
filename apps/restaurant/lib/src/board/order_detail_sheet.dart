@@ -441,6 +441,8 @@ class _CustomerBlock extends StatelessWidget {
           const SizedBox(height: AppSpace.xs),
           if (address.oneLine.isNotEmpty) Text(address.oneLine, style: theme.textTheme.bodyLarge),
           if (address.directions case final directions?) Text(directions, style: muted),
+          if (address.carPlate case final plate?)
+            Text('restaurant.board.detail.car_plate'.tr(args: [plate]), style: muted),
         ],
       ],
     );

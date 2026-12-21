@@ -119,6 +119,9 @@ class CartPanel extends ConsumerWidget {
     }
 
     final total = cart.subtotal + (fee ?? 0);
+    // A bottom sheet runs under the phone's own buttons (edge to edge), so
+    // its foot keeps clear of them.
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     return Column(
       key: CartDrawerKeys.panel,
       mainAxisSize: MainAxisSize.min,
@@ -200,7 +203,7 @@ class CartPanel extends ConsumerWidget {
               border: Border(top: BorderSide(color: fresh.line)),
             ),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(AppSpace.xl, AppSpace.lg, AppSpace.xl, AppSpace.lg),
+              padding: EdgeInsets.fromLTRB(AppSpace.xl, AppSpace.lg, AppSpace.xl, AppSpace.lg + bottomInset),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -259,7 +262,9 @@ class CartPanel extends ConsumerWidget {
                 ],
               ),
             ),
-          ),
+          )
+        else
+          SizedBox(height: bottomInset),
       ],
     );
   }

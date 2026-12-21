@@ -164,6 +164,9 @@ class CustomerApi {
           'payment_method': payment.apiValue,
           if (type == OrderType.delivery && addressId == null && address.isNotEmpty)
             'address': address,
+          // A pinned point is kept in the customer's addresses for next time.
+          if (type == OrderType.delivery && addressId == null && lat != null && lng != null)
+            'save_address': true,
           if (type == OrderType.driveThru && vehicleId != null)
             'vehicle_id': vehicleId
           else if (type == OrderType.driveThru && vehicle != null) ...{

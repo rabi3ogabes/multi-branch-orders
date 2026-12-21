@@ -133,6 +133,7 @@ class StopAddress {
     this.building,
     this.floor,
     this.notes,
+    this.carPlate,
   });
 
   factory StopAddress.fromJson(Map<String, Object?> json) => StopAddress(
@@ -141,6 +142,7 @@ class StopAddress {
     building: optText(json['building']),
     floor: optText(json['floor']),
     notes: optText(json['notes']),
+    carPlate: optText(json['car_plate']),
     lat: doubleOr(json['lat']),
     lng: doubleOr(json['lng']),
   );
@@ -152,6 +154,9 @@ class StopAddress {
 
   /// Directions from the customer, e.g. "Gate 3".
   final String? notes;
+
+  /// The car parked at the address, to spot the right door.
+  final String? carPlate;
   final double lat;
   final double lng;
 }

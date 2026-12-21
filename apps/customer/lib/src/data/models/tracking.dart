@@ -34,6 +34,8 @@ class Tracking {
     this.deliveryCode,
     this.customerOnTheWay = false,
     this.customerArrived = false,
+    this.apologyCode,
+    this.apologyPercent = 0,
   });
 
   factory Tracking.fromJson(Json json) {
@@ -45,6 +47,7 @@ class Tracking {
     final driver = jsonObjectOrNull(json['driver']);
     final driveThru = jsonObjectOrNull(json['drive_thru']);
     final isFinal = boolOr(json['is_final']);
+    final apology = jsonObjectOrNull(json['apology']);
     return Tracking(
       code: reqString(json, 'code'),
       status: stringOr(json['status']),
@@ -71,6 +74,8 @@ class Tracking {
       channel: stringOr(jsonObject(json['realtime'])['channel']),
       customerOnTheWay: boolOr(driveThru?['on_the_way']),
       customerArrived: boolOr(driveThru?['arrived']),
+      apologyCode: optText(apology?['code']),
+      apologyPercent: intOr(apology?['percent']),
     );
   }
 
@@ -113,6 +118,10 @@ class Tracking {
 
   /// Drive-thru: the customer said they're at the window.
   final bool customerArrived;
+
+  /// The voucher given when the restaurant didn't confirm in time.
+  final String? apologyCode;
+  final int apologyPercent;
 
   bool get hasDestination => destLat != null && destLng != null;
 
@@ -218,5 +227,7 @@ class Tracking {
     channel: channel,
     customerOnTheWay: customerOnTheWay,
     customerArrived: customerArrived,
+    apologyCode: apologyCode,
+    apologyPercent: apologyPercent,
   );
 }

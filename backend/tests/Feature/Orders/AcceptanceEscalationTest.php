@@ -84,6 +84,34 @@ it('cancels with an apology voucher when no sister branch can take it', function
         ->and($order->events()->get()->last()?->meta)->toMatchArray(['coupon_code' => $voucher->code, 'percent' => 15]);
 });
 
+it('tells the customer the restaurant missed the order, not refused it, and shows the voucher', function () {
+    $this->kit->setting('order.reroute_unaccepted', false);
+    $order = ($this->at)(180, ($this->place)());
+    $voucher = Coupon::query()->where('customer_id', $order->customer_id)->sole();
+
+    $this->getJson('/api/v1/track/'.$order->code.'?k='.$order->tracking_token)
+        ->assertOk()
+        ->assertJsonPath('data.status', 'cancelled_by_branch')
+        ->assertJsonPath('data.status_label', 'The restaurant couldn’t confirm it in time')
+        ->assertJsonPath('data.timeline.2.label', 'The restaurant couldn’t confirm it in time')
+        ->assertJsonPath('data.apology.code', $voucher->code)
+        ->assertJsonPath('data.apology.percent', 15);
+
+    $this->actingAsApp($this->kit->customer, 'customer')
+        ->withHeader('Accept-Language', 'ar')
+        ->getJson('/api/v1/orders/'.$order->code)
+        ->assertJsonPath('data.status_label', 'لم يتمكّن المطعم من تأكيد الطلب في الوقت المحدد');
+});
+
+it('still says a cancelled order the restaurant chose to cancel was cancelled by it', function () {
+    $order = ($this->place)();
+    $order->forceFill(['status' => OrderStatus::CancelledByBranch, 'cancel_reason' => 'out_of_stock'])->save();
+
+    $this->getJson('/api/v1/track/'.$order->code.'?k='.$order->tracking_token)
+        ->assertJsonPath('data.status_label', 'Cancelled by the restaurant')
+        ->assertJsonPath('data.apology', null);
+});
+
 it('skips sister branches that can’t make the order', function () {
     BranchProduct::query()->create(['branch_id' => $this->kit->south->id, 'product_id' => $this->kit->fries->id, 'is_available' => false]);
     $order = ($this->place)();

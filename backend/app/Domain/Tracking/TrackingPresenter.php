@@ -25,7 +25,7 @@ final class TrackingPresenter
         return [
             'code' => $order->code,
             'status' => $order->status->value,
-            'status_label' => $order->status->label(),
+            'status_label' => $order->statusLabel(),
             'is_final' => $final,
             'type' => $order->type->value,
             'brand' => [
@@ -51,14 +51,32 @@ final class TrackingPresenter
                 ->where('type', 'status')
                 ->map(fn (OrderEvent $e) => [
                     'status' => $e->to_status,
-                    'label' => __('orders.status.'.$e->to_status),
+                    'label' => $order->statusLabel($e->to_status),
                     'at' => $e->created_at->toIso8601ZuluString(),
                 ])->values()->all(),
+            'apology' => self::apology($order),
             'items_count' => (int) $order->items->sum('quantity'),
             'total' => $order->total,
             'currency' => $order->currency,
             'realtime' => ['channel' => self::channel($order)],
         ];
+    }
+
+    /**
+     * The voucher an order nobody accepted in time came with, if any.
+     *
+     * @return array{code: string, percent: int}|null
+     */
+    private static function apology(Order $order): ?array
+    {
+        $event = $order->events->firstWhere('type', 'apology');
+        $code = $event?->meta['coupon_code'] ?? null;
+        if (! is_string($code) || $code === '') {
+            return null;
+        }
+        $percent = $event->meta['percent'] ?? 0;
+
+        return ['code' => $code, 'percent' => is_int($percent) ? $percent : 0];
     }
 
     /**
@@ -70,7 +88,7 @@ final class TrackingPresenter
     {
         return [
             'status' => $order->status->value,
-            'status_label' => $order->status->label(),
+            'status_label' => $order->statusLabel(),
             'is_final' => $order->status->isFinal(),
             'eta' => self::eta($order, $now),
             'driver' => DriverCard::for($order, withRating: false),

@@ -238,6 +238,21 @@ class Order extends Model implements TenantOwned
                 ->orWhereNotNull('customer_arrived_at'));
     }
 
+    /**
+     * What the customer reads for [status] (the order's own by default). An
+     * order the system cancelled because no one accepted it in time was
+     * missed by the restaurant, not refused, and says so.
+     */
+    public function statusLabel(?string $status = null): string
+    {
+        $status ??= $this->status->value;
+        if ($status === OrderStatus::CancelledByBranch->value && $this->cancel_reason === 'not_accepted') {
+            return __('orders.status.not_accepted');
+        }
+
+        return __('orders.status.'.$status);
+    }
+
     public function isDelivery(): bool
     {
         return $this->type === OrderType::Delivery;

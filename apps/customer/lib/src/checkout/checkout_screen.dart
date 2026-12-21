@@ -633,11 +633,17 @@ class _AddressDetails extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget field(String name, {int maxLines = 1}) => _PlainField(
+    Widget field(String name, {int maxLines = 1, bool phone = false}) => _PlainField(
       key: ValueKey('checkout.detail.$name'),
       initial: details[name] ?? '',
       label: 'customer.checkout.detail.$name'.tr(),
-      maxLength: name == 'directions' ? 255 : 120,
+      keyboardType: phone ? TextInputType.phone : null,
+      maxLength: switch (name) {
+        'directions' => 255,
+        'phone' => 20,
+        'car_plate' => 15,
+        _ => 120,
+      },
       maxLines: maxLines,
       dense: true,
       onChanged: (value) => onChanged(name, value),
@@ -659,6 +665,7 @@ class _AddressDetails extends StatelessWidget {
           children: [
             pair(field('street'), field('building')),
             pair(field('floor'), field('apartment')),
+            pair(field('phone', phone: true), field('car_plate')),
             field('directions', maxLines: 2),
           ],
         );
@@ -1260,6 +1267,7 @@ class _PlainField extends StatefulWidget {
     this.maxLines = 1,
     this.error,
     this.dense = false,
+    this.keyboardType,
   });
 
   final String initial;
@@ -1270,6 +1278,7 @@ class _PlainField extends StatefulWidget {
   final int maxLines;
   final String? error;
   final bool dense;
+  final TextInputType? keyboardType;
   final ValueChanged<String> onChanged;
 
   @override
@@ -1303,6 +1312,7 @@ class _PlainFieldState extends State<_PlainField> {
         controller: _controller,
         onChanged: widget.onChanged,
         maxLength: widget.maxLength,
+        keyboardType: widget.keyboardType,
         minLines: 1,
         maxLines: widget.maxLines,
         decoration: InputDecoration(

@@ -194,6 +194,9 @@ final class Checkout
                 if ($saveCar && $car !== null) {
                     $this->keepCar($customer, $car);
                 }
+                if ($address === null && $lat !== null && $lng !== null && (bool) ($input['save_address'] ?? false)) {
+                    $address = $this->keepAddress($customer, $lat, $lng, (array) ($input['address'] ?? []));
+                }
 
                 $order = Order::query()->create([
                     'code' => Order::newCode(),
@@ -433,5 +436,38 @@ final class Checkout
             return;
         }
         $customer->vehicles()->create([...$car, 'is_default' => ! $customer->vehicles()->exists()]);
+    }
+
+    /**
+     * A pin typed at checkout, kept in the customer's addresses: once per
+     * spot (about 10 m), the first one their default.
+     *
+     * @param  array<array-key, mixed>  $details
+     */
+    private function keepAddress(Customer $customer, float $lat, float $lng, array $details): Address
+    {
+        $existing = $customer->addresses()->get()
+            ->first(fn (Address $a) => round($a->lat, 4) === round($lat, 4) && round($a->lng, 4) === round($lng, 4));
+        if ($existing !== null) {
+            return $existing;
+        }
+
+        $text = fn (string $key, int $max): ?string => is_string($details[$key] ?? null) && trim($details[$key]) !== ''
+            ? mb_substr(trim($details[$key]), 0, $max)
+            : null;
+
+        return $customer->addresses()->create([
+            'label' => $text('label', 40) ?? __('orders.saved_address_label'),
+            'lat' => $lat,
+            'lng' => $lng,
+            'street' => $text('street', 255),
+            'building' => $text('building', 60),
+            'floor' => $text('floor', 20),
+            'apartment' => $text('apartment', 20),
+            'directions' => $text('directions', 500),
+            'phone' => $text('phone', 20),
+            'car_plate' => $text('car_plate', 15),
+            'is_default' => ! $customer->addresses()->exists(),
+        ]);
     }
 }

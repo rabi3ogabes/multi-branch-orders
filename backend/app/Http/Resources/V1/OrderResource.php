@@ -54,7 +54,7 @@ class OrderResource extends JsonResource
             'type' => $this->type->value,
             'channel' => $this->channel->value,
             'status' => $this->status->value,
-            'status_label' => $this->status->label(),
+            'status_label' => $this->resource->statusLabel(),
             'is_final' => $this->status->isFinal(),
             'can_cancel' => $this->forCustomer && $this->status->canMoveTo(OrderStatus::CancelledByCustomer),
             'money' => [
@@ -107,7 +107,7 @@ class OrderResource extends JsonResource
                 ->where('type', 'status')
                 ->map(fn (OrderEvent $e) => [
                     'status' => $e->to_status,
-                    'label' => __('orders.status.'.$e->to_status),
+                    'label' => $this->resource->statusLabel($e->to_status),
                     'at' => $e->created_at->toIso8601ZuluString(),
                 ])->values()),
             ...($this->forCustomer ? $this->customerExtras() : []),

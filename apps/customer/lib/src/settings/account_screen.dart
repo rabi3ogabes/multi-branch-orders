@@ -473,11 +473,13 @@ class _AddressDetailsDialogState extends State<_AddressDetailsDialog> {
   final _floor = TextEditingController();
   final _apartment = TextEditingController();
   final _directions = TextEditingController();
+  final _phone = TextEditingController();
+  final _carPlate = TextEditingController();
   String? _labelError;
 
   @override
   void dispose() {
-    for (final controller in [_label, _street, _building, _floor, _apartment, _directions]) {
+    for (final controller in [_label, _street, _building, _floor, _apartment, _directions, _phone, _carPlate]) {
       controller.dispose();
     }
     super.dispose();
@@ -497,16 +499,24 @@ class _AddressDetailsDialogState extends State<_AddressDetailsDialog> {
       'floor': text(_floor),
       'apartment': text(_apartment),
       'directions': text(_directions),
+      'phone': text(_phone),
+      'car_plate': text(_carPlate),
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    Widget field(TextEditingController controller, String key, {int maxLength = 60}) => Padding(
+    Widget field(
+      TextEditingController controller,
+      String key, {
+      int maxLength = 60,
+      TextInputType? keyboardType,
+    }) => Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.sm),
       child: TextField(
         controller: controller,
         maxLength: maxLength,
+        keyboardType: keyboardType,
         decoration: InputDecoration(labelText: key.tr(), counterText: ''),
       ),
     );
@@ -541,6 +551,15 @@ class _AddressDetailsDialogState extends State<_AddressDetailsDialog> {
                   Expanded(child: field(_floor, 'customer.account.floor', maxLength: 20)),
                   const SizedBox(width: AppSpace.sm),
                   Expanded(child: field(_apartment, 'customer.account.apartment', maxLength: 20)),
+                ],
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: field(_phone, 'customer.account.phone', maxLength: 20, keyboardType: TextInputType.phone),
+                  ),
+                  const SizedBox(width: AppSpace.sm),
+                  Expanded(child: field(_carPlate, 'customer.account.car_plate', maxLength: 15)),
                 ],
               ),
               field(_directions, 'customer.account.directions', maxLength: 500),

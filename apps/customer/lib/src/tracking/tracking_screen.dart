@@ -92,6 +92,14 @@ int trackingStage(String status, OrderType type) {
   );
 }
 
+/// Why an order didn't go through, what happens to the money, and the
+/// voucher it came with when the restaurant didn't confirm in time.
+String failedBody(Tracking tracking) => [
+  if (tracking.status == 'cancelled_by_branch' && tracking.statusLabel.isNotEmpty) '${tracking.statusLabel}.',
+  'customer.tracking.failed_body'.tr(),
+  if (tracking.apologyCode case final code?) 'customer.tracking.apology'.tr(args: ['${tracking.apologyPercent}', code]),
+].join(' ');
+
 /// `/t/:code?k=token`: public live tracking. Works for anyone with the
 /// link (no sign-in): a big status headline with the ETA, a map with the
 /// branch, the destination and the moving driver, the courier with a call
@@ -567,7 +575,7 @@ class _Headline extends StatelessWidget {
         else
           Text(
             failed
-                ? 'customer.tracking.failed_body'.tr()
+                ? failedBody(tracking)
                 : (tracking.isDelivered
                       ? (tracking.type == OrderType.driveThru
                             ? 'customer.drive_thru.collected'.tr()

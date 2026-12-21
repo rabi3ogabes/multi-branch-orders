@@ -16,9 +16,12 @@ return [
         'rejected' => 'Declined by the restaurant',
         'cancelled_by_customer' => 'Cancelled',
         'cancelled_by_branch' => 'Cancelled by the restaurant',
+        'not_accepted' => 'The restaurant couldn’t confirm it in time',
         'failed_delivery' => 'Delivery failed',
         'refunded' => 'Refunded',
     ],
+
+    'saved_address_label' => 'Home',
 
     'unavailable' => [
         'outside_zone' => 'We don’t deliver to this address yet.',
