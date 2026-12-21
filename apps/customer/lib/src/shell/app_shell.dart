@@ -17,6 +17,7 @@ import '../session/otp_sheet.dart';
 import '../session/session_controller.dart';
 import '../shared/brand_theme.dart';
 import 'app_routes.dart';
+import 'back_to_exit.dart';
 
 /// Stable keys for tests.
 abstract final class AppNavKeys {
@@ -36,13 +37,15 @@ String shellTabPath(ShellTab tab) => switch (tab) {
 };
 
 /// The tab whose screen [location] is, or null where the bottom bar steps
-/// aside: a storefront (its own basket bar), checkout, tracking and an
-/// order's page (each has its own way back).
+/// aside: a storefront (its own basket bar), checkout and an order's page
+/// (each has its own way back). An order's tracking keeps the bar, with
+/// Orders lit, so the customer can move on while they wait.
 ShellTab? shellTabFor(String location) => switch (location) {
   AppRoutes.foodCourt => ShellTab.home,
   AppRoutes.orders => ShellTab.orders,
   AppRoutes.wallet => ShellTab.wallet,
   AppRoutes.account => ShellTab.account,
+  _ when location.startsWith('/t/') => ShellTab.orders,
   _ => null,
 };
 
@@ -55,7 +58,8 @@ bool showsPhoneTopBar(String location) => false;
 /// orders, rewards, account) on the main screens. On wider screens: a top bar (home, location,
 /// basket, account menu). Guests who open an account-only screen get a
 /// sign-in prompt in place of it. Order updates pushed while the app is
-/// open show as a banner on top.
+/// open show as a banner on top. Android's back never closes the app by
+/// accident (see [BackToExit]).
 class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.location, required this.child});
 
@@ -77,7 +81,7 @@ class AppShell extends ConsumerWidget {
               : const SignInPrompt())
         : child;
 
-    return Scaffold(
+    final scaffold = Scaffold(
       backgroundColor: FreshStyle.of(context).page,
       bottomNavigationBar: tab == null ? null : AppBottomNav(current: tab),
       // Pushes that arrive while the app is open (order updates, offers, a
@@ -98,6 +102,8 @@ class AppShell extends ConsumerWidget {
         ),
       ),
     );
+    // Android's back: home asks for a second press before the app closes.
+    return BackToExit(location: location, screenHidden: gated, child: scaffold);
   }
 }
 
