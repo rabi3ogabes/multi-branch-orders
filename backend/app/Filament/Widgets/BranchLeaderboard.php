@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Domain\Analytics\ControlTower\KpiRow;
+use App\Filament\Pages\BranchDashboard;
 use Filament\Widgets\Widget;
 
 /** Today's branches, best first by revenue, with live and late orders. */
@@ -39,6 +40,7 @@ class BranchLeaderboard extends Widget
                 'live' => $row->figures->active,
                 'late' => $row->figures->late,
                 'status' => $row->status?->value,
+                'url' => BranchDashboard::getUrl(['branch' => $row->id]),
             ], array_slice($rows, 0, 8)),
         ];
     }

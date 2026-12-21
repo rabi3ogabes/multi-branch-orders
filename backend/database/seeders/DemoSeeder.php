@@ -126,6 +126,7 @@ class DemoSeeder extends Seeder
             AppTheme::planYear();
             $this->call(DemoPhotos::class);
             $this->call(DemoBuilder::class);
+            $this->callWith(DemoBranchManagers::class, ['resetPasswords' => true]);
         });
     }
 

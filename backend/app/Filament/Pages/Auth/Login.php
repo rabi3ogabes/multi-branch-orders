@@ -3,19 +3,18 @@
 namespace App\Filament\Pages\Auth;
 
 use App\Domain\Demo\DemoAccounts;
-use Filament\Actions\Action;
 use Filament\Auth\Pages\Login as BaseLogin;
 use Filament\Facades\Filament;
-use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\RenderHook;
-use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
-use Filament\Support\Enums\Alignment;
 use Filament\View\PanelsRenderHook;
 
 /**
- * The panel's sign-in page. On a demo site it adds one button per demo
- * account: a press fills in that account's email and password and signs in.
+ * The panel's sign-in page. On a demo site it adds the demo accounts: HQ
+ * and the brand manager as buttons, then every branch's manager behind a
+ * brand → branch picker. A press fills in that account's email and
+ * password and signs in.
  */
 class Login extends BaseLogin
 {
@@ -55,25 +54,22 @@ class Login extends BaseLogin
             return $schema->components($components);
         }
 
-        $actions = [];
+        // HQ and the brand manager as buttons; branch managers behind a
+        // brand → branch picker, so the card stays calm with many branches.
+        $company = [];
+        $brands = [];
         foreach ($accounts as $i => $account) {
-            $actions[] = Action::make('demo'.$i)
-                ->label(__('demo.as', ['role' => __('demo.roles.'.$account['role'])]))
-                ->tooltip($account['name'].' · '.$account['email'])
-                ->icon('heroicon-o-bolt')
-                ->color('gray')
-                ->action(fn () => $this->demoLogin($i));
+            $entry = ['index' => $i, 'name' => $account['name'], 'role' => $account['role'], 'branch' => $account['branch']];
+            if ($account['brand'] === null) {
+                $company[] = $entry;
+            } else {
+                $brands[$account['brand']][] = $entry;
+            }
         }
 
         return $schema->components([
             ...$components,
-            Section::make(__('demo.title'))
-                ->description(__('demo.admin_hint'))
-                ->icon('heroicon-o-sparkles')
-                ->compact()
-                ->schema([
-                    Actions::make($actions)->alignment(Alignment::Center)->fullWidth(),
-                ]),
+            View::make('filament.auth.demo-accounts')->viewData(['company' => $company, 'brands' => $brands]),
         ]);
     }
 }
