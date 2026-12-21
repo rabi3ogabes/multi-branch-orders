@@ -101,6 +101,28 @@ jobs:
           XML
           echo "Firebase app $(esc app_id) written for ${{ matrix.app }}."
 
+      - name: Keep one signing key across builds
+        # A runner makes a fresh debug key each time, and a phone refuses an
+        # update signed with another key: the tester had to uninstall first,
+        # which wiped their sign-in. The key now lives in the Actions cache,
+        # one per app, so each new APK installs over the last one.
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: android-signing-key-${{ matrix.app }}
+
+      - name: Make the signing key the first time
+        run: |
+          key="$HOME/.android/debug.keystore"
+          if [ ! -f "$key" ]; then
+            mkdir -p "$HOME/.android"
+            keytool -genkeypair -keystore "$key" -storepass android -keypass android \
+              -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+            echo "New signing key for ${{ matrix.app }}: phones need one last uninstall."
+          fi
+          keytool -list -v -keystore "$key" -storepass android | grep -m1 "SHA256" || true
+
       - name: Build APK
         working-directory: apps/${{ matrix.app }}
         run: |
@@ -157,7 +179,7 @@ jobs:
           - **sufra-restaurant**: the branch tablet app.
           - **sufra-driver**: the driver app.
 
-          Signed with the debug key: install by allowing unknown apps on the phone. Each build installs over the previous one."
+          Signed with the test key: install by allowing unknown apps on the phone. Each build installs over the previous one, and keeps you signed in."
           gh release create "v$version" apks/*.apk \
             --repo "${{ github.repository }}" \
             --target "${{ github.sha }}" \

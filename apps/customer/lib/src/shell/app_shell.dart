@@ -11,6 +11,7 @@ import '../cart/cart_controller.dart';
 import '../foodcourt/home_launch.dart';
 import '../location/location_controller.dart';
 import '../location/location_picker_sheet.dart';
+import '../location/saved_place.dart';
 import '../push/order_update_banner.dart';
 import '../session/otp_sheet.dart';
 import '../session/session_controller.dart';
@@ -84,12 +85,16 @@ class AppShell extends ConsumerWidget {
       body: OrderUpdateBannerHost(
         currentLocation: location,
         onOpen: context.go,
-        child: Column(
-          children: [
-            if (topBar) AppTopBar(location: location),
-            // Without the top bar the screen starts under the status bar.
-            Expanded(child: topBar ? body : SafeArea(bottom: false, child: body)),
-          ],
+        // Signed in, the chip follows the saved addresses and the saved
+        // place is checked against the phone once a launch.
+        child: SavedPlaceGuard(
+          child: Column(
+            children: [
+              if (topBar) AppTopBar(location: location),
+              // Without the top bar the screen starts under the status bar.
+              Expanded(child: topBar ? body : SafeArea(bottom: false, child: body)),
+            ],
+          ),
         ),
       ),
     );

@@ -555,8 +555,11 @@ class FakeCustomerApi implements CustomerApi {
     return meResult;
   }
 
+  /// What `addresses` answers: the signed-in customer's saved places.
+  List<Address> addressesResult = const [];
+
   @override
-  Future<List<Address>> addresses() async => const [];
+  Future<List<Address>> addresses() async => addressesResult;
 
   @override
   Future<Loyalty> loyalty() async {

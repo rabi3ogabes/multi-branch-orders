@@ -449,6 +449,9 @@ class CheckoutController extends Notifier<CheckoutState> {
       if (!ref.mounted) return order;
       _cart.clear();
       if (saveCar) ref.invalidate(vehiclesProvider);
+      // A pinned point was saved with the order: the address list (and the
+      // chip, which moves onto the saved address) catch up.
+      if (pinned) ref.invalidate(addressesProvider);
       unawaited(ref.read(referralCodeProvider.notifier).clear());
       unawaited(ref.read(meProvider.notifier).refresh());
       state = state.copyWith(placing: false);
