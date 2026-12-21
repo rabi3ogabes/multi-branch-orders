@@ -579,7 +579,7 @@ class _StoreHeader extends ConsumerWidget {
                 const SizedBox(height: AppSpace.md),
                 // Which branch serves, why, and "Change".
                 StoreBeat(start: 0.32, end: 0.68, dy: 10, child: BranchPickerCard(store: store)),
-                OffersStrip(brandSlug: brand.slug),
+                OfferHint(brandSlug: brand.slug),
                 const SizedBox(height: AppSpace.sm),
               ],
             ),

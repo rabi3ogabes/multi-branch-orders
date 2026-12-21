@@ -78,14 +78,14 @@ it('seeds a Qatar demo: Doha branches, +974 numbers, riyals and the store offers
         ->assertJsonPath('data.1.brand.slug', 'pizza-roma');
 });
 
-it('dresses the demo with brand covers and signature dish photos, keeping uploaded ones', function () {
+it('dresses the demo with brand covers and a photo of every dish, keeping uploaded ones', function () {
     Storage::fake('public');
     $this->seed(DatabaseSeeder::class);
 
     $burger = Brand::where('slug', 'burger-house')->sole();
     expect($burger->cover_path)->toBe('demo/cover-burger-house.jpg');
     Storage::disk('public')->assertExists('demo/cover-burger-house.jpg');
-    expect(Product::whereNotNull('image_path')->count())->toBe(11)
+    expect(Product::whereNull('image_path')->count())->toBe(0)
         ->and(Product::where('name_en', 'Classic Smash')->sole()->image_path)->toBe('demo/classic-smash.jpg');
 
     $card = Storefronts::brand($burger);

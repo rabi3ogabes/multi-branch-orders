@@ -1,10 +1,7 @@
-import 'dart:async';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import '../data/data_providers.dart';
@@ -12,7 +9,6 @@ import '../data/models.dart';
 import '../shared/brand_theme.dart';
 import '../shared/formatters.dart';
 import '../shared/ltr.dart';
-import '../shell/app_routes.dart';
 import '../theme/store_theme_controller.dart';
 
 /// The offers on the store's home. An offer list that can't load is simply
@@ -29,6 +25,7 @@ final storeOffersProvider = FutureProvider.autoDispose<List<StoreOffer>>((ref) a
 abstract final class StoreIntroKeys {
   static const intro = ValueKey('store.intro');
   static const event = ValueKey('store.event');
+  static const offerHint = ValueKey('store.offer_hint');
   static ValueKey<String> offer(String code) => ValueKey('store.offer.$code');
 }
 
@@ -272,52 +269,131 @@ class _Perk extends StatelessWidget {
   }
 }
 
-/// "Offers for you": a row of offer cards with their codes. A tap on the
-/// code copies it; a tap on a brand's card opens that brand. Takes no space
-/// when there are no offers.
-class OffersStrip extends ConsumerWidget {
-  const OffersStrip({super.key, this.brandSlug});
+/// The offers that apply on [brandSlug]'s page, or every offer when null:
+/// that brand's own and those for every brand.
+List<StoreOffer> offersFor(List<StoreOffer> all, String? brandSlug) => brandSlug == null
+    ? all
+    : [for (final o in all) if (o.brandSlug == null || o.brandSlug == brandSlug) o];
 
-  /// On a brand's page: only that brand's offers and those for every brand.
+/// A quiet line on the home, a restaurant's page and a dish: "You have an
+/// offer". The codes themselves wait at checkout, where they apply in one tap.
+/// Takes no space when there are no offers.
+class OfferHint extends ConsumerWidget {
+  const OfferHint({super.key, this.brandSlug, this.padding = const EdgeInsets.only(top: AppSpace.lg)});
+
+  /// On a brand's page or dish: only offers that work there.
   final String? brandSlug;
+  final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final all = ref.watch(storeOffersProvider).value ?? const <StoreOffer>[];
-    final slug = brandSlug;
-    final offers = slug == null
-        ? all
-        : [for (final o in all) if (o.brandSlug == null || o.brandSlug == slug) o];
+    final offers = offersFor(ref.watch(storeOffersProvider).value ?? const <StoreOffer>[], brandSlug);
     if (offers.isEmpty) return const SizedBox.shrink();
 
-    final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final gold = scheme.secondary;
     return Padding(
-      padding: const EdgeInsets.only(top: AppSpace.xl),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SectionHeader(title: 'customer.intro.offers_title'.tr()),
-          SizedBox(
-            height: 164 + (scale > 1 ? (scale - 1) * 48 : 0),
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              clipBehavior: Clip.none,
-              padding: const EdgeInsets.only(top: AppSpace.md, bottom: AppSpace.md),
-              itemCount: offers.length,
-              separatorBuilder: (_, _) => const SizedBox(width: AppSpace.md),
-              itemBuilder: (context, i) => _OfferCard(offer: offers[i]),
+      padding: padding,
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: DecoratedBox(
+          key: StoreIntroKeys.offerHint,
+          decoration: BoxDecoration(
+            color: gold.withValues(alpha: 0.12),
+            borderRadius: FreshStyle.pill,
+            border: Border.all(color: gold.withValues(alpha: 0.45)),
+          ),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.sm, AppSpace.lg, AppSpace.sm),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 26,
+                  height: 26,
+                  decoration: BoxDecoration(color: gold, shape: BoxShape.circle),
+                  alignment: Alignment.center,
+                  child: Icon(Icons.local_offer_rounded, size: 14, color: scheme.onSecondary),
+                ),
+                const SizedBox(width: AppSpace.sm),
+                Flexible(
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: 'customer.intro.offer_hint'.tr(),
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                        TextSpan(text: ' · ${'customer.intro.offer_hint_where'.tr()}'),
+                      ],
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelLarge,
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
+/// "Offers for you": a row of offer cards with their codes, shown at
+/// checkout. A tap on a code applies it through [onUse]. Takes no space when
+/// there are no offers.
+class OffersStrip extends ConsumerWidget {
+  const OffersStrip({super.key, required this.onUse, this.brandSlug, this.applied});
+
+  /// Only the offers that work at this brand.
+  final String? brandSlug;
+
+  /// The code already applied, marked on its card.
+  final String? applied;
+  final ValueChanged<String> onUse;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final offers = offersFor(ref.watch(storeOffersProvider).value ?? const <StoreOffer>[], brandSlug);
+    if (offers.isEmpty) return const SizedBox.shrink();
+
+    final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'customer.intro.offers_title'.tr(),
+          style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+        ),
+        SizedBox(
+          height: 164 + (scale > 1 ? (scale - 1) * 48 : 0),
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            padding: const EdgeInsets.only(top: AppSpace.md, bottom: AppSpace.md),
+            itemCount: offers.length,
+            separatorBuilder: (_, _) => const SizedBox(width: AppSpace.md),
+            itemBuilder: (context, i) => _OfferCard(
+              offer: offers[i],
+              applied: offers[i].code.toUpperCase() == applied?.toUpperCase(),
+              onUse: onUse,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _OfferCard extends StatelessWidget {
-  const _OfferCard({required this.offer});
+  const _OfferCard({required this.offer, required this.applied, required this.onUse});
 
   final StoreOffer offer;
+  final bool applied;
+  final ValueChanged<String> onUse;
 
   String _detail() {
     final parts = <String>[
@@ -329,28 +405,19 @@ class _OfferCard extends StatelessWidget {
     return parts.join(' · ');
   }
 
-  Future<void> _copy(BuildContext context) async {
-    final messenger = ScaffoldMessenger.of(context);
-    await Clipboard.setData(ClipboardData(text: offer.code));
-    unawaited(AppHaptics.success());
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('customer.intro.copied'.tr(args: [offer.code]))));
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final fresh = FreshStyle.of(context);
     final accent = brandColor(offer.brandColor);
-    final slug = offer.brandSlug;
+    final action = applied ? 'customer.intro.applied'.tr() : 'customer.intro.use'.tr();
 
     return SizedBox(
       key: StoreIntroKeys.offer(offer.code),
       width: 280,
       child: SoftCard(
         padding: EdgeInsets.zero,
-        onTap: slug == null ? null : () => context.go(AppRoutes.storefrontPath(slug)),
+        onTap: applied ? null : () => onUse(offer.code),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -401,16 +468,16 @@ class _OfferCard extends StatelessWidget {
                       ),
                     ),
                     Tooltip(
-                      message: 'customer.intro.copy'.tr(),
+                      message: action,
                       child: Pressable(
                         scale: 0.94,
-                        semanticLabel: 'customer.intro.copy'.tr(),
-                        onTap: () => unawaited(_copy(context)),
+                        semanticLabel: '$action ${offer.code}',
+                        onTap: applied ? null : () => onUse(offer.code),
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(minHeight: 36),
                           child: DecoratedBox(
                             decoration: BoxDecoration(
-                              color: accent.withValues(alpha: 0.1),
+                              color: applied ? accent : accent.withValues(alpha: 0.1),
                               borderRadius: FreshStyle.pill,
                               border: Border.all(color: accent.withValues(alpha: 0.4)),
                             ),
@@ -423,13 +490,25 @@ class _OfferCard extends StatelessWidget {
                                     offer.code,
                                     textDirection: kLtr,
                                     style: theme.textTheme.labelLarge?.copyWith(
-                                      color: accent,
+                                      color: applied ? Colors.white : accent,
                                       letterSpacing: 1.2,
                                       fontWeight: FontWeight.w800,
                                     ),
                                   ),
+                                  const SizedBox(width: AppSpace.sm),
+                                  Icon(
+                                    applied ? Icons.check_rounded : Icons.add_rounded,
+                                    size: 16,
+                                    color: applied ? Colors.white : accent,
+                                  ),
                                   const SizedBox(width: AppSpace.xs),
-                                  Icon(Icons.copy_rounded, size: 16, color: accent),
+                                  Text(
+                                    action,
+                                    style: theme.textTheme.labelMedium?.copyWith(
+                                      color: applied ? Colors.white : accent,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),

@@ -1376,8 +1376,10 @@
       "every_brand": "Every brand",
       "first_order": "First order",
       "until": "Until {}",
-      "copy": "Copy the code",
-      "copied": "{} copied. Paste it at checkout."
+      "offer_hint": "You have an offer",
+      "offer_hint_where": "you'll find it at checkout",
+      "use": "Use",
+      "applied": "Applied"
     },
     "landing": {
       "brand": "Sufra",

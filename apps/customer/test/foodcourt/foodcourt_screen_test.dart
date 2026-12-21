@@ -187,7 +187,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a live event shows its banner and offers on the home, even on a narrow phone', (tester) async {
+  testWidgets('a live event shows its banner and an offer hint on the home, even on a narrow phone', (tester) async {
     final api = FakeCustomerApi()
       ..themeResult = const StoreTheme(
         key: 'national_day-1',
@@ -206,7 +206,9 @@ void main() {
 
     expect(find.byKey(StoreIntroKeys.event), findsOneWidget);
     expect(find.text('Happy National Day, Qatar'), findsOneWidget);
-    expect(find.byKey(StoreIntroKeys.offer('WELCOME20')), findsOneWidget);
+    // The home only says there is an offer; the codes wait at checkout.
+    expect(find.byKey(StoreIntroKeys.offerHint), findsOneWidget);
+    expect(find.byKey(StoreIntroKeys.offer('WELCOME20')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

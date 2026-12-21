@@ -8,9 +8,8 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * Food photography for the demo: a cover for each brand and photos of the
- * signature dishes. Dishes without a photo keep the app's photo-free card;
- * photos uploaded in the admin panel are never replaced.
+ * Food photography for the demo: a cover for each brand and a photo of every
+ * dish on its menu. Photos uploaded in the admin panel are never replaced.
  *
  * Run alone on a seeded site: php artisan db:seed --class=DemoPhotos
  */
@@ -25,9 +24,46 @@ final class DemoPhotos extends Seeder
 
     /** Brand slug => [English dish name => photo]. */
     public const DISHES = [
-        'burger-house' => ['Classic Smash' => 'classic-smash.jpg', 'Truffle Mushroom' => 'truffle-mushroom.jpg'],
-        'pizza-roma' => ['Margherita' => 'margherita.jpg', 'Pepperoni' => 'pepperoni.jpg'],
-        'sushi-kumo' => ['Dragon Roll' => 'dragon-roll.jpg', 'Spicy Salmon Crunch' => 'spicy-salmon-crunch.jpg'],
+        'burger-house' => [
+            'Classic Smash' => 'classic-smash.jpg',
+            'Truffle Mushroom' => 'truffle-mushroom.jpg',
+            'Smoky BBQ' => 'smoky-bbq.jpg',
+            'Crispy Chicken' => 'crispy-chicken.jpg',
+            'Skin-on Fries' => 'skin-on-fries.jpg',
+            'Cheese Fries' => 'cheese-fries.jpg',
+            'Onion Rings' => 'onion-rings.jpg',
+            'Fresh Lemon Mint' => 'lemon-mint.jpg',
+            'Soft Drink' => 'soft-drink.jpg',
+            'Water' => 'water.jpg',
+            'Salted Caramel Shake' => 'salted-caramel-shake.jpg',
+            'Warm Brownie' => 'warm-brownie.jpg',
+        ],
+        'pizza-roma' => [
+            'Margherita' => 'margherita.jpg',
+            'Pepperoni' => 'pepperoni.jpg',
+            'Quattro Formaggi' => 'quattro-formaggi.jpg',
+            'Vegetariana' => 'vegetariana.jpg',
+            'Penne Arrabbiata' => 'penne-arrabbiata.jpg',
+            'Fettuccine Alfredo' => 'fettuccine-alfredo.jpg',
+            'Garlic Knots' => 'garlic-knots.jpg',
+            'Burrata & Tomato' => 'burrata-tomato.jpg',
+            'Caesar Salad' => 'caesar-salad.jpg',
+            'Tiramisu' => 'tiramisu.jpg',
+            'Pistachio Gelato' => 'pistachio-gelato.jpg',
+        ],
+        'sushi-kumo' => [
+            'Dragon Roll' => 'dragon-roll.jpg',
+            'Spicy Salmon Crunch' => 'spicy-salmon-crunch.jpg',
+            'Rainbow Roll' => 'rainbow-roll.jpg',
+            'Veggie Garden Roll' => 'veggie-garden-roll.jpg',
+            'Salmon Nigiri (2)' => 'salmon-nigiri.jpg',
+            'Tuna Sashimi (5)' => 'tuna-sashimi.jpg',
+            'Chicken Katsu Curry' => 'chicken-katsu-curry.jpg',
+            'Edamame' => 'edamame.jpg',
+            'Miso Soup' => 'miso-soup.jpg',
+            'Iced Matcha Latte' => 'iced-matcha-latte.jpg',
+            'Yuzu Sparkling' => 'yuzu-sparkling.jpg',
+        ],
     ];
 
     public function run(): void

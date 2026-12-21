@@ -8,6 +8,7 @@ import 'package:ui_kit/ui_kit.dart';
 
 import '../cart/cart_controller.dart';
 import '../data/models.dart';
+import '../foodcourt/store_intro.dart';
 import '../shared/brand_theme.dart';
 import 'dish_builder.dart';
 import 'feature_kit.dart';
@@ -254,6 +255,10 @@ class _ItemSheetState extends ConsumerState<ItemSheet> {
                           style: theme.textTheme.bodyMedium?.copyWith(color: fresh.sub, height: 1.45),
                         ),
                       ],
+                      OfferHint(
+                        brandSlug: widget.store.brand.slug,
+                        padding: const EdgeInsets.only(top: AppSpace.md),
+                      ),
                       if (_product.prepMinutes != null ||
                           _product.calories != null ||
                           !_product.available) ...[
