@@ -753,7 +753,8 @@
       "sign_out": "Sign out",
       "nav_orders": "Orders",
       "nav_rewards": "Rewards",
-      "nav_label": "Main menu"
+      "nav_label": "Main menu",
+      "back_again": "Press back again to exit"
     },
     "gate": {
       "title": "Sign in to continue",
