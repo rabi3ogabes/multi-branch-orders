@@ -460,6 +460,7 @@ final class Checkout
             'label' => $text('label', 40) ?? __('orders.saved_address_label'),
             'lat' => $lat,
             'lng' => $lng,
+            'zone' => $text('zone', 10),
             'street' => $text('street', 255),
             'building' => $text('building', 60),
             'floor' => $text('floor', 20),

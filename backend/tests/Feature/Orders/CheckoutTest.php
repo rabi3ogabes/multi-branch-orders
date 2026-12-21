@@ -265,6 +265,23 @@ it('saves addresses and orders to them', function () {
     $this->actingAsApp($this->kit->otherCustomer, 'customer')->deleteJson("/api/v1/me/addresses/{$id}")->assertNotFound();
 });
 
+it('keeps the blue plate’s zone with an address and on the order', function () {
+    $this->actingAsApp($this->kit->customer, 'customer');
+    $id = $this->postJson('/api/v1/me/addresses', ['label' => 'Villa', ...OrderKit::HOME, 'zone' => '66', 'street' => '820', 'building' => '12'])
+        ->assertCreated()->assertJsonPath('data.zone', '66')->json('data.id');
+    $this->postJson('/api/v1/me/addresses', ['label' => 'Bad', ...OrderKit::HOME, 'zone' => str_repeat('9', 11)])
+        ->assertUnprocessable()->assertJsonValidationErrors('zone');
+
+    $data = $this->kit->delivery(['address_id' => $id]);
+    unset($data['lat'], $data['lng']);
+    ($this->checkout)($data)->assertCreated()->assertJsonPath('data.delivery.address.zone', '66');
+
+    // A pin typed at checkout keeps its zone too.
+    $pinned = ['save_address' => true, 'address' => ['zone' => '25', 'street' => '340', 'building' => '5']];
+    $code = ($this->checkout)($this->kit->delivery([...$pinned, 'lat' => 24.7300, 'lng' => 46.7100]))->assertCreated()->json('data.code');
+    expect(Order::query()->where('code', $code)->sole()->delivery_address['zone'] ?? null)->toBe('25');
+});
+
 it('keeps the phone and car plate with an address and hands them to the driver', function () {
     $this->actingAsApp($this->kit->customer, 'customer');
     $this->postJson('/api/v1/me/addresses', ['label' => 'Home', ...OrderKit::HOME, 'phone' => '+974 5555 1234', 'car_plate' => '123456'])

@@ -65,6 +65,28 @@ PickedLocation? savedPlaceFor(PickedLocation? current, List<Address> saved) {
   return adopted == current ? null : adopted;
 }
 
+/// The saved address checkout picks once the customer's addresses arrive
+/// (signing in with their number on the checkout page): the one [current]
+/// already names or sits on, else the default, else the first. Null with
+/// nothing saved.
+Address? checkoutAddressFor(PickedLocation? current, List<Address> saved) {
+  if (saved.isEmpty) return null;
+  final id = current?.addressId;
+  if (id != null) {
+    for (final address in saved) {
+      if (address.id == id) return address;
+    }
+  }
+  if (current != null) {
+    for (final address in saved) {
+      if (metresBetween(current.lat, current.lng, address.lat, address.lng) <= sameSpotMetres) {
+        return address;
+      }
+    }
+  }
+  return saved.firstWhere((address) => address.isDefault, orElse: () => saved.first);
+}
+
 /// Whether this launch already confirmed the saved place with the customer.
 class PlaceConfirmed extends Notifier<bool> {
   @override

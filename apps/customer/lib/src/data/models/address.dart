@@ -10,6 +10,7 @@ class Address {
     required this.label,
     required this.lat,
     required this.lng,
+    this.zone,
     this.street,
     this.building,
     this.floor,
@@ -27,6 +28,7 @@ class Address {
       label: stringOr(json['label']),
       lat: doubleOr(location['lat'] ?? json['lat']),
       lng: doubleOr(location['lng'] ?? json['lng']),
+      zone: optText(json['zone']),
       street: optText(json['street']),
       building: optText(json['building']),
       floor: optText(json['floor']),
@@ -42,6 +44,9 @@ class Address {
   final String label;
   final double lat;
   final double lng;
+
+  /// Qatar's address plate: zone, street and building numbers.
+  final String? zone;
   final String? street;
   final String? building;
   final String? floor;
@@ -60,4 +65,7 @@ class Address {
     final parts = [?street, ?building];
     return parts.isEmpty ? null : parts.join(', ');
   }
+
+  /// Whether the address carries any of the blue plate's three numbers.
+  bool get hasPlate => zone != null || street != null || building != null;
 }

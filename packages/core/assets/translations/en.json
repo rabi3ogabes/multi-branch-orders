@@ -809,7 +809,9 @@
       "away_km": "Your phone is about {} km from this address.",
       "away_m": "Your phone is about {} m from this address.",
       "deliver_here": "Deliver to where I am now",
-      "keep_saved": "Keep {}"
+      "keep_saved": "Keep {}",
+      "plate_title": "Your blue plate",
+      "plate_hint": "Type the numbers from the blue plate by your door"
     },
     "cart_switch": {
       "title": "Start a new cart?",

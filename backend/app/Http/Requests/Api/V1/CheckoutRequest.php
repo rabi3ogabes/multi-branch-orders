@@ -29,6 +29,7 @@ class CheckoutRequest extends QuoteRequest
             // A pin without a saved address: what the driver needs to find the door.
             'address' => ['sometimes', 'array', 'exclude_with:address_id'],
             'address.label' => ['sometimes', 'string', 'max:40'],
+            'address.zone' => ['sometimes', 'nullable', 'string', 'max:10'],
             'address.street' => ['sometimes', 'nullable', 'string', 'max:255'],
             'address.building' => ['sometimes', 'nullable', 'string', 'max:60'],
             'address.floor' => ['sometimes', 'nullable', 'string', 'max:20'],

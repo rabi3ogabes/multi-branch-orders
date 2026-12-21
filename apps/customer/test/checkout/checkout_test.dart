@@ -292,6 +292,30 @@ void main() {
       });
     }
 
+    testWidgets('signed in, the saved address is chosen for them and shows its blue plate', (tester) async {
+      final api = FakeCustomerApi()
+        ..addressesResult = const [
+          Address(id: 7, label: 'Work', lat: 25.32, lng: 51.44),
+          Address(id: 8, label: 'Villa', lat: 24.72, lng: 46.69, zone: '66', street: '820', building: '12'),
+        ];
+      final container = featureContainer(api: api, session: signedInSession());
+      await tester.runAsync(() async {
+        await container.read(cartControllerProvider.notifier).ready;
+        await placeCustomer(container);
+        final store = storefront();
+        final burger = store.menu.productById(10)!;
+        await container.read(cartControllerProvider.notifier).add(burger, 1, [burger.optionById(4)!], null, store: store);
+      });
+      await pumpFeature(tester, container, const CheckoutScreen(), width: 390);
+      await settle(tester);
+
+      // The pin sits on the villa, so the villa is chosen.
+      expect(container.read(cartControllerProvider).addressId, 8);
+      expect(find.text('820'), findsOneWidget);
+      expect(find.text('رقم المبنى'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('the offers that work here wait at checkout, and a tap applies one', (tester) async {
       final api = FakeCustomerApi()
         ..offerList = [

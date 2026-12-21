@@ -10,6 +10,7 @@ import 'package:ui_kit/ui_kit.dart';
 import '../data/data_providers.dart';
 import '../data/models.dart';
 import '../drive_thru/my_cars_section.dart';
+import '../location/address_plate.dart';
 import '../location/location_picker_sheet.dart';
 import '../profile/profile_nudge.dart';
 import '../push/web_push.dart';
@@ -511,8 +512,8 @@ class _AddressDetailsDialog extends StatefulWidget {
 
 class _AddressDetailsDialogState extends State<_AddressDetailsDialog> {
   final _label = TextEditingController();
-  final _street = TextEditingController();
-  final _building = TextEditingController();
+  // Zone, street and building, typed on the blue plate.
+  final _plate = <String, String>{};
   final _floor = TextEditingController();
   final _apartment = TextEditingController();
   final _directions = TextEditingController();
@@ -522,7 +523,7 @@ class _AddressDetailsDialogState extends State<_AddressDetailsDialog> {
 
   @override
   void dispose() {
-    for (final controller in [_label, _street, _building, _floor, _apartment, _directions, _phone, _carPlate]) {
+    for (final controller in [_label, _floor, _apartment, _directions, _phone, _carPlate]) {
       controller.dispose();
     }
     super.dispose();
@@ -535,10 +536,12 @@ class _AddressDetailsDialogState extends State<_AddressDetailsDialog> {
       return;
     }
     String? text(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
+    String? plate(String key) => (_plate[key] ?? '').trim().isEmpty ? null : _plate[key]!.trim();
     Navigator.of(context).pop(<String, Object?>{
       'label': label,
-      'street': text(_street),
-      'building': text(_building),
+      'zone': plate('zone'),
+      'street': plate('street'),
+      'building': plate('building'),
       'floor': text(_floor),
       'apartment': text(_apartment),
       'directions': text(_directions),
@@ -586,11 +589,18 @@ class _AddressDetailsDialogState extends State<_AddressDetailsDialog> {
                   ),
                 ),
               ),
-              field(_street, 'customer.account.street', maxLength: 255),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  'customer.location.plate_hint'.tr(),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+              const SizedBox(height: AppSpace.xs),
+              AddressPlateForm(values: _plate, onChanged: (field, value) => _plate[field] = value),
+              const SizedBox(height: AppSpace.md),
               Row(
                 children: [
-                  Expanded(child: field(_building, 'customer.account.building')),
-                  const SizedBox(width: AppSpace.sm),
                   Expanded(child: field(_floor, 'customer.account.floor', maxLength: 20)),
                   const SizedBox(width: AppSpace.sm),
                   Expanded(child: field(_apartment, 'customer.account.apartment', maxLength: 20)),

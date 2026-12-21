@@ -125,6 +125,7 @@ return [
         'customer' => 'العميل',
         'car' => 'السيارة: :car',
         'driver' => 'السائق: :name',
+        'zone' => 'منطقة :value',
         'building' => 'مبنى :value',
         'floor' => 'طابق :value',
         'apartment' => 'شقة :value',

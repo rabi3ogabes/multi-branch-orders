@@ -67,6 +67,7 @@ class AddressController extends Controller
             'id' => $a->id,
             'label' => $a->label,
             'location' => ['lat' => $a->lat, 'lng' => $a->lng],
+            'zone' => $a->zone,
             'street' => $a->street,
             'building' => $a->building,
             'floor' => $a->floor,

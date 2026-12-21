@@ -194,7 +194,7 @@ class _TrackingViewState extends ConsumerState<_TrackingView> with TickerProvide
 
   Widget _page(BuildContext context, Tracking tracking, TrackingKey trackingKey) {
     final wide = isWideLayout(context);
-    final map = _TrackingMap(tracking: tracking);
+    final map = _TrackingMap(tracking: tracking, trackingKey: trackingKey);
 
     Future<void> refresh() =>
         ref.read(trackingControllerProvider(trackingKey).notifier).refresh();
@@ -1429,9 +1429,9 @@ class _LatLngTween extends Tween<LatLng> {
   }
 }
 
-/// One of the lights flowing along the route, [f] of the way from [a] to [b].
-Marker _routeLight(LatLng a, LatLng b, double f) => Marker(
-  point: _lerp(a, b, f),
+/// One of the lights flowing along the route, [f] of the way along [path].
+Marker _routeLight(List<LatLng> path, double f) => Marker(
+  point: _alongPath(path, f),
   width: 10,
   height: 10,
   child: RoutePulse(glow: math.sin(math.pi * f)),
@@ -1440,6 +1440,68 @@ Marker _routeLight(LatLng a, LatLng b, double f) => Marker(
 /// The point [t] of the way from [a] to [b].
 LatLng _lerp(LatLng a, LatLng b, double t) =>
     LatLng(a.latitude + (b.latitude - a.latitude) * t, a.longitude + (b.longitude - a.longitude) * t);
+
+/// Roughly how far apart [a] and [b] are (degrees, longitude narrowed by
+/// latitude): enough to share a route out by length.
+double _span(LatLng a, LatLng b) {
+  final dLat = b.latitude - a.latitude;
+  final dLng = (b.longitude - a.longitude) * math.cos(a.latitude * math.pi / 180);
+  return math.sqrt(dLat * dLat + dLng * dLng);
+}
+
+/// The first share [t] of [path], by length, ending exactly at the share.
+List<LatLng> _pathUpTo(List<LatLng> path, double t) {
+  if (path.length < 2 || t >= 1) return path;
+  if (t <= 0) return [path.first];
+  var total = 0.0;
+  for (var i = 1; i < path.length; i++) {
+    total += _span(path[i - 1], path[i]);
+  }
+  var left = total * t;
+  final out = [path.first];
+  for (var i = 1; i < path.length; i++) {
+    final step = _span(path[i - 1], path[i]);
+    if (step >= left) {
+      out.add(step <= 0 ? path[i] : _lerp(path[i - 1], path[i], left / step));
+      return out;
+    }
+    left -= step;
+    out.add(path[i]);
+  }
+  return out;
+}
+
+/// The length of [path] in kilometres.
+double _pathKm(List<LatLng> path) {
+  var metres = 0.0;
+  for (var i = 1; i < path.length; i++) {
+    metres += const Distance().distance(path[i - 1], path[i]);
+  }
+  return metres / 1000;
+}
+
+/// The point [t] of the way along [path], by length.
+LatLng _alongPath(List<LatLng> path, double t) => _pathUpTo(path, t.clamp(0.0, 1.0)).last;
+
+/// The road the map draws: the streets from the branch to the door when the
+/// server found them, picked up from the courier's nearest point once they
+/// ride; else a straight line from [start] to [destination].
+List<LatLng> _roadPath(TrackingRoute? route, LatLng start, LatLng destination, {required bool fromDriver}) {
+  final road = route?.points.map((p) => LatLng(p.$1, p.$2)).toList() ?? const <LatLng>[];
+  if (road.length < 2) return [start, destination];
+  if (!fromDriver) return road;
+  var nearest = 0;
+  var best = double.infinity;
+  for (var i = 0; i < road.length; i++) {
+    final d = _span(start, road[i]);
+    if (d < best) {
+      best = d;
+      nearest = i;
+    }
+  }
+  final rest = road.sublist(math.min(nearest + 1, road.length - 1));
+  return [start, ...rest];
+}
 
 /// Where [p] sits within the box around [points], as a share of its width
 /// and height (north at the top): the map's reveal starts there.
@@ -1456,9 +1518,10 @@ Offset _shareOf(List<LatLng> points, LatLng p) {
 }
 
 class _TrackingMap extends ConsumerStatefulWidget {
-  const _TrackingMap({required this.tracking});
+  const _TrackingMap({required this.tracking, required this.trackingKey});
 
   final Tracking tracking;
+  final TrackingKey trackingKey;
 
   @override
   ConsumerState<_TrackingMap> createState() => _TrackingMapState();
@@ -1467,6 +1530,7 @@ class _TrackingMap extends ConsumerStatefulWidget {
 class _TrackingMapState extends ConsumerState<_TrackingMap> {
   final _controller = MapController();
   LatLng? _lastDriver;
+  bool _fittedRoad = false;
 
   @override
   void dispose() {
@@ -1478,6 +1542,10 @@ class _TrackingMapState extends ConsumerState<_TrackingMap> {
     LatLng(t.branchLat, t.branchLng),
     if (t.hasDestination) LatLng(t.destLat!, t.destLng!),
     if (t.driver?.hasLocation ?? false) LatLng(t.driver!.lat!, t.driver!.lng!),
+    // The whole road stays in view, bends included.
+    if (t.hasDestination)
+      for (final p in ref.read(trackingRouteProvider(widget.trackingKey)).value?.points ?? const <(double, double)>[])
+        LatLng(p.$1, p.$2),
   ];
 
   CameraFit? _fit(List<LatLng> points) => points.toSet().length > 1
@@ -1517,23 +1585,41 @@ class _TrackingMapState extends ConsumerState<_TrackingMap> {
     final scope = IntroScope.maybeOf(context);
     final loop = scope?.loop;
     final routeStart = driverPoint ?? branch;
-    // The scooter faces the way it rides; with nowhere to ride yet, the
-    // reading way.
-    final faceLeft = destination != null
-        ? destination.longitude < routeStart.longitude
+    final road = destination == null ? null : ref.watch(trackingRouteProvider(widget.trackingKey)).value;
+    final path = destination == null
+        ? const <LatLng>[]
+        : _roadPath(road, routeStart, destination, fromDriver: driverPoint != null);
+    // Once the road arrives, the camera widens to take it all in, once.
+    if (road != null && !_fittedRoad) {
+      _fittedRoad = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _recenter();
+      });
+    }
+    // How far the courier still rides: along the road when there is one.
+    final km = destination == null || driverPoint == null ? null : _pathKm(path);
+    // The scooter faces the way the road first heads; with nowhere to ride
+    // yet, the reading way.
+    final faceLeft = path.length >= 2
+        ? path[1].longitude < path[0].longitude
         : isRtl(context);
-    final km = destination == null || driverPoint == null
-        ? null
-        : const Distance().distance(driverPoint, destination) / 1000;
 
     // How far the route has drawn itself (the opening), as polylines with
     // a soft glow under the line.
     List<Polyline<Object>> route(double draw) {
       if (destination == null || draw <= 0) return const [];
-      final head = _lerp(routeStart, destination, draw);
+      final drawnPath = _pathUpTo(path, draw);
       return [
-        Polyline(points: [routeStart, head], color: primary.withValues(alpha: 0.22), strokeWidth: 13),
-        Polyline(points: [routeStart, head], color: primary.withValues(alpha: 0.9), strokeWidth: 5.2),
+        Polyline(
+          points: drawnPath,
+          color: primary.withValues(alpha: 0.22),
+          strokeWidth: 13,
+        ),
+        Polyline(
+          points: drawnPath,
+          color: primary.withValues(alpha: 0.9),
+          strokeWidth: 5.2,
+        ),
       ];
     }
 
@@ -1574,7 +1660,7 @@ class _TrackingMapState extends ConsumerState<_TrackingMap> {
                   return MarkerLayer(
                     markers: [
                       Marker(
-                        point: _lerp(routeStart, destination, draw),
+                        point: _alongPath(path, draw),
                         width: 24,
                         height: 24,
                         child: RouteHead(color: primary),
@@ -1591,7 +1677,7 @@ class _TrackingMapState extends ConsumerState<_TrackingMap> {
                   if (drawn() < 1) return const SizedBox.shrink();
                   return MarkerLayer(
                     markers: [
-                      for (var i = 0; i < 3; i++) _routeLight(routeStart, destination, (loop.value * 3 + i / 3) % 1),
+                      for (var i = 0; i < 3; i++) _routeLight(path, (loop.value * 3 + i / 3) % 1),
                     ],
                   );
                 },
