@@ -16,6 +16,9 @@ class SignaturePhotos {
 
   /// The cut-outs of each piece, under `assets/signature/<piece>/`.
   static const sets = <String, List<String>>{
+    'burger': ['bottom', 'lettuce', 'patty', 'cheese', 'tomato', 'top'],
+    'pizza': ['pie', 'board'],
+    'sushi': ['board', 'salmon', 'tuna', 'maki_left', 'maki_right', 'chopsticks'],
     'bowl': ['bowl', 'greens', 'avocado', 'chicken', 'tomato'],
   };
 

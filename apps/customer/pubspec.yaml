@@ -56,3 +56,6 @@ flutter:
   assets:
     - assets/brand/
     - assets/signature/bowl/
+    - assets/signature/burger/
+    - assets/signature/pizza/
+    - assets/signature/sushi/

@@ -350,13 +350,29 @@ class _Art {
     c.restore();
   }
 
-  /// [image] drawn into [dst].
-  void photo(ui.Image image, Rect dst) => c.drawImageRect(
+  /// [image] drawn into [dst]; with [tint], its silhouette in that colour
+  /// (the thickness under a pie or a board).
+  void photo(ui.Image image, Rect dst, {Color? tint}) => c.drawImageRect(
     image,
     Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
     dst,
-    Paint()..filterQuality = FilterQuality.medium,
+    Paint()
+      ..filterQuality = FilterQuality.medium
+      ..colorFilter = tint == null ? null : ColorFilter.mode(tint, BlendMode.srcATop),
   );
+
+  /// The cut-outs called [names], in order, when the piece has every one.
+  List<ui.Image>? cutouts(List<String> names) {
+    final set = photos;
+    if (set == null) return null;
+    final images = <ui.Image>[];
+    for (final name in names) {
+      final image = set[name];
+      if (image == null) return null;
+      images.add(image);
+    }
+    return images;
+  }
 
   /// Where [image] stands [width] wide, centred on [x], its foot at [foot].
   static Rect standing(ui.Image image, double x, double foot, double width) {
@@ -497,6 +513,11 @@ class _Art {
   static const _burgerBeats = <double>[0.16, 0.36, 0.54, 0.72, 0.88, 1.06];
   static const _burgerFall = 0.34;
 
+  /// The photographed layers, bottom to top, and where each stands: its
+  /// width and its foot.
+  static const _burgerPhotos = ['bottom', 'lettuce', 'patty', 'cheese', 'tomato', 'top'];
+  static const _burgerStack = <(double, double)>[(118, 150), (132, 136), (114, 132), (130, 119), (110, 107), (120, 99)];
+
   static const _sesame = <(double, double, double)>[
     (68.0, 67.0, -0.5), (85.0, 59.0, 0.2), (103.0, 56.5, 0.6), (121.0, 61.0, -0.3), (138.0, 71.0, 0.4), (58.0, 81.0, 0.8), (78.0, 75.0, -0.2),
     (97.0, 69.0, 0.1), (116.0, 73.0, 0.7), (134.0, 84.0, -0.6), (89.0, 87.0, 0.3), (110.0, 86.0, -0.4), (150.0, 88.0, 0.2), (52.0, 91.0, -0.3),
@@ -527,16 +548,31 @@ class _Art {
       ..scale(1 + press * 0.5 + breathe, 1 - press + breathe)
       ..translate(-100, -floor);
 
-    drop(_burgerBeats[0], _bunBottom, fall: _burgerFall);
-    drop(_burgerBeats[1], _lettuce, fall: _burgerFall, foot: 137);
-    drop(_burgerBeats[2], _patty, fall: _burgerFall, foot: 130);
-    drop(_burgerBeats[3], () => _cheese(Motion.span(s, lands[3], lands[3] + 1.1, Curves.easeOutCubic)), fall: _burgerFall, foot: 110, give: 0.2);
-    drop(_burgerBeats[4], _tomato, fall: _burgerFall, foot: 104);
-    drop(_burgerBeats[5], _bunTop, fall: _burgerFall, foot: 100, give: 0.14);
+    final real = cutouts(_burgerPhotos);
+    if (real != null) {
+      // Photographed layers: each lands where the one below leaves off.
+      for (final (i, (width, foot)) in _burgerStack.indexed) {
+        final layer = real[i];
+        drop(
+          _burgerBeats[i],
+          () => photo(layer, standing(layer, 100, foot, width)),
+          fall: _burgerFall,
+          foot: foot,
+          give: i == 3 ? 0.2 : (i == 5 ? 0.14 : 0.12),
+        );
+      }
+    } else {
+      drop(_burgerBeats[0], _bunBottom, fall: _burgerFall);
+      drop(_burgerBeats[1], _lettuce, fall: _burgerFall, foot: 137);
+      drop(_burgerBeats[2], _patty, fall: _burgerFall, foot: 130);
+      drop(_burgerBeats[3], () => _cheese(Motion.span(s, lands[3], lands[3] + 1.1, Curves.easeOutCubic)), fall: _burgerFall, foot: 110, give: 0.2);
+      drop(_burgerBeats[4], _tomato, fall: _burgerFall, foot: 104);
+      drop(_burgerBeats[5], _bunTop, fall: _burgerFall, foot: 100, give: 0.14);
+    }
     c.restore();
 
     if (s > lands[5]) {
-      sheen(_bunTopPath, const Rect.fromLTRB(36, 50, 164, 100), sheenAt(1.5));
+      if (real == null) sheen(_bunTopPath, const Rect.fromLTRB(36, 50, 164, 100), sheenAt(1.5));
       glint(const Offset(80, 60), 6, twinkle(1.62, 0.55));
       glint(const Offset(146, 80), 4, twinkle(1.8, 0.62));
     }
@@ -742,6 +778,7 @@ class _Art {
     final sliceLift = Offset(15 * lift, -26 * lift + bob * lift);
     final sliceShift = polar(9 * lift, _sliceFrom + _sliceSweep / 2);
 
+    final real = cutouts(const ['pie', 'board']);
     shadow(const Offset(100, 147), Motion.lerp(150, 176, boardIn), 18, 0.3 * boardIn, 7);
     faded(boardIn, () {
       c
@@ -749,20 +786,33 @@ class _Art {
         ..translate(100, 124)
         ..scale(Motion.lerp(0.94, 1, boardIn))
         ..translate(-100, -124);
-      _board();
+      if (real != null) {
+        // The photographed board, seen from above, laid into the painted
+        // board's oval: its round part 172 × 72 about (100, 124).
+        final board = real[1];
+        final dst = Rect.fromLTWH(14, 88, board.width * 172 / board.height, 72);
+        photo(board, dst.shift(const Offset(0, 6)), tint: const Color(0xFF6B3F1E));
+        photo(board, dst);
+      } else {
+        _board();
+      }
       c.restore();
     });
+    final pieFace = real == null ? _pieFace : () => photo(real[0], Rect.fromCircle(center: Offset.zero, radius: 72));
+    final pieEdge = real == null
+        ? _pieEdge
+        : () => photo(real[0], Rect.fromCircle(center: Offset.zero, radius: 72), tint: const Color(0xFF8A4A1C));
 
     if (q > 0) {
       faded(Motion.span(s, 0.28, 0.44, Curves.linear), () {
         // The pie's underside first, then its face.
         final at = Offset(0, fallY);
         shadow(Offset(100, 121 + fallY * 0.1), 150 * Motion.lerp(0.7, 1, q), 22 * Motion.lerp(0.7, 1, q), 0.28 * q * q, 6);
-        _pieLayer(lift: at + const Offset(0, 5), rot: rot, squash: 0.08 * ring, clip: _pieRest, draw: _pieEdge);
-        _pieLayer(lift: at, rot: rot, squash: 0.08 * ring, clip: _pieRest, draw: _pieFace);
+        _pieLayer(lift: at + const Offset(0, 5), rot: rot, squash: 0.08 * ring, clip: _pieRest, draw: pieEdge);
+        _pieLayer(lift: at, rot: rot, squash: 0.08 * ring, clip: _pieRest, draw: pieFace);
         if (lift > 0) _strands(sliceLift, sliceShift, lift);
-        _pieLayer(lift: at + sliceLift + const Offset(0, 5), rot: rot, squash: 0.08 * ring, shift: sliceShift, clip: _sliceWedge, draw: _pieEdge);
-        _pieLayer(lift: at + sliceLift, rot: rot, squash: 0.08 * ring, shift: sliceShift, clip: _sliceWedge, draw: _pieFace);
+        _pieLayer(lift: at + sliceLift + const Offset(0, 5), rot: rot, squash: 0.08 * ring, shift: sliceShift, clip: _sliceWedge, draw: pieEdge);
+        _pieLayer(lift: at + sliceLift, rot: rot, squash: 0.08 * ring, shift: sliceShift, clip: _sliceWedge, draw: pieFace);
       });
     }
     glint(_pieToStage(polar(44, 0.6), lift: sliceLift, shift: sliceShift) + const Offset(-4, -8), 5, twinkle(1.68, 0.5));
@@ -872,6 +922,8 @@ class _Art {
   // ---------------------------------------------------------------- sushi
 
   // (x, foot y, start, kind: 0 salmon nigiri, 1 maki, 2 tuna nigiri)
+  static const _sushiPhotos = ['board', 'salmon', 'tuna', 'maki_left', 'maki_right', 'chopsticks'];
+
   static const _sushiPieces = <(double, double, double, int)>[
     (56.0, 127.0, 0.46, 0),
     (98.0, 121.0, 0.62, 1),
@@ -892,13 +944,18 @@ class _Art {
     ..close();
 
   void sushi() {
+    final real = cutouts(_sushiPhotos);
     final boardIn = Motion.span(s, 0.12, 0.6);
     shadow(const Offset(100, 149), 176, 12, 0.3 * boardIn, 6);
     faded(boardIn, () {
       c
         ..save()
         ..translate(0, 12 * (1 - boardIn));
-      _hinoki();
+      if (real != null) {
+        photo(real[0], standing(real[0], 100, 150, 166));
+      } else {
+        _hinoki();
+      }
       c.restore();
     });
 
@@ -912,7 +969,11 @@ class _Art {
           ..translate(150, 96)
           ..rotate(-0.22 * (1 - sticks))
           ..translate(-150, -96);
-        _chopsticks();
+        if (real != null) {
+          photo(real[5], const Rect.fromLTWH(40, 84, 146, 11));
+        } else {
+          _chopsticks();
+        }
         c.restore();
       });
     }
@@ -925,6 +986,17 @@ class _Art {
       final settle = 2.4 * Motion.ring(s - start - 0.56, freq: 2.4, decay: 7);
       final at = Offset(x + 70 * (1 - q) - settle, foot - 7 * math.sin(math.pi * q));
       faded(Motion.span(s, start, start + 0.18, Curves.linear), () {
+        if (real != null) {
+          // The photographed board's top sits higher than the painted one.
+          final piece = switch (kind) {
+            0 => real[1],
+            2 => real[2],
+            _ => x < 110 ? real[3] : real[4],
+          };
+          shadow(Offset(at.dx, foot - 10), kind == 1 ? 22 : 40, 5, 0.32 * q, 3);
+          photo(piece, standing(piece, at.dx, at.dy - 11, kind == 1 ? 22 : 46));
+          return;
+        }
         shadow(Offset(at.dx, foot + 1), kind == 1 ? 30 : 42, 6, 0.32 * q, 3);
         if (kind == 1) {
           _maki(at);
@@ -1383,7 +1455,9 @@ class _Art {
     final avocado = p['avocado'];
     final chicken = p['chicken'];
     final tomato = p['tomato'];
-    if (bowl == null || greens == null || avocado == null || chicken == null || tomato == null) return;
+    if (bowl == null || greens == null || avocado == null || chicken == null || tomato == null) {
+      return;
+    }
     final q = Motion.span(s, 0.14, _bowlLand, Curves.linear);
     if (q <= 0) return;
     shadow(const Offset(100, 150), 116 * Motion.lerp(0.6, 1, q), 13, 0.4 * q * q, 6);
