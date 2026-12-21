@@ -7,6 +7,12 @@ import 'package:ui_kit/ui_kit.dart';
 
 import 'feature_harness.dart';
 
+// One theme of each kind for the whole file: a new ThemeData on every pump
+// would make MaterialApp cross-fade between them, and that fade is an
+// animation of its own.
+final _light = AppTheme.light(BrandColors.company, useGoogleFonts: false, fresh: true);
+final _dark = AppTheme.dark(BrandColors.company, useGoogleFonts: false, fresh: true);
+
 Future<void> _pumpPiece(
   WidgetTester tester,
   SignatureKind kind, {
@@ -16,9 +22,7 @@ Future<void> _pumpPiece(
 }) {
   return tester.pumpWidget(
     MaterialApp(
-      theme: dark
-          ? AppTheme.dark(BrandColors.company, useGoogleFonts: false, fresh: true)
-          : AppTheme.light(BrandColors.company, useGoogleFonts: false, fresh: true),
+      theme: dark ? _dark : _light,
       home: MediaQuery(
         data: MediaQueryData(disableAnimations: still),
         child: Directionality(
@@ -74,6 +78,8 @@ void main() {
   testWidgets('under reduced motion the piece is its last frame, and stands still', (tester) async {
     for (final kind in SignatureKind.values) {
       await _pumpPiece(tester, kind, still: true);
+      // Past any one-off framework settle; a loop of the piece would still run.
+      await tester.pump(const Duration(milliseconds: 500));
       await tester.pump();
       expect(tester.takeException(), isNull);
       expect(tester.hasRunningAnimations, isFalse);
