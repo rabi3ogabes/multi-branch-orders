@@ -486,13 +486,17 @@ class _OfferCard extends StatelessWidget {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Text(
-                                    offer.code,
-                                    textDirection: kLtr,
-                                    style: theme.textTheme.labelLarge?.copyWith(
-                                      color: applied ? Colors.white : accent,
-                                      letterSpacing: 1.2,
-                                      fontWeight: FontWeight.w800,
+                                  Flexible(
+                                    child: Text(
+                                      offer.code,
+                                      textDirection: kLtr,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.labelLarge?.copyWith(
+                                        color: applied ? Colors.white : accent,
+                                        letterSpacing: 1.2,
+                                        fontWeight: FontWeight.w800,
+                                      ),
                                     ),
                                   ),
                                   const SizedBox(width: AppSpace.sm),
@@ -502,11 +506,15 @@ class _OfferCard extends StatelessWidget {
                                     color: applied ? Colors.white : accent,
                                   ),
                                   const SizedBox(width: AppSpace.xs),
-                                  Text(
-                                    action,
-                                    style: theme.textTheme.labelMedium?.copyWith(
-                                      color: applied ? Colors.white : accent,
-                                      fontWeight: FontWeight.w700,
+                                  Flexible(
+                                    child: Text(
+                                      action,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.labelMedium?.copyWith(
+                                        color: applied ? Colors.white : accent,
+                                        fontWeight: FontWeight.w700,
+                                      ),
                                     ),
                                   ),
                                 ],
