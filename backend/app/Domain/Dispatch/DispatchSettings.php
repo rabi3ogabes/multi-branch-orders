@@ -21,12 +21,12 @@ final readonly class DispatchSettings
         public float $radiusStepKm,
         public int $reassignOfflineSeconds,
         public int $reassignStalledMinutes,
-        public int $reofferAfterMinutes,
         public int $payBase,
         public int $payPerKm,
         public int $payPerExtraOrder,
         public int $payPeakBonus,
         public string $peakHours,
+        public int $reofferAfterMinutes = 2,
     ) {}
 
     /** Batches never exceed three orders, whatever the setting says. */
@@ -49,12 +49,12 @@ final readonly class DispatchSettings
             radiusStepKm: (float) $get('dispatch.radius_step_km', 2),
             reassignOfflineSeconds: (int) $get('dispatch.reassign_offline_seconds', 90),
             reassignStalledMinutes: (int) $get('dispatch.reassign_stalled_minutes', 4),
-            reofferAfterMinutes: max(1, (int) $get('dispatch.reoffer_after_minutes', 2)),
             payBase: (int) $get('driver_pay.base', 500),
             payPerKm: (int) $get('driver_pay.per_km', 150),
             payPerExtraOrder: (int) $get('driver_pay.per_extra_order', 300),
             payPeakBonus: (int) $get('driver_pay.peak_bonus', 400),
             peakHours: (string) $get('driver_pay.peak_hours', '12-14,19-23'),
+            reofferAfterMinutes: max(1, (int) $get('dispatch.reoffer_after_minutes', 2)),
         );
     }
 }

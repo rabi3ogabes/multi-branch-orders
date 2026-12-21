@@ -221,6 +221,9 @@ return [
             'reassign_offline_seconds' => 90,
             // …or hasn't moved towards the branch for this long.
             'reassign_stalled_minutes' => 4,
+            // A driver who let an offer run out is asked again after this long
+            // (one who declined, never for that trip).
+            'reoffer_after_minutes' => 2,
         ],
 
         // Trip pay = base + per_km·km + per_extra_order·(orders−1) + peak bonus.
