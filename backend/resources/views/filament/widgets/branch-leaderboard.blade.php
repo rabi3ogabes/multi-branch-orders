@@ -9,10 +9,10 @@
                         <span class="sufra-board__rank">{{ $i + 1 }}</span>
                         <div class="sufra-board__main">
                             <div class="sufra-board__line">
-                                <span class="sufra-board__name">
+                                <a class="sufra-board__name" href="{{ $row['url'] }}" wire:navigate title="{{ __('branch_board.open_board') }}">
                                     <span @class(['sufra-board__dot', 'is-'.$row['status'] => $row['status']]) title="{{ $row['status'] ? __('admin_dashboard.board.status.'.$row['status']) : '' }}"></span>
                                     {{ $row['name'] }}
-                                </span>
+                                </a>
                                 <span class="sufra-board__revenue">{{ $row['revenue'] }}</span>
                             </div>
                             <div class="sufra-board__bar"><span style="width: {{ $row['share'] }}%"></span></div>

@@ -7,6 +7,7 @@ use App\Domain\Customers\Storefronts;
 use App\Domain\Menu\Models\Product;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\DemoBranchManagers;
 use Database\Seeders\DemoPhotos;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -19,7 +20,7 @@ it('seeds a complete demo that can be seeded twice', function () {
 
     expect(Brand::count())->toBe(4)
         ->and(Branch::count())->toBe(7)
-        ->and(User::count())->toBe(7)
+        ->and(User::count())->toBe(7 + count(DemoBranchManagers::phones()))
         ->and(Product::count())->toBeGreaterThan(30);
 
     foreach (Branch::all() as $branch) {
