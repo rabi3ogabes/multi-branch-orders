@@ -1179,6 +1179,9 @@
       "place": "Place order",
       "place_total": "Place order · {}",
       "terms": "By placing the order you agree to pay the total shown.",
+      "outside_zone_hint": "Pick it up yourself, or choose an address we deliver to.",
+      "switch_to_pickup": "Switch to pickup",
+      "change_address": "Change address",
       "issue": {
         "sign_in": "Confirm your phone number to continue.",
         "needs_location": "Set where we should deliver.",

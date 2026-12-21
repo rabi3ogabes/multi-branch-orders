@@ -34,7 +34,7 @@ abstract final class ErrorMapper {
       403 => ForbiddenFailure(message),
       404 => NotFoundFailure(message),
       409 => ConflictFailure(message),
-      422 => ValidationFailure(message: message, fieldErrors: _fieldErrors(body)),
+      422 => ValidationFailure(message: message, fieldErrors: _fieldErrors(body), reason: _reason(body)),
       429 => RateLimitedFailure(
         message: message,
         retryAfter: _retryAfter(response?.headers.value('retry-after')),
@@ -47,6 +47,14 @@ abstract final class ErrorMapper {
   static String? _message(Object? body) {
     if (body is Map<Object?, Object?> && body['message'] is String) {
       final text = (body['message'] as String).trim();
+      return text.isEmpty ? null : text;
+    }
+    return null;
+  }
+
+  static String? _reason(Object? body) {
+    if (body is Map<Object?, Object?> && body['reason'] is String) {
+      final text = (body['reason'] as String).trim();
       return text.isEmpty ? null : text;
     }
     return null;
