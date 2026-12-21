@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string $label
  * @property float $lat
  * @property float $lng
+ * @property string|null $zone
  * @property string|null $street
  * @property string|null $building
  * @property string|null $floor
@@ -29,7 +30,7 @@ class Address extends Model
 {
     use SoftDeletes;
 
-    protected $fillable = ['customer_id', 'label', 'lat', 'lng', 'street', 'building', 'floor', 'apartment', 'directions', 'phone', 'car_plate', 'is_default'];
+    protected $fillable = ['customer_id', 'label', 'lat', 'lng', 'zone', 'street', 'building', 'floor', 'apartment', 'directions', 'phone', 'car_plate', 'is_default'];
 
     protected function casts(): array
     {
@@ -53,12 +54,13 @@ class Address extends Model
     /**
      * What the driver needs, frozen onto the order.
      *
-     * @return array{label: string, street: string|null, building: string|null, floor: string|null, apartment: string|null, directions: string|null, phone: string|null, car_plate: string|null}
+     * @return array{label: string, zone: string|null, street: string|null, building: string|null, floor: string|null, apartment: string|null, directions: string|null, phone: string|null, car_plate: string|null}
      */
     public function snapshot(): array
     {
         return [
             'label' => $this->label,
+            'zone' => $this->zone,
             'street' => $this->street,
             'building' => $this->building,
             'floor' => $this->floor,

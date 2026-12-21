@@ -299,6 +299,17 @@ class CustomerApi {
     ),
   );
 
+  /// The road from the branch to the door for the tracking map; null when
+  /// none was found or the order isn't delivered.
+  Future<TrackingRoute?> trackRoute(String code, String token) => _run(
+    _client.get(
+      'track/${Uri.encodeComponent(code)}/route',
+      auth: false,
+      query: {'k': token},
+      decode: (body) => TrackingRoute.fromJson(dataObject(body)),
+    ),
+  );
+
   /// C8: points balance, ledger and referral programme.
   Future<Loyalty> loyalty() =>
       _run(_client.get('me/loyalty', decode: (body) => Loyalty.fromJson(dataObject(body))));

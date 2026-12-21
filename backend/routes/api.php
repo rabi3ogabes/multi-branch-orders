@@ -23,6 +23,7 @@ use App\Http\Controllers\Api\V1\Customer\RewardController;
 use App\Http\Controllers\Api\V1\Customer\StampCardController;
 use App\Http\Controllers\Api\V1\Customer\StorefrontController;
 use App\Http\Controllers\Api\V1\Customer\TrackingController;
+use App\Http\Controllers\Api\V1\Customer\TrackingRouteController;
 use App\Http\Controllers\Api\V1\DemoAccountsController;
 use App\Http\Controllers\Api\V1\DeviceController;
 use App\Http\Controllers\Api\V1\Driver\DriverEarningsController;
@@ -81,6 +82,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::get('foodcourt', FoodCourtController::class)->middleware('throttle:120,1')->name('foodcourt');
     Route::get('brands/{brand:slug}/storefront', StorefrontController::class)->middleware('throttle:120,1')->name('brands.storefront');
     Route::get('track/{code}', TrackingController::class)->middleware('throttle:60,1')->name('track');
+    Route::get('track/{code}/route', TrackingRouteController::class)->middleware('throttle:30,1')->name('track.route');
 
     // Campaign tracking: the app (push tap) or the web app (?mc= link) reports an
     // opened marketing message. Public, always 204.

@@ -20,6 +20,7 @@ class StoreAddressRequest extends FormRequest
             'label' => ['required', 'string', 'max:40'],
             'lat' => ['required', 'numeric', 'between:-90,90'],
             'lng' => ['required', 'numeric', 'between:-180,180'],
+            'zone' => ['sometimes', 'nullable', 'string', 'max:10'],
             'street' => ['sometimes', 'nullable', 'string', 'max:255'],
             'building' => ['sometimes', 'nullable', 'string', 'max:60'],
             'floor' => ['sometimes', 'nullable', 'string', 'max:20'],

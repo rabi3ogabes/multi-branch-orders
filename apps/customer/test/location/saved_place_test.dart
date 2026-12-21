@@ -40,6 +40,17 @@ void main() {
     });
   });
 
+  group('checkoutAddressFor', () {
+    test('the address the point names or sits on, else the default, else the first', () {
+      expect(checkoutAddressFor(placeOf(_home), const [_home, _work])?.id, 1);
+      // About 30 m from Home.
+      expect(checkoutAddressFor(const PickedLocation(lat: 24.7202, lng: 46.6902), const [_home, _work])?.id, 1);
+      expect(checkoutAddressFor(const PickedLocation(lat: 25.29, lng: 51.53), const [_home, _work])?.id, 2);
+      expect(checkoutAddressFor(null, const [_home])?.id, 1);
+      expect(checkoutAddressFor(null, const []), isNull);
+    });
+  });
+
   group('SavedPlaceGuard', () {
     Future<ProviderContainer> pump(WidgetTester tester, {required FakePositionSource positions}) async {
       final api = FakeCustomerApi()..addressesResult = const [_home];

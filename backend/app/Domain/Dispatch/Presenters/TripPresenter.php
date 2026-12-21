@@ -113,6 +113,7 @@ final class TripPresenter
             'address' => [
                 'line' => $address['street'] ?? null,
                 'area' => $address['area'] ?? null,
+                'zone' => $address['zone'] ?? null,
                 'building' => $address['building'] ?? null,
                 'floor' => $address['floor'] ?? null,
                 'notes' => $address['directions'] ?? null,

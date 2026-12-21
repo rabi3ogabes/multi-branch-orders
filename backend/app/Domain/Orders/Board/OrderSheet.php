@@ -45,6 +45,7 @@ final class OrderSheet
                     $address['label'] ?? null,
                     $address['street'] ?? null,
                     implode(' · ', array_filter([
+                        isset($address['zone']) && $address['zone'] !== '' ? BranchBoard::say('branch_board.sheet.zone', ['value' => $address['zone']]) : null,
                         isset($address['building']) && $address['building'] !== '' ? BranchBoard::say('branch_board.sheet.building', ['value' => $address['building']]) : null,
                         isset($address['floor']) && $address['floor'] !== '' ? BranchBoard::say('branch_board.sheet.floor', ['value' => $address['floor']]) : null,
                         isset($address['apartment']) && $address['apartment'] !== '' ? BranchBoard::say('branch_board.sheet.apartment', ['value' => $address['apartment']]) : null,

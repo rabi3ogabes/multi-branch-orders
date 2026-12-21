@@ -16,6 +16,7 @@ export 'models/pickup_times.dart';
 export 'models/quote.dart';
 export 'models/rating.dart';
 export 'models/rewards.dart';
+export 'models/route.dart';
 export 'models/stamps.dart';
 export 'models/store_theme.dart';
 export 'models/storefront.dart';

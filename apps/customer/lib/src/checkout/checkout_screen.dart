@@ -13,8 +13,10 @@ import '../data/models.dart';
 import '../drive_thru/car_parts.dart';
 import '../drive_thru/pickup_time_sheet.dart';
 import '../foodcourt/store_intro.dart';
+import '../location/address_plate.dart';
 import '../location/location_controller.dart';
 import '../location/location_picker_sheet.dart';
+import '../location/saved_place.dart';
 import '../push/web_push.dart';
 import '../session/otp_sheet.dart';
 import '../session/session_controller.dart';
@@ -445,6 +447,7 @@ class _ChoiceTile extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.subtitle,
+    this.below,
     this.trailing,
     this.enabled = true,
   });
@@ -452,6 +455,9 @@ class _ChoiceTile extends StatelessWidget {
   final IconData icon;
   final String title;
   final String? subtitle;
+
+  /// Under the title and subtitle, e.g. an address's blue plate.
+  final Widget? below;
 
   /// Shown before the check, e.g. a small pill.
   final Widget? trailing;
@@ -521,6 +527,10 @@ class _ChoiceTile extends StatelessWidget {
                                 subtitle!,
                                 style: theme.textTheme.bodySmall?.copyWith(color: fresh.sub),
                               ),
+                            if (below != null) ...[
+                              const SizedBox(height: AppSpace.xs),
+                              below!,
+                            ],
                           ],
                         ),
                       ),
@@ -544,7 +554,7 @@ class _ChoiceTile extends StatelessWidget {
   }
 }
 
-class _AddressSection extends ConsumerWidget {
+class _AddressSection extends ConsumerStatefulWidget {
   const _AddressSection({required this.cart, required this.state, required this.signedIn});
 
   final CartState cart;
@@ -552,7 +562,36 @@ class _AddressSection extends ConsumerWidget {
   final bool signedIn;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_AddressSection> createState() => _AddressSectionState();
+}
+
+class _AddressSectionState extends ConsumerState<_AddressSection> {
+  bool _adopted = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Once the customer's saved addresses arrive (they signed in with their
+    // number on this page, or were already), the matching one is chosen for
+    // them, once per visit: a choice they make after that stays.
+    ref.listenManual<AsyncValue<List<Address>>>(addressesProvider, (_, next) {
+      final saved = next.value;
+      if (_adopted || saved == null || saved.isEmpty) return;
+      _adopted = true;
+      // After the frame: the list may already be there while this builds.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || ref.read(cartControllerProvider).addressId != null) return;
+        final pick = checkoutAddressFor(ref.read(locationControllerProvider), saved);
+        if (pick != null) ref.read(checkoutControllerProvider.notifier).setAddress(pick.id);
+      });
+    }, fireImmediately: true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cart = widget.cart;
+    final state = widget.state;
+    final signedIn = widget.signedIn;
     final theme = Theme.of(context);
     final tokens = AppTokens.of(context);
     final controller = ref.read(checkoutControllerProvider.notifier);
@@ -583,7 +622,10 @@ class _AddressSection extends ConsumerWidget {
               key: CheckoutKeys.address(address.id),
               icon: Icons.bookmark_outline_rounded,
               title: address.label,
-              subtitle: address.summary,
+              subtitle: address.hasPlate ? null : address.summary,
+              below: address.hasPlate
+                  ? AddressPlate(zone: address.zone, street: address.street, building: address.building)
+                  : null,
               selected: selectedId == address.id,
               onTap: () => controller.setAddress(address.id),
             ),
@@ -668,9 +710,18 @@ class _AddressDetails extends StatelessWidget {
                 ],
               )
             : Column(children: [a, b]);
+        final theme = Theme.of(context);
         return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            pair(field('street'), field('building')),
+            Text('customer.location.plate_title'.tr(), style: theme.textTheme.titleSmall),
+            Text(
+              'customer.location.plate_hint'.tr(),
+              style: theme.textTheme.bodySmall?.copyWith(color: FreshStyle.of(context).sub),
+            ),
+            const SizedBox(height: AppSpace.sm),
+            AddressPlateForm(values: details, onChanged: onChanged),
+            const SizedBox(height: AppSpace.md),
             pair(field('floor'), field('apartment')),
             pair(field('phone', phone: true), field('car_plate')),
             field('directions', maxLines: 2),

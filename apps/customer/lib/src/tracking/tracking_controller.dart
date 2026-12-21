@@ -143,6 +143,19 @@ class TrackingController extends AsyncNotifier<Tracking> {
   }
 }
 
+/// The road from the branch to the door, asked once per page. Any failure
+/// reads as null: the map then draws the straight line.
+final trackingRouteProvider = FutureProvider.autoDispose.family<TrackingRoute?, TrackingKey>((
+  ref,
+  key,
+) async {
+  try {
+    return await ref.watch(customerApiProvider).trackRoute(key.code, key.token);
+  } on Object {
+    return null;
+  }
+});
+
 final trackingControllerProvider = AsyncNotifierProvider.autoDispose
     .family<TrackingController, Tracking, TrackingKey>(TrackingController.new, retry: featureRetry);
 

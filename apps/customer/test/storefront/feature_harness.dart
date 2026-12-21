@@ -540,6 +540,12 @@ class FakeCustomerApi implements CustomerApi {
     return rateResult;
   }
 
+  /// The road the tracking map draws; null draws the straight line.
+  TrackingRoute? routeResult;
+
+  @override
+  Future<TrackingRoute?> trackRoute(String code, String token) async => routeResult;
+
   @override
   Future<Tracking> track(String code, String token) async {
     calls.add('track:$code');

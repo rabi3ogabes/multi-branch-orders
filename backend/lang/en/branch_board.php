@@ -125,6 +125,7 @@ return [
         'customer' => 'Customer',
         'car' => 'Car: :car',
         'driver' => 'Driver: :name',
+        'zone' => 'Zone :value',
         'building' => 'Building :value',
         'floor' => 'Floor :value',
         'apartment' => 'Flat :value',
