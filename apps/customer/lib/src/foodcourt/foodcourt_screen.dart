@@ -262,7 +262,7 @@ class _LocationFirstState extends ConsumerState<_LocationFirst> {
                             ),
                           ),
                         ),
-                        const OffersStrip(),
+                        const OfferHint(),
                         if (brands.isNotEmpty) ...[
                           const SizedBox(height: AppSpace.xxl),
                           SectionHeader(
@@ -968,7 +968,7 @@ class _BrandsViewState extends ConsumerState<_BrandsView> with TickerProviderSta
             ),
             _PopularRow(entries: popular, intro: intro, hasOffer: offerForAll ? null : offerSlugs),
           ],
-          const OffersStrip(),
+          const OfferHint(),
           if (again.isNotEmpty) ...[
             const SizedBox(height: AppSpace.xl),
             SectionHeader(title: 'customer.foodcourt.order_again'.tr()),

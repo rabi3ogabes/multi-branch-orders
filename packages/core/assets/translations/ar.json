@@ -1384,8 +1384,10 @@
       "every_brand": "كل العلامات",
       "first_order": "الطلب الأول",
       "until": "حتى {}",
-      "copy": "انسخ الرمز",
-      "copied": "تم نسخ {}. الصقه عند الدفع."
+      "offer_hint": "لديك عرض",
+      "offer_hint_where": "تجده عند الدفع",
+      "use": "استخدم",
+      "applied": "مُطبّق"
     },
     "landing": {
       "brand": "سفرة",

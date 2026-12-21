@@ -48,8 +48,9 @@ final class DemoBuilder extends Seeder
                 'is_active' => true,
                 'sort' => 10,
             ]);
-            if ($brand->cover_path === null) {
-                $brand->update(['cover_path' => $this->publish('brand-cover.jpg')]);
+            // The photographed cover replaces the earlier drawn one, never an upload.
+            if ($brand->cover_path === null || $brand->cover_path === 'demo/builder/brand-cover.jpg') {
+                $brand->update(['cover_path' => $this->publish('brand-photo.jpg')]);
             }
 
             $hours = array_fill_keys(['sat', 'sun', 'mon', 'tue', 'wed', 'thu'], [['11:00', '02:00']]) + ['fri' => [['12:30', '02:00']]];
@@ -96,7 +97,7 @@ final class DemoBuilder extends Seeder
                 'sort' => $sort,
                 'order_style' => OrderStyle::Builder,
                 'builder_scene' => $dish['scene'],
-                'image_path' => $this->publish($dish['art'].'/cover.jpg'),
+                'image_path' => $this->publish($dish['art'].'/photo.jpg'),
             ]);
 
             foreach ($dish['groups'] as $groupSort => $group) {
@@ -128,10 +129,10 @@ final class DemoBuilder extends Seeder
         $drinks = Category::create(['brand_id' => $brand->id, 'name_en' => 'Drinks', 'name_ar' => 'المشروبات', 'sort' => 1]);
         $size = ['en' => 'Size', 'ar' => 'الحجم', 'min' => 1, 'max' => 1, 'options' => [['Regular', 'عادي', 0], ['Large', 'كبير', 400]]];
         foreach ([
-            ['Fresh Lemon Mint', 'ليمون بالنعناع', 1600, 'Squeezed to order, crushed mint, a little sugar.', 'يُعصر عند الطلب، نعناع مهروس، وقليل من السكر.'],
-            ['Iced Hibiscus', 'كركديه مثلج', 1500, 'Cold-steeped hibiscus with orange peel.', 'كركديه منقوع على البارد مع قشر البرتقال.'],
-            ['Sparkling Water', 'مياه فوارة', 900, null, null],
-        ] as $sort => [$en, $ar, $price, $descEn, $descAr]) {
+            ['Fresh Lemon Mint', 'ليمون بالنعناع', 1600, 'Squeezed to order, crushed mint, a little sugar.', 'يُعصر عند الطلب، نعناع مهروس، وقليل من السكر.', 'lemon-mint'],
+            ['Iced Hibiscus', 'كركديه مثلج', 1500, 'Cold-steeped hibiscus with orange peel.', 'كركديه منقوع على البارد مع قشر البرتقال.', 'iced-hibiscus'],
+            ['Sparkling Water', 'مياه فوارة', 900, null, null, 'sparkling-water'],
+        ] as $sort => [$en, $ar, $price, $descEn, $descAr, $photo]) {
             $product = Product::create([
                 'category_id' => $drinks->id,
                 'name_en' => $en,
@@ -141,6 +142,7 @@ final class DemoBuilder extends Seeder
                 'base_price' => $price,
                 'prep_minutes' => 3,
                 'sort' => $sort,
+                'image_path' => $this->publish('drinks/'.$photo.'.jpg'),
             ]);
             if ($descEn !== null) {
                 $group = OptionGroup::create(['product_id' => $product->id, 'name_en' => $size['en'], 'name_ar' => $size['ar'], 'min_select' => 1, 'max_select' => 1, 'sort' => 0]);

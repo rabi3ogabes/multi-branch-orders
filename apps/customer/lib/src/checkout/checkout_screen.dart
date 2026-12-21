@@ -12,6 +12,7 @@ import '../data/data_providers.dart';
 import '../data/models.dart';
 import '../drive_thru/car_parts.dart';
 import '../drive_thru/pickup_time_sheet.dart';
+import '../foodcourt/store_intro.dart';
 import '../location/location_controller.dart';
 import '../location/location_picker_sheet.dart';
 import '../push/web_push.dart';
@@ -274,6 +275,11 @@ class _Sections extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              OffersStrip(
+                brandSlug: cart.brandSlug,
+                applied: cart.couponCode,
+                onUse: controller.setCoupon,
+              ),
               _CouponField(
                 applied: cart.couponCode,
                 error: state.quote?.couponError,
@@ -1133,6 +1139,16 @@ class _CouponField extends StatefulWidget {
 
 class _CouponFieldState extends State<_CouponField> {
   late final _controller = TextEditingController(text: widget.applied ?? '');
+
+  @override
+  void didUpdateWidget(_CouponField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // A code applied from an offer card shows in the field too.
+    final applied = widget.applied;
+    if (applied != null && applied != oldWidget.applied && applied != _controller.text) {
+      _controller.text = applied;
+    }
+  }
 
   @override
   void dispose() {

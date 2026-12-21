@@ -5,6 +5,7 @@ import 'package:customer/src/checkout/checkout_controller.dart';
 import 'package:customer/src/checkout/checkout_screen.dart';
 import 'package:customer/src/data/data_providers.dart';
 import 'package:customer/src/data/models.dart';
+import 'package:customer/src/foodcourt/store_intro.dart';
 import 'package:customer/src/session/session_controller.dart';
 import 'package:customer/src/storefront/storefront_controller.dart';
 import 'package:flutter/foundation.dart';
@@ -289,6 +290,43 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+
+    testWidgets('the offers that work here wait at checkout, and a tap applies one', (tester) async {
+      final api = FakeCustomerApi()
+        ..offerList = [
+          StoreOffer.fromJson({'code': 'WELCOME20', 'headline': '20% off your first order', 'type': 'percent', 'value': 20}),
+          StoreOffer.fromJson({
+            'code': 'ROMA10',
+            'headline': '10% off at Pizza Roma',
+            'type': 'percent',
+            'value': 10,
+            'brand': {'slug': 'pizza-roma', 'name': 'Pizza Roma'},
+          }),
+        ];
+      final container = featureContainer(api: api, session: signedInSession());
+      await tester.runAsync(() async {
+        await container.read(cartControllerProvider.notifier).ready;
+        await placeCustomer(container);
+        final store = storefront();
+        final burger = store.menu.productById(10)!;
+        await container
+            .read(cartControllerProvider.notifier)
+            .add(burger, 1, [burger.optionById(4)!], null, store: store);
+      });
+      await pumpFeature(tester, container, const CheckoutScreen(), width: 360);
+      await settle(tester);
+
+      // Only offers for this brand or for every brand.
+      final card = find.byKey(StoreIntroKeys.offer('WELCOME20'));
+      expect(card, findsOneWidget);
+      expect(find.byKey(StoreIntroKeys.offer('ROMA10')), findsNothing);
+
+      await tester.ensureVisible(card);
+      await tester.tap(find.descendant(of: card, matching: find.text('WELCOME20')));
+      await settle(tester);
+      expect(container.read(cartControllerProvider).couponCode, 'WELCOME20');
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets('an empty cart shows the empty state', (tester) async {
       final container = featureContainer(api: FakeCustomerApi());
