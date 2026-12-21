@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Brands;
 
 use App\Domain\Branches\Models\Brand;
 use App\Domain\Branches\Models\Company;
+use App\Filament\Actions\SignInAsAction;
 use App\Filament\Navigation\AdminNavigationGroup;
 use App\Filament\Resources\Brands\Pages\CreateBrand;
 use App\Filament\Resources\Brands\Pages\EditBrand;
@@ -112,7 +113,7 @@ class BrandResource extends Resource
                 TextColumn::make('products_count')->counts('products')->label(__('admin_common.products'))->badge()->color('gray'),
                 IconColumn::make('is_active')->label(__('admin_common.live'))->boolean(),
             ])
-            ->recordActions([self::printKitAction(), EditAction::make()]);
+            ->recordActions([self::printKitAction(), SignInAsAction::forBrand(), EditAction::make()]);
     }
 
     /** Opens the brand's counter sign and stickers in a new tab, ready to print. */

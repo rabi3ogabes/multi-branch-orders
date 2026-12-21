@@ -2,11 +2,15 @@
 
 namespace App\Providers\Filament;
 
+use App\Domain\Identity\Impersonation\Impersonation;
 use App\Filament\Navigation\AdminNavigationGroup;
 use App\Filament\Pages\Auth\EditProfile;
 use App\Filament\Pages\Auth\Login;
 use App\Filament\Pages\Dashboard;
 use App\Http\Controllers\Admin\BrandPrintKitController;
+use App\Http\Controllers\Admin\LeaveImpersonationController;
+use App\Models\User;
+use Filament\Facades\Filament;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -68,6 +72,8 @@ class AdminPanelProvider extends PanelProvider
             // The maroon rail and the theme; sections open when pressed, one at a time.
             ->renderHook(PanelsRenderHook::HEAD_END, fn (): string => '<link rel="stylesheet" href="'.e(asset('css/sufra/admin.css')).'?v='.self::assetVersion('css/sufra/admin.css').'">'
                 .'<meta name="theme-color" content="#8A1538">')
+            // "Viewing as": the bar across the top while an HQ admin signs in as a manager.
+            ->renderHook(PanelsRenderHook::BODY_START, fn (): string => self::impersonationBar())
             ->renderHook(PanelsRenderHook::BODY_END, fn (): string => '<script src="'.e(asset('js/sufra/admin-nav.js')).'?v='.self::assetVersion('js/sufra/admin-nav.js').'" defer></script>')
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
@@ -89,10 +95,26 @@ class AdminPanelProvider extends PanelProvider
             ->authMiddleware([
                 Authenticate::class,
             ])
+            ->routes(function (): void {
+                // "Back to my account": outside the auth middleware so it always works.
+                Route::post('impersonation/leave', LeaveImpersonationController::class)->name('impersonation.leave');
+            })
             ->authenticatedRoutes(function (): void {
                 // Print-ready sheets, outside the admin chrome so they print at true size.
                 Route::get('brands/{brand}/print-kit', BrandPrintKitController::class)->name('brands.print-kit');
             });
+    }
+
+    private static function impersonationBar(): string
+    {
+        $impersonation = app(Impersonation::class);
+        $user = Filament::auth()->user();
+
+        if (! $impersonation->isActive() || ! $user instanceof User) {
+            return '';
+        }
+
+        return view('filament.impersonation-bar', ['viewed' => $impersonation->describe($user)])->render();
     }
 
     /** Busts the browser cache when a theme file changes. */

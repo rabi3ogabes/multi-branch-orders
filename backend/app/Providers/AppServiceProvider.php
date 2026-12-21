@@ -13,6 +13,7 @@ use App\Domain\Dispatch\Events\TripUpdated;
 use App\Domain\Dispatch\Events\TripWithdrawn;
 use App\Domain\Dispatch\Listeners\SyncTripWithOrder;
 use App\Domain\Dispatch\RedisDriverLocator;
+use App\Domain\Identity\Impersonation\Impersonation;
 use App\Domain\Identity\Otp\LogOtpSender;
 use App\Domain\Identity\Otp\OtpSender;
 use App\Domain\Identity\Otp\PhoneNumber;
@@ -51,12 +52,14 @@ use App\Domain\Shared\Settings\SettingsService;
 use App\Domain\Tenancy\TenantContext;
 use App\Domain\Tracking\Listeners\BroadcastDriverPosition;
 use App\Domain\Tracking\Listeners\BroadcastTrackingUpdate;
+use App\Models\User;
 use App\Policies\BranchPolicy;
 use App\Policies\BrandPolicy;
 use App\Policies\BroadcastPolicy;
 use App\Policies\CampaignPolicy;
 use App\Policies\MenuPolicy;
 use App\Policies\OrderPolicy;
+use Illuminate\Auth\Events\Logout;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Database\Eloquent\Model;
@@ -160,6 +163,11 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Order::class, OrderPolicy::class);
         Gate::policy(Campaign::class, CampaignPolicy::class);
         Gate::policy(Broadcast::class, BroadcastPolicy::class);
+
+        // Signing out while viewing as a manager still closes the audit trail.
+        Event::listen(Logout::class, function (Logout $event): void {
+            app(Impersonation::class)->endBySignOut($event->user instanceof User ? $event->user : null);
+        });
 
         // Order events drive the automations (see Domain\Orders\Events).
         Event::listen(OrderStatusChanged::class, ReevaluateBranchLoad::class);
