@@ -30,6 +30,7 @@ final class OrderSheet
             'id' => $order->id,
             'code' => $order->code,
             'group' => BranchBoard::groupOf($order->status),
+            'status' => $order->status->value,
             'status_label' => $order->statusLabel(),
             'type' => $order->type->value,
             'type_label' => __('branch_board.types.'.$order->type->value),

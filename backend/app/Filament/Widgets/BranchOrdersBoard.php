@@ -6,12 +6,18 @@ use App\Domain\Analytics\ControlTower\ControlTowerAccess;
 use App\Domain\Branches\Models\Branch;
 use App\Domain\Identity\Enums\Role;
 use App\Domain\Orders\Board\BranchBoard;
+use App\Domain\Orders\Board\OrderMoves;
 use App\Domain\Orders\Board\OrderSheet;
 use App\Domain\Orders\Models\Order;
+use App\Domain\Orders\TransitionDenied;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Filament\Notifications\Notification;
 use Filament\Widgets\Widget;
+use Illuminate\Auth\Access\AuthorizationException;
+use InvalidArgumentException;
 use Livewire\Attributes\Url;
+use Throwable;
 
 /**
  * A branch's own dashboard: its name and open or closed state, today's
@@ -23,6 +29,9 @@ use Livewire\Attributes\Url;
  * A branch manager sees their branch (a picker when they run several);
  * HQ and brand managers pick any branch they look after. The branch,
  * filter and type live in the address, so a board can be bookmarked.
+ *
+ * The order sheet carries the kitchen's buttons (accept, reject, move on a
+ * step, cancel), under the same rules as the restaurant app.
  */
 class BranchOrdersBoard extends Widget
 {
@@ -105,6 +114,45 @@ class BranchOrdersBoard extends Widget
     }
 
     /**
+     * Moves the open order: accept (with prep minutes), reject or cancel
+     * (with a reason), or one step on. The sheet stays open on the result.
+     */
+    public function moveOrder(string $to, ?string $reason = null, ?int $prepMinutes = null): void
+    {
+        $user = self::user();
+        $branch = $this->branch();
+        $order = $branch === null || $this->openOrderId === null
+            ? null
+            : Order::withoutGlobalScopes()->where('branch_id', $branch->id)->find($this->openOrderId);
+        if ($user === null || $order === null) {
+            return;
+        }
+
+        try {
+            app(OrderMoves::class)->move($order, $user, $to, $reason, $prepMinutes);
+        } catch (AuthorizationException) {
+            Notification::make()->title(BranchBoard::say('branch_board.actions.not_allowed'))->danger()->send();
+
+            return;
+        } catch (TransitionDenied|InvalidArgumentException) {
+            Notification::make()
+                ->title(BranchBoard::say('branch_board.actions.moved_on', ['code' => $order->code]))
+                ->body(BranchBoard::say('branch_board.actions.moved_on_body', ['status' => $order->refresh()->statusLabel()]))
+                ->warning()
+                ->send();
+
+            return;
+        } catch (Throwable $e) {
+            report($e);
+            Notification::make()->title(BranchBoard::say('branch_board.actions.failed'))->danger()->send();
+
+            return;
+        }
+
+        Notification::make()->title(OrderMoves::doneMessage($order, $to))->success()->send();
+    }
+
+    /**
      * Branches this viewer looks after, grouped by brand: brand => [id => name].
      *
      * @return array<string, array<int, string>>
@@ -152,7 +200,11 @@ class BranchOrdersBoard extends Widget
         }
         $order = Order::withoutGlobalScopes()->where('branch_id', $branch->id)->find($this->openOrderId);
 
-        return $order === null ? null : OrderSheet::for($order, $branch->timezone);
+        if ($order === null) {
+            return null;
+        }
+
+        return [...OrderSheet::for($order, $branch->timezone), 'actions' => app(OrderMoves::class)->options($order, self::user())];
     }
 
     /** @return array<string, mixed> */

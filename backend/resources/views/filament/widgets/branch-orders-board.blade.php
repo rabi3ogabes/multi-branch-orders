@@ -9,7 +9,9 @@
     3. The board: one column per live group, longest-waiting first and late
        orders on top; under it, what was delivered and cancelled today. One
        group chosen: that group's orders in a grid.
-    4. The sheet: a press on an order slides its details in from the side.
+    4. The sheet: a press on an order slides its details in from the side,
+       with the kitchen's buttons on top (accept with a prep time, reject,
+       one step on, cancel with a reason). See OrderMoves.
 
     Re-reads every 10 seconds (wire:poll). Styles: public/css/sufra/admin.css
     ("branch board").
@@ -253,6 +255,124 @@
                     @endif
                     <span><x-filament::icon icon="heroicon-m-device-phone-mobile" class="sbb-fact-icon" />{{ $sheet['channel'] }}</span>
                 </div>
+
+                @php($moves = $sheet['actions'])
+                @if ($moves['accept'] || $moves['reject'] || $moves['next'] || $moves['cancel'] || $moves['waiting'] || (! $moves['can'] && in_array($sheet['group'], BranchBoard::LIVE, true)))
+                    <section
+                        class="sbb-moves"
+                        wire:key="moves-{{ $sheet['id'] }}-{{ $sheet['status'] }}"
+                        x-data="{ mode: 'main', prep: {{ $moves['accept']['default'] ?? 15 }}, reason: null }"
+                        aria-label="{{ $t('actions.title') }}"
+                    >
+                        <span class="sbb-moves-kicker">{{ $t('actions.title') }}</span>
+
+                        @if (! $moves['can'])
+                            <p class="sbb-moves-note">{{ $t('actions.view_only') }}</p>
+                        @endif
+
+                        {{-- Main: the one obvious next press. --}}
+                        <div x-show="mode === 'main'" class="sbb-moves-main">
+                            @if ($moves['accept'])
+                                <p class="sbb-moves-title">{{ $t('actions.prep_title') }}</p>
+                                <div class="sbb-moves-chips" role="radiogroup" aria-label="{{ $t('actions.prep_title') }}">
+                                    @foreach ($moves['accept']['choices'] as $minutes)
+                                        <button
+                                            type="button"
+                                            role="radio"
+                                            class="sbb-move-chip"
+                                            x-on:click="prep = {{ $minutes }}"
+                                            x-bind:aria-checked="prep === {{ $minutes }} ? 'true' : 'false'"
+                                        >{{ $t('actions.minutes', ['minutes' => $minutes]) }}</button>
+                                    @endforeach
+                                </div>
+                                <p class="sbb-moves-hint">{{ $t('actions.prep_hint') }}</p>
+                                <div class="sbb-moves-row">
+                                    <button
+                                        type="button"
+                                        class="sbb-move sbb-move--primary"
+                                        x-on:click="$wire.moveOrder('accepted', null, prep)"
+                                        wire:loading.attr="disabled"
+                                        wire:target="moveOrder"
+                                    >
+                                        <x-filament::icon icon="heroicon-m-check" class="sbb-move-icon" />
+                                        <span wire:loading.remove wire:target="moveOrder" x-text="@js($t('actions.accept_with', ['minutes' => '__M__'])).replace('__M__', prep)">{{ $t('actions.accept_with', ['minutes' => $moves['accept']['default']]) }}</span>
+                                        <span wire:loading wire:target="moveOrder">{{ $t('actions.working') }}</span>
+                                    </button>
+                                    @if ($moves['reject'])
+                                        <button type="button" class="sbb-move sbb-move--quiet-danger" x-on:click="mode = 'reject'; reason = null">
+                                            <x-filament::icon icon="heroicon-m-x-mark" class="sbb-move-icon" />
+                                            {{ $t('actions.reject') }}
+                                        </button>
+                                    @endif
+                                </div>
+                            @endif
+
+                            @if ($moves['next'])
+                                <button
+                                    type="button"
+                                    class="sbb-move sbb-move--primary sbb-move--wide sbb-move--{{ $moves['next']['to'] }}"
+                                    wire:click="moveOrder('{{ $moves['next']['to'] }}')"
+                                    wire:loading.attr="disabled"
+                                    wire:target="moveOrder"
+                                >
+                                    <x-filament::icon :icon="$moves['next']['icon']" class="sbb-move-icon" />
+                                    <span wire:loading.remove wire:target="moveOrder">{{ $moves['next']['label'] }}</span>
+                                    <span wire:loading wire:target="moveOrder">{{ $t('actions.working') }}</span>
+                                </button>
+                            @endif
+
+                            @if ($moves['waiting'])
+                                <p class="sbb-moves-note">
+                                    <x-filament::icon icon="heroicon-m-truck" class="sbb-move-icon" />
+                                    {{ $moves['waiting'] }}
+                                </p>
+                            @endif
+
+                            @if ($moves['cancel'])
+                                <button type="button" class="sbb-move-link" x-on:click="mode = 'cancel'; reason = null">
+                                    {{ $t('actions.cancel') }}
+                                </button>
+                            @endif
+                        </div>
+
+                        {{-- Reject or cancel: a reason first, then a deliberate press. --}}
+                        @foreach (['reject' => 'rejected', 'cancel' => 'cancelled_by_branch'] as $mode => $to)
+                            @if ($moves[$mode])
+                                <div x-show="mode === '{{ $mode }}'" x-cloak class="sbb-moves-main">
+                                    <p class="sbb-moves-title">{{ $t('actions.'.$mode.'_title') }}</p>
+                                    <div class="sbb-moves-chips" role="radiogroup" aria-label="{{ $t('actions.'.$mode.'_title') }}">
+                                        @foreach ($moves[$mode] as $reason)
+                                            <button
+                                                type="button"
+                                                role="radio"
+                                                class="sbb-move-chip sbb-move-chip--reason"
+                                                x-on:click="reason = '{{ $reason }}'"
+                                                x-bind:aria-checked="reason === '{{ $reason }}' ? 'true' : 'false'"
+                                            >{{ $t('actions.reasons.'.$reason) }}</button>
+                                        @endforeach
+                                    </div>
+                                    @if ($mode === 'cancel')
+                                        <p class="sbb-moves-hint">{{ $t('actions.cancel_hint') }}</p>
+                                    @endif
+                                    <div class="sbb-moves-row">
+                                        <button
+                                            type="button"
+                                            class="sbb-move sbb-move--danger"
+                                            x-bind:disabled="reason === null"
+                                            x-on:click="$wire.moveOrder('{{ $to }}', reason)"
+                                            wire:loading.attr="disabled"
+                                            wire:target="moveOrder"
+                                        >
+                                            <span wire:loading.remove wire:target="moveOrder">{{ $t('actions.'.$mode.'_confirm') }}</span>
+                                            <span wire:loading wire:target="moveOrder">{{ $t('actions.working') }}</span>
+                                        </button>
+                                        <button type="button" class="sbb-move sbb-move--ghost" x-on:click="mode = 'main'">{{ $t('actions.back') }}</button>
+                                    </div>
+                                </div>
+                            @endif
+                        @endforeach
+                    </section>
+                @endif
 
                 <section class="sbb-sheet-block">
                     <h3>{{ $t('sheet.customer') }}</h3>
