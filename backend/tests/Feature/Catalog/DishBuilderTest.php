@@ -185,7 +185,7 @@ it('seeds Craft Kitchen with five builder dishes whose every choice has a pictur
     $this->seed(DemoBuilder::class);
     $this->seed(DemoBuilder::class);
 
-    $dishes = Product::query()->where('order_style', OrderStyle::Builder)->with('optionGroups.options')->get();
+    $dishes = Product::query()->where('order_style', OrderStyle::Builder)->with('optionGroups.options')->orderBy('id')->get();
 
     expect($dishes->pluck('name_en')->all())->toBe(['Build Your Pizza', 'Build Your Burger', 'Build Your Pasta', 'Build Your Tacos', 'Build Your Salad'])
         ->and($dishes->pluck('builder_scene')->map->value->all())->toBe(['board', 'stack', 'bowl', 'plate', 'bowl'])
