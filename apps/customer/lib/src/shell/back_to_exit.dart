@@ -121,7 +121,8 @@ class _BackToExitState extends State<BackToExit> {
       onPopInvokedWithResult: _onBack,
       child: widget.child,
     );
-    if (kIsWeb || !widget.screenHidden) return scope;
+    // Without a router (a screen shown on its own) there is no back to take.
+    if (kIsWeb || !widget.screenHidden || Router.maybeOf(context) == null) return scope;
     return BackButtonListener(onBackButtonPressed: _onBackWhileHidden, child: scope);
   }
 }
