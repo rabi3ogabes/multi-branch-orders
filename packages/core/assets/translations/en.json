@@ -786,7 +786,14 @@
       "use_mine": "Use my location",
       "confirm": "Confirm location",
       "denied": "Location access is blocked. Allow it in your browser settings, or move the pin yourself.",
-      "unavailable": "We couldn't find your location. Move the pin to your door instead."
+      "unavailable": "We couldn't find your location. Move the pin to your door instead.",
+      "confirm_saved": "Delivering to {}",
+      "change_short": "Change",
+      "away_title": "Are you at {}?",
+      "away_km": "Your phone is about {} km from this address.",
+      "away_m": "Your phone is about {} m from this address.",
+      "deliver_here": "Deliver to where I am now",
+      "keep_saved": "Keep {}"
     },
     "cart_switch": {
       "title": "Start a new cart?",
