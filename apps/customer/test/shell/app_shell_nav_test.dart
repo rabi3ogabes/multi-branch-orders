@@ -200,21 +200,23 @@ void main() {
       expect(find.text('customer.shell.back_again'), findsWidgets);
     });
 
-    testWidgets('other screens go back inside the app, never out of it', (tester) async {
-      final cases = {
-        '/t/A1B2C3': '/orders',
-        '/wallet': '/',
-        '/checkout': '/',
-        '/b/burger-house': '/',
-        '/orders/A1B2C3': '/orders',
-      };
-      for (final MapEntry(key: from, value: to) in cases.entries) {
+    // Other screens go back inside the app, never out of it. One app per
+    // test: a router swapped mid-test confuses the back button dispatcher.
+    const cases = {
+      '/t/A1B2C3': '/orders',
+      '/wallet': '/',
+      '/checkout': '/',
+      '/b/burger-house': '/',
+      '/orders/A1B2C3': '/orders',
+    };
+    for (final MapEntry(key: from, value: to) in cases.entries) {
+      testWidgets('back from $from goes to $to', (tester) async {
         final router = await _pumpShell(tester, width: 360, location: from);
         await _pressBack(tester);
-        expect(_path(router), to, reason: from);
-        expect(exits, 0, reason: from);
-        expect(find.text('customer.shell.back_again'), findsNothing, reason: from);
-      }
-    });
+        expect(_path(router), to);
+        expect(exits, 0);
+        expect(find.text('customer.shell.back_again'), findsNothing);
+      });
+    }
   });
 }
