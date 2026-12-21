@@ -50,6 +50,8 @@ class HomeShell extends ConsumerWidget {
     ref.watch(branchFeedProvider);
     // Keeps the new-order alarm (and the board it listens to) alive on every tab.
     ref.watch(alarmControllerProvider);
+    // Reloads the board every few seconds while the live feed is down.
+    ref.watch(boardFallbackPollProvider);
 
     ref.listen<AsyncValue<BranchEvent>>(branchEventsProvider, (_, next) {
       if (next case AsyncData(value: final BranchStatusChanged event)) {

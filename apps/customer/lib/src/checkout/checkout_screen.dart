@@ -71,11 +71,14 @@ class CheckoutScreen extends ConsumerStatefulWidget {
 class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   Future<void> _place() async {
     final controller = ref.read(checkoutControllerProvider.notifier);
-    final firstOrder = ref.read(meProvider).value?.isFirstOrder ?? true;
     final router = GoRouter.of(context);
     final offers = ref.read(pushOfferProvider.notifier);
-    // Asked before placing, so the page moves on the moment the order exists.
-    final offerPush = firstOrder && await ref.read(webPushProvider).shouldOffer();
+    // Order updates are offered after the first order placed on this phone
+    // or browser, not only after the account's first order: a customer who
+    // ordered elsewhere before was otherwise never asked, and never got a
+    // push. Asked before placing, so the page moves on the moment the order
+    // exists.
+    final offerPush = await ref.read(webPushProvider).shouldOffer();
     final order = await controller.place();
     if (order == null) {
       unawaited(AppHaptics.warning());
