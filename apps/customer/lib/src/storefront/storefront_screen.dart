@@ -28,6 +28,7 @@ import 'feature_kit.dart';
 import 'item_sheet.dart';
 import 'search_normalizer.dart';
 import 'store_motion.dart';
+import 'store_signature.dart';
 import 'storefront_controller.dart';
 
 /// Stable keys for tests.
@@ -53,6 +54,7 @@ abstract final class StorefrontKeys {
   static const infoTab = ValueKey('store.page.info');
   static const info = ValueKey('store.info');
   static const driveThru = ValueKey('store.drive_thru');
+  static const signature = ValueKey('store.signature');
 }
 
 /// The storefront's two pages, under its header.
@@ -660,6 +662,20 @@ class _StoreHero extends StatelessWidget {
               ),
             ),
           ),
+          // The brand's signature piece at the cover's foot, on the end side:
+          // its own food, built in motion as the store opens.
+          if (SignatureKind.parse(brand.heroMotion) case final kind?)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: ContentFrame(
+                child: Align(
+                  alignment: AlignmentDirectional.bottomEnd,
+                  child: StoreSignature(key: StorefrontKeys.signature, kind: kind, size: height * 0.58),
+                ),
+              ),
+            ),
           ContentFrame(
             child: Padding(
               padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top + AppSpace.md),

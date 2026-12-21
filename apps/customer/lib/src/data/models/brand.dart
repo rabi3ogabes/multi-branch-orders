@@ -13,6 +13,7 @@ class BrandSummary {
     this.logoUrl,
     this.coverUrl,
     this.primaryColor,
+    this.heroMotion,
   });
 
   factory BrandSummary.fromJson(Json json) => BrandSummary(
@@ -23,6 +24,7 @@ class BrandSummary {
     logoUrl: optText(json['logo_url']),
     coverUrl: optText(json['cover_url']),
     primaryColor: optText(jsonObject(json['colors'])['primary']),
+    heroMotion: optText(json['hero_motion']),
   );
 
   final int id;
@@ -35,6 +37,11 @@ class BrandSummary {
   /// `#RRGGBB`, or null when the brand has no colour set.
   final String? primaryColor;
 
+  /// The storefront's signature motion piece (`burger`, `pizza`, `sushi`,
+  /// `coffee`, `bowl` or `cloche`), chosen in the admin or guessed from the
+  /// name; null for none.
+  final String? heroMotion;
+
   Json toJson() => {
     'id': id,
     'slug': slug,
@@ -43,6 +50,7 @@ class BrandSummary {
     'logo_url': logoUrl,
     'cover_url': coverUrl,
     'colors': {'primary': ?primaryColor},
+    'hero_motion': ?heroMotion,
   };
 
   @override
@@ -54,10 +62,11 @@ class BrandSummary {
       other.tagline == tagline &&
       other.logoUrl == logoUrl &&
       other.coverUrl == coverUrl &&
-      other.primaryColor == primaryColor;
+      other.primaryColor == primaryColor &&
+      other.heroMotion == heroMotion;
 
   @override
-  int get hashCode => Object.hash(id, slug, name, tagline, logoUrl, coverUrl, primaryColor);
+  int get hashCode => Object.hash(id, slug, name, tagline, logoUrl, coverUrl, primaryColor, heroMotion);
 }
 
 /// One card of the food court (C1): a brand that delivers to the point,

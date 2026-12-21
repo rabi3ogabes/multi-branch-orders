@@ -3,6 +3,7 @@
 namespace App\Domain\Customers;
 
 use App\Domain\Branches\Enums\BranchStatus;
+use App\Domain\Branches\Enums\HeroMotion;
 use App\Domain\Branches\Models\Branch;
 use App\Domain\Branches\Models\Brand;
 use App\Domain\Branches\ZoneService;
@@ -245,7 +246,7 @@ final class Storefronts
     /**
      * The brand card shared by the food court and the storefront.
      *
-     * @return array{id: int, slug: string, name: string, tagline: string|null, logo_url: string|null, cover_url: string|null, colors: array<string, string>|object}
+     * @return array{id: int, slug: string, name: string, tagline: string|null, logo_url: string|null, cover_url: string|null, colors: array<string, string>|object, hero_motion: string|null}
      */
     public static function brand(Brand $brand, ?Branch $branch = null): array
     {
@@ -264,6 +265,8 @@ final class Storefronts
             // Without a cover the app falls back to the brand's colours.
             'cover_url' => app(Thumbnails::class)->asset($cover, Thumbnails::COVER),
             'colors' => $colors === [] ? (object) [] : $colors,
+            // The storefront's motion piece, chosen or guessed; null for none.
+            'hero_motion' => HeroMotion::for($brand)?->value,
         ];
     }
 

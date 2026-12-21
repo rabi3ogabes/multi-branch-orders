@@ -20,6 +20,18 @@ return [
             'primary' => 'Primary colour',
             'secondary' => 'Secondary colour',
             'sort_help' => 'Lower shows first.',
+            'hero_motion' => 'Storefront motion',
+            'hero_motion_auto' => 'Automatic (from the name)',
+            'hero_motion_help' => 'The animated dish at the top of the brand\'s store in the app. Automatic picks one from the name and tagline: a burger for "Burger House", the cloche when nothing fits.',
+        ],
+        'hero_motions' => [
+            'burger' => 'Burger, built layer by layer',
+            'pizza' => 'Pizza, with a cheese pull',
+            'sushi' => 'Sushi on a wooden board',
+            'coffee' => 'Coffee, latte art and steam',
+            'bowl' => 'Bowl, filled ingredient by ingredient',
+            'cloche' => 'Silver cloche, lifted',
+            'none' => 'None (cover photo only)',
         ],
         'columns' => [
             'colour' => 'Colour',
