@@ -80,7 +80,12 @@ class _RejectSheetState extends State<RejectSheet> {
 
 /// One reason in a reject or cancel sheet: a large radio row.
 class ReasonTile extends StatelessWidget {
-  const ReasonTile({required this.label, required this.selected, required this.onTap});
+  const ReasonTile({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
 
   final String label;
   final bool selected;
