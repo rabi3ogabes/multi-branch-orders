@@ -39,6 +39,7 @@ final class SettingDefinitions
             'dispatch.radius_step_km' => ['group' => 'drivers', 'type' => 'int', 'min' => 1, 'max' => 10, 'suffix' => 'km'],
             'dispatch.reassign_offline_seconds' => ['group' => 'drivers', 'type' => 'int', 'min' => 30, 'max' => 900, 'suffix' => 'sec'],
             'dispatch.reassign_stalled_minutes' => ['group' => 'drivers', 'type' => 'int', 'min' => 1, 'max' => 30, 'suffix' => 'min'],
+            'dispatch.reoffer_after_minutes' => ['group' => 'drivers', 'type' => 'int', 'min' => 1, 'max' => 60, 'suffix' => 'min'],
             'driver_pay.base' => ['group' => 'driver_pay', 'type' => 'int', 'min' => 0, 'max' => 100000],
             'driver_pay.per_km' => ['group' => 'driver_pay', 'type' => 'int', 'min' => 0, 'max' => 10000],
             'driver_pay.per_extra_order' => ['group' => 'driver_pay', 'type' => 'int', 'min' => 0, 'max' => 10000],

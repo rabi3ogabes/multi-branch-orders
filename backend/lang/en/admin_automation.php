@@ -152,6 +152,10 @@ return [
                 'label' => 'Reassign when not heading to the branch for',
                 'help' => 'A driver more than 1 km away who gets no closer this long loses the trip.',
             ],
+            'reoffer_after_minutes' => [
+                'label' => 'Offer again to a driver who missed it after',
+                'help' => 'A driver who let the offer run out gets it again after this long. A driver who declined is not asked again.',
+            ],
         ],
         'driver_pay' => [
             'base' => [

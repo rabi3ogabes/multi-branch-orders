@@ -26,6 +26,7 @@ final readonly class DispatchSettings
         public int $payPerExtraOrder,
         public int $payPeakBonus,
         public string $peakHours,
+        public int $reofferAfterMinutes = 2,
     ) {}
 
     /** Batches never exceed three orders, whatever the setting says. */
@@ -53,6 +54,7 @@ final readonly class DispatchSettings
             payPerExtraOrder: (int) $get('driver_pay.per_extra_order', 300),
             payPeakBonus: (int) $get('driver_pay.peak_bonus', 400),
             peakHours: (string) $get('driver_pay.peak_hours', '12-14,19-23'),
+            reofferAfterMinutes: max(1, (int) $get('dispatch.reoffer_after_minutes', 2)),
         );
     }
 }

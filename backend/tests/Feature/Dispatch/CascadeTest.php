@@ -221,3 +221,34 @@ it('never offers the same driver two trips at once', function () {
     expect(Trip::query()->count())->toBe(2)
         ->and(DriverOffer::query()->where('driver_id', $only->id)->count())->toBe(1);
 });
+
+it('offers a trip again to a driver who missed it, after a short wait, but never to one who declined', function () {
+    $this->kit->setting('dispatch.offer_timeout_seconds', 20);
+    $this->kit->setting('dispatch.reoffer_after_minutes', 2);
+    $missed = $this->kit->driver(24.7010, 46.7000);
+    $this->kit->deliveryOrder($this->kit->north);
+    ($this->tick)();
+    $first = ($this->offerOf)($missed);
+
+    // The only driver lets it run out: nobody left to ask for now.
+    $this->travel(21)->seconds();
+    ($this->seen)($missed);
+    ($this->tick)();
+    expect($first->refresh()->status)->toBe(OfferStatus::Expired)
+        ->and(DriverOffer::query()->count())->toBe(1);
+
+    // Two minutes on, the same driver is asked again.
+    $this->travel(2)->minutes();
+    ($this->seen)($missed);
+    ($this->tick)();
+    $again = ($this->offerOf)($missed);
+    expect($again->id)->not->toBe($first->id)
+        ->and($again->status)->toBe(OfferStatus::Pending);
+
+    // A decline is final for this trip, however long it waits.
+    $this->actingAsApp($missed->user, 'driver')->postJson("/api/v1/driver/offers/{$again->id}/decline")->assertOk();
+    $this->travel(10)->minutes();
+    ($this->seen)($missed);
+    ($this->tick)();
+    expect(DriverOffer::query()->where('driver_id', $missed->id)->count())->toBe(2);
+});
