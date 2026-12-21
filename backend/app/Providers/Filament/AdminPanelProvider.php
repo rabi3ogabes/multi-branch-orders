@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Navigation\AdminNavigationGroup;
+use App\Filament\Pages\Auth\EditProfile;
 use App\Filament\Pages\Auth\Login;
 use App\Filament\Pages\Dashboard;
 use App\Http\Controllers\Admin\BrandPrintKitController;
@@ -31,6 +32,7 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login(Login::class)
+            ->profile(EditProfile::class, isSimple: false)
             ->brandName('Sufra HQ')
             ->brandLogo(fn () => view('filament.brand-logo'))
             ->brandLogoHeight('2.35rem')

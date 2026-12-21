@@ -15,25 +15,6 @@
 @endphp
 
 <x-filament-panels::page>
-    @if ($this->inPanel)
-        {{-- In the side panel: links open in the main window; the panel
-             shows the title, so the page's own heading steps aside. --}}
-        <base target="_top">
-        <style>
-            .fi-body { background: transparent; }
-            .fi-page { padding: 1.1rem 1.1rem 2rem; }
-            .fi-page .fi-header > div:first-child { display: none; }
-            .fi-page .fi-header { justify-content: flex-end; }
-        </style>
-        <script>
-            document.addEventListener('keydown', (event) => {
-                const modalOpen = Array.from(document.querySelectorAll('.fi-modal-window')).some((el) => el.offsetParent !== null);
-                if (event.key === 'Escape' && ! modalOpen && window.parent !== window) {
-                    window.parent.postMessage('sufra-panel:close', location.origin);
-                }
-            });
-        </script>
-    @endif
     <style>
         .mya { --mya-card: #fff; --mya-line: rgb(0 0 0 / .08); --mya-muted: rgb(87 83 78); --mya-soft: rgb(250 248 246); --mya-ink: #8A1538; --mya-gold: #D4A24E; }
         .dark .mya { --mya-card: rgb(28 25 23); --mya-line: rgb(255 255 255 / .09); --mya-muted: rgb(168 162 158); --mya-soft: rgb(41 37 36); --mya-ink: #e7a3b5; }
@@ -81,7 +62,8 @@
         .mya-foot a { font-size: .82rem; font-weight: 600; color: var(--mya-ink); }
     </style>
 
-    <div class="mya">
+    {{-- Links here open their page in the side panel (js/sufra/admin-nav.js). --}}
+    <div class="mya" data-sufra-panel-links>
         <section class="mya-hero">
             <span class="mya-hero-role">
                 <x-filament::icon icon="heroicon-m-shield-check" class="h-4 w-4" />

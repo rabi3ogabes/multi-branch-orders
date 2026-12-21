@@ -7,6 +7,7 @@ use App\Domain\Identity\Enums\Role;
 use App\Models\User;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Hash;
 
 /**
  * The seeded demo accounts, offered as one-tap sign-ins on every login page.
@@ -63,7 +64,9 @@ final class DemoAccounts
     }
 
     /**
-     * Admin panel accounts (email and password), each with its role.
+     * Admin panel accounts (email and password), each with its role. An
+     * account whose password was changed (My profile) is left out: its
+     * one-press sign-in would fail, and its owner closed that door on purpose.
      *
      * @return list<array{name: string, email: string, password: string, role: string}>
      */
@@ -72,7 +75,7 @@ final class DemoAccounts
         return array_values(self::users()
             ->filter(fn (User $user) => $user->email !== null && $user->hasAnyRole([
                 Role::HqAdmin->value, Role::BrandManager->value, Role::BranchManager->value,
-            ]))
+            ]) && Hash::check(DemoSeeder::PASSWORD, (string) $user->password))
             ->map(fn (User $user) => [
                 'name' => (string) $user->name,
                 'email' => (string) $user->email,

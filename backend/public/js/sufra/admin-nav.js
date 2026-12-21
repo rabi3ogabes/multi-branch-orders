@@ -49,6 +49,7 @@
  * unpins too, so the two never disagree.
  */
 (() => {
+    if (window.self !== window.top) return; // a page inside the side panel has no menu
     const KEY = 'sufra.sidebar.pinned';
     const root = document.documentElement;
     const desktop = window.matchMedia('(min-width: 64rem)');
@@ -189,15 +190,28 @@
 })();
 
 /*
- * The side panel. Links to the pages listed in PANEL_PAGES open in a panel
- * that slides in over the current page, instead of leaving it. The page
- * loads inside with ?panel=1, so it is the real page: its buttons and forms
- * work as usual, and its links open in the main window. Ctrl/Cmd-click
- * still opens the full page, and the panel has a button for it.
+ * The side panel. A link inside an element marked data-sufra-panel-links
+ * (the areas listed on My access) opens its page in a panel that slides in
+ * over the current page, instead of leaving it. It is the real page, shown
+ * without the menu and top bar: its buttons, forms and links work as usual.
+ * Ctrl/Cmd-click still opens the page in full, and the panel has a button
+ * for it.
  */
 (() => {
-    const PANEL_PAGES = ['/admin/my-access'];
     const root = document.documentElement;
+
+    // This page is the one inside the panel: no menu or top bar, and Escape
+    // (when no dialog of its own is open) closes the panel.
+    if (window.self !== window.top) {
+        root.classList.add('sufra-embedded');
+        document.addEventListener('keydown', (event) => {
+            if (event.key !== 'Escape') return;
+            const modalOpen = Array.from(document.querySelectorAll('.fi-modal-window')).some((el) => el.offsetParent !== null);
+            if (!modalOpen) window.parent.postMessage('sufra-panel:close', location.origin);
+        });
+        return;
+    }
+
     const arabic = () => (root.lang || '').startsWith('ar');
     const words = () => (arabic()
         ? { close: 'إغلاق', full: 'فتح الصفحة كاملة' }
@@ -211,7 +225,7 @@
         panel.classList.remove('is-open');
         panel.setAttribute('aria-hidden', 'true');
         document.body.style.overflow = '';
-        if (returnFocus && returnFocus.focus) returnFocus.focus();
+        if (returnFocus && returnFocus.isConnected && returnFocus.focus) returnFocus.focus({ preventScroll: true });
     };
 
     const build = () => {
@@ -223,7 +237,7 @@
             + '<section class="sufra-panel-sheet" role="dialog" aria-modal="true" aria-labelledby="sufra-panel-title">'
             + '<header class="sufra-panel-head">'
             + '<h2 class="sufra-panel-title" id="sufra-panel-title"></h2>'
-            + '<a class="sufra-panel-btn" data-full target="_top" title="' + w.full + '" aria-label="' + w.full + '">'
+            + '<a class="sufra-panel-btn" data-full title="' + w.full + '" aria-label="' + w.full + '">'
             + '<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M4.25 5.5a.75.75 0 0 0-.75.75v8.5c0 .41.34.75.75.75h8.5a.75.75 0 0 0 .75-.75v-4a.75.75 0 0 1 1.5 0v4A2.25 2.25 0 0 1 12.75 17h-8.5A2.25 2.25 0 0 1 2 14.75v-8.5A2.25 2.25 0 0 1 4.25 4h5a.75.75 0 0 1 0 1.5h-5Zm7.25-.75a.75.75 0 0 1 .75-.75h3.5a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0V6.56l-5.22 5.22a.75.75 0 1 1-1.06-1.06l5.22-5.22h-1.69a.75.75 0 0 1-.75-.75Z"/></svg></a>'
             + '<button type="button" class="sufra-panel-btn" data-close title="' + w.close + '" aria-label="' + w.close + '">'
             + '<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z"/></svg></button>'
@@ -232,6 +246,17 @@
             + '</section>';
         el.addEventListener('click', (event) => {
             if (event.target.closest('[data-close]')) close();
+        });
+        // The full-page button opens the page the panel shows now, wherever
+        // the person went inside it.
+        el.querySelector('[data-full]').addEventListener('click', (event) => {
+            const frame = el.querySelector('iframe');
+            try {
+                if (frame && frame.contentWindow) {
+                    event.preventDefault();
+                    location.href = frame.contentWindow.location.href;
+                }
+            } catch (e) { /* not readable: follow the link as it is */ }
         });
         document.body.appendChild(el);
         return el;
@@ -244,18 +269,14 @@
         panel.querySelector('[data-full]').href = url;
 
         const body = panel.querySelector('.sufra-panel-body');
-        const src = url + (url.includes('?') ? '&' : '?') + 'panel=1';
         let frame = body.querySelector('iframe');
-        if (!frame || frame.dataset.src !== src) {
-            if (frame) frame.remove();
-            body.classList.remove('is-ready');
-            frame = document.createElement('iframe');
-            frame.title = title;
-            frame.dataset.src = src;
-            frame.addEventListener('load', () => body.classList.add('is-ready'));
-            frame.src = src;
-            body.appendChild(frame);
-        }
+        if (frame) frame.remove();
+        body.classList.remove('is-ready');
+        frame = document.createElement('iframe');
+        frame.title = title;
+        frame.addEventListener('load', () => body.classList.add('is-ready'));
+        frame.src = url;
+        body.appendChild(frame);
 
         panel.setAttribute('aria-hidden', 'false');
         document.body.style.overflow = 'hidden';
@@ -266,22 +287,28 @@
 
     document.addEventListener('click', (event) => {
         if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-        const link = event.target.closest('a[href]');
-        if (!link || link.target === '_blank' || link.closest('.sufra-panel')) return;
+        const link = event.target.closest('[data-sufra-panel-links] a[href]');
+        if (!link || link.target === '_blank') return;
         const url = new URL(link.href, location.href);
-        if (url.origin !== location.origin || !PANEL_PAGES.includes(url.pathname)) return;
-        if (location.pathname === url.pathname) return; // already on it
+        if (url.origin !== location.origin || url.pathname === location.pathname) return;
         event.preventDefault();
         event.stopPropagation();
-        const label = link.querySelector('.fi-sidebar-item-label');
-        open(url.pathname + url.search, (label ? label.textContent : link.textContent).trim(), link);
+        const title = link.textContent.replace(/[\u2190\u2192]/g, '').trim();
+        open(url.pathname + url.search + url.hash, title, link);
     }, true);
 
     document.addEventListener('keydown', (event) => {
         if (event.key === 'Escape') close();
     });
 
-    // A page inside the panel asks to close it (Escape pressed in there).
+    // Livewire navigation replaces the page: drop a panel left open.
+    document.addEventListener('livewire:navigating', () => {
+        close();
+        if (panel) panel.remove();
+        panel = null;
+    });
+
+    // The page inside the panel asks to close it (Escape pressed in there).
     window.addEventListener('message', (event) => {
         if (event.origin === location.origin && event.data === 'sufra-panel:close') close();
     });
