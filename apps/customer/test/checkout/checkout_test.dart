@@ -9,6 +9,7 @@ import 'package:customer/src/foodcourt/store_intro.dart';
 import 'package:customer/src/session/session_controller.dart';
 import 'package:customer/src/storefront/storefront_controller.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart' show Icons;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -325,6 +326,42 @@ void main() {
       await tester.tap(find.descendant(of: card, matching: find.text('WELCOME20')));
       await settle(tester);
       expect(container.read(cartControllerProvider).couponCode, 'WELCOME20');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('an offer card says applied only once the server takes the code', (tester) async {
+      final api = FakeCustomerApi()
+        ..offerList = [
+          StoreOffer.fromJson({'code': 'WELCOME20', 'headline': '20% off your first order', 'type': 'percent', 'value': 20}),
+        ]
+        // The account already ordered: the server refuses a first-order code.
+        ..quoteResult = Quote.fromJson(quoteJson()).withCouponError('This code is for your first order only.');
+      final container = featureContainer(api: api, session: signedInSession());
+      await tester.runAsync(() async {
+        await container.read(cartControllerProvider.notifier).ready;
+        await placeCustomer(container);
+        final store = storefront();
+        final burger = store.menu.productById(10)!;
+        await container
+            .read(cartControllerProvider.notifier)
+            .add(burger, 1, [burger.optionById(4)!], null, store: store);
+      });
+      await pumpFeature(tester, container, const CheckoutScreen(), width: 360);
+      await settle(tester);
+
+      final card = find.byKey(StoreIntroKeys.offer('WELCOME20'));
+      await tester.ensureVisible(card);
+      await tester.tap(find.descendant(of: card, matching: find.text('WELCOME20')));
+      await settle(tester);
+      expect(container.read(cartControllerProvider).couponCode, 'WELCOME20');
+      expect(find.descendant(of: card, matching: find.byIcon(Icons.check_rounded)), findsNothing);
+      expect(find.descendant(of: card, matching: find.byIcon(Icons.add_rounded)), findsOneWidget);
+
+      // Accepted: the card turns to "Applied".
+      api.quoteResult = Quote.fromJson({...quoteJson(), 'coupon': 'WELCOME20'});
+      container.read(checkoutControllerProvider.notifier).refreshQuote();
+      await settle(tester);
+      expect(find.descendant(of: card, matching: find.byIcon(Icons.check_rounded)), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

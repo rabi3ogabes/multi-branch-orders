@@ -277,7 +277,8 @@ class _Sections extends ConsumerWidget {
             children: [
               OffersStrip(
                 brandSlug: cart.brandSlug,
-                applied: cart.couponCode,
+                // "Applied" only once the server took the code, never for a refused one.
+                applied: state.quote?.couponError == null ? state.quote?.couponCode : null,
                 onUse: controller.setCoupon,
               ),
               _CouponField(
