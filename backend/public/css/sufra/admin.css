@@ -1004,10 +1004,10 @@ html[dir='rtl'] { --sufra-dir: -1; }
 
 /* ------------------------------------------------- the side panel */
 
-/* My access opens here, over the page it was pressed on, instead of
-   leaving it. It slides in from the side away from the menu. The page
-   itself loads inside (?panel=1), so its buttons and forms all work.
-   See js/sufra/admin-nav.js. */
+/* The areas listed on My access open here, over the page, instead of
+   leaving it. It slides in from the side away from the menu. The real page
+   loads inside, without its menu and top bar (html.sufra-embedded), so its
+   buttons, forms and links all work. See js/sufra/admin-nav.js. */
 .sufra-panel {
     position: fixed;
     inset: 0;
@@ -1028,7 +1028,7 @@ html[dir='rtl'] { --sufra-dir: -1; }
     position: absolute;
     inset-block: 0.75rem;
     inset-inline-end: 0.75rem;
-    width: min(34rem, calc(100vw - 1.5rem));
+    width: min(76rem, calc(100vw - 7rem));
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -1153,6 +1153,19 @@ html[dir='rtl'] { --sufra-dir: -1; }
 @keyframes sufra-shimmer {
     from { background-position: 100% 0; }
     to { background-position: -100% 0; }
+}
+
+/* The page inside the panel: the panel is its frame, so no menu or top bar. */
+html.sufra-embedded .fi-topbar-ctn,
+html.sufra-embedded .fi-main-sidebar,
+html.sufra-embedded .fi-sidebar-close-overlay,
+html.sufra-embedded .fi-layout-sidebar-toggle-btn-ctn {
+    display: none !important;
+}
+
+html.sufra-embedded .fi-main-ctn {
+    min-height: 100dvh;
+    opacity: 1;
 }
 
 @media (max-width: 40rem) {

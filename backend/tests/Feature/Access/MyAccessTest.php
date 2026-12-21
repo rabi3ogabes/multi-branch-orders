@@ -209,17 +209,11 @@ it('counts HQ’s waiting requests in the sidebar', function () {
         ->assertSee(trans_choice('admin_access.page.hq_pending', 2, ['count' => 2]));
 });
 
-it('opens on its own, without the menu, inside the side panel', function () {
+it('is a normal page whose area links open in the side panel', function () {
     $this->actingAs($this->brandManager);
-
-    $this->get(MyAccess::getUrl(['panel' => 1]))
-        ->assertOk()
-        ->assertSee('<base target="_top">', false)
-        ->assertSee('sufra-panel:close', false)
-        ->assertDontSee('fi-main-sidebar', false);
 
     $this->get(MyAccess::getUrl())
         ->assertOk()
         ->assertSee('fi-main-sidebar', false)
-        ->assertDontSee('<base target="_top">', false);
+        ->assertSee('data-sufra-panel-links', false);
 });
