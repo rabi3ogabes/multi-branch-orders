@@ -116,9 +116,18 @@ final class OfferCascade
             $distances[$row['driver_id']] = $row['distance_km'];
         }
 
+        // A driver who declined is never asked again for this trip. One who
+        // let the offer run out (or had it withdrawn) is asked again after
+        // reoffer_after_minutes: with few drivers on shift, a missed buzz
+        // must not leave the order without anyone to offer it to.
+        $askAgainFrom = $now->subMinutes(DispatchSettings::for($branch)->reofferAfterMinutes);
         $excluded = DriverOffer::query()
             ->where('trip_id', $trip->id)
-            ->whereIn('status', [OfferStatus::Declined, OfferStatus::Expired, OfferStatus::Withdrawn])
+            ->where(fn ($q) => $q
+                ->where('status', OfferStatus::Declined)
+                ->orWhere(fn ($q) => $q
+                    ->whereIn('status', [OfferStatus::Expired, OfferStatus::Withdrawn])
+                    ->where('updated_at', '>', $askAgainFrom)))
             ->pluck('driver_id')
             ->all();
         $busy = DriverOffer::query()
