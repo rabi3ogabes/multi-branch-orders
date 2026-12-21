@@ -78,6 +78,27 @@ class OrderActions {
     }
   }
 
+  /// Cancels an accepted order with [reason]. Returns false on failure.
+  Future<bool> cancel(Order order, CancelReason reason, {required Notify notify}) async {
+    unawaited(AppHaptics.warning());
+    final outcome = await _board.setStatus(
+      order,
+      OrderStatus.cancelledByBranch,
+      reason: reason.wire,
+    );
+    switch (outcome) {
+      case ActionDone():
+        return true;
+      case ActionQueued():
+        notify('restaurant.accept.queued'.tr());
+        return true;
+      case ActionFailed(:final failure):
+        unawaited(AppHaptics.error());
+        notify(failureText(failure));
+        return false;
+    }
+  }
+
   /// Start preparing, ready, handed over. Returns false on failure.
   Future<bool> advance(Order order, OrderStatus next, {required Notify notify}) async {
     unawaited(AppHaptics.success());

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/models.dart';
 import 'accept_sheet.dart';
+import 'cancel_sheet.dart';
 import 'order_actions.dart';
 import 'reject_sheet.dart';
 
@@ -38,4 +39,13 @@ Future<bool> startReject(BuildContext context, WidgetRef ref, Order order) async
 Future<bool> startAdvance(BuildContext context, WidgetRef ref, Order order, OrderStatus next) {
   final notify = notifierFor(context);
   return ref.read(orderActionsProvider).advance(order, next, notify: notify);
+}
+
+/// Cancel sheet → cancel. Returns true when the order was cancelled (or queued).
+Future<bool> startCancel(BuildContext context, WidgetRef ref, Order order) async {
+  final notify = notifierFor(context);
+  final actions = ref.read(orderActionsProvider);
+  final reason = await showCancelSheet(context, order);
+  if (reason == null) return false;
+  return actions.cancel(order, reason, notify: notify);
 }
