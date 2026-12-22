@@ -7,6 +7,7 @@ use App\Domain\Orders\Enums\OrderStatus;
 use App\Domain\Orders\Models\Order;
 use App\Domain\Orders\OrderStateMachine;
 use App\Domain\Orders\Support\Actor;
+use App\Domain\Tracking\DriverCard;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\OrderHistoryRequest;
 use App\Http\Requests\Api\V1\UpdateOrderStatusRequest;
@@ -39,6 +40,7 @@ class BranchOrderController extends Controller
             ->orderBy('id')
             ->limit(200)
             ->get();
+        DriverCard::preload($orders);
 
         return OrderResource::collection($orders);
     }

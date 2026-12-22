@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Domain\Identity\StaffBranches;
 use App\Domain\Orders\Enums\OrderStatus;
 use App\Domain\Orders\Models\Order;
+use App\Domain\Tracking\DriverCard;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\V1\OrderResource;
 use App\Models\User;
@@ -35,6 +36,7 @@ class StaffOrderController extends Controller
             ->orderBy('id')
             ->limit(self::LIMIT)
             ->get();
+        DriverCard::preload($orders);
 
         return OrderResource::collection($orders);
     }

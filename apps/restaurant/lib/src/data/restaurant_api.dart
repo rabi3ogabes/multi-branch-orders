@@ -82,7 +82,23 @@ class RestaurantApi {
     decode: (body) => CashSummary.fromJson(dataObject(body)),
   );
 
+  /// Online drivers the branch can hand an order to, best pick first,
+  /// each with the orders they carry now.
+  Future<Result<List<BranchDriver>>> branchDrivers(int branchId) => _client.get(
+    'branches/$branchId/drivers',
+    decode: (body) => [for (final d in dataList(body)) BranchDriver.fromJson(d)],
+  );
+
   // --- Mutations ---------------------------------------------------------------
+
+  /// Hands a delivery order to [driverId] by hand. Returns the updated order.
+  Future<Result<Order>> assignDriver(String code, int driverId, {String? idempotencyKey}) =>
+      _client.post(
+        'orders/$code/driver',
+        data: {'driver_id': driverId},
+        idempotencyKey: idempotencyKey ?? ApiClient.newIdempotencyKey(),
+        decode: decodeOrder,
+      );
 
   /// E4: moves an order to [status]. [reason] is required for `rejected`
   /// (use [RejectReason.wire]) and `cancelled_by_branch`. [prepMinutes]

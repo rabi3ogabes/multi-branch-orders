@@ -501,6 +501,37 @@
       "scheduled": "Pickup {} · start {}",
       "scheduled_short": "Pickup {}",
       "start_scheduled_alert": "Start #{} · pickup at {}"
+    },
+    "assign": {
+      "open": "Assign a driver",
+      "open_short": "Assign",
+      "title": "Assign a driver",
+      "subtitle": "Order {} · online drivers, best pick first",
+      "refresh": "Refresh",
+      "action": "Assign",
+      "done": "{} is taking order {}",
+      "error_title": "Couldn’t load drivers",
+      "retry": "Try again",
+      "empty_title": "No drivers online",
+      "empty_message": "Drivers appear here once they go online in the driver app.",
+      "distance": "{} km away",
+      "online": "Online now",
+      "last_seen": "Seen {} ago",
+      "not_seen": "Not seen yet",
+      "minutes": "{} min",
+      "hours": "{} h",
+      "busy_on_road": "Out delivering",
+      "busy_elsewhere": "On another branch’s trip",
+      "collecting_here": "Collecting here",
+      "free": "Free",
+      "orders": {
+        "one": "{} order",
+        "other": "{} orders"
+      },
+      "orders_label": {
+        "one": "order",
+        "other": "orders"
+      }
     }
   },
   "driver": {

@@ -1125,6 +1125,72 @@ paths:
                   from: { type: string }
                   to: { type: string }
 
+  /branches/{branch}/drivers:
+    get:
+      tags: [Restaurant]
+      summary: Online drivers the branch can hand an order to, with what each carries
+      description: |
+        Active, online drivers of the branch's company, best pick first: assignable before
+        busy, live before silent, nearest first. `active_orders` counts the orders a driver
+        carries now (assigned, at the branch, picked up, on the way, arrived). A driver is
+        `assignable` when free, or still collecting from this branch (the order joins their
+        trip); `busy` says why not otherwise (`on_road`, `elsewhere`).
+      parameters:
+        - { name: branch, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Drivers
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: integer }
+                        name: { type: string }
+                        phone: { type: string, nullable: true }
+                        vehicle: { type: string, example: motorbike }
+                        status: { type: string, enum: [available, on_trip] }
+                        distance_km: { type: number, nullable: true }
+                        active_orders: { type: integer }
+                        live: { type: boolean, description: Seen within the last ~90 s }
+                        last_seen_at: { type: string, format: date-time, nullable: true }
+                        here: { type: boolean, description: Their current trip is from this branch }
+                        assignable: { type: boolean }
+                        busy: { type: string, nullable: true, enum: [on_road, elsewhere] }
+        '403': { description: Not a restaurant-app token }
+
+  /orders/{code}/driver:
+    post:
+      tags: [Restaurant]
+      summary: Hand a delivery order to a driver by hand
+      description: |
+        For an accepted, preparing or ready delivery without a driver. An order the dispatcher
+        hasn't planned yet gets its own trip; an order on a trip still looking for a driver takes
+        that trip with it (any open offer is withdrawn). The driver gets the trip at once
+        (`trip.updated`, push). Returns the order with `driver: {id, name, phone, vehicle}`.
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [driver_id]
+              properties:
+                driver_id: { type: integer }
+      responses:
+        '200': { description: Updated order }
+        '403': { description: Not a restaurant-app token }
+        '404': { description: Not this branch's order, or not this company's driver }
+        '409': { description: 'The order can''t take a driver now (errors.status), or the driver is offline or busy elsewhere' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
   # ── Driver app (Phase 4) ──────────────────────────────────────────────
   /driver/me:
     get:

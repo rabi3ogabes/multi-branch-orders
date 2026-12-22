@@ -18,6 +18,7 @@ abstract final class BoardCardKeys {
   static const note = Key('board-card-note');
   static const code = Key('board-card-code');
   static const branch = Key('board-card-branch');
+  static const assignDriver = Key('board-card-assign-driver');
 }
 
 /// One order on the board: big code, channel and type, items, customer,
@@ -35,6 +36,7 @@ class BoardOrderCard extends StatelessWidget {
     this.onAcceptWithTime,
     this.onReject,
     this.onAdvance,
+    this.onAssignDriver,
     this.branchName,
     this.now,
   });
@@ -49,6 +51,9 @@ class BoardOrderCard extends StatelessWidget {
 
   /// Moves the order to the given next status (start preparing, ready, handed over).
   final ValueChanged<OrderStatus>? onAdvance;
+
+  /// Opens the driver picker for a delivery still waiting for a driver.
+  final VoidCallback? onAssignDriver;
 
   /// The order's branch, on the "All branches" board; null on one branch's.
   final String? branchName;
@@ -186,7 +191,21 @@ class BoardOrderCard extends StatelessWidget {
                 if (!order.isDriveThru &&
                     (entry.column == BoardColumn.ready || entry.column == BoardColumn.out)) ...[
                   const SizedBox(height: AppSpace.md),
-                  DriverLine(order: order),
+                  Row(
+                    children: [
+                      Expanded(child: DriverLine(order: order)),
+                      if (onAssignDriver != null && order.canAssignDriver) ...[
+                        const SizedBox(width: AppSpace.sm),
+                        TextButton.icon(
+                          key: BoardCardKeys.assignDriver,
+                          onPressed: onAssignDriver,
+                          icon: const Icon(Icons.person_add_alt_1_rounded, size: 20),
+                          label: Text('restaurant.assign.open_short'.tr()),
+                          style: TextButton.styleFrom(minimumSize: const Size(0, 44)),
+                        ),
+                      ],
+                    ],
+                  ),
                 ],
                 ..._actions(context, order),
               ],

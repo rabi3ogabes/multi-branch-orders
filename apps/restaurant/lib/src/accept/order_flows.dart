@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../board/board_controller.dart';
 import '../data/models.dart';
+import '../dispatch/assign_driver_sheet.dart';
 import 'accept_sheet.dart';
 import 'cancel_sheet.dart';
 import 'order_actions.dart';
@@ -56,4 +60,11 @@ Future<bool> startCancel(BuildContext context, WidgetRef ref, Order order) async
   final reason = await showCancelSheet(context, order);
   if (reason == null) return false;
   return actions.cancel(order, reason, notify: notify);
+}
+
+/// Driver picker → assign. Returns the updated order once a driver took it.
+Future<Order?> startAssignDriver(BuildContext context, WidgetRef ref, Order order) async {
+  final updated = await showAssignDriverSheet(context, order);
+  if (updated != null) unawaited(ref.read(boardControllerProvider.notifier).refresh());
+  return updated;
 }

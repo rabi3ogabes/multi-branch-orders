@@ -134,6 +134,12 @@ class Order {
   /// and the kitchen hands it over itself once it is ready.
   bool get isCollected => isPickup || isDriveThru;
 
+  /// A delivery the branch can still hand to a driver by hand.
+  bool get canAssignDriver =>
+      isDelivery &&
+      driver == null &&
+      (status == OrderStatus.accepted || status == OrderStatus.preparing || status == OrderStatus.ready);
+
   /// A drive-thru customer has said they are at the window.
   bool get isCarAtWindow => isDriveThru && (driveThru?.hasArrived ?? false);
 

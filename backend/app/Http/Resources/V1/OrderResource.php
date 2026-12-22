@@ -86,8 +86,9 @@ class OrderResource extends JsonResource
                 'eta_min' => $this->quoted_eta_min,
             ],
             'customer' => $this->customerForStaff(),
-            // Customers see who brings the order while it is on its way; staff never get it here.
-            'driver' => $this->forCustomer ? DriverCard::for($this->resource) : null,
+            // Who brings the order while it is on its way: a short card for the
+            // customer, the full name and phone for the branch.
+            'driver' => $this->forCustomer ? DriverCard::for($this->resource) : DriverCard::forStaff($this->resource),
             'elapsed' => $this->elapsed(),
             'notes' => $this->notes,
             'cancel_reason' => $this->cancel_reason,

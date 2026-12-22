@@ -28,5 +28,8 @@ return [
         'cash_required' => 'Enter the cash you collected.',
         'cash_not_allowed' => 'This order was paid by card: no cash to collect.',
         'photo_required' => 'Take a photo of the delivery.',
+        'busy_elsewhere' => 'This driver is out on another delivery. Pick someone free or already collecting here.',
+        'not_available' => 'This driver is offline right now.',
+        'not_assignable' => 'This order can’t take a driver now.',
     ],
 ];
