@@ -9,6 +9,7 @@ use App\Domain\Notifications\WhatsApp\DatabaseWhatsAppTemplates;
 use App\Domain\Notifications\WhatsApp\LogWhatsAppGateway;
 use App\Domain\Notifications\WhatsApp\Models\WhatsAppInboundMessage;
 use App\Domain\Notifications\WhatsApp\Models\WhatsAppLinkToken;
+use App\Domain\Notifications\WhatsApp\TemplateSync;
 use App\Domain\Notifications\WhatsApp\WhatsAppGateway;
 use App\Domain\Notifications\WhatsApp\WhatsAppTemplates;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -52,7 +53,9 @@ class WhatsAppServiceProvider extends ServiceProvider
         $this->loadRoutesFrom(base_path('routes/webhooks.php'));
 
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
-            $schedule->command('whatsapp:sync-templates')->dailyAt('03:15')->withoutOverlapping()->onOneServer();
+            // Skipped, not failed, until WhatsApp is set up: a nightly failure would only be noise.
+            $schedule->command('whatsapp:sync-templates')->dailyAt('03:15')->withoutOverlapping()->onOneServer()
+                ->when(fn (): bool => TemplateSync::configured());
 
             $schedule->call(function (): void {
                 $before = now()->subDays((int) config('whatsapp.retention_days', 90));

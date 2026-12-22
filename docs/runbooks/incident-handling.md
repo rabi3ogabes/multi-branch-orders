@@ -147,7 +147,10 @@ reroute, dispatch, SLA alerts, daily summaries, campaigns, reports, prep-time tr
 
 1. On the SixPanel server, check the `scheduler` cron entry (`* * * * *`) is present and enabled.
 2. Run `php artisan schedule:run` once by hand and read the output.
-3. Check the application log (`storage/logs`) and disk space.
+3. Check the application log (`storage/logs`) and disk space. The log (and Sentry, once on) holds
+   faults only: refusals the apps answer with a message, such as a driver too far to check in, a
+   closed branch, an address outside every zone or a status change the order can't make, are not
+   logged.
 4. Until fixed, branches must accept every order by hand and HQ must dispatch from
    **Operations › Dispatcher**.
 

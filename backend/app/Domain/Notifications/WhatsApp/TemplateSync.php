@@ -20,6 +20,13 @@ final class TemplateSync
 
     public function __construct(private readonly Http $http) {}
 
+    /** True once the Business Account and its access token are set, so there is something to sync. */
+    public static function configured(): bool
+    {
+        return (string) config('whatsapp.cloud.business_account_id') !== ''
+            && (string) config('whatsapp.cloud.access_token') !== '';
+    }
+
     /**
      * @return array{synced: int, approved: int, removed: int}
      *
@@ -29,7 +36,7 @@ final class TemplateSync
     {
         $waba = (string) config('whatsapp.cloud.business_account_id');
         $token = (string) config('whatsapp.cloud.access_token');
-        if ($waba === '' || $token === '') {
+        if (! self::configured()) {
             throw new RuntimeException('Add the WhatsApp provider in Settings → Integrations (or set WHATSAPP_BUSINESS_ACCOUNT_ID and WHATSAPP_ACCESS_TOKEN) to sync templates.');
         }
 

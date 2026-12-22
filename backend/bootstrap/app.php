@@ -1,5 +1,8 @@
 <?php
 
+use App\Domain\Dispatch\DispatchError;
+use App\Domain\Orders\Routing\RouteUnavailable;
+use App\Domain\Orders\TransitionDenied;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocaleFromHeader;
 use Illuminate\Foundation\Application;
@@ -35,6 +38,17 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         Integration::handles($exceptions);
+
+        // Expected refusals, answered to the app as a 4xx with a message for the person
+        // (a driver too far to check in, a branch closed, an address outside every zone, a
+        // status change the lifecycle doesn't allow). They are not faults: kept out of the
+        // error log and Sentry so those show only what needs fixing. A queued job that
+        // throws one still lands in failed jobs.
+        $exceptions->dontReport([
+            DispatchError::class,
+            RouteUnavailable::class,
+            TransitionDenied::class,
+        ]);
 
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
