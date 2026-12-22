@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\Auth\OtpController;
 use App\Http\Controllers\Api\V1\Auth\SessionController;
 use App\Http\Controllers\Api\V1\BranchControlController;
 use App\Http\Controllers\Api\V1\BranchController;
+use App\Http\Controllers\Api\V1\BranchDriverController;
 use App\Http\Controllers\Api\V1\BranchOrderController;
 use App\Http\Controllers\Api\V1\BranchReportController;
 use App\Http\Controllers\Api\V1\BranchStockController;
@@ -150,6 +151,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::get('branches/{branch}/orders', [BranchOrderController::class, 'index'])->name('branches.orders');
             Route::get('branches/{branch}/orders/history', [BranchOrderController::class, 'history'])->name('branches.orders.history');
             Route::post('orders/{order:code}/status', [BranchOrderController::class, 'update'])->name('orders.status');
+            Route::get('branches/{branch}/drivers', [BranchDriverController::class, 'index'])->name('branches.drivers');
+            Route::post('orders/{order:code}/driver', [BranchDriverController::class, 'assign'])->middleware('throttle:30,1')->name('orders.driver');
             Route::post('branches/{branch}/controls', BranchControlController::class)->name('branches.controls');
             Route::get('branches/{branch}/stock', [BranchStockController::class, 'index'])->name('branches.stock');
             Route::post('branches/{branch}/stock', [BranchStockController::class, 'update'])->name('branches.stock.update');

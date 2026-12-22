@@ -591,4 +591,43 @@ void main() {
       expect(formatApiDate(DateTime(2026, 3, 7)), '2026-03-07');
     });
   });
+
+  group('driver assignment', () {
+    test('a delivery without a driver can be assigned until it leaves', () {
+      final order = _decode(_orderJson);
+      expect(order.canAssignDriver, isFalse, reason: 'not accepted yet');
+      expect(order.withStatus(OrderStatus.accepted).canAssignDriver, isTrue);
+      expect(order.withStatus(OrderStatus.ready).canAssignDriver, isTrue);
+      expect(order.withStatus(OrderStatus.pickedUp).canAssignDriver, isFalse);
+
+      final assigned = _decode(
+        _orderJson
+            .replaceFirst('"driver": null', '"driver": {"id": 4, "name": "Yousef Al-Naimi", "phone": "+97455000005"}')
+            .replaceFirst('"status": "pending_acceptance"', '"status": "ready"'),
+      );
+      expect(assigned.driver?.name, 'Yousef Al-Naimi');
+      expect(assigned.canAssignDriver, isFalse);
+    });
+
+    test('BranchDriver reads what the driver carries and why they are busy', () {
+      final driver = BranchDriver.fromJson({
+        'id': 2,
+        'name': 'Majed',
+        'phone': '+97455000006',
+        'vehicle': 'car',
+        'distance_km': 3.9,
+        'active_orders': 2,
+        'live': true,
+        'last_seen_at': '2026-12-22T04:08:47Z',
+        'here': false,
+        'assignable': false,
+        'busy': 'elsewhere',
+      });
+      expect(driver.activeOrders, 2);
+      expect(driver.distanceKm, 3.9);
+      expect(driver.busy, DriverBusy.elsewhere);
+      expect(driver.assignable, isFalse);
+      expect(BranchDriver.fromJson({'id': 1, 'name': 'Y'}).busy, isNull);
+    });
+  });
 }

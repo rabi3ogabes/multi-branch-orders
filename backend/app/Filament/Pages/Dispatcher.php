@@ -4,10 +4,10 @@ namespace App\Filament\Pages;
 
 use App\Domain\Branches\Models\Branch;
 use App\Domain\Dispatch\DispatchError;
+use App\Domain\Dispatch\DriverRoster;
 use App\Domain\Dispatch\Enums\OfferStatus;
 use App\Domain\Dispatch\Enums\TripStatus;
 use App\Domain\Dispatch\Enums\WithdrawReason;
-use App\Domain\Dispatch\Geo;
 use App\Domain\Dispatch\Models\Trip;
 use App\Domain\Dispatch\TripFlow;
 use App\Domain\Drivers\Enums\DriverStatus;
@@ -229,31 +229,28 @@ class Dispatcher extends Page
     }
 
     /**
-     * Available drivers of the trip's company, nearest to its branch first.
-     * Drivers without a known location come last.
+     * Drivers who can take the trip now, best pick first, each with what
+     * they carry already: available drivers, and those collecting from the
+     * same branch (the trip's orders join theirs).
      *
      * @return array<int, string> driver id → label
      */
     public function driverOptions(Trip $trip): array
     {
-        $branch = $trip->branch;
+        $options = [];
+        foreach (DriverRoster::forBranch($trip->branch) as $row) {
+            if (! $row['assignable']) {
+                continue;
+            }
+            $name = $row['driver']->user->name;
+            $orders = trans_choice('dispatch_admin.dispatcher.actions.orders_count', $row['active_orders'], ['count' => $row['active_orders']]);
+            $label = $row['km'] === null
+                ? __('dispatch_admin.dispatcher.actions.assign_option_no_location', ['name' => $name, 'orders' => $orders])
+                : __('dispatch_admin.dispatcher.actions.assign_option', ['name' => $name, 'km' => number_format($row['km'], 1), 'orders' => $orders]);
+            $options[$row['driver']->id] = $row['live'] ? $label : $label.' · '.__('dispatch_admin.dispatcher.actions.not_live');
+        }
 
-        return Driver::query()->with('user')
-            ->where('company_id', $trip->company_id)
-            ->where('active', true)
-            ->where('status', DriverStatus::Available->value)
-            ->get()
-            ->map(fn (Driver $d) => [
-                'driver' => $d,
-                'km' => $d->hasLocation() ? Geo::distanceKm((float) $d->last_lat, (float) $d->last_lng, (float) $branch->lat, (float) $branch->lng) : null,
-            ])
-            ->sortBy(fn (array $row) => $row['km'] ?? PHP_FLOAT_MAX)
-            ->mapWithKeys(fn (array $row) => [
-                $row['driver']->id => $row['km'] === null
-                    ? __('dispatch_admin.dispatcher.actions.assign_option_no_location', ['name' => $row['driver']->user->name])
-                    : __('dispatch_admin.dispatcher.actions.assign_option', ['name' => $row['driver']->user->name, 'km' => number_format($row['km'], 1)]),
-            ])
-            ->all();
+        return $options;
     }
 
     public function assignAction(): Action

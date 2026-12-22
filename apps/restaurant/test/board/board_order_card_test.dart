@@ -153,6 +153,43 @@ void main() {
     expect(find.byIcon(Icons.two_wheeler_rounded), findsOneWidget);
   });
 
+  testWidgets('a ready delivery waiting for a driver offers to assign one', (tester) async {
+    var opened = 0;
+    final waiting = testOrder('DRV002', status: OrderStatus.ready, type: OrderType.delivery);
+    await tester.pumpWidget(
+      _host(
+        BoardOrderCard(
+          entry: BoardEntry(order: waiting, receivedAt: t0),
+          now: t0,
+          onAssignDriver: () => opened++,
+        ),
+        direction: TextDirection.rtl,
+      ),
+    );
+    await tester.tap(find.byKey(BoardCardKeys.assignDriver));
+    expect(opened, 1);
+    expect(tester.takeException(), isNull);
+
+    final taken = testOrder(
+      'DRV003',
+      status: OrderStatus.driverAssigned,
+      type: OrderType.delivery,
+      driver: const OrderDriver(id: 7, name: 'Omar'),
+    );
+    await tester.pumpWidget(
+      _host(
+        BoardOrderCard(
+          entry: BoardEntry(order: taken, receivedAt: t0),
+          now: t0,
+          onAssignDriver: () => opened++,
+        ),
+        direction: TextDirection.ltr,
+      ),
+    );
+    expect(find.byKey(BoardCardKeys.assignDriver), findsNothing);
+    expect(find.text('Omar'), findsOneWidget);
+  });
+
   group('drive-thru', () {
     // Translations aren't loaded in widget tests, so localised strings show
     // as their keys.

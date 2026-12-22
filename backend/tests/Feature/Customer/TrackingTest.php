@@ -88,7 +88,7 @@ it('shows the driver only while one is bringing the order, and hides the code on
         ->assertJsonPath('data.eta.minutes_left', null);
 });
 
-it('gives the customer the tracking link and the driver card, but never staff', function () {
+it('gives the customer the tracking link and the driver card; staff get only who is collecting', function () {
     $driver = $this->kit->driver();
     $this->order->forceFill(['status' => 'picked_up', 'driver_id' => $driver->user_id])->save();
 
@@ -102,7 +102,12 @@ it('gives the customer the tracking link and the driver card, but never staff', 
 
     $this->actingAsApp($this->kit->northStaff, 'restaurant')->getJson("/api/v1/branches/{$this->kit->north->id}/orders")
         ->assertOk()
-        ->assertJsonPath('data.0.driver', null)
+        ->assertJsonPath('data.0.driver', [
+            'id' => $driver->id,
+            'name' => $driver->user->name,
+            'phone' => $driver->user->phone,
+            'vehicle' => $driver->vehicle->value,
+        ])
         ->assertJsonMissingPath('data.0.tracking_url')
         ->assertJsonMissingPath('data.0.can_rate')
         ->assertJsonMissingPath('data.0.rating')

@@ -10,6 +10,8 @@ import '../accept/order_actions.dart';
 import '../accept/order_flows.dart';
 import '../data/data_providers.dart';
 import '../data/models.dart';
+import '../realtime/branch_event.dart';
+import '../realtime/branch_feed.dart';
 import '../shared/failure_text.dart';
 import 'board_order_card.dart';
 import 'drive_thru_line.dart';
@@ -19,6 +21,10 @@ import 'order_summary.dart';
 /// Opens the full order: the car for drive-thru, the kitchen's next step
 /// (accept, reject, start preparing, ready, handed over, cancel), items with
 /// options and notes, totals, customer, timeline, and reprint buttons.
+abstract final class OrderDetailKeys {
+  static const assignDriver = Key('order-detail-assign-driver');
+}
+
 Future<void> showOrderDetailSheet(BuildContext context, Order order) {
   return showAppSheet<void>(context, builder: (_) => OrderDetailSheet(order: order));
 }
@@ -45,6 +51,19 @@ class _OrderDetailSheetState extends ConsumerState<OrderDetailSheet> {
   void initState() {
     super.initState();
     unawaited(_load());
+    // Live: another tablet, the driver or the customer moved this order.
+    ref.listenManual(boardEventsProvider, (_, next) {
+      final code = switch (next.value) {
+        OrderStatusChanged(:final code) || OrderRerouted(:final code) || CustomerCheckedIn(:final code) => code,
+        _ => null,
+      };
+      if (code == _order.code && mounted) unawaited(_load());
+    });
+  }
+
+  Future<void> _assignDriver() async {
+    final updated = await startAssignDriver(context, ref, _order);
+    if (updated != null && mounted) setState(() => _order = updated);
   }
 
   Future<void> _load() async {
@@ -220,7 +239,23 @@ class _OrderDetailSheetState extends ConsumerState<OrderDetailSheet> {
                 if (order.isDelivery)
                   _Section(
                     title: 'restaurant.board.detail.driver'.tr(),
-                    child: DriverLine(order: order),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        DriverLine(order: order),
+                        if (order.canAssignDriver) ...[
+                          const SizedBox(height: AppSpace.md),
+                          AppButton(
+                            key: OrderDetailKeys.assignDriver,
+                            label: 'restaurant.assign.open'.tr(),
+                            icon: Icons.person_add_alt_1_rounded,
+                            variant: AppButtonVariant.secondary,
+                            expand: true,
+                            onPressed: () => unawaited(_assignDriver()),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 _Section(
                   title: 'restaurant.board.detail.timeline'.tr(),

@@ -89,4 +89,31 @@ final class DriverCard
 
         return $card;
     }
+
+    /**
+     * Who is bringing the order, for the branch: the full name and phone, so
+     * the counter knows who to hand it to and can call them.
+     *
+     * @return array{id: int, name: string, phone: string|null, vehicle: string}|null
+     */
+    public static function forStaff(Order $order): ?array
+    {
+        if (! self::visible($order)) {
+            return null;
+        }
+
+        $driver = $order->relationLoaded(self::RELATION)
+            ? $order->getRelation(self::RELATION)
+            : Driver::withoutGlobalScopes()->with('user')->where('user_id', $order->driver_id)->first();
+        if (! $driver instanceof Driver) {
+            return null;
+        }
+
+        return [
+            'id' => $driver->id,
+            'name' => trim($driver->user->name),
+            'phone' => $driver->user->phone,
+            'vehicle' => $driver->vehicle->value,
+        ];
+    }
 }

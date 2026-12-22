@@ -333,6 +333,7 @@ class _ColumnList extends ConsumerWidget {
                   onAcceptWithTime: () => unawaited(startAcceptWithTime(context, ref, order)),
                   onReject: () => unawaited(startReject(context, ref, order)),
                   onAdvance: (next) => unawaited(startAdvance(context, ref, order, next)),
+                  onAssignDriver: () => unawaited(startAssignDriver(context, ref, order)),
                 );
               },
             ),

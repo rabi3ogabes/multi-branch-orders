@@ -20,6 +20,7 @@ use App\Domain\Drivers\Models\Driver;
 use App\Domain\Drivers\Models\DriverEarning;
 use App\Domain\Drivers\Models\DriverOffer;
 use App\Domain\Orders\Enums\OrderStatus;
+use App\Domain\Orders\Enums\OrderType;
 use App\Domain\Orders\Enums\PaymentMethod;
 use App\Domain\Orders\Models\Order;
 use App\Domain\Orders\OrderStateMachine;
@@ -518,10 +519,12 @@ final class TripFlow
     }
 
     /**
-     * HQ assigns the trip by hand: an accepted offer is recorded for the
-     * driver directly, skipping the offer step.
+     * HQ or the branch assigns the trip by hand: an accepted offer is
+     * recorded for the driver directly, skipping the offer step. A driver
+     * already collecting from the same branch (not picked up yet) takes
+     * the trip's orders onto their current trip.
      *
-     * @throws DispatchError 409 when the trip already has a driver or the driver isn't available
+     * @throws DispatchError 409 when the trip already has a driver or the driver can't take it now
      */
     public function assign(Trip $trip, Driver $driver, User $by, ?CarbonImmutable $now = null): Trip
     {
@@ -530,9 +533,19 @@ final class TripFlow
         $assigned = DB::transaction(function () use ($trip, $driver, $by, $now) {
             $locked = Trip::withoutGlobalScopes()->lockForUpdate()->findOrFail($trip->id);
             $lockedDriver = Driver::withoutGlobalScopes()->lockForUpdate()->findOrFail($driver->id);
-            if (! $locked->status->isUnassigned() || $lockedDriver->status !== DriverStatus::Available
-                || $lockedDriver->company_id !== $locked->company_id) {
+            if (! $locked->status->isUnassigned() || $lockedDriver->company_id !== $locked->company_id) {
                 throw DispatchError::status();
+            }
+
+            $current = null;
+            if ($lockedDriver->status === DriverStatus::OnTrip) {
+                $current = $lockedDriver->activeTrip();
+                if ($current === null || $current->branch_id !== $locked->branch_id
+                    || ! in_array($current->status, [TripStatus::Assigned, TripStatus::AtBranch], true)) {
+                    throw DispatchError::status(__('driver.errors.busy_elsewhere'));
+                }
+            } elseif ($lockedDriver->status !== DriverStatus::Available || ! $lockedDriver->active) {
+                throw DispatchError::status(__('driver.errors.not_available'));
             }
 
             $this->withdrawPendingOffer($locked, OfferWithdrawReason::Taken);
@@ -552,13 +565,56 @@ final class TripFlow
                 'responded_at' => $now,
             ]);
 
+            if ($current !== null) {
+                return $this->merge($locked, $current, $lockedDriver, $now, Actor::staff($by), TripUpdated::ORDER_ADDED);
+            }
+
             return $this->assignTo($locked, $lockedDriver, $now, Actor::staff($by), TripUpdated::ASSIGNED);
         });
 
         $trip->setRawAttributes($assigned->getAttributes(), true);
         $driver->refresh();
 
-        return $trip;
+        return $assigned;
+    }
+
+    /**
+     * The branch hands one delivery order to a driver by hand. An order the
+     * dispatcher hasn't planned yet gets its own trip first; an order on a
+     * trip still looking for a driver takes that whole trip with it.
+     *
+     * @throws DispatchError 409 when the order can't take a driver now, or the driver can't take it
+     */
+    public function assignOrder(Order $order, Driver $driver, User $by, ?CarbonImmutable $now = null): Trip
+    {
+        $now ??= CarbonImmutable::now();
+
+        $trip = DB::transaction(function () use ($order, $now) {
+            $locked = Order::withoutGlobalScopes()->lockForUpdate()->findOrFail($order->id);
+            if ($locked->type !== OrderType::Delivery || $locked->driver_id !== null
+                || ! in_array($locked->status, [OrderStatus::Accepted, OrderStatus::Preparing, OrderStatus::Ready], true)) {
+                throw DispatchError::status(__('driver.errors.not_assignable'));
+            }
+            if ($locked->trip_id !== null) {
+                return Trip::withoutGlobalScopes()->findOrFail($locked->trip_id);
+            }
+
+            $branch = Branch::withoutGlobalScopes()->findOrFail($locked->branch_id);
+            $trip = Trip::withoutGlobalScopes()->create([
+                'company_id' => $branch->company_id,
+                'branch_id' => $branch->id,
+                'status' => TripStatus::Pending,
+                'dispatch_at' => $now,
+                'search_radius_km' => DispatchSettings::for($branch)->searchRadiusKm,
+            ])->refresh();
+
+            return $this->addOrder($trip, $locked, $now);
+        });
+
+        $assigned = $this->assign($trip, $driver, $by, $now);
+        $order->refresh();
+
+        return $assigned;
     }
 
     /**
@@ -643,9 +699,9 @@ final class TripFlow
      * The driver was offered a second trip from the branch they're already
      * collecting from: its orders join their current trip.
      */
-    private function merge(Trip $offered, Trip $current, Driver $driver, CarbonImmutable $now): Trip
+    private function merge(Trip $offered, Trip $current, Driver $driver, CarbonImmutable $now, ?Actor $actor = null, ?string $notify = null): Trip
     {
-        $actor = $this->driverActor($driver);
+        $actor ??= $this->driverActor($driver);
 
         foreach ($this->orders($offered) as $order) {
             $order->forceFill(['trip_id' => $current->id, 'driver_id' => $driver->user_id])->save();
@@ -659,7 +715,7 @@ final class TripFlow
 
         $offered->forceFill(['status' => TripStatus::Cancelled, 'cancelled_at' => $now, 'alerted_at' => null, 'alert_reason' => null])->save();
         $this->replan($current, $now);
-        $this->updated($current, null, $driver);
+        $this->updated($current, $notify, $driver);
 
         return $current;
     }
