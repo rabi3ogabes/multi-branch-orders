@@ -191,21 +191,21 @@ class BoardOrderCard extends StatelessWidget {
                 if (!order.isDriveThru &&
                     (entry.column == BoardColumn.ready || entry.column == BoardColumn.out)) ...[
                   const SizedBox(height: AppSpace.md),
-                  Row(
-                    children: [
-                      Expanded(child: DriverLine(order: order)),
-                      if (onAssignDriver != null && order.canAssignDriver) ...[
-                        const SizedBox(width: AppSpace.sm),
-                        TextButton.icon(
-                          key: BoardCardKeys.assignDriver,
-                          onPressed: onAssignDriver,
-                          icon: const Icon(Icons.person_add_alt_1_rounded, size: 20),
-                          label: Text('restaurant.assign.open_short'.tr()),
-                          style: TextButton.styleFrom(minimumSize: const Size(0, 44)),
-                        ),
-                      ],
-                    ],
-                  ),
+                  DriverLine(order: order),
+                  if (onAssignDriver != null && order.canAssignDriver) ...[
+                    const SizedBox(height: AppSpace.sm),
+                    OutlinedButton.icon(
+                      key: BoardCardKeys.assignDriver,
+                      onPressed: onAssignDriver,
+                      icon: const Icon(Icons.person_add_alt_1_rounded, size: 20),
+                      label: Text(
+                        'restaurant.assign.open'.tr(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                    ),
+                  ],
                 ],
                 ..._actions(context, order),
               ],
