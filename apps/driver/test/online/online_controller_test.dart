@@ -106,6 +106,8 @@ void main() {
       final before = harness.profiles.refreshes;
 
       harness.uploader.refuse();
+      // The bridged provider rebuilds on the next event-loop turn.
+      await Future<void>.delayed(Duration.zero);
       await harness.settle();
 
       expect(harness.profiles.refreshes, before + 1);
