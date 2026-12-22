@@ -19,6 +19,7 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\OrderKit;
 use Tests\Support\PushRecorder;
@@ -159,10 +160,13 @@ describe('locations', function () {
     });
 
     it('refuses points while offline and validates them', function () {
+        Exceptions::fake();
         $offline = $this->kit->driver(overrides: ['status' => 'offline']);
         ($this->as)($offline)->postJson('/api/v1/driver/locations', ['points' => [
             ['lat' => 24.7, 'lng' => 46.7, 'recorded_at' => CarbonImmutable::now()->toIso8601ZuluString()],
         ]])->assertStatus(409);
+        // An expected refusal, answered to the app: not an error to log.
+        Exceptions::assertNothingReported();
 
         ($this->as)()->postJson('/api/v1/driver/locations', ['points' => [['lat' => 99, 'lng' => 46.7]]])
             ->assertUnprocessable()

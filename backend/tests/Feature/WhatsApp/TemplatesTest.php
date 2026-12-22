@@ -10,6 +10,7 @@ use App\Filament\Resources\WhatsAppTemplates\Pages\ViewWhatsAppTemplate;
 use App\Models\User;
 use Database\Seeders\RolesSeeder;
 use Filament\Facades\Filament;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -106,6 +107,21 @@ it('fails clearly when Meta refuses or the account is not configured', function 
 
     config(['whatsapp.cloud.business_account_id' => null]);
     $this->artisan('whatsapp:sync-templates')->assertFailed();
+});
+
+it('syncs every night once WhatsApp is set up, and skips quietly until then', function () {
+    $event = collect(app(Schedule::class)->events())
+        ->first(fn ($e) => str_contains((string) $e->command, 'whatsapp:sync-templates'));
+
+    expect($event)->not->toBeNull()
+        ->and($event->expression)->toBe('15 3 * * *')
+        ->and($event->filtersPass($this->app))->toBeTrue();
+
+    config(['whatsapp.cloud.access_token' => '']);
+    expect($event->filtersPass($this->app))->toBeFalse();
+
+    config(['whatsapp.cloud.access_token' => 'EAAG-test-token', 'whatsapp.cloud.business_account_id' => null]);
+    expect($event->filtersPass($this->app))->toBeFalse();
 });
 
 it('finds approved, enabled templates with language fallback', function () {

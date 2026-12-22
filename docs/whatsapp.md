@@ -86,7 +86,9 @@ click-to-WhatsApp ad. The notification router reads it through `ConversationWind
 Templates are created and approved in **WhatsApp Manager → Message templates**; the platform only
 reads them. **Notifications → WhatsApp templates** in the admin (HQ admins) lists them with status
 and category, shows their components, has a **Sync from Meta** button, and lets HQ switch one off for
-the platform. `php artisan whatsapp:sync-templates` runs daily at 03:15 from the scheduler.
+the platform. `php artisan whatsapp:sync-templates` runs daily at 03:15 from the scheduler once the
+Business Account ID and access token are set; until then the scheduler skips it rather than logging
+a nightly failure.
 
 The router looks templates up by name, in the recipient's language (falling back to any approved
 translation). Create these, in Arabic (`ar`) and English (`en`), with the body values in this order:
