@@ -29,7 +29,7 @@ void main() {
     await tester.pump(const Duration(seconds: 4));
     expect(find.text('Too far'), findsOneWidget);
 
-    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(milliseconds: 1500));
     await tester.pumpAndSettle();
     expect(find.text('Too far'), findsNothing);
   });
@@ -40,7 +40,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Too far'), findsOneWidget);
 
-    await tester.pump(toastDuration);
+    await tester.pump(toastDuration + const Duration(seconds: 1));
     await tester.pumpAndSettle();
     expect(find.text('Too far'), findsNothing);
   });
@@ -67,12 +67,12 @@ void main() {
     notify('Second');
     await tester.pumpAndSettle();
 
-    // The first one's 5 seconds end here: the second stays.
+    // The first one's 5 seconds would end here: the second stays.
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
     expect(find.text('Second'), findsOneWidget);
 
-    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
     expect(find.text('Second'), findsNothing);
   });

@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
 /// Shows a short message. Captured before an `await` or a route change, it
@@ -15,24 +13,18 @@ Notify notifierFor(BuildContext context) {
   return (message) => showToast(messenger, message);
 }
 
-/// Shows [message] in a floating snackbar, replacing the one on screen, and
-/// takes it down after [toastDuration]. It is also taken down where the
-/// phone's accessibility settings keep snackbars up until dismissed, so it
-/// never sits over the swipe button.
+/// Shows [message] in a floating snackbar, replacing the one on screen, for
+/// [toastDuration]. It has no action button, so it times out also where the
+/// phone's accessibility settings keep snackbars with one up: it never sits
+/// over the swipe button.
 void showToast(ScaffoldMessengerState? messenger, String message) {
-  if (messenger == null) return;
-  messenger.hideCurrentSnackBar();
-  final bar = messenger.showSnackBar(
-    SnackBar(
-      content: Text(message),
-      behavior: SnackBarBehavior.floating,
-      duration: toastDuration,
-    ),
-  );
-  var open = true;
-  unawaited(bar.closed.then((_) => open = false));
-  Timer(toastDuration, () {
-    // A newer message replaced it: leave that one alone.
-    if (open) bar.close();
-  });
+  messenger
+    ?..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(message),
+        behavior: SnackBarBehavior.floating,
+        duration: toastDuration,
+      ),
+    );
 }
