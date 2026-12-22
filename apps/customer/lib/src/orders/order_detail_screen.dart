@@ -18,6 +18,7 @@ import '../shared/ltr.dart';
 import '../shared/soft_section.dart';
 import '../shell/app_routes.dart';
 import '../storefront/feature_kit.dart';
+import 'order_live.dart';
 import 'orders_providers.dart';
 import 'orders_screen.dart';
 import 'rating_sheet.dart';
@@ -65,6 +66,10 @@ class OrderDetailScreen extends ConsumerWidget {
           },
         ),
       );
+    }
+    // Live while it is moving: every status change shows up by itself.
+    if (order.id case final id? when !order.isFinal) {
+      ref.watch(orderLiveProvider((id: id, code: order.code)));
     }
     return Scaffold(
       body: AppRefresh(
