@@ -12,10 +12,14 @@ use RuntimeException;
  */
 final class DispatchError extends RuntimeException
 {
+    /**
+     * @param  array<string, int|string>  $details  extra top-level fields for the app
+     */
     public function __construct(
         public readonly string $field,
         string $message,
         public readonly int $status,
+        public readonly array $details = [],
     ) {
         parent::__construct($message);
     }
@@ -74,11 +78,34 @@ final class DispatchError extends RuntimeException
         return new self('photo', __('driver.errors.photo_required'), 422);
     }
 
+    /** 422: marked arrived too far from the restaurant or the customer. */
+    public static function tooFar(string $place, int $distanceM, int $radiusM): self
+    {
+        return new self('location', __('driver.errors.too_far_'.$place, [
+            'distance' => self::meters($distanceM),
+            'radius' => self::meters($radiusM),
+        ]), 422, ['distance_m' => $distanceM, 'radius_m' => $radiusM]);
+    }
+
+    /** 422: no position to check an arrival against (location off). */
+    public static function locationUnknown(): self
+    {
+        return new self('location', __('driver.errors.location_unknown'), 422);
+    }
+
+    private static function meters(int $meters): string
+    {
+        return $meters < 1000
+            ? __('driver.distance.m', ['n' => (int) (round($meters / 10) * 10)])
+            : __('driver.distance.km', ['n' => number_format($meters / 1000, 1)]);
+    }
+
     public function render(): JsonResponse
     {
         return response()->json([
             'message' => $this->getMessage(),
             'errors' => [$this->field => [$this->getMessage()]],
+            ...$this->details,
         ], $this->status);
     }
 }

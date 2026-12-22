@@ -3,8 +3,14 @@ import 'dart:math' as math;
 import '../data/models.dart';
 
 /// Within this many metres of the next stop, the driver is "here": the step
-/// button turns green and says so, ready to be swiped.
+/// button turns green and says so, ready to be swiped. Used where the server
+/// doesn't check arrivals.
 const double arrivalRadiusMeters = 150;
+
+/// The "here" distance for [trip]: the server's arrival radius where it
+/// checks one (so green means the swipe will go through), else
+/// [arrivalRadiusMeters].
+double hereRadius(Trip trip) => trip.arrivalRadiusM?.toDouble() ?? arrivalRadiusMeters;
 
 /// Where the trip's next step happens, when it is a place to drive to: the
 /// branch before "arrived at the branch", the customer before "arrived at the

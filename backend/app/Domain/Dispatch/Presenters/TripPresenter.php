@@ -3,6 +3,7 @@
 namespace App\Domain\Dispatch\Presenters;
 
 use App\Domain\Branches\Models\Branch;
+use App\Domain\Dispatch\ArrivalCheck;
 use App\Domain\Dispatch\DeliveryCode;
 use App\Domain\Dispatch\Enums\NextAction;
 use App\Domain\Dispatch\Enums\TripStatus;
@@ -40,6 +41,8 @@ final class TripPresenter
             'currency' => $trip->branch->company->currency,
             'distance_km' => $trip->distance_km,
             'branch' => self::branch($trip->branch, withPhone: true),
+            // "Arrived" works within this many metres of the stop; null when not checked.
+            'arrival_radius_m' => ArrivalCheck::radiusForBranch($trip->branch),
             'next_action' => self::nextAction($trip, $orders)->value,
             'stops' => array_map(fn (Order $order) => self::stop($order, $active), $orders),
         ];

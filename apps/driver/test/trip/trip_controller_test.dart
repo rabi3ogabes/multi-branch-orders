@@ -1,5 +1,6 @@
 import 'package:core/core.dart';
 import 'package:driver/src/data/models.dart';
+import 'package:driver/src/offline/pending_action.dart';
 import 'package:driver/src/realtime/driver_event.dart';
 import 'package:driver/src/trip/trip_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -114,6 +115,19 @@ void main() {
       expect(read().trip?.status, TripStatus.atBranch);
       expect(read().trip?.nextAction, NextAction.pickup);
       expect(read().isBusy, isFalse);
+    });
+
+    test('arriving sends where the phone is, for the server to check', () async {
+      final controller = await start();
+      harness
+        ..arrivalFix = LocationPoint(lat: 24.7, lng: 46.7, accuracy: 12, recordedAt: DateTime.now())
+        ..runner.mode = RunnerMode.queued;
+
+      await controller.arriveBranch();
+
+      expect(harness.runner.calls, ['arrived_branch:55@24.7,46.7']);
+      final action = PendingAction.arrivedAtBranch(55, at: harness.arrivalFix);
+      expect(action.body, {'lat': 24.7, 'lng': 46.7, 'accuracy': 12.0});
     });
 
     test('a confirmed step adopts the server copy', () async {

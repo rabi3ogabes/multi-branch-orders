@@ -154,7 +154,12 @@ final class TripFlow
         }
     }
 
-    public function arrivedAtBranch(Driver $driver, Trip $trip, ?CarbonImmutable $now = null): Trip
+    /**
+     * @param  DriverFix|null  $fix  where the phone was at the tap; else the last upload
+     *
+     * @throws DispatchError 422 errors.location when not at the restaurant
+     */
+    public function arrivedAtBranch(Driver $driver, Trip $trip, ?CarbonImmutable $now = null, ?DriverFix $fix = null): Trip
     {
         $now ??= CarbonImmutable::now();
         $this->assertOwns($driver, $trip);
@@ -165,6 +170,7 @@ final class TripFlow
         if ($trip->status !== TripStatus::Assigned) {
             throw DispatchError::status();
         }
+        ArrivalCheck::atBranch($driver, Branch::withoutGlobalScopes()->findOrFail($trip->branch_id), $fix, $now);
 
         DB::transaction(function () use ($driver, $trip, $now) {
             $actor = $this->driverActor($driver);
@@ -226,7 +232,12 @@ final class TripFlow
         return $this->updated($trip, null);
     }
 
-    public function arrivedAtCustomer(Driver $driver, Order $order, ?CarbonImmutable $now = null): Trip
+    /**
+     * @param  DriverFix|null  $fix  where the phone was at the tap; else the last upload
+     *
+     * @throws DispatchError 422 errors.location when not at the customer
+     */
+    public function arrivedAtCustomer(Driver $driver, Order $order, ?CarbonImmutable $now = null, ?DriverFix $fix = null): Trip
     {
         $now ??= CarbonImmutable::now();
         $trip = $this->tripOf($driver, $order);
@@ -237,6 +248,7 @@ final class TripFlow
         if ($order->status !== OrderStatus::OnTheWay) {
             throw DispatchError::status();
         }
+        ArrivalCheck::atCustomer($driver, $order, $fix, $now);
 
         $this->machine->transition($order, OrderStatus::Arrived, $this->driverActor($driver));
         $order->forceFill(['arrived_at' => $now])->save();
@@ -249,7 +261,7 @@ final class TripFlow
      * handed over where the admin turned the code off. Cash
      * orders record the amount collected.
      *
-     * @throws DispatchError 422 errors.otp / errors.cash_collected / errors.photo, 429 errors.otp when locked
+     * @throws DispatchError 422 errors.otp / errors.cash_collected / errors.photo / errors.location, 429 errors.otp when locked
      */
     public function deliver(
         Driver $driver,
@@ -259,6 +271,7 @@ final class TripFlow
         ?UploadedFile $photo = null,
         ?int $cashCollected = null,
         ?CarbonImmutable $now = null,
+        ?DriverFix $fix = null,
     ): Trip {
         $now ??= CarbonImmutable::now();
         $trip = $this->tripOf($driver, $order);
@@ -268,6 +281,10 @@ final class TripFlow
         }
         if (! in_array($order->status, [OrderStatus::OnTheWay, OrderStatus::Arrived], true)) {
             throw DispatchError::status();
+        }
+        // Handing over without "arrived" first still has to happen at the door.
+        if ($order->status === OrderStatus::OnTheWay) {
+            ArrivalCheck::atCustomer($driver, $order, $fix, $now);
         }
 
         $isCash = $order->payment_method === PaymentMethod::Cash;

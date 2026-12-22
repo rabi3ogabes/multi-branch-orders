@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/data_providers.dart';
 import '../data/driver_api.dart';
 import '../data/models.dart';
+import '../location/location_providers.dart';
 import '../offline/action_queue.dart';
 import '../offline/action_runner.dart';
 import '../offline/offline_providers.dart';
@@ -208,7 +209,7 @@ class TripController extends Notifier<TripState> {
     final trip = state.trip;
     if (trip == null) return Future.value(const StepDone());
     return _step(
-      () => ref.read(actionRunnerProvider).arrivedAtBranch(trip.id),
+      () async => ref.read(actionRunnerProvider).arrivedAtBranch(trip.id, at: await _arrivalFix()),
       TripStepKind.arrivedBranch,
     );
   }
@@ -226,7 +227,9 @@ class TripController extends Notifier<TripState> {
     final stop = state.trip?.currentStop;
     if (stop == null) return Future.value(const StepDone());
     return _step(
-      () => ref.read(actionRunnerProvider).arrivedAtCustomer(stop.orderCode),
+      () async => ref
+          .read(actionRunnerProvider)
+          .arrivedAtCustomer(stop.orderCode, at: await _arrivalFix()),
       TripStepKind.arrivedCustomer,
       orderCode: stop.orderCode,
     );
@@ -313,6 +316,16 @@ class TripController extends Notifier<TripState> {
       case ActionFailed(:final failure):
         if (failure is ConflictFailure || failure is NotFoundFailure) unawaited(refresh());
         return StepFailed(failure);
+    }
+  }
+
+  /// Where the phone is, for the server's arrival check. Never fails the
+  /// step: without a fix the server uses the last upload.
+  Future<LocationPoint?> _arrivalFix() async {
+    try {
+      return await ref.read(arrivalFixProvider)();
+    } on Object {
+      return null;
     }
   }
 

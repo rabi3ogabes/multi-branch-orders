@@ -44,6 +44,8 @@ beforeEach(function () {
         [$trip, $model] = ($this->onTrip)($order);
         ($this->as)()->postJson("/api/v1/driver/trips/{$trip['id']}/arrived-branch")->assertOk();
         ($this->as)()->postJson("/api/v1/driver/trips/{$trip['id']}/pickup", ['order_codes' => [$model->code]])->assertOk();
+        // At the door: the phone sends where it is.
+        ($this->as)()->postJson("/api/v1/driver/orders/{$model->code}/arrived", ['lat' => $model->delivery_lat, 'lng' => $model->delivery_lng])->assertOk();
 
         return [$trip, $model->refresh()];
     };
@@ -257,8 +259,9 @@ describe('trip steps', function () {
             ->assertJsonPath('errors.order_codes.0', __('driver.errors.order_codes'));
         ($this->as)()->postJson("/api/v1/driver/trips/{$trip['id']}/pickup", ['order_codes' => [strtolower($order->code)]])->assertOk();
         ($this->as)()->postJson("/api/v1/driver/trips/{$trip['id']}/pickup", ['order_codes' => [$order->code]])->assertOk()->assertJsonPath('data.status', 'picked_up');
-        ($this->as)()->postJson("/api/v1/driver/orders/{$order->code}/arrived")->assertOk();
-        ($this->as)()->postJson("/api/v1/driver/orders/{$order->code}/arrived")->assertOk();
+        $atDoor = ['lat' => $order->delivery_lat, 'lng' => $order->delivery_lng];
+        ($this->as)()->postJson("/api/v1/driver/orders/{$order->code}/arrived", $atDoor)->assertOk();
+        ($this->as)()->postJson("/api/v1/driver/orders/{$order->code}/arrived", $atDoor)->assertOk();
         expect($order->refresh()->status->value)->toBe('arrived')->and($order->arrived_at)->not->toBeNull();
     });
 

@@ -30,6 +30,8 @@ final class SettingDefinitions
             'delivery.avg_speed_kmh' => ['group' => 'delivery', 'type' => 'int', 'min' => 5, 'max' => 80, 'suffix' => 'km/h'],
             'delivery.handoff_minutes' => ['group' => 'delivery', 'type' => 'int', 'min' => 0, 'max' => 20, 'suffix' => 'min'],
             'delivery.require_code' => ['group' => 'delivery', 'type' => 'bool'],
+            'delivery.arrival_check' => ['group' => 'delivery', 'type' => 'bool'],
+            'delivery.arrival_radius_m' => ['group' => 'delivery', 'type' => 'int', 'min' => 50, 'max' => 2000, 'suffix' => 'm'],
             'dispatch.offer_timeout_seconds' => ['group' => 'drivers', 'type' => 'int', 'min' => 10, 'max' => 120, 'suffix' => 'sec'],
             'dispatch.search_radius_km' => ['group' => 'drivers', 'type' => 'int', 'min' => 1, 'max' => 30, 'suffix' => 'km'],
             'dispatch.max_radius_km' => ['group' => 'drivers', 'type' => 'int', 'min' => 1, 'max' => 50, 'suffix' => 'km'],

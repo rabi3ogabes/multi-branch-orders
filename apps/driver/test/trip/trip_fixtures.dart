@@ -63,6 +63,7 @@ Trip makeTrip({
   String status = 'assigned',
   String nextAction = 'arrive_branch',
   List<Map<String, Object?>>? stops,
+  int? arrivalRadiusM,
 }) => Trip.fromJson({
   'id': id,
   'status': status,
@@ -72,6 +73,7 @@ Trip makeTrip({
   'distance_km': 5.9,
   'branch': branchJson(),
   'next_action': nextAction,
+  'arrival_radius_m': arrivalRadiusM,
   'stops': stops ?? [stopJson()],
 });
 
@@ -238,10 +240,13 @@ class FakeActionRunner implements ActionRunner {
   };
 
   @override
-  Future<ActionOutcome<Trip>> arrivedAtBranch(int tripId) async {
-    calls.add('arrived_branch:$tripId');
-    return _answer(PendingAction.arrivedAtBranch(tripId), doneTrip);
+  Future<ActionOutcome<Trip>> arrivedAtBranch(int tripId, {LocationPoint? at}) async {
+    calls.add('arrived_branch:$tripId${_at(at)}');
+    return _answer(PendingAction.arrivedAtBranch(tripId, at: at), doneTrip);
   }
+
+  /// "@lat,lng" when the step carried the phone's position.
+  String _at(LocationPoint? at) => at == null ? '' : '@${at.lat},${at.lng}';
 
   @override
   Future<ActionOutcome<Trip>> pickup(int tripId, List<String> orderCodes) async {
@@ -250,9 +255,9 @@ class FakeActionRunner implements ActionRunner {
   }
 
   @override
-  Future<ActionOutcome<Trip>> arrivedAtCustomer(String orderCode) async {
-    calls.add('arrived_customer:$orderCode');
-    return _answer(PendingAction.arrivedAtCustomer(orderCode), doneTrip);
+  Future<ActionOutcome<Trip>> arrivedAtCustomer(String orderCode, {LocationPoint? at}) async {
+    calls.add('arrived_customer:$orderCode${_at(at)}');
+    return _answer(PendingAction.arrivedAtCustomer(orderCode, at: at), doneTrip);
   }
 
   @override
@@ -356,6 +361,9 @@ class FeatureHarness {
   final SilentOfferAlert alert = SilentOfferAlert();
   late final FakeProfileController profiles = FakeProfileController(profile);
 
+  /// What the phone reports for an arrival step; null = location off.
+  LocationPoint? arrivalFix;
+
   late final ProviderContainer container = ProviderContainer(
     overrides: [
       driverApiProvider.overrideWithValue(api),
@@ -367,6 +375,7 @@ class FeatureHarness {
       pendingActionsProvider.overrideWithValue(const <PendingAction>[]),
       locationUploaderProvider.overrideWithValue(uploader),
       locationErrorProvider.overrideWithValue(null),
+      arrivalFixProvider.overrideWithValue(() async => arrivalFix),
       locationPermissionGateProvider.overrideWithValue(gate),
       offerClockProvider.overrideWithValue(clock),
       offerAlertProvider.overrideWithValue(alert),

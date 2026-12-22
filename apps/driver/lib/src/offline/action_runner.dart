@@ -81,12 +81,12 @@ class ActionRunner {
     }
   }
 
-  /// D8 through the queue.
-  Future<ActionOutcome<Trip>> arrivedAtBranch(int tripId) {
-    final action = PendingAction.arrivedAtBranch(tripId);
+  /// D8 through the queue, [at] where the phone is.
+  Future<ActionOutcome<Trip>> arrivedAtBranch(int tripId, {LocationPoint? at}) {
+    final action = PendingAction.arrivedAtBranch(tripId, at: at);
     return run(
       action,
-      () => _api.arrivedAtBranch(tripId, idempotencyKey: action.idempotencyKey),
+      () => _api.arrivedAtBranch(tripId, at: at, idempotencyKey: action.idempotencyKey),
     );
   }
 
@@ -99,12 +99,12 @@ class ActionRunner {
     );
   }
 
-  /// D10 through the queue.
-  Future<ActionOutcome<Trip>> arrivedAtCustomer(String orderCode) {
-    final action = PendingAction.arrivedAtCustomer(orderCode);
+  /// D10 through the queue, [at] where the phone is.
+  Future<ActionOutcome<Trip>> arrivedAtCustomer(String orderCode, {LocationPoint? at}) {
+    final action = PendingAction.arrivedAtCustomer(orderCode, at: at);
     return run(
       action,
-      () => _api.arrivedAtCustomer(orderCode, idempotencyKey: action.idempotencyKey),
+      () => _api.arrivedAtCustomer(orderCode, at: at, idempotencyKey: action.idempotencyKey),
     );
   }
 

@@ -3,19 +3,19 @@
 namespace App\Http\Controllers\Api\V1\Driver;
 
 use App\Domain\Dispatch\TripFlow;
+use App\Http\Requests\Api\V1\Driver\ArrivalRequest;
 use App\Http\Requests\Api\V1\Driver\DeliverRequest;
 use App\Http\Requests\Api\V1\Driver\FailDeliveryRequest;
 use App\Http\Resources\V1\Driver\TripResource;
-use Illuminate\Http\Request;
 
 /** D10 arrived at the customer, D11 delivered with proof, D12 failed. */
 class DriverOrderController extends DriverController
 {
-    public function arrived(Request $request, string $code, TripFlow $flow): TripResource
+    public function arrived(ArrivalRequest $request, string $code, TripFlow $flow): TripResource
     {
         $driver = $this->driver($request);
 
-        return new TripResource($flow->arrivedAtCustomer($driver, $this->ownOrder($driver, $code)));
+        return new TripResource($flow->arrivedAtCustomer($driver, $this->ownOrder($driver, $code), fix: $request->fix()));
     }
 
     public function deliver(DeliverRequest $request, string $code, TripFlow $flow): TripResource
@@ -29,6 +29,7 @@ class DriverOrderController extends DriverController
             $request->otp(),
             $request->photo(),
             $request->cashCollected(),
+            fix: $request->fix(),
         ));
     }
 

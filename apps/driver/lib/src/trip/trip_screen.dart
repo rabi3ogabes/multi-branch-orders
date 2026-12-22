@@ -229,7 +229,7 @@ class _TripBody extends ConsumerWidget {
         stop != null &&
         (trip.nextAction == NextAction.arriveCustomer || trip.nextAction == NextAction.deliver);
     final meters = metersToStep(trip, ref.watch(driverPositionProvider));
-    final here = meters != null && meters <= arrivalRadiusMeters;
+    final here = meters != null && meters <= hereRadius(trip);
 
     return Column(
       children: [
@@ -323,7 +323,7 @@ class _TripBody extends ConsumerWidget {
   }
 }
 
-/// "1.2 km away", or "You're here" in green within [arrivalRadiusMeters]
+/// "1.2 km away", or "You're here" in green within [hereRadius]
 /// of the next stop: the swipe below is then the obvious next move.
 class _Proximity extends StatelessWidget {
   const _Proximity({required this.meters, required this.here});
