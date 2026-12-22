@@ -58,10 +58,17 @@ Analytics). The ops alerts (jobs, scheduler) fire at most once an hour.
 
 | Alert | Meaning | Action on the Dispatcher page |
 | --- | --- | --- |
-| **No driver found** | A delivery is still without a driver 5 minutes after it was due. | **Assign to driver** (the list shows available drivers nearest first; the trip is given straight away, no offer). If no one is available, call a driver to come online, or ask the branch to call the customer about delay or pickup. |
+| **No driver found** | A delivery is still without a driver 5 minutes after it was due. | **Assign to driver** (the list shows drivers whose phone is reporting, with distance and the orders each carries; the trip is given straight away, no offer). The branch can do the same from its tablet. A driver missing from the list has a silent phone: ask them to open the app. If no one is available, call a driver to come online, or ask the branch to call the customer about delay or pickup. |
 | **Driver went offline** | The driver's app stopped sending location after pickup. | Call the driver. The trip is not taken away after pickup. If the driver cannot continue, **Re-dispatch** once the food is back at the branch, or arrange a handover. |
 | **Driver stopped moving** | After pickup, the driver is not getting closer. | Call the driver; check the customer is informed. |
 | **Offers keep getting missed** | Several drivers declined or let the offer expire. | Check the trip (far away, large cash amount over drivers' limits). **Assign to driver** or **Cancel offer** to move to the next driver. |
+
+A driver who calls because **"arrived" won't go through** is further than the arrival distance
+(300 m by default) from the restaurant or the customer's pin; the app says how far. Usual causes:
+they swiped on the way, the customer's pin is in the wrong place (call the customer, then let the
+driver swipe at the real door), or GPS is weak between tall buildings. For a branch where pins are
+often off, raise **Settings › Automation › Delivery › Arrival distance** for that branch rather
+than switching the check off.
 
 ## 4. Playbooks
 
