@@ -76,7 +76,9 @@ class HomeShell extends ConsumerWidget {
       children: [
         if (branch != null) _TopBar(branch: branch),
         // The takeover rings over Stock, Manager and Settings too, not only the board.
-        Expanded(child: AlarmOverlay(child: child)),
+        Expanded(
+          child: AlarmOverlay(child: TabFade(index: index, child: child)),
+        ),
       ],
     );
 
@@ -285,6 +287,51 @@ void openManagerPush(BuildContext context, WidgetRef ref, ManagerPush push) {
         if (context.mounted) unawaited(showOrderDetailSheet(context, code: orderCode));
       });
   }
+}
+
+/// A quick fade and lift each time the tab changes. The tab's widget tree is
+/// never rebuilt for it, so every tab keeps its state.
+class TabFade extends StatefulWidget {
+  const TabFade({super.key, required this.index, required this.child});
+
+  final int index;
+  final Widget child;
+
+  @override
+  State<TabFade> createState() => _TabFadeState();
+}
+
+class _TabFadeState extends State<TabFade> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: AppMotion.base,
+    value: 1,
+  );
+  late final Animation<double> _fade = CurvedAnimation(parent: _controller, curve: AppMotion.standard);
+  late final Animation<Offset> _lift = Tween<Offset>(
+    begin: const Offset(0, 0.012),
+    end: Offset.zero,
+  ).animate(_fade);
+
+  @override
+  void didUpdateWidget(TabFade oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.index != widget.index && !MediaQuery.disableAnimationsOf(context)) {
+      unawaited(_controller.forward(from: 0.35));
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: _fade,
+    child: SlideTransition(position: _lift, child: widget.child),
+  );
 }
 
 class _Rail extends StatelessWidget {
