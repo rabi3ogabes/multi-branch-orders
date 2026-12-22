@@ -99,7 +99,9 @@ Things the driver should know:
   An "arrived" saved offline keeps the position from the moment of the swipe.
 - **Location stays on.** "Arrived" needs the phone's position; with location off the app asks to
   turn it on. A phone that stops sending its location is shown to branches as **Phone offline**
-  and can't be given trips by hand until it reports again.
+  and can't be given trips by hand until it reports again. While online, the app keeps sharing
+  its location from the background (an ongoing "sharing location" notification), with the screen
+  off or Maps in front, including when a trip arrives while it is in the background.
 - **Reassignment.** Before pickup, a trip goes to another driver if the app sends no location for
   90 seconds, or if the driver is more than 1 km from the branch and gets no closer for 4 minutes.
   A trip the branch or HQ gave the driver by hand stays with them when they're slow to move (HQ
