@@ -264,7 +264,12 @@
                                 @if ($offer)
                                     <div class="dsp-meta">{{ __('dispatch_admin.dispatcher.offered_to', ['name' => $offer->driver->user->name, 'time' => $offer->expires_at->diffForHumans()]) }}</div>
                                 @elseif ($trip->driver)
-                                    <div class="dsp-meta">{{ __('dispatch_admin.dispatcher.driver', ['name' => $trip->driver->user->name]) }}</div>
+                                    <div class="dsp-row dsp-meta">
+                                        <span>{{ __('dispatch_admin.dispatcher.driver', ['name' => $trip->driver->user->name]) }}</span>
+                                        @if ($trip->assigned_by)
+                                            <span class="dsp-badge">{{ __('dispatch_admin.dispatcher.hand_picked') }}</span>
+                                        @endif
+                                    </div>
                                 @endif
                                 <div class="dsp-actions">
                                     @if ($trip->status->isUnassigned())

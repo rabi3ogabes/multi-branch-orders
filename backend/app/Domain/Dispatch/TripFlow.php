@@ -505,6 +505,7 @@ final class TripFlow
                 'status' => TripStatus::Pending,
                 'driver_id' => null,
                 'assigned_at' => null,
+                'assigned_by' => null,
                 'arrived_branch_at' => null,
             ]);
             $alert = $reason->alertReason();
@@ -588,10 +589,14 @@ final class TripFlow
             ]);
 
             if ($current !== null) {
-                return $this->merge($locked, $current, $lockedDriver, $now, Actor::staff($by), TripUpdated::ORDER_ADDED);
+                $merged = $this->merge($locked, $current, $lockedDriver, $now, Actor::staff($by), TripUpdated::ORDER_ADDED);
+                // Staff chose this driver for the order: the trip is theirs now.
+                $merged->forceFill(['assigned_by' => $by->id])->save();
+
+                return $merged;
             }
 
-            return $this->assignTo($locked, $lockedDriver, $now, Actor::staff($by), TripUpdated::ASSIGNED);
+            return $this->assignTo($locked, $lockedDriver, $now, Actor::staff($by), TripUpdated::ASSIGNED, $by);
         });
 
         $trip->setRawAttributes($assigned->getAttributes(), true);
@@ -692,12 +697,14 @@ final class TripFlow
             ->all());
     }
 
-    private function assignTo(Trip $trip, Driver $driver, CarbonImmutable $now, Actor $actor, ?string $notify): Trip
+    /** @param  User|null  $by  staff who picked the driver by hand; null when the driver took an offer */
+    private function assignTo(Trip $trip, Driver $driver, CarbonImmutable $now, Actor $actor, ?string $notify, ?User $by = null): Trip
     {
         $trip->forceFill([
             'driver_id' => $driver->id,
             'status' => TripStatus::Assigned,
             'assigned_at' => $now,
+            'assigned_by' => $by?->id,
             'alerted_at' => null,
             'alert_reason' => null,
         ])->save();

@@ -102,6 +102,8 @@ Things the driver should know:
   and can't be given trips by hand until it reports again.
 - **Reassignment.** Before pickup, a trip goes to another driver if the app sends no location for
   90 seconds, or if the driver is more than 1 km from the branch and gets no closer for 4 minutes.
+  A trip the branch or HQ gave the driver by hand stays with them when they're slow to move (HQ
+  is alerted instead); it still goes if the app stops sending its location.
   The app says why. **After pickup a trip is never taken away**; HQ is alerted instead.
 - **Fairness.** Offers are scored on ETA to the branch, current load, time since the last order,
   rating and heading, so a driver who has waited longer gets the next offer sooner.

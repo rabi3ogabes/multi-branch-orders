@@ -179,7 +179,7 @@ Dispatch is automatic. Step in only when an alert asks for it:
 | Action | Effect |
 | --- | --- |
 | **Assign to driver** | Gives the trip to a driver you pick, without an offer. The list shows each driver's distance and how many orders they carry now. Only drivers whose phone is sending its location are listed: dispatch takes a trip back from a silent phone within seconds (**Drivers › reassignment when silent**). A driver still collecting from the same branch can take the order onto their trip. |
-| **Re-dispatch** | Takes the trip from its driver and returns it to automatic dispatch. |
+| **Re-dispatch** | Takes the trip from its driver and returns it to automatic dispatch. A driver picked by hand (**Picked by hand**) who is slow to move keeps the trip and raises **Driver stopped moving** instead of losing it: use this when they aren't coming. |
 | **Cancel offer** | Withdraws the current offer; the next driver gets it. |
 
 Branches can do the same from their tablet: **Assign a driver** on a delivery order (accepted,

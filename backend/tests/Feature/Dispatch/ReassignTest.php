@@ -106,6 +106,48 @@ it('never reassigns after pickup, it alerts HQ instead', function () {
     Event::assertDispatchedTimes(DispatchAlert::class, 1);
 });
 
+it('keeps a driver picked by hand who is slow to move, and alerts HQ once', function () {
+    $this->kit->setting('dispatch.reassign_stalled_minutes', 4);
+    $trip = $this->flow->withdraw($this->trip, WithdrawReason::Manual);
+    $this->spare->forceFill(['status' => 'available'])->save();
+    ($this->ping)($this->spare, 24.7400, 46.7000);
+    $staff = User::factory()->staff(Role::BranchStaff, $this->kit->company->id)->create();
+    $trip = $this->flow->assign($trip->refresh(), $this->spare->refresh(), $staff);
+    expect($trip->assigned_by)->toBe($staff->id);
+    Event::fake([TripWithdrawn::class, DispatchAlert::class]);
+
+    // 4.4 km away and not moving for 5 minutes.
+    foreach (range(1, 10) as $_) {
+        $this->travel(30)->seconds();
+        ($this->ping)($this->spare, 24.7400, 46.7001);
+        ($this->tick)();
+    }
+
+    $trip = $this->trip->refresh();
+    expect($trip->driver_id)->toBe($this->spare->id)
+        ->and($trip->status->value)->toBe('assigned')
+        ->and($trip->alert_reason?->value)->toBe('driver_stalled')
+        ->and($this->order->refresh()->status)->toBe(OrderStatus::DriverAssigned);
+    Event::assertNotDispatched(TripWithdrawn::class);
+    Event::assertDispatchedTimes(DispatchAlert::class, 1);
+});
+
+it('still takes a trip back from a driver picked by hand whose phone goes silent', function () {
+    $trip = $this->flow->withdraw($this->trip, WithdrawReason::Manual);
+    $this->spare->forceFill(['status' => 'available', 'last_seen_at' => CarbonImmutable::now()])->save();
+    $staff = User::factory()->staff(Role::BranchStaff, $this->kit->company->id)->create();
+    $this->flow->assign($trip->refresh(), $this->spare->refresh(), $staff);
+
+    $this->travel(91)->seconds();
+    ($this->tick)();
+
+    $trip = $this->trip->refresh();
+    expect($trip->driver_id)->toBeNull()
+        ->and($trip->assigned_by)->toBeNull()
+        ->and($trip->alert_reason?->value)->toBe('driver_offline')
+        ->and($this->spare->refresh()->status->value)->toBe('offline');
+});
+
 it('lets HQ assign a trip by hand', function () {
     $trip = $this->flow->withdraw($this->trip, WithdrawReason::Manual);
     $this->spare->forceFill(['status' => 'available', 'last_seen_at' => CarbonImmutable::now()])->save();

@@ -50,6 +50,8 @@ return [
             'status' => 'Status',
             'branch' => 'Branch',
         ],
+        // A trip staff gave to a driver by hand: kept when the driver is slow to move.
+        'hand_picked' => 'Picked by hand',
         'alert_reasons' => [
             'no_driver' => 'No driver found',
             'driver_offline' => 'Driver went offline',

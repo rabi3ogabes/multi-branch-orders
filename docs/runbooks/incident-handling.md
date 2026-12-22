@@ -60,7 +60,7 @@ Analytics). The ops alerts (jobs, scheduler) fire at most once an hour.
 | --- | --- | --- |
 | **No driver found** | A delivery is still without a driver 5 minutes after it was due. | **Assign to driver** (the list shows drivers whose phone is reporting, with distance and the orders each carries; the trip is given straight away, no offer). The branch can do the same from its tablet. A driver missing from the list has a silent phone: ask them to open the app. If no one is available, call a driver to come online, or ask the branch to call the customer about delay or pickup. |
 | **Driver went offline** | The driver's app stopped sending location after pickup. | Call the driver. The trip is not taken away after pickup. If the driver cannot continue, **Re-dispatch** once the food is back at the branch, or arrange a handover. |
-| **Driver stopped moving** | After pickup, the driver is not getting closer. | Call the driver; check the customer is informed. |
+| **Driver stopped moving** | After pickup, the driver is not getting closer; or a driver picked by hand (marked **Picked by hand**) is still more than 1 km from the branch and no closer after 4 minutes. | Call the driver; check the customer is informed. For a hand-picked driver who isn't coming, **Re-dispatch**. |
 | **Offers keep getting missed** | Several drivers declined or let the offer expire. | Check the trip (far away, large cash amount over drivers' limits). **Assign to driver** or **Cancel offer** to move to the next driver. |
 
 A driver who calls because **"arrived" won't go through** is further than the arrival distance
