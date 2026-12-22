@@ -32,7 +32,9 @@ use Illuminate\Support\Facades\DB;
  *    first dispatch_at alerts HQ once.
  * 4. Reassign: a driver silent for reassign_offline_seconds, or (before
  *    reaching the branch) more than 1 km away and no closer for
- *    reassign_stalled_minutes, loses the trip. Picked-up trips only alert.
+ *    reassign_stalled_minutes, loses the trip. Picked-up trips only alert,
+ *    and so does a stalled driver whom staff picked by hand: that choice
+ *    is the branch's, HQ is told and can re-dispatch.
  */
 final class Dispatcher
 {
@@ -319,14 +321,23 @@ final class Dispatcher
                 continue;
             }
 
-            $reason = match (true) {
-                $offline => WithdrawReason::DriverOffline,
-                $trip->status === TripStatus::Assigned && $this->stalled($trip, $driver, $branch, $settings, $now) => WithdrawReason::DriverStalled,
-                default => null,
-            };
-            if ($reason !== null) {
-                $this->flow->withdraw($trip, $reason, $now);
+            if ($offline) {
+                $this->flow->withdraw($trip, WithdrawReason::DriverOffline, $now);
                 $tally['reassigned']++;
+
+                continue;
+            }
+            $handPicked = $trip->assigned_by !== null;
+            if ($trip->status !== TripStatus::Assigned || ($handPicked && $trip->alerted_at !== null)
+                || ! $this->stalled($trip, $driver, $branch, $settings, $now)) {
+                continue;
+            }
+            if (! $handPicked) {
+                $this->flow->withdraw($trip, WithdrawReason::DriverStalled, $now);
+                $tally['reassigned']++;
+            } else {
+                $this->raise($trip, AlertReason::DriverStalled, $now);
+                $tally['alerted']++;
             }
         }
     }

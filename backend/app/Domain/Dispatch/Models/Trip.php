@@ -33,6 +33,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property float $search_radius_km
  * @property int $misses declined and expired offers
  * @property CarbonImmutable|null $assigned_at
+ * @property int|null $assigned_by users.id of the staff who picked the driver by hand; null for a taken offer
  * @property CarbonImmutable|null $arrived_branch_at
  * @property CarbonImmutable|null $picked_up_at
  * @property CarbonImmutable|null $completed_at
@@ -55,7 +56,7 @@ class Trip extends Model implements TenantOwned
 
     protected $fillable = [
         'company_id', 'branch_id', 'driver_id', 'status', 'dispatch_at', 'search_radius_km', 'misses',
-        'assigned_at', 'arrived_branch_at', 'picked_up_at', 'completed_at', 'cancelled_at',
+        'assigned_at', 'assigned_by', 'arrived_branch_at', 'picked_up_at', 'completed_at', 'cancelled_at',
         'alerted_at', 'alert_reason', 'distance_km', 'earnings',
     ];
 
@@ -77,6 +78,7 @@ class Trip extends Model implements TenantOwned
             'completed_at' => 'immutable_datetime',
             'cancelled_at' => 'immutable_datetime',
             'alerted_at' => 'immutable_datetime',
+            'assigned_by' => 'integer',
             'alert_reason' => AlertReason::class,
             'distance_km' => 'float',
             'earnings' => 'integer',

@@ -50,6 +50,8 @@ return [
             'status' => 'الحالة',
             'branch' => 'الفرع',
         ],
+        // A trip staff gave to a driver by hand: kept when the driver is slow to move.
+        'hand_picked' => 'اختيار يدوي',
         'alert_reasons' => [
             'no_driver' => 'لم يُعثر على سائق',
             'driver_offline' => 'السائق انقطع اتصاله',
