@@ -3,17 +3,22 @@
 namespace App\Domain\Orders\Events;
 
 use App\Domain\Orders\Models\Order;
+use App\Domain\Shared\Queue\BroadcastRetry;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Events\Dispatchable;
+use Illuminate\Queue\Attributes\Backoff;
+use Illuminate\Queue\Attributes\Tries;
 use Illuminate\Queue\SerializesModels;
 
 /**
  * Nobody accepted in time, so the order moved to a sister branch. The old
  * branch's tablet drops it; the new one rings.
  */
+#[Tries(BroadcastRetry::TRIES)]
+#[Backoff(BroadcastRetry::BACKOFF)]
 class OrderRerouted implements ShouldBroadcast, ShouldDispatchAfterCommit
 {
     use Dispatchable;

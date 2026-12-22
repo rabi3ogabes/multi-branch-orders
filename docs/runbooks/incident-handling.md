@@ -135,6 +135,11 @@ Notifications, webhooks and campaigns are delayed.
 **System › Failed jobs** lists work that gave up after its retries, with the job, queue, tries,
 error and time.
 
+A deploy restarts the websocket server (Reverb) for about 20 seconds. Live updates retry for about
+50 seconds, so a deploy should leave no failed jobs; a driver position that can't go out within
+10 seconds is dropped, because the next one replaces it. Failed broadcasts (`Pusher error`) after
+a deploy mean Reverb did not come back: check the `reverb` process.
+
 1. Read the error and fix the cause first (expired token, wrong config, an external outage).
 2. **Retry** (or **Retry selected**) to run them again. Order notifications are safe to retry: a
    message already delivered is not sent twice.

@@ -3,11 +3,14 @@
 namespace App\Domain\Orders\Events;
 
 use App\Domain\Orders\Models\Order;
+use App\Domain\Shared\Queue\BroadcastRetry;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Events\Dispatchable;
+use Illuminate\Queue\Attributes\Backoff;
+use Illuminate\Queue\Attributes\Tries;
 use Illuminate\Queue\SerializesModels;
 
 /**
@@ -18,6 +21,8 @@ use Illuminate\Queue\SerializesModels;
  * the car, lane and distance; an arrival also wakes the tablet. "released"
  * says the kitchen was holding the order for this signal: start it now.
  */
+#[Tries(BroadcastRetry::TRIES)]
+#[Backoff(BroadcastRetry::BACKOFF)]
 class CustomerCheckedIn implements ShouldBroadcast, ShouldDispatchAfterCommit
 {
     use Dispatchable;

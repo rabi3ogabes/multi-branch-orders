@@ -2,16 +2,21 @@
 
 namespace App\Domain\Dispatch\Events;
 
+use App\Domain\Shared\Queue\BroadcastRetry;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Events\Dispatchable;
+use Illuminate\Queue\Attributes\Backoff;
+use Illuminate\Queue\Attributes\Tries;
 
 /**
  * The driver's trip changed: `trip.updated` on `driver.{userId}`. Changes
  * the driver didn't make themselves (an order joined, left or became ready,
  * HQ assigned the trip) also push `driver.trip_updated`.
  */
+#[Tries(BroadcastRetry::TRIES)]
+#[Backoff(BroadcastRetry::BACKOFF)]
 class TripUpdated implements ShouldBroadcast, ShouldDispatchAfterCommit
 {
     use Dispatchable;

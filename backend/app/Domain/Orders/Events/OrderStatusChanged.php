@@ -5,11 +5,14 @@ namespace App\Domain\Orders\Events;
 use App\Domain\Orders\Enums\OrderStatus;
 use App\Domain\Orders\Models\Order;
 use App\Domain\Orders\Support\Actor;
+use App\Domain\Shared\Queue\BroadcastRetry;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Events\Dispatchable;
+use Illuminate\Queue\Attributes\Backoff;
+use Illuminate\Queue\Attributes\Tries;
 use Illuminate\Queue\SerializesModels;
 
 /**
@@ -17,6 +20,8 @@ use Illuminate\Queue\SerializesModels;
  * Listeners: overload re-check now; push/WhatsApp (Phase 6), dispatch
  * (Phase 4) and analytics hang off this same event.
  */
+#[Tries(BroadcastRetry::TRIES)]
+#[Backoff(BroadcastRetry::BACKOFF)]
 class OrderStatusChanged implements ShouldBroadcast, ShouldDispatchAfterCommit
 {
     use Dispatchable;
