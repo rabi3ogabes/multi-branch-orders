@@ -628,6 +628,10 @@ void main() {
       expect(driver.busy, DriverBusy.elsewhere);
       expect(driver.assignable, isFalse);
       expect(BranchDriver.fromJson({'id': 1, 'name': 'Y'}).busy, isNull);
+      expect(
+        BranchDriver.fromJson({'id': 2, 'name': 'M', 'busy': 'not_reporting'}).busy,
+        DriverBusy.notReporting,
+      );
     });
   });
 }

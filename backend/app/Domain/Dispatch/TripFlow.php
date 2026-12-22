@@ -542,6 +542,7 @@ final class TripFlow
      * the trip's orders onto their current trip.
      *
      * @throws DispatchError 409 when the trip already has a driver or the driver can't take it now
+     *                       (busy elsewhere, offline, or their phone isn't reporting)
      */
     public function assign(Trip $trip, Driver $driver, User $by, ?CarbonImmutable $now = null): Trip
     {
@@ -564,9 +565,13 @@ final class TripFlow
             } elseif ($lockedDriver->status !== DriverStatus::Available || ! $lockedDriver->active) {
                 throw DispatchError::status(__('driver.errors.not_available'));
             }
+            // The sweep takes a trip back from a silent phone: don't hand it one.
+            $branch = Branch::withoutGlobalScopes()->findOrFail($locked->branch_id);
+            if (! DriverRoster::reporting($lockedDriver, DispatchSettings::for($branch)->reassignOfflineSeconds, $now)) {
+                throw DispatchError::status(__('driver.errors.not_reporting'));
+            }
 
             $this->withdrawPendingOffer($locked, OfferWithdrawReason::Taken);
-            $branch = Branch::withoutGlobalScopes()->findOrFail($locked->branch_id);
             $km = $lockedDriver->hasLocation()
                 ? Geo::distanceKm((float) $lockedDriver->last_lat, (float) $lockedDriver->last_lng, $branch->lat, $branch->lng)
                 : 0.0;

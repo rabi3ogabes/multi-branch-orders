@@ -16,13 +16,18 @@ use Carbon\CarbonImmutable;
  * now: who to pick at a glance, before assigning by hand.
  *
  * Assignable: an available driver, or one already collecting from this
- * branch who hasn't picked up yet (the order joins their trip).
+ * branch who hasn't picked up yet (the order joins their trip), whose phone
+ * is reporting: one silent longer than dispatch.reassign_offline_seconds
+ * would lose the trip again at the next sweep.
  */
 final class DriverRoster
 {
     public const BUSY_ELSEWHERE = 'elsewhere';
 
     public const BUSY_ON_ROAD = 'on_road';
+
+    /** Free, but the phone hasn't reported lately (app closed, no signal). */
+    public const BUSY_NOT_REPORTING = 'not_reporting';
 
     /**
      * Online drivers of the branch's company, best pick first: assignable
@@ -62,12 +67,14 @@ final class DriverRoster
             ->keyBy('driver_id');
 
         $window = LocatorWindow::seconds();
+        $reportingWithin = DispatchSettings::for($branch)->reassignOfflineSeconds;
         $rows = [];
         foreach ($drivers as $driver) {
             $trip = $trips->get($driver->id);
             $here = $trip instanceof Trip && $trip->branch_id === $branch->id;
             $collecting = $here && in_array($trip->status, [TripStatus::Assigned, TripStatus::AtBranch], true);
-            $assignable = $driver->status === DriverStatus::Available || $collecting;
+            $free = $driver->status === DriverStatus::Available || $collecting;
+            $assignable = $free && self::reporting($driver, $reportingWithin, $now);
 
             $rows[] = [
                 'driver' => $driver,
@@ -78,7 +85,11 @@ final class DriverRoster
                 'live' => $driver->seenWithin($window, $now),
                 'here' => $here,
                 'assignable' => $assignable,
-                'busy' => $assignable ? null : ($here ? self::BUSY_ON_ROAD : self::BUSY_ELSEWHERE),
+                'busy' => match (true) {
+                    $assignable => null,
+                    ! $free => $here ? self::BUSY_ON_ROAD : self::BUSY_ELSEWHERE,
+                    default => self::BUSY_NOT_REPORTING,
+                },
             ];
         }
 
@@ -86,6 +97,12 @@ final class DriverRoster
             <=> [! $b['assignable'], ! $b['live'], $b['km'] ?? PHP_FLOAT_MAX]);
 
         return $rows;
+    }
+
+    /** The phone reported within $seconds: a trip given now won't be taken back for silence. */
+    public static function reporting(Driver $driver, int $seconds, CarbonImmutable $now): bool
+    {
+        return $driver->seenWithin($seconds, $now);
     }
 
     /**

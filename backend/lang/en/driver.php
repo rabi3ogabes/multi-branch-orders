@@ -31,6 +31,7 @@ return [
         'busy_elsewhere' => 'This driver is out on another delivery. Pick someone free or already collecting here.',
         'not_available' => 'This driver is offline right now.',
         'not_assignable' => 'This order can’t take a driver now.',
+        'not_reporting' => 'This driver’s phone isn’t sending its location. Ask them to open the driver app, then try again.',
         'too_far_branch' => 'You’re :distance from the restaurant. Get within :radius to check in.',
         'too_far_customer' => 'You’re :distance from the customer. Get within :radius to mark arrived.',
         'location_unknown' => 'We can’t see where you are. Turn on location and try again.',

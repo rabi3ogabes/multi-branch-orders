@@ -522,6 +522,7 @@
       "hours": "{} h",
       "busy_on_road": "Out delivering",
       "busy_elsewhere": "On another branch’s trip",
+      "busy_not_reporting": "Phone offline",
       "collecting_here": "Collecting here",
       "free": "Free",
       "orders": {

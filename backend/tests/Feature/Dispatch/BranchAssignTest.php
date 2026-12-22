@@ -39,9 +39,36 @@ it('lists online drivers with what each one carries, the best pick first', funct
     expect(array_column($rows, 'id'))->toBe([$near->id, $far->id, $silent->id])
         ->and($rows[0])->toMatchArray(['active_orders' => 0, 'assignable' => true, 'live' => true, 'here' => false, 'busy' => null])
         ->and($rows[1])->toMatchArray(['active_orders' => 1, 'assignable' => true, 'here' => true, 'status' => 'on_trip'])
-        ->and($rows[2])->toMatchArray(['live' => false, 'assignable' => true])
+        ->and($rows[2])->toMatchArray(['live' => false, 'assignable' => false, 'busy' => 'not_reporting'])
         ->and($rows[0]['distance_km'])->toBeFloat()
         ->and($rows[0])->toHaveKeys(['name', 'phone', 'vehicle', 'last_seen_at']);
+});
+
+it('won’t hand an order to a driver whose phone isn’t reporting: the sweep would take it straight back', function () {
+    // "Available", but the app last reported this morning: the case on live.
+    $silent = $this->kit->driver(24.7010, 46.7000, ['last_seen_at' => CarbonImmutable::now()->subHours(9)]);
+    $order = $this->kit->deliveryOrder($this->kit->north);
+
+    ($this->staff)()->postJson("/api/v1/orders/{$order->code}/driver", ['driver_id' => $silent->id])
+        ->assertStatus(409)
+        ->assertJsonPath('errors.status.0', __('driver.errors.not_reporting'));
+    expect($order->refresh()->driver_id)->toBeNull()
+        ->and($silent->refresh()->status)->toBe(DriverStatus::Available);
+
+    // Once the phone reports again, the order goes through and stays with them.
+    $silent->forceFill(['last_seen_at' => CarbonImmutable::now()])->save();
+    ($this->staff)()->postJson("/api/v1/orders/{$order->code}/driver", ['driver_id' => $silent->id])->assertOk();
+    app(Dispatcher::class)->sweep();
+    expect($order->refresh()->status->value)->toBe('driver_assigned')
+        ->and($order->driver_id)->toBe($silent->user_id);
+});
+
+it('follows the branch’s own silence limit', function () {
+    $this->kit->setting('dispatch.reassign_offline_seconds', 600);
+    $driver = $this->kit->driver(24.7010, 46.7000, ['last_seen_at' => CarbonImmutable::now()->subMinutes(5)]);
+
+    $rows = ($this->staff)()->getJson("/api/v1/branches/{$this->kit->north->id}/drivers")->json('data');
+    expect($rows[0])->toMatchArray(['id' => $driver->id, 'assignable' => true, 'busy' => null, 'live' => false]);
 });
 
 it('keeps another branch out of this branch’s drivers', function () {
