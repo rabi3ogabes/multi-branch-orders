@@ -101,7 +101,9 @@ Things the driver should know:
   turn it on. A phone that stops sending its location is shown to branches as **Phone offline**
   and can't be given trips by hand until it reports again. While online, the app keeps sharing
   its location from the background (an ongoing "sharing location" notification), with the screen
-  off or Maps in front, including when a trip arrives while it is in the background.
+  off or Maps in front, including when a trip arrives while it is in the background. If location
+  is switched off or its permission removed, the app stops reporting (it never resends an old
+  position as live), so dispatch treats the phone as silent.
 - **Reassignment.** Before pickup, a trip goes to another driver if the app sends no location for
   90 seconds, or if the driver is more than 1 km from the branch and gets no closer for 4 minutes.
   A trip the branch or HQ gave the driver by hand stays with them when they're slow to move (HQ

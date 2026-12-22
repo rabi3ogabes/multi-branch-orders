@@ -29,7 +29,10 @@ typedef PeriodicTimerFactory = Timer Function(Duration interval, void Function()
 ///   points stay buffered, at most [maxBuffered], dropping the oldest. They
 ///   go out in batches of [maxBatch] once the server is reachable again.
 /// - A standing-still driver still sends a heartbeat (the last fix, stamped
-///   now) every interval, so dispatch keeps seeing them.
+///   now) every interval, so dispatch keeps seeing them. Not while the
+///   source reports an error (location off, permission revoked): an old
+///   position must not pass for a live one, so the phone goes silent and
+///   dispatch's silent-phone rule takes over.
 /// - The server may answer with `next_interval_s`: the uploader adopts it.
 class LocationUploader {
   LocationUploader({
@@ -238,6 +241,8 @@ class LocationUploader {
     if (_buffer.isEmpty) {
       final last = _last;
       if (!heartbeat || last == null || !_running.value) return;
+      // The GPS is failing: the last fix is no longer where the driver is.
+      if (_sourceError.value != null) return;
       // Standing still: resend the last fix, stamped now, as a heartbeat.
       _buffer.add(last.copyWith(recordedAt: _now().toUtc(), battery: _battery));
     }

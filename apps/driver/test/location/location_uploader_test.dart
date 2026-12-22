@@ -278,6 +278,30 @@ void main() {
     expect(sent.last.single.recordedAt, now);
   });
 
+  test('no heartbeat while the location source reports an error', () async {
+    await uploader.start(interval: const Duration(seconds: 45));
+    source.emit(at(0));
+    await _settle();
+    await uploader.flush();
+    expect(sent, hasLength(1));
+
+    // Location switched off: the old fix must not pass for a live one.
+    source.fail(StateError('location services off'));
+    await _settle();
+    now = now.add(const Duration(seconds: 45));
+    await uploader.flush();
+    expect(sent, hasLength(1));
+
+    // Fixes again: uploads and heartbeats resume.
+    source.emit(at(50));
+    await _settle();
+    await uploader.flush();
+    expect(sent, hasLength(2));
+    now = now.add(const Duration(seconds: 45));
+    await uploader.flush();
+    expect(sent, hasLength(3));
+  });
+
   test('stop sends what is left, then stops listening and ticking', () async {
     await uploader.start(interval: const Duration(seconds: 4));
     source.emit(at(0));
