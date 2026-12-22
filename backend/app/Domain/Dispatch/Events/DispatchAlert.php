@@ -3,13 +3,18 @@
 namespace App\Domain\Dispatch\Events;
 
 use App\Domain\Dispatch\Enums\AlertReason;
+use App\Domain\Shared\Queue\BroadcastRetry;
 use Carbon\CarbonImmutable;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Events\Dispatchable;
+use Illuminate\Queue\Attributes\Backoff;
+use Illuminate\Queue\Attributes\Tries;
 
 /** HQ needs to look at a trip: `dispatch.alert` on `dispatch.{companyId}`. */
+#[Tries(BroadcastRetry::TRIES)]
+#[Backoff(BroadcastRetry::BACKOFF)]
 class DispatchAlert implements ShouldBroadcast, ShouldDispatchAfterCommit
 {
     use Dispatchable;
