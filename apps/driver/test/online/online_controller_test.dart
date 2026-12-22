@@ -77,6 +77,40 @@ void main() {
       expect(isOnline(), isFalse);
       expect(harness.uploader.calls.last, 'stop');
       expect(harness.uploader.isRunning, isFalse);
+      expect(harness.container.read(onlineControllerProvider).offlineByServer, isFalse);
+    });
+
+    test('the server setting the driver offline is noticed and stops sharing', () async {
+      final controller = await start(status: 'available');
+      expect(harness.uploader.isRunning, isTrue);
+
+      // The phone went quiet: the server's profile now says offline.
+      harness.profiles.replace(makeProfile());
+      await harness.settle();
+
+      expect(isOnline(), isFalse);
+      expect(harness.container.read(onlineControllerProvider).offlineByServer, isTrue);
+      expect(harness.uploader.isRunning, isFalse);
+
+      // Going online again clears it.
+      harness.runner.doneProfile = makeProfile(status: 'available');
+      await controller.setOnline(true);
+      await harness.settle();
+
+      expect(isOnline(), isTrue);
+      expect(harness.container.read(onlineControllerProvider).offlineByServer, isFalse);
+    });
+
+    test('an upload refused as offline reads the profile again', () async {
+      await start(status: 'available');
+      final before = harness.profiles.refreshes;
+
+      harness.uploader.refuse();
+      // The bridged provider rebuilds on the next event-loop turn.
+      await Future<void>.delayed(Duration.zero);
+      await harness.settle();
+
+      expect(harness.profiles.refreshes, before + 1);
     });
   });
 }

@@ -197,10 +197,13 @@ void main() {
     expect(sent, hasLength(1));
     expect(uploader.buffered, hasLength(1));
 
+    expect(uploader.refusals.value, 0);
+
     sendResults.add(const ConflictFailure('Driver is offline'));
     await uploader.flush();
     expect(sent, hasLength(2));
     expect(uploader.buffered, isEmpty);
+    expect(uploader.refusals.value, 1, reason: 'a 409 means the server has the driver offline');
   });
 
   test('caps the offline buffer, dropping the oldest, and sends in batches', () async {

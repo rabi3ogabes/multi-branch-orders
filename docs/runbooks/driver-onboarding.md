@@ -105,6 +105,10 @@ Things the driver should know:
   A trip the branch or HQ gave the driver by hand stays with them when they're slow to move (HQ
   is alerted instead); it still goes if the app stops sending its location.
   The app says why. **After pickup a trip is never taken away**; HQ is alerted instead.
+- **Set offline by dispatch.** A phone silent for 90 seconds is also set **offline**. The app
+  notices (on its next location upload, when it comes back to the front, or when the trip is
+  withdrawn), switches the toggle to offline, and shows "Dispatch set you offline" with a
+  **Go online** button. The driver taps it to receive offers and hand-assigned trips again.
 - **Fairness.** Offers are scored on ETA to the branch, current load, time since the last order,
   rating and heading, so a driver who has waited longer gets the next offer sooner.
 

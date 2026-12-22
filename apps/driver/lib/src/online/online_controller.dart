@@ -116,7 +116,12 @@ final locationPermissionGateProvider = Provider<LocationPermissionGate>(
 /// The online toggle's own state, on top of the profile's status.
 @immutable
 class OnlineState {
-  const OnlineState({this.target, this.isBusy = false, this.isQueued = false});
+  const OnlineState({
+    this.target,
+    this.isBusy = false,
+    this.isQueued = false,
+    this.offlineByServer = false,
+  });
 
   /// The status the driver just asked for, shown before the server confirms.
   final bool? target;
@@ -126,6 +131,11 @@ class OnlineState {
 
   /// Sent while offline: it will sync ("Will sync").
   final bool isQueued;
+
+  /// The server put the driver offline while the app showed online (the
+  /// phone stopped reporting its location, or HQ). Home explains it and
+  /// offers to go online again; cleared by the next toggle.
+  final bool offlineByServer;
 }
 
 /// Online / offline, and the location uploader that goes with it.
@@ -134,13 +144,21 @@ class OnlineState {
 ///   the new status at once.
 /// - While the profile says online, the uploader runs: at `idleIntervalS`
 ///   when idle, at `onTripIntervalS` while a trip is active. Offline stops it.
+/// - When the server refuses an upload because it has the driver offline,
+///   the profile is read again; a switch to offline the driver did not ask
+///   for raises [OnlineState.offlineByServer].
 class OnlineController extends Notifier<OnlineState> {
+  bool _rechecking = false;
+
   @override
   OnlineState build() {
-    ref.listen<AsyncValue<DriverProfile>>(
-      driverProfileProvider,
-      (previous, next) => _syncUploader(),
-    );
+    ref.listen<AsyncValue<DriverProfile>>(driverProfileProvider, (previous, next) {
+      _noticeServerChange(previous?.value, next.value);
+      _syncUploader();
+    });
+    ref.listen<int>(locationRefusalsProvider, (previous, next) {
+      if (next > (previous ?? 0)) unawaited(_recheck());
+    });
     ref.listen<bool>(
       tripControllerProvider.select((state) => state.trip?.isActive ?? false),
       (previous, next) => _syncUploader(),
@@ -195,6 +213,28 @@ class OnlineController extends Notifier<OnlineState> {
         _syncUploader();
         if (failure is ConflictFailure) unawaited(profiles.refresh());
         return failure;
+    }
+  }
+
+  /// The profile went offline without the driver asking (or came back).
+  void _noticeServerChange(DriverProfile? previous, DriverProfile? next) {
+    if (next == null || state.target != null || state.isBusy) return;
+    if (next.isOnline) {
+      if (state.offlineByServer) state = const OnlineState();
+    } else if (previous?.isOnline ?? false) {
+      state = const OnlineState(offlineByServer: true);
+    }
+  }
+
+  /// The server refused a location because it has the driver offline: the
+  /// status on screen is stale, so read the profile again (once at a time).
+  Future<void> _recheck() async {
+    if (_rechecking) return;
+    _rechecking = true;
+    try {
+      await ref.read(driverProfileProvider.notifier).refresh();
+    } finally {
+      _rechecking = false;
     }
   }
 

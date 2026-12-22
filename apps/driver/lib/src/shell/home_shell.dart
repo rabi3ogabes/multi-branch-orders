@@ -10,6 +10,7 @@ import '../data/data_providers.dart';
 import '../offline/action_queue.dart';
 import '../offline/offline_providers.dart';
 import '../offline/pending_action.dart';
+import '../online/online_controller.dart';
 import '../realtime/driver_event.dart';
 import '../realtime/driver_feed.dart';
 import '../shared/failure_text.dart';
@@ -69,6 +70,18 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
     ref.listen<AsyncValue<QueueEvent>>(actionQueueEventsProvider, (_, next) {
       if (next case AsyncData(:final value)) _onQueueEvent(value);
     });
+    // The server set the driver offline while the app showed online.
+    ref.listen<bool>(
+      onlineControllerProvider.select((state) => state.offlineByServer),
+      (previous, next) {
+        if (!next || previous == true) return;
+        unawaited(AppHaptics.error());
+        showToast(
+          ScaffoldMessenger.maybeOf(context),
+          'driver.online.offline_by_server_toast'.tr(),
+        );
+      },
+    );
 
     final index = destinationIndexFor(widget.location);
 
