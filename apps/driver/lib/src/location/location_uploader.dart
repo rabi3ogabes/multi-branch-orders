@@ -21,8 +21,8 @@ typedef PeriodicTimerFactory = Timer Function(Duration interval, void Function()
 /// Buffers GPS fixes and uploads them in batches, once per interval.
 ///
 /// - [start] begins listening to the [LocationSource] and arms the flush
-///   timer; [setInterval] changes the rate (idle vs on a trip); [stop] sends
-///   what is left and stops.
+///   timer; [setInterval] changes the upload rate (idle vs on a trip) and
+///   leaves the GPS stream alone; [stop] sends what is left and stops.
 /// - Fixes closer together than a third of the interval replace each other,
 ///   so a chatty GPS never floods the buffer; the freshest one wins.
 /// - While offline (or when a send fails without reaching the server) the
@@ -52,6 +52,14 @@ class LocationUploader {
   static const minInterval = Duration(seconds: 2);
   static const maxInterval = Duration(minutes: 5);
 
+  /// How often the GPS reports while online, whatever the upload interval
+  /// (a shorter upload interval at start lowers it). The stream is opened
+  /// once per online period and never restarted to change its rate: on
+  /// Android a restart stops the location foreground service, which cannot
+  /// be started again while the app is in the background. Android then
+  /// freezes the app and the driver goes silent.
+  static const fixInterval = Duration(seconds: 4);
+
   final LocationSource _source;
   final SendLocations _send;
   final BatteryLevelReader? _batteryLevel;
@@ -76,6 +84,7 @@ class LocationUploader {
   Future<void>? _flushing;
   Future<void> _resubscribing = Future<void>.value();
   Duration _interval = const Duration(seconds: 45);
+  Duration _fixRate = fixInterval;
   LocationPoint? _last;
   int? _battery;
   DateTime? _lastUploadAt;
@@ -119,6 +128,7 @@ class LocationUploader {
       return;
     }
     _interval = _clamp(interval);
+    _fixRate = _interval < fixInterval ? _interval : fixInterval;
     _running.value = true;
     _networkSub ??= _network?.changes.listen((online) {
       if (online && _running.value && _buffer.isNotEmpty) unawaited(flush());
@@ -129,14 +139,15 @@ class LocationUploader {
   }
 
   /// Uploads every [interval] from now on (e.g. `onTripIntervalS` while on a
-  /// trip). Restarts the GPS stream at the new rate.
+  /// trip). Only the upload timer changes: the GPS stream keeps running as
+  /// it is (see [fixInterval]), so a trip that arrives while the app is in
+  /// the background never stops background tracking.
   void setInterval(Duration interval) {
     final next = _clamp(interval);
     if (next == _interval) return;
     _interval = next;
     if (!_running.value) return;
     _arm();
-    unawaited(_resubscribe());
   }
 
   /// Stops tracking. With [flush] the buffered points are sent first
@@ -166,16 +177,16 @@ class LocationUploader {
 
   // ---------------------------------------------------------------------------
 
-  /// (Re)subscribes to the source at the current interval. The previous
-  /// stream is cancelled first: geolocator keeps one platform stream and
-  /// only applies new settings to a fresh one. Calls run one after another.
+  /// (Re)subscribes to the source at [_fixRate]. The previous stream is
+  /// cancelled first: geolocator keeps one platform stream. Only [start]
+  /// calls this, while the app is in front. Calls run one after another.
   Future<void> _resubscribe() {
     final next = _resubscribing.then((_) async {
       await _positions?.cancel();
       _positions = null;
       if (!_running.value || _disposed) return;
       _positions = _source
-          .watch(interval: _interval)
+          .watch(interval: _fixRate)
           .listen(
             _onPoint,
             onError: (Object error) {

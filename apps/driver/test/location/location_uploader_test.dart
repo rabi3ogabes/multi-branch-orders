@@ -26,6 +26,9 @@ class _FakeSource implements LocationSource {
 
   void emit(LocationPoint point) => _controller?.add(point);
 
+  /// The first stream still has its listener.
+  bool get listening => _controllers.isNotEmpty && _controllers.first.hasListener;
+
   void fail(Object error) => _controller?.addError(error);
 
   void close() {
@@ -237,7 +240,28 @@ void main() {
     expect(uploader.interval, const Duration(seconds: 4));
     expect(timers.last.interval, const Duration(seconds: 4));
     expect(timers.first.cancelled, isTrue);
-    expect(source.watched.last, const Duration(seconds: 4));
+    expect(source.watched, [LocationUploader.fixInterval], reason: 'the GPS stream is kept');
+  });
+
+  test('a new interval keeps the one GPS stream running', () async {
+    // On Android, restarting the stream stops the location foreground
+    // service, which cannot start again while the app is in the background.
+    await uploader.start(interval: const Duration(seconds: 45));
+    expect(source.watched, [LocationUploader.fixInterval]);
+
+    uploader.setInterval(const Duration(seconds: 4)); // a trip arrives
+    uploader.setInterval(const Duration(seconds: 45)); // it ends
+    uploader.setInterval(const Duration(seconds: 4));
+    await _settle();
+
+    expect(source.watched, hasLength(1));
+    expect(source.listening, isTrue);
+    expect(timers.last.interval, const Duration(seconds: 4));
+
+    source.emit(at(0));
+    await _settle();
+    await uploader.flush();
+    expect(sent.single, hasLength(1), reason: 'fixes still flow from the first stream');
   });
 
   test('sends the last fix as a heartbeat when standing still', () async {
