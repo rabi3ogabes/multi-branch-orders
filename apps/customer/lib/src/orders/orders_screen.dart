@@ -16,6 +16,7 @@ import '../shared/formatters.dart';
 import '../shared/ltr.dart';
 import '../shell/app_routes.dart';
 import '../storefront/feature_kit.dart';
+import 'order_live.dart';
 import 'orders_providers.dart';
 
 /// Stable keys for tests.
@@ -76,6 +77,10 @@ class OrdersScreen extends ConsumerWidget {
     } else {
       final active = page.active;
       final past = page.past;
+      // Orders in progress update by themselves while the list is open.
+      for (final order in active) {
+        if (order.id case final id?) ref.watch(orderLiveProvider((id: id, code: order.code)));
+      }
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
