@@ -1,6 +1,7 @@
 <?php
 
 use App\Domain\Branches\Models\Branch;
+use App\Domain\Dispatch\ArrivalCheck;
 use App\Domain\Menu\Models\Product;
 use App\Domain\Shared\Settings\SettingLevel;
 use App\Domain\Shared\Settings\SettingScope;
@@ -176,6 +177,32 @@ it('saves only real overrides in automation settings', function () {
 
     $page->call('resetToInherited');
     expect($service->sourceOf('dispatch.offer_timeout_seconds', $scope))->toBeNull();
+});
+
+it('picks the arrival distance from a list, "any distance" included', function () {
+    app()->setLocale('en');
+    $this->actingAs($this->world->hq);
+    $brand = $this->world->brands['a'];
+    $branch = $this->world->branches['a1'];
+
+    $page = Livewire::test(AutomationSettings::class)
+        ->set('scope', 'branch:'.$branch->id)
+        ->assertSee('Any distance (no check)')->assertSee('10 m')->assertSee('500 m')->assertSee('1 km')->assertSee('10 km')
+        ->assertSet('data.delivery__arrival_radius_m', 300)
+        ->set('data.delivery__arrival_radius_m', 0)
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $here = new SettingScope($branch->company_id, $branch->brand_id, $branch->id);
+    expect(ArrivalCheck::radiusFor($here))->toBeNull()
+        // The rest of the brand still checks.
+        ->and(ArrivalCheck::radiusFor(new SettingScope($brand->company_id, $brand->id)))->toBe(300);
+
+    $page->set('data.delivery__arrival_radius_m', 1000)->call('save')->assertHasNoErrors();
+    expect(ArrivalCheck::radiusFor($here))->toBe(1000);
+
+    // Only the listed distances.
+    $page->set('data.delivery__arrival_radius_m', 1234)->call('save')->assertHasErrors(['data.delivery__arrival_radius_m']);
 });
 
 it('does not let a brand manager pick another brand in settings', function () {

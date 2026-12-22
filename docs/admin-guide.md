@@ -267,7 +267,7 @@ orders at once; resetting a scope returns it to the inherited values.
 | Group | What it controls |
 | --- | --- |
 | **Orders** | Auto-accept; ring time, manager call and reroute delays (60 / 120 / 180 s by default); reroute or cancel unaccepted orders; apology voucher; busy-mode minutes; queue factor; auto-busy and auto-pause thresholds and pause length |
-| **Delivery** | Average driving speed and handover time for delivery ETAs; **Delivery code (PIN)**: the driver asks for the customer's 4-digit code at the door (on by default; off, the driver just confirms the handover); **Arrival location check** and **Arrival distance**: a driver can mark "arrived" at the restaurant or the customer only within this distance of it (on, 300 m by default; 50–2000 m) |
+| **Delivery** | Average driving speed and handover time for delivery ETAs; **Delivery code (PIN)**: the driver asks for the customer's 4-digit code at the door (on by default; off, the driver just confirms the handover); **Arrival distance**: a driver can mark "arrived" at the restaurant or the customer only within this distance of it: pick 10 m to 10 km (300 m by default), or **Any distance (no check)** to trust the tap |
 | **Drivers** | Offer timeout, search radius and how far it widens, arrival buffer, orders per trip (max 3), batching detour, alert-HQ delay, reassignment when a driver is silent or not heading to the branch |
 | **Driver pay** | Base, per km, per extra order, peak bonus, peak hours |
 | **Loyalty** | Points on/off, points per 1.00, value of a point, redemption cap and minimum, referral rewards, expiry |

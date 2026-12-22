@@ -1365,7 +1365,7 @@ paths:
       summary: D8 · Arrived at the branch
       description: |
         Orders move to `driver_at_branch`. Repeating answers `200`. Only within the trip's
-        `arrival_radius_m` of the restaurant (`delivery.arrival_check`, on by default): send where the
+        `arrival_radius_m` of the restaurant (`delivery.arrival_radius_m`, 300 by default): send where the
         phone is; without it the driver's last upload counts if under 2 minutes old. Too far answers
         `422` on `location` with `distance_m` and `radius_m`.
       parameters:
@@ -2290,7 +2290,7 @@ components:
         currency: { type: string }
         distance_km: { type: [number, 'null'] }
         branch: { $ref: '#/components/schemas/TripBranch' }
-        arrival_radius_m: { type: [integer, 'null'], description: '"Arrived" only within this many metres of the stop; null where the admin turned the check off' }
+        arrival_radius_m: { type: [integer, 'null'], description: '"Arrived" only within this many metres of the stop; null where the admin picked any distance' }
         next_action: { type: string, enum: [arrive_branch, wait_ready, pickup, arrive_customer, deliver, done] }
         stops:
           type: array

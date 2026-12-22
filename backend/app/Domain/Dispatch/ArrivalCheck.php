@@ -11,9 +11,9 @@ use Carbon\CarbonImmutable;
 
 /**
  * A driver marks "arrived" (at the restaurant or at the customer) only within
- * `delivery.arrival_radius_m` of it. On by default (`delivery.arrival_check`);
- * an admin can switch it off or change the radius for the company, a brand
- * or a branch.
+ * `delivery.arrival_radius_m` of it: 300 m by default. An admin picks another
+ * distance, or 0 to trust the tap anywhere, for the company, a brand or a
+ * branch.
  *
  * The position is the fix the phone sends with the tap, else the driver's
  * last upload when it is recent. A fix's own accuracy widens the circle by
@@ -29,15 +29,15 @@ final class ArrivalCheck
     /** The most a fix's accuracy widens the radius by. */
     private const MAX_ACCURACY_ALLOWANCE_M = 100;
 
-    /** The radius in metres where the check is on, else null. */
+    /** The smallest radius checked: GPS can't place a phone closer than this. */
+    private const MIN_RADIUS_M = 10;
+
+    /** The radius in metres where the check is on, else null (set to 0). */
     public static function radiusFor(SettingScope $scope): ?int
     {
-        $settings = app(SettingsService::class);
-        if (! (bool) $settings->get('delivery.arrival_check', $scope, true)) {
-            return null;
-        }
+        $radius = (int) app(SettingsService::class)->get('delivery.arrival_radius_m', $scope, 300);
 
-        return max(10, (int) $settings->get('delivery.arrival_radius_m', $scope, 300));
+        return $radius > 0 ? max(self::MIN_RADIUS_M, $radius) : null;
     }
 
     public static function radiusForBranch(Branch $branch): ?int
