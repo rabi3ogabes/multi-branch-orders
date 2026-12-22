@@ -40,7 +40,7 @@ class ShellDestination {
 }
 
 /// The shell's destinations, in display order. To add one: append it here
-/// and add a matching `GoRoute` inside the `ShellRoute` in `router.dart`.
+/// and add a matching `StatefulShellBranch` in `router.dart`.
 const shellDestinations = <ShellDestination>[
   ShellDestination(
     path: AppRoutes.board,

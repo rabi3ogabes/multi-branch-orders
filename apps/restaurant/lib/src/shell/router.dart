@@ -18,9 +18,10 @@ import 'home_shell.dart';
 /// The app's router. Redirects follow the session (see [sessionRedirect]),
 /// so screens never navigate on sign-in or sign-out themselves.
 ///
-/// To add a screen inside the shell: add a `GoRoute` to the `ShellRoute`
-/// below (and a [ShellDestination] in `app_routes.dart` if it belongs in
-/// the rail). Sheets and dialogs don't need routes.
+/// To add a screen inside the shell: add a `StatefulShellBranch` (a new tab)
+/// or a nested `GoRoute` to the shell route below, and a [ShellDestination]
+/// in `app_routes.dart` if it belongs in the rail. Sheets and dialogs don't
+/// need routes.
 final routerProvider = Provider<GoRouter>((ref) {
   final refresh = ValueNotifier<int>(0);
   ref.listen<SessionState>(sessionControllerProvider, (_, _) => refresh.value++);
@@ -37,33 +38,52 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.branches,
         builder: (context, state) => const BranchPickerScreen(),
       ),
-      ShellRoute(
-        builder: (context, state, child) => HomeShell(location: state.uri.path, child: child),
-        routes: [
-          GoRoute(
-            path: AppRoutes.board,
-            pageBuilder: (context, state) => const NoTransitionPage<void>(child: BoardScreen()),
-          ),
-          GoRoute(
-            path: AppRoutes.stock,
-            pageBuilder: (context, state) => const NoTransitionPage<void>(child: StockScreen()),
-          ),
-          GoRoute(
-            path: AppRoutes.manager,
-            pageBuilder: (context, state) =>
-                const NoTransitionPage<void>(child: ManagerScreen()),
-            routes: [
-              GoRoute(path: 'history', builder: (context, state) => const OrderHistoryScreen()),
-            ],
-          ),
-          GoRoute(
-            path: AppRoutes.settings,
-            pageBuilder: (context, state) =>
-                const NoTransitionPage<void>(child: SettingsScreen()),
+      // Each tab keeps its own navigator alive (an indexed stack): switching
+      // back is instant, with its scroll, filters and loaded data intact.
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) =>
+            HomeShell(location: state.uri.path, child: navigationShell),
+        branches: [
+          StatefulShellBranch(
             routes: [
               GoRoute(
-                path: 'printer',
-                builder: (context, state) => const PrinterSettingsScreen(),
+                path: AppRoutes.board,
+                pageBuilder: (context, state) => const NoTransitionPage<void>(child: BoardScreen()),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.stock,
+                pageBuilder: (context, state) => const NoTransitionPage<void>(child: StockScreen()),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.manager,
+                pageBuilder: (context, state) =>
+                    const NoTransitionPage<void>(child: ManagerScreen()),
+                routes: [
+                  GoRoute(path: 'history', builder: (context, state) => const OrderHistoryScreen()),
+                ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.settings,
+                pageBuilder: (context, state) =>
+                    const NoTransitionPage<void>(child: SettingsScreen()),
+                routes: [
+                  GoRoute(
+                    path: 'printer',
+                    builder: (context, state) => const PrinterSettingsScreen(),
+                  ),
+                ],
               ),
             ],
           ),
