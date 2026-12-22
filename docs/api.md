@@ -1215,7 +1215,7 @@ D5: accept. Assigns the trip and moves its orders to `driver_assigned`. Acceptin
 } }
 ```
 
-`next_action` tells the app which single button to show: `arrive_branch`, `wait_ready`, `pickup`, `arrive_customer`, `deliver`, `done`. The customer's phone is `null` once the trip is no longer active. `arrival_radius_m`: "arrived" only counts within this many metres of the restaurant or the customer (`delivery.arrival_check` / `delivery.arrival_radius_m`); `null` where the admin turned the check off. `requires_code`: the stop needs the customer's 4-digit code (`delivery.require_code`); `false` means the driver hands over with `method: handed`.
+`next_action` tells the app which single button to show: `arrive_branch`, `wait_ready`, `pickup`, `arrive_customer`, `deliver`, `done`. The customer's phone is `null` once the trip is no longer active. `arrival_radius_m`: "arrived" only counts within this many metres of the restaurant or the customer (`delivery.arrival_radius_m`: 10 m to 10 km, 300 by default); `null` where the admin picked "any distance" (0). `requires_code`: the stop needs the customer's 4-digit code (`delivery.require_code`); `false` means the driver hands over with `method: handed`.
 
 ### `POST /driver/offers/{id}/decline`
 

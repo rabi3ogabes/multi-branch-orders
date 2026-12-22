@@ -67,8 +67,8 @@ A driver who calls because **"arrived" won't go through** is further than the ar
 (300 m by default) from the restaurant or the customer's pin; the app says how far. Usual causes:
 they swiped on the way, the customer's pin is in the wrong place (call the customer, then let the
 driver swipe at the real door), or GPS is weak between tall buildings. For a branch where pins are
-often off, raise **Settings › Automation › Delivery › Arrival distance** for that branch rather
-than switching the check off.
+often off, raise **Settings › Automation › Delivery › Arrival distance** for that branch (up to
+10 km) rather than picking **Any distance (no check)**.
 
 ## 4. Playbooks
 

@@ -13,6 +13,7 @@ import '../offline/pending_action.dart';
 import '../realtime/driver_event.dart';
 import '../realtime/driver_feed.dart';
 import '../shared/failure_text.dart';
+import '../trip/toast.dart';
 import 'app_routes.dart';
 import 'connection_status.dart';
 
@@ -107,6 +108,6 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
     };
     if (message == null) return;
     unawaited(AppHaptics.error());
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(message)));
+    showToast(ScaffoldMessenger.maybeOf(context), message);
   }
 }

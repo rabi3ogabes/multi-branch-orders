@@ -1,9 +1,14 @@
 <?php
 
+use App\Domain\Dispatch\ArrivalCheck;
 use App\Domain\Dispatch\Dispatcher;
 use App\Domain\Dispatch\Enums\OfferStatus;
 use App\Domain\Drivers\Models\Driver;
 use App\Domain\Drivers\Models\DriverOffer;
+use App\Domain\Shared\Settings\Setting;
+use App\Domain\Shared\Settings\SettingLevel;
+use App\Domain\Shared\Settings\SettingScope;
+use App\Domain\Shared\Settings\SettingsService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\OrderKit;
@@ -108,7 +113,7 @@ it('checks a handover that skips "arrived", but not one after it', function () {
     $deliver($this->atDoor)->assertOk()->assertJsonPath('data.status', 'completed');
 });
 
-it('lets the admin change the distance or switch the check off', function () {
+it('lets the admin change the distance, or pick any distance', function () {
     [$trip, $order] = ($this->onTrip)();
     ($this->as)()->getJson('/api/v1/driver/trips/current')->assertJsonPath('data.arrival_radius_m', 300);
 
@@ -117,9 +122,34 @@ it('lets the admin change the distance or switch the check off', function () {
     ($this->as)()->postJson("/api/v1/driver/trips/{$trip['id']}/arrived-branch", ['lat' => 24.7300, 'lng' => 46.7000])->assertOk();
     ($this->as)()->postJson("/api/v1/driver/trips/{$trip['id']}/pickup", ['order_codes' => [$order->code]])->assertOk();
 
-    $this->kit->setting('delivery.arrival_check', false);
+    $this->kit->setting('delivery.arrival_radius_m', 0);
     ($this->as)()->getJson('/api/v1/driver/trips/current')->assertJsonPath('data.arrival_radius_m', null);
     ($this->as)()->postJson("/api/v1/driver/orders/{$order->code}/arrived", ['lat' => 25.3000, 'lng' => 51.5000])->assertOk();
+});
+
+it('holds a driver to a 10 m distance', function () {
+    $this->kit->setting('delivery.arrival_radius_m', 10);
+    [$trip] = ($this->onTrip)();
+
+    // About 50 m away with a sharp fix: refused; at the door: fine.
+    ($this->as)()->postJson("/api/v1/driver/trips/{$trip['id']}/arrived-branch", ['lat' => 24.70045, 'lng' => 46.7000, 'accuracy' => 5])
+        ->assertUnprocessable()->assertJsonPath('errors.location.0', fn (string $m) => str_contains($m, '10 m'));
+    ($this->as)()->postJson("/api/v1/driver/trips/{$trip['id']}/arrived-branch", ['lat' => 24.70005, 'lng' => 46.7000, 'accuracy' => 5])->assertOk();
+});
+
+it('keeps a switched-off check off when the switch folds into the distance', function () {
+    $service = app(SettingsService::class);
+    $service->set('delivery.arrival_check', false, SettingLevel::Brand, $this->kit->brand->id);
+    $service->set('delivery.arrival_check', true, SettingLevel::Branch, $this->kit->north->id);
+
+    (require database_path('migrations/2027_01_07_000100_fold_arrival_check_into_arrival_distance.php'))->up();
+
+    $brand = new SettingScope($this->kit->brand->company_id, $this->kit->brand->id);
+    expect(ArrivalCheck::radiusFor($brand))->toBeNull()
+        ->and($service->get('delivery.arrival_radius_m', $brand))->toBe(0)
+        ->and(Setting::query()->where('key', 'delivery.arrival_check')->exists())->toBeFalse()
+        // The branch had only confirmed the switch: it inherits "any distance" now.
+        ->and(ArrivalCheck::radiusForBranch($this->kit->north))->toBeNull();
 });
 
 it('validates the position it is sent', function () {

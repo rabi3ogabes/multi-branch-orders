@@ -111,13 +111,12 @@ return [
                 'label' => 'Delivery code (PIN)',
                 'help' => 'The driver asks the customer for their 4-digit code before handing the order over. Turn it off and the driver simply confirms the handover; the customer is no longer shown a code.',
             ],
-            'arrival_check' => [
-                'label' => 'Arrival location check',
-                'help' => 'A driver can mark "arrived" at the restaurant or at the customer only when their phone shows them there. Turn it off to trust the tap.',
-            ],
             'arrival_radius_m' => [
                 'label' => 'Arrival distance',
-                'help' => 'How close to the restaurant or the customer\'s pin the driver must be to mark "arrived". GPS is less precise between tall buildings: 200–300 m suits most areas.',
+                'help' => 'How close to the restaurant or the customer\'s pin the driver\'s phone must be to mark "arrived". 200–300 m suits most areas; GPS is less precise between tall buildings, so under 50 m only suits open streets. "Any distance" trusts the driver\'s tap.',
+                'options' => [
+                    0 => 'Any distance (no check)',
+                ],
             ],
             'handoff_minutes' => [
                 'label' => 'Handover time',

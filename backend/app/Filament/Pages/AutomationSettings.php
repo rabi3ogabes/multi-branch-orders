@@ -188,12 +188,29 @@ class AutomationSettings extends Page
     }
 
     /**
-     * @param  array{group: string, type: string, min?: int, max?: int, suffix?: string}  $def
+     * @param  array{group: string, type: string, min?: int, max?: int, suffix?: string, options?: list<int>}  $def
      */
-    private function field(string $key, array $def): Toggle|TextInput|TimePicker
+    private function field(string $key, array $def): Toggle|TextInput|TimePicker|Select
     {
         $name = $this->stateKey($key);
-        $field = match ($def['type']) {
+        $field = match (true) {
+            isset($def['options']) => Select::make($name)->required()->selectablePlaceholder(false)
+                ->options(fn (): array => $this->choices($key, $def, app(SettingsService::class)->get($key, $this->currentScope()))),
+            default => $this->typedField($name, $def),
+        };
+        $help = self::text("settings.{$key}.help");
+
+        return $field->label(self::text("settings.{$key}.label"))
+            ->helperText($help === '' ? null : $help)
+            ->hint(fn () => $this->sourceLabel($key));
+    }
+
+    /**
+     * @param  array{group: string, type: string, min?: int, max?: int, suffix?: string, options?: list<int>}  $def
+     */
+    private function typedField(string $name, array $def): Toggle|TextInput|TimePicker
+    {
+        return match ($def['type']) {
             'bool' => Toggle::make($name)->inline(false),
             'time' => TimePicker::make($name)->seconds(false)->format('H:i')->required(),
             'string' => $this->hourRangesField($name),
@@ -201,11 +218,43 @@ class AutomationSettings extends Page
                 ->minValue($def['min'] ?? 0)->maxValue($def['max'] ?? PHP_INT_MAX)
                 ->suffix(isset($def['suffix']) ? self::text("suffixes.{$def['suffix']}") : null),
         };
-        $help = self::text("settings.{$key}.help");
+    }
 
-        return $field->label(self::text("settings.{$key}.label"))
-            ->helperText($help === '' ? null : $help)
-            ->hint(fn () => $this->sourceLabel($key));
+    /**
+     * The picker's choices, value => label. A saved value that is no longer
+     * on the list (set before it existed) stays a choice, so opening and
+     * saving the page never changes it.
+     *
+     * @param  array{group: string, type: string, min?: int, max?: int, suffix?: string, options?: list<int>}  $def
+     * @return array<int, string>
+     */
+    private function choices(string $key, array $def, mixed $current): array
+    {
+        $values = $def['options'] ?? [];
+        if (is_numeric($current) && ! in_array((int) $current, $values, true)) {
+            $values[] = (int) $current;
+            sort($values);
+        }
+
+        $choices = [];
+        foreach ($values as $value) {
+            $named = "settings.{$key}.options.{$value}";
+            $choices[$value] = trans()->has("admin_automation.{$named}")
+                ? self::text($named)
+                : self::amount($value, $def['suffix'] ?? null);
+        }
+
+        return $choices;
+    }
+
+    /** "300 m", "2 km", "15 min": metres from 1000 read as kilometres. */
+    private static function amount(int $value, ?string $suffix): string
+    {
+        if ($suffix === 'm' && $value >= 1000) {
+            return rtrim(rtrim(number_format($value / 1000, 1, '.', ''), '0'), '.').' '.self::text('suffixes.km');
+        }
+
+        return trim($value.' '.($suffix === null ? '' : self::text("suffixes.{$suffix}")));
     }
 
     /**

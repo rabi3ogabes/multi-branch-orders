@@ -199,8 +199,8 @@ return [
             'handoff_minutes' => 5,
             // The driver asks for the customer's 4-digit code at the door.
             'require_code' => true,
-            // "Arrived" (restaurant or customer) only within arrival_radius_m of it.
-            'arrival_check' => true,
+            // "Arrived" (restaurant or customer) only within this many metres
+            // of it; 0 trusts the tap anywhere.
             'arrival_radius_m' => 300,
         ],
 
