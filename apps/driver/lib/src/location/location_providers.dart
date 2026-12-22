@@ -58,6 +58,12 @@ final driverPositionProvider = Provider<LocationPoint?>(
   (ref) => watchListenable(ref, ref.watch(locationUploaderProvider).lastFix),
 );
 
+/// Rises each time the server refuses an upload because it has the driver
+/// offline (409).
+final locationRefusalsProvider = Provider<int>(
+  (ref) => watchListenable(ref, ref.watch(locationUploaderProvider).refusals),
+);
+
 /// The latest location problem (permission revoked, location off), or null.
 final locationErrorProvider = Provider<Object?>(
   (ref) => watchListenable(ref, ref.watch(locationUploaderProvider).sourceError),

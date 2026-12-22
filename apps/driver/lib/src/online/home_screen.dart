@@ -26,6 +26,7 @@ abstract final class HomeKeys {
   static const toggle = ValueKey('home-online-toggle');
   static const today = ValueKey('home-today');
   static const tripCard = ValueKey('home-trip-card');
+  static const offlineByServer = ValueKey('home-offline-by-server');
 }
 
 /// Home: who is driving, the giant online toggle, today's earnings and the
@@ -164,6 +165,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   queued: online.isQueued,
                   onChanged: value == null ? null : (next) => unawaited(_toggle(next)),
                 ),
+                if (online.offlineByServer && !isOnline) ...[
+                  const SizedBox(height: AppSpace.md),
+                  _InlineNotice(
+                    key: HomeKeys.offlineByServer,
+                    icon: Icons.location_disabled_rounded,
+                    text: 'driver.online.offline_by_server'.tr(),
+                    actionLabel: 'driver.online.go_online'.tr(),
+                    onAction: () => unawaited(_toggle(true)),
+                  ),
+                ],
                 if (profile.hasError && value == null) ...[
                   const SizedBox(height: AppSpace.md),
                   _InlineNotice(
@@ -523,6 +534,7 @@ class _Figure extends StatelessWidget {
 
 class _InlineNotice extends StatelessWidget {
   const _InlineNotice({
+    super.key,
     required this.icon,
     required this.text,
     required this.actionLabel,

@@ -69,6 +69,7 @@ class LocationUploader {
   final ValueNotifier<bool> _running = ValueNotifier<bool>(false);
   final ValueNotifier<Object?> _sourceError = ValueNotifier<Object?>(null);
   final ValueNotifier<LocationPoint?> _lastFix = ValueNotifier<LocationPoint?>(null);
+  final ValueNotifier<int> _refusals = ValueNotifier<int>(0);
   StreamSubscription<LocationPoint>? _positions;
   StreamSubscription<bool>? _networkSub;
   Timer? _tick;
@@ -88,6 +89,10 @@ class LocationUploader {
   ValueListenable<LocationPoint?> get lastFix => _lastFix;
 
   bool get isRunning => _running.value;
+
+  /// Counts batches the server refused because it has this driver offline
+  /// (409). A rise means the toggle on screen is out of date.
+  ValueListenable<int> get refusals => _refusals;
 
   /// The last error from the location source (permission revoked, location
   /// services off); null once fixes flow again.
@@ -237,6 +242,7 @@ class LocationUploader {
           // It can never be accepted (e.g. the driver is offline on the server).
           debugPrint('LocationUploader: dropped ${batch.length} points: $failure');
           _remove(batch);
+          if (handling == FailureHandling.conflict) _refusals.value++;
         }
         return;
       } on Object catch (error) {

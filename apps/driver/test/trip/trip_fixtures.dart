@@ -16,6 +16,7 @@ import 'package:driver/src/offline/pending_action.dart';
 import 'package:driver/src/online/online_controller.dart';
 import 'package:driver/src/realtime/driver_event.dart';
 import 'package:driver/src/realtime/driver_feed.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Shared fixtures and fakes for the driver feature tests (§3 payloads).
@@ -295,9 +296,16 @@ class FakeProfileController extends DriverProfileController {
 class FakeUploader implements LocationUploader {
   final List<String> calls = [];
   bool _running = false;
+  final ValueNotifier<int> _refusals = ValueNotifier<int>(0);
 
   @override
   bool get isRunning => _running;
+
+  @override
+  ValueListenable<int> get refusals => _refusals;
+
+  /// The server refused an upload because it has the driver offline (409).
+  void refuse() => _refusals.value++;
 
   @override
   Future<void> start({required Duration interval}) async {

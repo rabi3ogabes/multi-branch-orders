@@ -56,6 +56,43 @@ void main() {
     await harness.dispose();
   });
 
+  testWidgets('after the server set the driver offline, a notice takes them back online', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(1080, 2340)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final harness = FeatureHarness(profile: makeProfile(status: 'available'));
+
+    await tester.pumpWidget(_app(harness));
+    await tester.pump();
+    await tester.pump();
+    final toggle = find.byKey(HomeKeys.toggle);
+    expect(tester.widget<OnlineToggle>(toggle).online, isTrue);
+    expect(find.byKey(HomeKeys.offlineByServer), findsNothing);
+
+    harness.profiles.replace(makeProfile());
+    await tester.pump();
+    await tester.pump();
+
+    expect(tester.widget<OnlineToggle>(toggle).online, isFalse);
+    final notice = find.byKey(HomeKeys.offlineByServer);
+    expect(notice, findsOneWidget);
+
+    harness.runner.doneProfile = makeProfile(status: 'available');
+    await tester.tap(find.descendant(of: notice, matching: find.byType(TextButton)));
+    await tester.pump();
+    await tester.pump();
+
+    expect(harness.runner.calls, ['status:true']);
+    expect(tester.widget<OnlineToggle>(toggle).online, isTrue);
+    expect(find.byKey(HomeKeys.offlineByServer), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await harness.dispose();
+  });
+
   testWidgets('a new offer opens full screen', (tester) async {
     final harness = FeatureHarness(profile: makeProfile(status: 'available'));
     harness.api.currentOfferResult = makeOffer(
