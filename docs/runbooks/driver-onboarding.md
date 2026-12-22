@@ -72,13 +72,21 @@ of a trip.
 1. **Offer.** The offer card shows what the trip pays (**You earn**), distance to pickup, pickup to
    drop, number of orders, drop-off areas and any **cash to collect**, with a 30-second ring.
    **Accept** or **Decline**. A decline or a timeout moves the offer to the next driver at once.
-2. **Arrived at branch.** Swipe to confirm. If the kitchen is still working, the button reads
-   **Waiting for the food**.
+   The branch can also hand a trip straight to a driver from its tablet (no offer): it rings as
+   **New trip**.
+2. **Arrived at branch.** Swipe to confirm, at the restaurant: the app sends where the phone is,
+   and "arrived" only counts within **300 m** of it (Settings › Delivery › Arrival distance).
+   From further away the app says how far, e.g. "You're 2.0 km from the restaurant. Get within
+   300 m to check in." Near the place the distance line turns green: **You're here**. If the
+   kitchen is still working, the button then reads **Waiting for the food**. A single order is
+   picked up with one swipe; a batch shows a checklist.
 3. **Picked up.** Swipe once every order in the trip is ready. **Navigate** opens Google Maps,
    **Waze** opens Waze, **Call** rings the customer. A trip can hold up to 3 orders from the same
    branch, listed in drop-off order.
-4. **Arrived at customer**, then **Delivered**, with proof:
-   - **Code**: the customer's 4-digit code (5 wrong tries lock it for 10 minutes), or
+4. **Arrived at customer** (the same 300 m rule, measured to the customer's pin), then
+   **Delivered**, with proof. Handing over without "arrived" first is checked the same way.
+   - **Code**: the customer's 4-digit code (5 wrong tries lock it for 10 minutes). Where HQ turned
+     the code off (Settings › Delivery › Delivery code), the driver just confirms the handover. Or
    - **Photo** of the door (needs a connection).
    - For a cash order, enter **Cash collected**. An amount different from the order total is
      accepted and logged.
@@ -88,6 +96,10 @@ of a trip.
 Things the driver should know:
 
 - **Offline-tolerant.** Steps taken without signal are saved and sync automatically ("Will sync").
+  An "arrived" saved offline keeps the position from the moment of the swipe.
+- **Location stays on.** "Arrived" needs the phone's position; with location off the app asks to
+  turn it on. A phone that stops sending its location is shown to branches as **Phone offline**
+  and can't be given trips by hand until it reports again.
 - **Reassignment.** Before pickup, a trip goes to another driver if the app sends no location for
   90 seconds, or if the driver is more than 1 km from the branch and gets no closer for 4 minutes.
   The app says why. **After pickup a trip is never taken away**; HQ is alerted instead.
@@ -140,4 +152,5 @@ in.
 - [ ] Went online; appears on **Operations › Dispatcher** as Available
 - [ ] Walked through one trip (a real order or `php artisan dispatch:demo` on staging)
 - [ ] Knows the delivery code / photo rule and the cash entry
+- [ ] Knows "arrived" only works at the place (300 m), so they swipe on arrival, not on the way
 - [ ] Knows how pay is calculated and where to see it

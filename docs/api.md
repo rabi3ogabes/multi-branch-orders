@@ -137,6 +137,7 @@ There is no numeric error-code field. Errors are identified by **HTTP status plu
 | `errors.otp` | Driver deliver | Wrong delivery code (`422`, says how many tries are left) or locked for 10 minutes (`429`). |
 | `errors.cash_collected` | Driver deliver | Missing on a cash order, or sent on a card order. |
 | `errors.photo` | Driver deliver | Photo proof without a photo. |
+| `errors.location` | Driver arrived / deliver (`422`) | Too far from the restaurant or the customer to mark arrived (with `distance_m`, `radius_m`), or no position at all (location off). |
 
 `reason` values on a route-unavailable `422`: `outside_zone`, `branch_inactive`, `paused`, `closed`, `overloaded`, `items` (the sold-out names are in `items`), `min_order`. `available_at` is set for `paused` and `closed` when a reopening time is known.
 
@@ -936,6 +937,8 @@ The live board: open (not final) orders, oldest first, up to 200.
 
 `200` `{ "data": [Order (restaurant view)] }`. Errors: `403`, `404`.
 
+In the restaurant view, `driver` is `{id, name, phone, vehicle}` from `driver_assigned` through `arrived`, else `null`.
+
 ### `GET /branches/{id}/orders/history`
 
 Finished orders, newest first, 25 a page. Dates are local to the branch and inclusive.
@@ -971,6 +974,38 @@ Move an order along. The state machine decides which moves are legal from the cu
 Lifecycle: `placed → pending_acceptance → accepted → preparing → ready → driver_assigned → driver_at_branch → picked_up → on_the_way → arrived → delivered`; pickup orders go `ready → delivered`. Side exits: `rejected`, `cancelled_by_customer`, `cancelled_by_branch`, `failed_delivery`, then `refunded`.
 
 `200` `{ "data": Order (restaurant view) }`. Errors: `403`, `404`, `409` `{message, from, to}`, `422`.
+
+### `GET /branches/{id}/drivers`
+
+Online drivers of the company the branch can hand an order to, best pick first: assignable before busy, live before silent, nearest first.
+
+| Auth | Throttle |
+|---|---|
+| Sanctum, `app:restaurant` (staff of the branch) | `api` |
+
+```json
+{ "data": [ {
+  "id": 1, "name": "Yousef", "phone": "+9745…", "vehicle": "motorbike", "status": "available",
+  "distance_km": 1.4, "active_orders": 0, "live": true, "last_seen_at": "…Z",
+  "here": false, "assignable": true, "busy": null
+} ] }
+```
+
+`active_orders` counts the orders the driver carries now (assigned, at the branch, picked up, on the way, arrived). `here`: their current trip is from this branch. `assignable`: free, or still collecting here (not picked up yet), **and** the phone reported within the branch's `dispatch.reassign_offline_seconds` (90 s by default; a silent phone would lose the trip at the next sweep). Otherwise `busy` says why: `on_road` (out with this branch's orders), `elsewhere` (another branch's trip), `not_reporting` (free, phone silent). Errors: `403`, `404` (another branch).
+
+### `POST /orders/{code}/driver`
+
+Hand a delivery order to a driver by hand, skipping the offer. For an `accepted`, `preparing` or `ready` delivery with no driver yet. An order the dispatcher hasn't planned gets its own trip; one on a trip still looking for a driver takes that trip with it (any open offer is withdrawn). A driver still collecting from this branch takes the order onto their trip (`trip.updated` with `notify: order_added`); otherwise they get it at once (`notify: assigned`, push).
+
+| Auth | Throttle |
+|---|---|
+| Sanctum, `app:restaurant` (staff of the order's branch) | `throttle:30,1` |
+
+| Field | Type | Req. | Rules |
+|---|---|---|---|
+| `driver_id` | integer | yes | min 1; a driver of the same company |
+
+`200` `{ "data": Order (restaurant view) }` with `driver` set. Errors: `403`; `404` (another branch's order, or not this company's driver); `409` `errors.status`: the order can't take a driver now, the driver is offline, busy on another branch's trip, or their phone isn't reporting; `422`.
 
 ### `POST /branches/{id}/controls`
 
@@ -1168,18 +1203,19 @@ D5: accept. Assigns the trip and moves its orders to `driver_assigned`. Acceptin
   "assigned_at": "…Z", "arrived_branch_at": "…Z", "picked_up_at": null, "completed_at": null,
   "earnings": 1400, "currency": "SAR", "distance_km": 3.2,
   "branch": { "id": 3, "name": "Olaya", "brand": "Burger House", "brand_color": "#B5121B", "lat": 24.69, "lng": 46.68, "address": "…", "phone": "+9661…" },
+  "arrival_radius_m": 300,
   "next_action": "pickup",
   "stops": [ {
     "sequence": 1, "order_code": "K7Q4MZ", "status": "driver_at_branch", "ready": true,
     "customer": { "name": "Sara", "phone": "+9665…" },
     "address": { "line": "…", "area": "…", "building": "12", "floor": "2", "notes": "…", "lat": 24.71, "lng": 46.67 },
-    "payment_method": "cash", "total": 6700, "cash_to_collect": 6700, "items_count": 3, "notes": null,
+    "payment_method": "cash", "requires_code": true, "total": 6700, "cash_to_collect": 6700, "items_count": 3, "notes": null,
     "arrived_at": null, "delivered_at": null
   } ]
 } }
 ```
 
-`next_action` tells the app which single button to show: `arrive_branch`, `wait_ready`, `pickup`, `arrive_customer`, `deliver`, `done`. The customer's phone is `null` once the trip is no longer active.
+`next_action` tells the app which single button to show: `arrive_branch`, `wait_ready`, `pickup`, `arrive_customer`, `deliver`, `done`. The customer's phone is `null` once the trip is no longer active. `arrival_radius_m`: "arrived" only counts within this many metres of the restaurant or the customer (`delivery.arrival_check` / `delivery.arrival_radius_m`); `null` where the admin turned the check off. `requires_code`: the stop needs the customer's 4-digit code (`delivery.require_code`); `false` means the driver hands over with `method: handed`.
 
 ### `POST /driver/offers/{id}/decline`
 
@@ -1207,13 +1243,19 @@ D7: the active trip, or `{"data": null}`.
 
 ### `POST /driver/trips/{id}/arrived-branch`
 
-D8: arrived at the branch; orders move to `driver_at_branch`.
+D8: arrived at the branch; orders move to `driver_at_branch`. Only within the trip's `arrival_radius_m` of the restaurant: send where the phone is. Without a position the driver's last upload counts if under 2 minutes old (`platform.dispatch.arrival_fix_seconds`).
 
 | Auth | Throttle |
 |---|---|
 | Sanctum, `app:driver` | `api` |
 
-`200` `{ "data": Trip }`. Errors: `404`, `409` `errors.status`.
+| Field | Type | Req. | Rules |
+|---|---|---|---|
+| `lat` | number\|null | no | -90 to 90; with `lng` |
+| `lng` | number\|null | no | -180 to 180; with `lat` |
+| `accuracy` | number\|null | no | metres, 0 to 100,000; widens the circle by up to 100 m |
+
+`200` `{ "data": Trip }`. Errors: `404`, `409` `errors.status`, `422` `errors.location` (e.g. "You're 3.3 km from the restaurant. Get within 300 m to check in.", with `distance_m` and `radius_m`; without any position it asks to turn location on).
 
 ### `POST /driver/trips/{id}/pickup`
 
@@ -1231,13 +1273,19 @@ D9: picked up every order of the trip. The codes must match the trip's order cod
 
 ### `POST /driver/orders/{code}/arrived`
 
-D10: arrived at the customer.
+D10: arrived at the customer. Only within the trip's `arrival_radius_m` of the customer's pin, as for D8.
 
 | Auth | Throttle |
 |---|---|
 | Sanctum, `app:driver` | `api` |
 
-`200` `{ "data": Trip }`. Errors: `404` not an order on this driver's trips, `409` `errors.status`.
+| Field | Type | Req. | Rules |
+|---|---|---|---|
+| `lat` | number\|null | no | -90 to 90; with `lng` |
+| `lng` | number\|null | no | -180 to 180; with `lat` |
+| `accuracy` | number\|null | no | metres, 0 to 100,000; widens the circle by up to 100 m |
+
+`200` `{ "data": Trip }`. Errors: `404` not an order on this driver's trips, `409` `errors.status`, `422` `errors.location`.
 
 ### `POST /driver/orders/{code}/deliver`
 
@@ -1249,12 +1297,13 @@ D11: delivered, with proof. JSON for the code, `multipart/form-data` for a photo
 
 | Field | Type | Req. | Rules |
 |---|---|---|---|
-| `method` | string | yes | `otp` · `photo` |
+| `method` | string | yes | `otp` · `photo` · `handed` (only where the stop's `requires_code` is `false`) |
 | `otp` | string | for `otp` | max 8; the customer's 4-digit delivery code |
 | `photo` | file | for `photo` | jpg, jpeg, png, webp; max 8 MB |
 | `cash_collected` | integer\|null | cash orders | 0 to 100,000,000 (minor units); must not be sent for card orders |
+| `lat`, `lng`, `accuracy` | number\|null | no | as for D8; checked when delivering straight from `on_the_way` (no D10 first) |
 
-`200` `{ "data": Trip }`. Errors: `404`; `409` `errors.status`; `422` `errors.otp` (tries left), `errors.cash_collected`, `errors.photo`; `429` `errors.otp` after 5 wrong codes (locked 10 minutes; `platform.dispatch.otp_*`).
+`200` `{ "data": Trip }`. Errors: `404`; `409` `errors.status`; `422` `errors.otp` (tries left, or `handed` where the code is required), `errors.cash_collected`, `errors.photo`, `errors.location`; `429` `errors.otp` after 5 wrong codes (locked 10 minutes; `platform.dispatch.otp_*`).
 
 ### `POST /driver/orders/{code}/fail`
 

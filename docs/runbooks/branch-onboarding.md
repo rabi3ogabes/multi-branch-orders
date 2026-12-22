@@ -165,6 +165,14 @@ On the branch tablet, install the restaurant app, then:
 
 Keep the tablet on charge and on the branch Wi-Fi. A sign-out stops the alarm on that device.
 
+**Handing an order to a driver.** Dispatch offers delivery orders to drivers on its own. When staff
+want a particular driver, **Assign a driver** (on a ready order's card, or in any accepted or
+preparing delivery's order sheet) lists online drivers, best pick first: how many orders each one
+carries now (green **Free** or an amber count), distance, and whether their phone is live. One tap
+gives the driver the trip. A driver still collecting here takes the order onto their trip; drivers
+out on the road, on another branch's trip, or with **Phone offline** can't be picked. The card then
+shows who is collecting.
+
 ## 7. Test order
 
 1. Open the brand storefront `https://{your-host}/b/{brand-slug}` on a phone, set a delivery pin
@@ -172,8 +180,9 @@ Keep the tablet on charge and on the branch Wi-Fi. A sign-out stops the alarm on
 2. The tablet rings (or, with auto-accept, the order goes straight to preparing). Accept, mark
    **Preparing**, then **Ready**. If a printer is set, the ticket prints on accept.
 3. In **Analytics › Control tower**, the order appears under the branch; in **Operations ›
-   Dispatcher**, watch a driver get the offer. With no driver online, cancel the order from the
-   tablet instead and check the customer gets the cancellation message.
+   Dispatcher**, watch a driver get the offer, or hand it to a driver with **Assign a driver**.
+   With no driver online, cancel the order from the tablet instead and check the customer gets the
+   cancellation message.
 4. Check **Notifications › Notification log** for the customer's order updates.
 
 Pass criteria: alarm rang, order moved through every status, ticket printed, driver offered (or the

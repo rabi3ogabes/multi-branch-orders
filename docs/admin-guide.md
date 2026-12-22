@@ -178,9 +178,14 @@ Dispatch is automatic. Step in only when an alert asks for it:
 
 | Action | Effect |
 | --- | --- |
-| **Assign to driver** | Gives the trip to a driver you pick (available drivers, nearest first) without an offer. |
+| **Assign to driver** | Gives the trip to a driver you pick, without an offer. The list shows each driver's distance and how many orders they carry now. Only drivers whose phone is sending its location are listed: dispatch takes a trip back from a silent phone within seconds (**Drivers › reassignment when silent**). A driver still collecting from the same branch can take the order onto their trip. |
 | **Re-dispatch** | Takes the trip from its driver and returns it to automatic dispatch. |
 | **Cancel offer** | Withdraws the current offer; the next driver gets it. |
+
+Branches can do the same from their tablet: **Assign a driver** on a delivery order (accepted,
+preparing or ready) lists online drivers with their order count, distance and whether their phone is
+live. Drivers out on the road, on another branch's trip, or with a silent phone ("Phone offline") are
+shown greyed out and can't be picked.
 
 ### Drivers
 
@@ -262,7 +267,7 @@ orders at once; resetting a scope returns it to the inherited values.
 | Group | What it controls |
 | --- | --- |
 | **Orders** | Auto-accept; ring time, manager call and reroute delays (60 / 120 / 180 s by default); reroute or cancel unaccepted orders; apology voucher; busy-mode minutes; queue factor; auto-busy and auto-pause thresholds and pause length |
-| **Delivery** | Average driving speed and handover time for delivery ETAs |
+| **Delivery** | Average driving speed and handover time for delivery ETAs; **Delivery code (PIN)**: the driver asks for the customer's 4-digit code at the door (on by default; off, the driver just confirms the handover); **Arrival location check** and **Arrival distance**: a driver can mark "arrived" at the restaurant or the customer only within this distance of it (on, 300 m by default; 50–2000 m) |
 | **Drivers** | Offer timeout, search radius and how far it widens, arrival buffer, orders per trip (max 3), batching detour, alert-HQ delay, reassignment when a driver is silent or not heading to the branch |
 | **Driver pay** | Base, per km, per extra order, peak bonus, peak hours |
 | **Loyalty** | Points on/off, points per 1.00, value of a point, redemption cap and minimum, referral rewards, expiry |
