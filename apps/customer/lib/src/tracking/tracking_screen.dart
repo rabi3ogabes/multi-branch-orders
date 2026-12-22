@@ -60,6 +60,14 @@ int trackingStage(String status, OrderType type) {
   return 0;
 }
 
+/// A delivery whose food is packed and waits for its driver, or is being
+/// handed to them: preparing is over, the trip hasn't started. The progress
+/// ticks off "Preparing" and leads into "On the way".
+bool trackingHandover(String status, OrderType type) =>
+    type == OrderType.delivery && _handoverStatuses.contains(status);
+
+const _handoverStatuses = {'ready', 'driver_assigned', 'driver_at_branch'};
+
 /// The two-line headline for [status]: "Your order is" / "on the way".
 /// Unknown statuses fall back to the server's [statusLabel]. A drive-thru
 /// order that is ready says it in one line ("Ready, drive up"): the lead
@@ -309,6 +317,7 @@ class _TrackingPanel extends ConsumerWidget {
               child: TrackingProgress(
                 key: TrackingKeys.progress,
                 stage: trackingStage(tracking.status, tracking.type),
+                handover: trackingHandover(tracking.status, tracking.type),
                 labels: _stageLabels(tracking.type),
               ),
             ),
@@ -592,10 +601,20 @@ class _Headline extends StatelessWidget {
 /// the order moves. Reached stages carry a check; the current one pulses
 /// gently (still when the system asks for less motion).
 class TrackingProgress extends StatefulWidget {
-  const TrackingProgress({super.key, required this.stage, required this.labels});
+  const TrackingProgress({
+    super.key,
+    required this.stage,
+    required this.labels,
+    this.handover = false,
+  });
 
   /// From [trackingStage]: 0, 1 or 2 (2 means done).
   final int stage;
+
+  /// [stage] is finished and the next one is about to start (the food is
+  /// packed and waits for the driver): [stage] gets its check, the line runs
+  /// most of the way and the next stage pulses as the one coming up.
+  final bool handover;
 
   /// One per stage.
   final List<String> labels;
@@ -650,15 +669,22 @@ class _TrackingProgressState extends State<TrackingProgress> with SingleTickerPr
     final labels = widget.labels;
     final stage = widget.stage;
     final last = labels.length - 1;
+    final between = widget.handover && stage >= 0 && !_done;
+    // The stage in progress: the one after [stage] while between them.
+    final active = between ? stage + 1 : stage;
+
+    bool reached(int i) => i < stage || (i == stage && (_done || between));
+    bool current(int i) => i == active && !_done;
 
     String stateOf(int i) {
-      if (i < stage || (i == stage && _done)) return 'customer.tracking.stage_done'.tr();
-      if (i == stage) return 'customer.tracking.stage_now'.tr();
+      if (reached(i)) return 'customer.tracking.stage_done'.tr();
+      if (current(i) && !between) return 'customer.tracking.stage_now'.tr();
       return 'customer.tracking.stage_next'.tr();
     }
 
     double fillOf(int segment) {
       if (stage > segment) return 1;
+      if (stage == segment && between) return 0.8;
       if (stage == segment && !_done) return 0.5;
       return 0;
     }
@@ -687,8 +713,8 @@ class _TrackingProgressState extends State<TrackingProgress> with SingleTickerPr
                 child: _Dot(
                   key: TrackingKeys.stage(i),
                   index: i,
-                  reached: i < stage || (i == stage && _done),
-                  current: i == stage && !_done,
+                  reached: reached(i),
+                  current: current(i),
                   pulse: _pulse,
                 ),
               ),
@@ -715,8 +741,8 @@ class _TrackingProgressState extends State<TrackingProgress> with SingleTickerPr
                           ? TextAlign.start
                           : (i == last ? TextAlign.end : TextAlign.center),
                       style: theme.textTheme.labelLarge?.copyWith(
-                        color: i <= stage ? fresh.ink : fresh.sub,
-                        fontWeight: i == stage ? FontWeight.w700 : FontWeight.w500,
+                        color: i <= active ? fresh.ink : fresh.sub,
+                        fontWeight: i == active ? FontWeight.w700 : FontWeight.w500,
                       ),
                     ),
                   ),

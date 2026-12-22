@@ -218,6 +218,16 @@ void main() {
       expect(trackingStage('cancelled_by_branch', OrderType.delivery), -1);
     });
 
+    test('a packed delivery waiting for its driver is past preparing', () {
+      expect(trackingHandover('ready', OrderType.delivery), isTrue);
+      expect(trackingHandover('driver_assigned', OrderType.delivery), isTrue);
+      expect(trackingHandover('driver_at_branch', OrderType.delivery), isTrue);
+      expect(trackingHandover('preparing', OrderType.delivery), isFalse);
+      expect(trackingHandover('on_the_way', OrderType.delivery), isFalse);
+      // Pickup has its own "Ready" step.
+      expect(trackingHandover('ready', OrderType.pickup), isFalse);
+    });
+
     test('the headline follows the real status', () {
       loadEnglishStrings();
       expect(trackingHeadline('on_the_way', OrderType.delivery, 'On the way'), (
@@ -238,7 +248,12 @@ void main() {
       ));
     });
 
-    Future<void> pumpProgress(WidgetTester tester, int stage, {bool still = false}) async {
+    Future<void> pumpProgress(
+      WidgetTester tester,
+      int stage, {
+      bool still = false,
+      bool handover = false,
+    }) async {
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.light(BrandColors.company, useGoogleFonts: false, fresh: true),
@@ -248,6 +263,7 @@ void main() {
               child: Scaffold(
                 body: TrackingProgress(
                   stage: stage,
+                  handover: handover,
                   labels: const ['Preparing', 'On the way', 'Delivered'],
                 ),
               ),
@@ -267,6 +283,23 @@ void main() {
         expect(find.byKey(TrackingKeys.stage(i)), findsOneWidget);
       }
       expect(find.text('On the way'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('packed and waiting for the driver: preparing is ticked off', (tester) async {
+      await pumpProgress(tester, 0, handover: true);
+      expect(find.byKey(TrackingKeys.stageDone(0)), findsOneWidget);
+      expect(find.byKey(TrackingKeys.stageDone(1)), findsNothing);
+      expect(find.byKey(TrackingKeys.stageDone(2)), findsNothing);
+      expect(find.bySemanticsLabel(RegExp('^Preparing: ')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('while preparing, nothing is ticked off yet', (tester) async {
+      await pumpProgress(tester, 0);
+      for (var i = 0; i < 3; i++) {
+        expect(find.byKey(TrackingKeys.stageDone(i)), findsNothing);
+      }
       expect(tester.takeException(), isNull);
     });
 
