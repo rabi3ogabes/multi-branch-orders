@@ -25,6 +25,16 @@ void main() {
       expect(metersToStep(trip, _at(24.72, 46.68)), closeTo(0, 0.5));
     });
 
+    test('"here" follows the radius the server checks, else 150 m', () {
+      expect(makeTrip(arrivalRadiusM: 300).arrivalRadiusM, 300);
+      expect(hereRadius(makeTrip(arrivalRadiusM: 300)), 300);
+      expect(hereRadius(makeTrip()), arrivalRadiusMeters);
+      // 250 m from the branch: inside a 300 m check, outside the 150 m default.
+      final meters = metersToStep(makeTrip(), _at(24.70225, 46.6))!;
+      expect(meters <= hereRadius(makeTrip(arrivalRadiusM: 300)), isTrue);
+      expect(meters <= hereRadius(makeTrip()), isFalse);
+    });
+
     test('has nothing to measure without a fix or a place to drive to', () {
       expect(metersToStep(makeTrip(), null), isNull);
       expect(metersToStep(makeTrip(nextAction: 'pickup'), _at(24.7, 46.6)), isNull);

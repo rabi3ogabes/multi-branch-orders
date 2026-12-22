@@ -63,6 +63,21 @@ final locationErrorProvider = Provider<Object?>(
   (ref) => watchListenable(ref, ref.watch(locationUploaderProvider).sourceError),
 );
 
+/// A fix older than this is read again for an arrival step.
+const arrivalFixMaxAge = Duration(seconds: 30);
+
+/// Where the phone is for an arrival step: the tracker's latest fix while it
+/// is fresh, else one read now. Null when location is off; the server then
+/// falls back to the last upload. Override in tests.
+final arrivalFixProvider = Provider<Future<LocationPoint?> Function()>(
+  (ref) => () async {
+    final last = ref.read(driverPositionProvider);
+    final age = last == null ? null : DateTime.now().toUtc().difference(last.recordedAt.toUtc());
+    if (last != null && age != null && age < arrivalFixMaxAge) return last;
+    return ref.read(locationSourceProvider).current();
+  },
+);
+
 /// One fix now (e.g. to centre a map). Null when location is unavailable.
 final currentLocationProvider = FutureProvider.autoDispose<LocationPoint?>(
   (ref) => ref.watch(locationSourceProvider).current(),

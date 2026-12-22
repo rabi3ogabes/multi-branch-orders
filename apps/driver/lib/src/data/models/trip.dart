@@ -292,6 +292,7 @@ class Trip {
     this.earnings = 0,
     this.currency = 'SAR',
     this.distanceKm,
+    this.arrivalRadiusM,
     this.stops = const [],
   });
 
@@ -307,6 +308,7 @@ class Trip {
       earnings: intOr(json['earnings']),
       currency: stringOr(json['currency'], 'SAR'),
       distanceKm: optDouble(json['distance_km']),
+      arrivalRadiusM: optInt(json['arrival_radius_m']),
       branch: TripBranch.fromJson(jsonObject(json['branch'])),
       nextAction: NextAction.fromJson(json['next_action']),
       stops: List<TripStop>.unmodifiable(stops),
@@ -325,6 +327,10 @@ class Trip {
 
   /// Planned distance, branch → every stop.
   final double? distanceKm;
+
+  /// "Arrived" only counts within this many metres of the restaurant or the
+  /// customer; the server checks it. Null where the admin turned it off.
+  final int? arrivalRadiusM;
   final TripBranch branch;
   final NextAction nextAction;
 
@@ -367,6 +373,7 @@ class Trip {
     earnings: earnings,
     currency: currency,
     distanceKm: distanceKm,
+    arrivalRadiusM: arrivalRadiusM,
     branch: branch,
     nextAction: nextAction ?? this.nextAction,
     stops: stops ?? this.stops,

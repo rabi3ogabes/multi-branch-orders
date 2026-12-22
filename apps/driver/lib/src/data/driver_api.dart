@@ -79,9 +79,11 @@ class DriverApi {
     return data == null ? null : Trip.fromJson(data);
   });
 
-  /// D8: at the branch.
-  Future<Trip> arrivedAtBranch(int tripId, {String? idempotencyKey}) => _post(
+  /// D8: at the branch. [at] is where the phone is: the server only takes
+  /// the arrival near the restaurant (`errors.location` otherwise).
+  Future<Trip> arrivedAtBranch(int tripId, {LocationPoint? at, String? idempotencyKey}) => _post(
     arrivedBranchPath(tripId),
+    body: arrivalBody(at),
     idempotencyKey: idempotencyKey,
     decode: decodeTrip,
   );
@@ -94,12 +96,15 @@ class DriverApi {
     decode: decodeTrip,
   );
 
-  /// D10: at the customer.
-  Future<Trip> arrivedAtCustomer(String orderCode, {String? idempotencyKey}) => _post(
-    arrivedCustomerPath(orderCode),
-    idempotencyKey: idempotencyKey,
-    decode: decodeTrip,
-  );
+  /// D10: at the customer. [at] is where the phone is: the server only
+  /// takes the arrival near the customer's pin (`errors.location` otherwise).
+  Future<Trip> arrivedAtCustomer(String orderCode, {LocationPoint? at, String? idempotencyKey}) =>
+      _post(
+        arrivedCustomerPath(orderCode),
+        body: arrivalBody(at),
+        idempotencyKey: idempotencyKey,
+        decode: decodeTrip,
+      );
 
   /// D11: delivered with proof. [otp] for [ProofMethod.otp]; [photoPath] (a
   /// local jpg/png/webp, at most 8 MB) for [ProofMethod.photo].
@@ -203,6 +208,11 @@ class DriverApi {
   };
 
   static String arrivedBranchPath(int tripId) => 'driver/trips/$tripId/arrived-branch';
+
+  /// Where the phone is, sent with an arrival; null sends no body.
+  static Map<String, Object?>? arrivalBody(LocationPoint? at) => at == null
+      ? null
+      : {'lat': at.lat, 'lng': at.lng, 'accuracy': ?at.accuracy};
 
   static String pickupPath(int tripId) => 'driver/trips/$tripId/pickup';
 

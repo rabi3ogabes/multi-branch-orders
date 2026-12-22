@@ -128,6 +128,8 @@ return [
         'speed_kmh' => 25,
         // A driver counts as live when seen within this many seconds.
         'seen_within_seconds' => 90,
+        // An arrival sent without the phone's position uses its last upload, if this recent.
+        'arrival_fix_seconds' => 120,
         // Candidate score, lowest wins:
         // a·eta_min + b·active_orders + c/(minutes_since_last_order+1)
         // + d·(1 − rating/5) − e·same_direction
@@ -197,6 +199,9 @@ return [
             'handoff_minutes' => 5,
             // The driver asks for the customer's 4-digit code at the door.
             'require_code' => true,
+            // "Arrived" (restaurant or customer) only within arrival_radius_m of it.
+            'arrival_check' => true,
+            'arrival_radius_m' => 300,
         ],
 
         // Branch choice: lowest score wins.

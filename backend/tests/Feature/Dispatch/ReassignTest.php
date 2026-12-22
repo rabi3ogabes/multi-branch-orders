@@ -1,6 +1,7 @@
 <?php
 
 use App\Domain\Dispatch\Dispatcher;
+use App\Domain\Dispatch\DriverFix;
 use App\Domain\Dispatch\Enums\OfferStatus;
 use App\Domain\Dispatch\Enums\WithdrawReason;
 use App\Domain\Dispatch\Events\DispatchAlert;
@@ -90,7 +91,7 @@ it('keeps a driver who is making progress', function () {
 
 it('never reassigns after pickup, it alerts HQ instead', function () {
     Event::fake([TripWithdrawn::class, DispatchAlert::class]);
-    $this->flow->arrivedAtBranch($this->driver, $this->trip);
+    $this->flow->arrivedAtBranch($this->driver, $this->trip, fix: new DriverFix((float) $this->kit->north->lat, (float) $this->kit->north->lng));
     $this->flow->pickup($this->driver, $this->trip->refresh(), [$this->order->code]);
 
     $this->travel(5)->minutes();

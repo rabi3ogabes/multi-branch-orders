@@ -1361,13 +1361,22 @@ paths:
     post:
       tags: [Driver]
       summary: D8 · Arrived at the branch
-      description: Orders move to `driver_at_branch`. Repeating answers `200`.
+      description: |
+        Orders move to `driver_at_branch`. Repeating answers `200`. Only within the trip's
+        `arrival_radius_m` of the restaurant (`delivery.arrival_check`, on by default): send where the
+        phone is; without it the driver's last upload counts if under 2 minutes old. Too far answers
+        `422` on `location` with `distance_m` and `radius_m`.
       parameters:
         - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DriverFix' }
       responses:
         '200': { $ref: '#/components/responses/DriverTrip' }
         '404': { description: Not this driver's trip }
         '409': { $ref: '#/components/responses/DispatchConflict' }
+        '422': { $ref: '#/components/responses/ArrivalRefused' }
 
   /driver/trips/{id}/pickup:
     post:
@@ -1397,12 +1406,18 @@ paths:
     post:
       tags: [Driver]
       summary: D10 · Arrived at the customer
+      description: Only within the trip's `arrival_radius_m` of the customer's pin, as for D8.
       parameters:
         - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DriverFix' }
       responses:
         '200': { $ref: '#/components/responses/DriverTrip' }
         '404': { description: Not an order on this driver's trips }
         '409': { $ref: '#/components/responses/DispatchConflict' }
+        '422': { $ref: '#/components/responses/ArrivalRefused' }
 
   /driver/orders/{code}/deliver:
     post:
@@ -1414,7 +1429,8 @@ paths:
         may send `handed` with no proof, and an `otp` is not checked; where it is on, `handed` answers
         `422` on `otp`. Five wrong codes lock the order for 10 minutes (`429`). Cash orders need `cash_collected` (the amount
         taken, recorded in the driver's cash ledger); card orders must not send it. Delivering an
-        order already delivered answers `200`.
+        order already delivered answers `200`. Delivering straight from `on_the_way` (no D10 first)
+        is checked against the customer's pin like D10: send `lat`/`lng`.
       parameters:
         - { name: code, in: path, required: true, schema: { type: string } }
       requestBody:
@@ -1542,6 +1558,23 @@ components:
             type: object
             properties:
               message: { type: string }
+    ArrivalRefused:
+      description: |
+        Not at the place: `errors.location` says how far, `distance_m` and `radius_m` carry the
+        numbers. With no position at all (location off, nothing uploaded lately) only
+        `errors.location` asks to turn location on.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message: { type: string, example: You're 3.3 km from the restaurant. Get within 300 m to check in. }
+              errors:
+                type: object
+                properties:
+                  location: { type: array, items: { type: string } }
+              distance_m: { type: integer, example: 3336 }
+              radius_m: { type: integer, example: 300 }
     DispatchConflict:
       description: |
         The step doesn't fit the offer, trip or order's current state. Same shape as validation
@@ -2255,6 +2288,7 @@ components:
         currency: { type: string }
         distance_km: { type: [number, 'null'] }
         branch: { $ref: '#/components/schemas/TripBranch' }
+        arrival_radius_m: { type: [integer, 'null'], description: '"Arrived" only within this many metres of the stop; null where the admin turned the check off' }
         next_action: { type: string, enum: [arrive_branch, wait_ready, pickup, arrive_customer, deliver, done] }
         stops:
           type: array
@@ -2296,6 +2330,16 @@ components:
         otp: { type: string, description: 'Required with method otp', example: '4821' }
         photo: { type: string, format: binary, description: 'Required with method photo (jpg, png, webp; 8 MB)' }
         cash_collected: { type: integer, description: Cash orders only, minor units }
+        lat: { type: number, description: Where the phone is (when delivering without D10 first) }
+        lng: { type: number }
+        accuracy: { type: number, description: Metres }
+    DriverFix:
+      type: object
+      description: Where the phone is as the driver taps. `accuracy` (metres) widens the circle by up to 100 m.
+      properties:
+        lat: { type: number, example: 25.3207 }
+        lng: { type: number, example: 51.5265 }
+        accuracy: { type: number, example: 12 }
     DriverShift:
       type: object
       properties:

@@ -78,10 +78,11 @@ class PendingAction {
     createdAt: (now ?? DateTime.now()).toUtc(),
   );
 
-  /// D8: arrived at the branch.
-  factory PendingAction.arrivedAtBranch(int tripId) => PendingAction.create(
+  /// D8: arrived at the branch, with where the phone was at the tap.
+  factory PendingAction.arrivedAtBranch(int tripId, {LocationPoint? at}) => PendingAction.create(
     kind: ActionKinds.tripArrivedBranch,
     path: DriverApi.arrivedBranchPath(tripId),
+    body: DriverApi.arrivalBody(at),
     meta: {'trip_id': tripId},
   );
 
@@ -93,12 +94,15 @@ class PendingAction {
     meta: {'trip_id': tripId, 'order_codes': [...orderCodes]},
   );
 
-  /// D10: arrived at the customer of [orderCode].
-  factory PendingAction.arrivedAtCustomer(String orderCode) => PendingAction.create(
-    kind: ActionKinds.orderArrived,
-    path: DriverApi.arrivedCustomerPath(orderCode),
-    meta: {'order_code': orderCode},
-  );
+  /// D10: arrived at the customer of [orderCode], with where the phone was
+  /// at the tap (a queued arrival is checked against that, not the replay).
+  factory PendingAction.arrivedAtCustomer(String orderCode, {LocationPoint? at}) =>
+      PendingAction.create(
+        kind: ActionKinds.orderArrived,
+        path: DriverApi.arrivedCustomerPath(orderCode),
+        body: DriverApi.arrivalBody(at),
+        meta: {'order_code': orderCode},
+      );
 
   /// D11 with an OTP (and the cash collected for a cash order).
   factory PendingAction.deliverWithOtp(

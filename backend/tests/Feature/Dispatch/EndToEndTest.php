@@ -74,7 +74,7 @@ it('runs an order from checkout to a delivery with the customer code', function 
 
     $this->travel(8)->minutes();
     $this->actingAsApp($driver->user, 'driver')
-        ->postJson("/api/v1/driver/orders/{$code}/arrived")
+        ->postJson("/api/v1/driver/orders/{$code}/arrived", ['lat' => $order->delivery_lat, 'lng' => $order->delivery_lng])
         ->assertOk()->assertJsonPath('data.next_action', 'deliver');
 
     $this->actingAsApp($driver->user, 'driver')
