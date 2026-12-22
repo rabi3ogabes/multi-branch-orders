@@ -12,6 +12,7 @@ import 'package:customer/src/data/json.dart';
 import 'package:customer/src/data/key_value_store.dart';
 import 'package:customer/src/data/models.dart';
 import 'package:customer/src/location/location_controller.dart';
+import 'package:customer/src/orders/order_live.dart';
 import 'package:customer/src/session/session_controller.dart';
 import 'package:customer/src/shared/brand_theme.dart';
 import 'package:customer/src/shared/map_tiles.dart';
@@ -738,6 +739,7 @@ ProviderContainer featureContainer({
       sessionControllerProvider.overrideWith(() => FakeSession(session)),
       trackingFeedProvider.overrideWithValue(feed ?? FakeTrackingFeed()),
       mapTilesEnabledProvider.overrideWithValue(false),
+      orderLivePollProvider.overrideWithValue(null),
       cartSwitchPromptProvider.overrideWithValue((current, next) async => true),
       if (positions != null) positionSourceProvider.overrideWithValue(positions),
     ],
