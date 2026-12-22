@@ -248,7 +248,9 @@ class _DriverTile extends StatelessWidget {
                         StatusChip(
                           label: 'restaurant.assign.busy_${busy.wire}'.tr(),
                           tone: StatusTone.warning,
-                          icon: Icons.route_rounded,
+                          icon: busy == DriverBusy.notReporting
+                              ? Icons.location_disabled_rounded
+                              : Icons.route_rounded,
                         ),
                       ] else if (driver.here && driver.activeOrders > 0) ...[
                         const SizedBox(height: AppSpace.xs),

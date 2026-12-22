@@ -1134,7 +1134,9 @@ paths:
         busy, live before silent, nearest first. `active_orders` counts the orders a driver
         carries now (assigned, at the branch, picked up, on the way, arrived). A driver is
         `assignable` when free, or still collecting from this branch (the order joins their
-        trip); `busy` says why not otherwise (`on_road`, `elsewhere`).
+        trip), and their phone has reported within the branch's `dispatch.reassign_offline_seconds`
+        (a silent driver would lose the trip again at the next sweep). `busy` says why not otherwise:
+        `on_road`, `elsewhere`, or `not_reporting`.
       parameters:
         - { name: branch, in: path, required: true, schema: { type: integer } }
       responses:
@@ -1161,7 +1163,7 @@ paths:
                         last_seen_at: { type: string, format: date-time, nullable: true }
                         here: { type: boolean, description: Their current trip is from this branch }
                         assignable: { type: boolean }
-                        busy: { type: string, nullable: true, enum: [on_road, elsewhere] }
+                        busy: { type: string, nullable: true, enum: [on_road, elsewhere, not_reporting] }
         '403': { description: Not a restaurant-app token }
 
   /orders/{code}/driver:
@@ -1188,7 +1190,7 @@ paths:
         '200': { description: Updated order }
         '403': { description: Not a restaurant-app token }
         '404': { description: Not this branch's order, or not this company's driver }
-        '409': { description: 'The order can''t take a driver now (errors.status), or the driver is offline or busy elsewhere' }
+        '409': { description: 'The order can''t take a driver now (errors.status), or the driver is offline, busy elsewhere, or their phone isn''t reporting' }
         '422': { $ref: '#/components/responses/ValidationError' }
 
   # ── Driver app (Phase 4) ──────────────────────────────────────────────

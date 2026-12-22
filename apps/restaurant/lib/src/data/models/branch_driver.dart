@@ -8,7 +8,11 @@ enum DriverBusy {
   onRoad('on_road'),
 
   /// Collecting from or delivering for another branch.
-  elsewhere('elsewhere');
+  elsewhere('elsewhere'),
+
+  /// Free, but their phone hasn't sent its location lately (app closed, no
+  /// signal): dispatch would take an order straight back.
+  notReporting('not_reporting');
 
   const DriverBusy(this.wire);
 
@@ -74,7 +78,8 @@ class BranchDriver {
   /// Their current trip is from this branch.
   final bool here;
 
-  /// Can take the order now: free, or still collecting here.
+  /// Can take the order now: free, or still collecting here, with their
+  /// phone reporting.
   final bool assignable;
   final DriverBusy? busy;
 }

@@ -522,6 +522,7 @@
       "hours": "{} س",
       "busy_on_road": "في طريق التوصيل",
       "busy_elsewhere": "في رحلة لفرع آخر",
+      "busy_not_reporting": "الهاتف غير متصل",
       "collecting_here": "يستلم من هنا",
       "free": "متاح",
       "orders": {
