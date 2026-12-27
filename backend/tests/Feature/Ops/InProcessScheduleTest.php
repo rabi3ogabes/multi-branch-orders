@@ -30,6 +30,12 @@ it('checks drivers and unaccepted orders every 10 seconds without starting a PHP
         ->and($event->onOneServer)->toBeTrue();
 })->with(['orders:watch-acceptance', 'dispatch:tick']);
 
+it('runs those two checks before everything else in the minute', function () {
+    $order = collect(app(Schedule::class)->events())->map(fn (Event $event) => $event->description)->take(2);
+
+    expect($order->all())->toBe(['orders:watch-acceptance', 'dispatch:tick']);
+});
+
 it('starts no extra PHP process for anything that runs every minute', function () {
     $processes = collect(app(Schedule::class)->events())
         ->filter(fn (Event $event) => $event->expression === '* * * * *' && ! $event instanceof CallbackEvent)

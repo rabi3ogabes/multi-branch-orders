@@ -48,6 +48,7 @@ use App\Domain\Orders\Events\OrderRerouted;
 use App\Domain\Orders\Events\OrderStatusChanged;
 use App\Domain\Orders\Listeners\ReevaluateBranchLoad;
 use App\Domain\Orders\Models\Order;
+use App\Domain\Shared\Scheduling\InProcess;
 use App\Domain\Shared\Settings\SettingsService;
 use App\Domain\Tenancy\TenantContext;
 use App\Domain\Tracking\Listeners\BroadcastDriverPosition;
@@ -61,6 +62,7 @@ use App\Policies\MenuPolicy;
 use App\Policies\OrderPolicy;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -113,6 +115,15 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // First in the schedule because tasks run in the order they are added:
+        // a waiting order or driver must not wait behind reports and campaigns,
+        // least of all when the server is busy. The commands are in routes/console.php.
+        $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
+            foreach (['orders:watch-acceptance', 'dispatch:tick'] as $check) {
+                InProcess::command($schedule, $check)->everyTenSeconds()->withoutOverlapping(5)->onOneServer();
+            }
+        });
+
         // Catch lazy loading, silently discarded attributes and missing
         // attributes while developing. Production stays lenient.
         Model::shouldBeStrict(! $this->app->isProduction());
