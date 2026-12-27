@@ -338,6 +338,7 @@ cd apps/restaurant && flutter run --dart-define-from-file=../../env/dev.json
 
 | Key | Example | Default |
 |---|---|---|
+| `APP_VERSION` | `1.0.92` (the release workflows set it) | `dev` |
 | `FLAVOR` | `dev` / `staging` / `prod` | `dev` |
 | `API_BASE_URL` | `https://api.example.com/api/v1` | `http://localhost:8000/api/v1` (`10.0.2.2` on the Android emulator) |
 | `REVERB_HOST` / `REVERB_PORT` / `REVERB_SCHEME` | `ws.example.com` / `443` / `https` | dev host / `8080` / `http` |

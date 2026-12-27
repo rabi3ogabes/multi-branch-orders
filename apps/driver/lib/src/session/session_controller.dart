@@ -170,9 +170,10 @@ class SessionController extends Notifier<SessionState> {
     if (platform == null) return;
     final auth = _auth;
     final version = ref.read(appIdentityProvider).version;
-    await ref.read(pushRegistrarProvider).start((token) async {
-      await auth.registerDevice(fcmToken: token, platform: platform, appVersion: version);
-    });
+    final registrar = ref.read(pushRegistrarProvider);
+    await registrar.start(
+      (token) => auth.registerDevice(fcmToken: token, platform: platform, appVersion: version),
+    );
   }
 
   Future<void> _onSessionExpired() async {

@@ -8,7 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'src/app.dart';
 import 'src/session/background_push.dart';
 
-const _identity = AppIdentity(name: 'driver', version: '0.1.0');
+const _identity = AppIdentity(name: 'driver');
 
 /// Shows a delivery offer that arrives while the app is in the background,
 /// killed, or the screen is off.

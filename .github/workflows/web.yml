@@ -61,6 +61,7 @@ jobs:
         run: |
           host="$SOCKET_HOST"
           flutter build web --release \
+            --dart-define=APP_VERSION="web-${{ github.run_number }}" \
             --dart-define=FLAVOR=staging \
             --dart-define=API_BASE_URL="${SITE%/}/api/v1" \
             --dart-define=REVERB_HOST="$host" \

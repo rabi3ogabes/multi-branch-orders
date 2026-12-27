@@ -7,7 +7,7 @@ import 'src/app.dart';
 import 'src/push/web_push.dart';
 import 'src/shell/link_language.dart';
 
-const _identity = AppIdentity(name: 'customer', version: '0.1.0');
+const _identity = AppIdentity(name: 'customer');
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

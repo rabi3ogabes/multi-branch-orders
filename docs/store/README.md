@@ -74,8 +74,8 @@ Release commands:
 
 ```bash
 cd apps/driver
-flutter build appbundle --release --dart-define-from-file=../../env/prod.json
-flutter build ipa       --release --dart-define-from-file=../../env/prod.json
+flutter build appbundle --release --dart-define-from-file=../../env/prod.json --dart-define=APP_VERSION=1.0.0
+flutter build ipa       --release --dart-define-from-file=../../env/prod.json --dart-define=APP_VERSION=1.0.0
 ```
 
 ### (b) App icons
@@ -107,7 +107,7 @@ commit the generated resources.
 | Android `applicationId` | `com.multibrand.restaurant` | `com.multibrand.driver` | `com.multibrand.customer` (generated, not committed) |
 | iOS bundle ID | `com.multibrand.restaurant` (generated) | `com.multibrand.driver` (generated) | `com.multibrand.customer` (generated) |
 | `pubspec.yaml` version | `0.1.0+1` | `0.1.0+1` | `0.1.0+1` |
-| `AppIdentity` version (sent as `X-App-Version`) | hard-coded `'0.1.0'` in `apps/restaurant/lib/main.dart` | hard-coded `'0.1.0'` in `apps/driver/lib/main.dart` | hard-coded `'0.1.0'` in `apps/customer/lib/main.dart` |
+| `AppIdentity` version (sent as `X-App-Version`) | `--dart-define=APP_VERSION` | `--dart-define=APP_VERSION` | `--dart-define=APP_VERSION` |
 | Android release signing | **debug key** (`signingConfig = signingConfigs.getByName("debug")`) | **debug key** | n/a |
 | iOS signing / team | none (no `ios/`) | none | none |
 | Launcher label | `Restaurant` | `Driver` | template default |
@@ -121,9 +121,8 @@ Notes:
 - Play rejects bundles signed with the debug key. Load a `key.properties` (already git-ignored, as are
   `*.jks`/`*.keystore`) into a `signingConfigs { create("release") { … } }` block and use Play App
   Signing.
-- Bump every `pubspec.yaml` to `1.0.0+1` for the "1.0" listings, and derive `AppIdentity.version` from
-  the build (for example a `--dart-define=APP_VERSION`) instead of the hard-coded `'0.1.0'`, or the
-  backend's version gating will see `0.1.0` forever.
+- Bump every `pubspec.yaml` to `1.0.0+1` for the "1.0" listings. Pass the same version with
+  `--dart-define=APP_VERSION` (`apk.yml` does), or the app reports itself as `dev`.
 - Android release builds correctly block cleartext (only `src/debug/AndroidManifest.xml` sets
   `usesCleartextTraffic`), so production must use `https`/`wss`.
 
@@ -190,7 +189,7 @@ Grouped by where the fix goes. Nothing below was changed on this branch.
 | No splash screen in any app | `apps/<app>/pubspec.yaml` (`flutter_native_splash`) |
 | No flavors (dev/prod side by side) | `apps/<app>/android/app/build.gradle.kts` (`productFlavors` with `applicationIdSuffix`), iOS schemes in `apps/<app>/ios/` |
 | No release build in CI | `.github/workflows/ci.yml` (add a build job with `--dart-define-from-file`) |
-| Version `0.1.0+1` and hard-coded `AppIdentity` `'0.1.0'` | `apps/<app>/pubspec.yaml`, `apps/<app>/lib/main.dart` |
+| Version `0.1.0+1` | `apps/<app>/pubspec.yaml` |
 | Placeholder application ID `com.multibrand.*` | `apps/<app>/android/app/build.gradle.kts`, root `pubspec.yaml` (`melos.scripts.platforms`) |
 
 ### Privacy issues found on the backend (affect the privacy answers)

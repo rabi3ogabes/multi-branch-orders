@@ -10,9 +10,10 @@ import '../push/manager_push.dart';
 /// Gets this device's push token, keeps it registered, and passes on the
 /// pushes the app sees while it runs.
 abstract interface class PushRegistrar {
-  /// Calls [onToken] with the current token and again whenever it rotates.
+  /// Calls [onToken] with the current token until the server has it, and
+  /// again whenever the token rotates.
   /// Never throws: without Firebase the app simply runs without push.
-  Future<void> start(Future<void> Function(String token) onToken);
+  Future<void> start(Future<Result<void>> Function(String token) onToken);
 
   Future<void> stop();
 
@@ -32,7 +33,7 @@ class FirebasePushRegistrar implements PushRegistrar {
   Stream<PushMessage> get messages => _relay.stream;
 
   @override
-  Future<void> start(Future<void> Function(String token) onToken) async {
+  Future<void> start(Future<Result<void>> Function(String token) onToken) async {
     await stop();
     // Firebase may still be starting from the server's settings.
     await PushSetup.ready;
@@ -90,7 +91,7 @@ class NoopPushRegistrar implements PushRegistrar {
   const NoopPushRegistrar();
 
   @override
-  Future<void> start(Future<void> Function(String token) onToken) async {}
+  Future<void> start(Future<Result<void>> Function(String token) onToken) async {}
 
   @override
   Future<void> stop() async {}

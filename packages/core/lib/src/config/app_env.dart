@@ -6,10 +6,17 @@ enum Flavor { dev, staging, prod }
 /// apart and refuse outdated versions.
 @immutable
 class AppIdentity {
-  const AppIdentity({required this.name, required this.version});
+  const AppIdentity({required this.name, this.version = buildVersion});
+
+  /// The release this build is, set by the release workflows with
+  /// `--dart-define=APP_VERSION=1.0.92`; `dev` in a build made without it.
+  static const String buildVersion = String.fromEnvironment('APP_VERSION', defaultValue: 'dev');
 
   /// `restaurant`, `driver` or `customer`.
   final String name;
+
+  /// Shown in the app's settings, sent with every call (`X-App-Version`) and
+  /// saved with the device, so support can tell which release it runs.
   final String version;
 }
 
