@@ -157,7 +157,7 @@ return [
 
     'sign_in' => [
         'action' => 'Sign-in codes',
-        'badge' => 'sends the sign-in codes',
+        'badge' => 'sign-in codes on',
         'heading' => 'Sign-in codes by WhatsApp',
         'description_off' => 'We create the message in Arabic and English, Meta approves it, then a test code goes to your phone. Codes move to WhatsApp only after you type that code here.',
         'description_on' => 'Sign-in codes go out by WhatsApp from this number. Switching this off goes back to the server settings; the provider stays in use.',

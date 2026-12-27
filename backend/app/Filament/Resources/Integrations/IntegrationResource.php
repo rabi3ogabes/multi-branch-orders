@@ -266,7 +266,7 @@ class IntegrationResource extends Resource
             ->emptyStateDescription(__('integrations.empty.description'))
             ->emptyStateIcon(Heroicon::OutlinedPuzzlePiece)
             ->columns([
-                TextColumn::make('name')->label(__('integrations.fields.name'))->weight('semibold')
+                TextColumn::make('name')->label(__('integrations.fields.name'))->weight('semibold')->wrap()
                     ->description(fn (Integration $record) => __('integrations.drivers.'.$record->driver)
                         .(SignInCodes::on($record) ? ' · '.__('integrations.sign_in.badge') : '')),
                 TextColumn::make('channel')->label(__('integrations.fields.channel'))->badge()
