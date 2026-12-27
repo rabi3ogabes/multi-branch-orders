@@ -14,6 +14,13 @@ moments a person has to step in.
 - `GET /api/v1/health`: `status` is `down` (HTTP 503) when the database or cache fails;
   `ops.status` is `degraded` (still 200) for a queue backlog, a stale scheduler or failed jobs.
   Uptime monitors should call `/api/v1/health?strict=1`, which answers 503 for degraded as well.
+- **Email from GitHub, "Live site check: failed"**: the alarm for an outage the platform cannot
+  report itself. GitHub asks the live site from outside about every 10 minutes (often some minutes
+  late) and the run fails when three tries in a row go wrong; open the run to read what is not
+  working. It repeats on every run until the site is back. The email goes to the GitHub account that
+  last changed the schedule in `.github/workflows/uptime.yml`, so its owner must have
+  **Settings › Notifications › Actions** set to email. To test it, open **Actions › Live site check ›
+  Run workflow** and enter an address that does not exist.
 
 ---
 
@@ -160,6 +167,29 @@ reroute, dispatch, SLA alerts, daily summaries, campaigns, reports, prep-time tr
    **Operations › Dispatcher**.
 
 ### Site down / `/health` returns 503
+
+First find out how much is down: open another website hosted on the same server.
+
+**Other sites are down too: the whole server is overloaded or off.** The server hosts more than this
+platform, and a heavy job of another project can take all of it down.
+
+1. Open the SixPanel panel. If it answers, look at **Home** (load, memory) and the running job. A
+   build that is using everything can be stopped there.
+2. If the panel does not answer either, restart the server from the hosting provider's own control
+   panel. That also ends the job that caused it. Do not start that job again yet.
+3. Do not deploy while the server is overloaded, and check **Activity** before repeating a deploy that
+   gave no answer.
+4. When it is back, open `/api/v1/health?strict=1`. The scheduler shows as `stale` for up to a minute,
+   then everything should read `ok`. Check **System › Failed jobs** and any order that was waiting:
+   the acceptance check deals with those as soon as the scheduler runs, so an order older than
+   3 minutes moves to another branch or is cancelled with a voucher. Call those customers.
+5. In SixPanel, **Server › Memory** and the system monitor show what filled the server.
+
+*Happened on 2026-12-27: a Docker build of another project filled the memory and the swap, PostgreSQL
+stopped, and every site was down for 30 minutes until the server was restarted. No data was found missing. The
+server got 4 GB more swap afterwards, which makes a crash less likely but not a slow server.*
+
+**Only this site is down:**
 
 1. Read `checks`: `database` or `cache` failing.
 2. Database: is PostgreSQL running, is the disk full, are connections exhausted? Cache: is Redis
