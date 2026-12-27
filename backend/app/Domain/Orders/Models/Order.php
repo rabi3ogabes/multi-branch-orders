@@ -303,7 +303,7 @@ class Order extends Model implements TenantOwned
     /** @return HasMany<OrderItem, $this> */
     public function items(): HasMany
     {
-        return $this->hasMany(OrderItem::class);
+        return $this->hasMany(OrderItem::class)->orderBy('id');
     }
 
     /** @return HasOne<Rating, $this> */
