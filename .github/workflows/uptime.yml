@@ -9,8 +9,9 @@ name: Live site check
 # pauses them after 60 days without a commit to the repository.
 on:
   schedule:
-    # Off the round minutes, when GitHub's queue is longest.
-    - cron: "3-59/10 * * * *"
+    # Off the round minutes, when GitHub's queue is longest. Written out in
+    # full: the short form "3-59/10" was never started in its first 3 hours.
+    - cron: "3,13,23,33,43,53 * * * *"
   workflow_dispatch:
     inputs:
       url:
