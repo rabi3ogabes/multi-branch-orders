@@ -48,7 +48,9 @@ class MarketingTriggersServiceProvider extends ServiceProvider
     {
         Event::listen(OrderStatusChanged::class, RecomputeTierOnDelivery::class);
 
-        Route::prefix('api/v1')->name('api.v1.')->middleware('api')->group(base_path('routes/marketing.php'));
+        if (! $this->app->routesAreCached()) {
+            Route::prefix('api/v1')->name('api.v1.')->middleware('api')->group(base_path('routes/marketing.php'));
+        }
 
         if ($this->app->runningInConsole()) {
             $this->commands([RunTriggersCommand::class, LoyaltyNightlyCommand::class]);

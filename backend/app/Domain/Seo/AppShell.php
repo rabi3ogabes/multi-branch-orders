@@ -35,6 +35,19 @@ final class AppShell
     }
 
     /**
+     * The deployed build's main script (see tool/fetch-web-build.sh, which
+     * names it after the build), or null when it isn't there. The page asks
+     * for it right away instead of after the boot script has loaded.
+     */
+    public function mainScript(): ?string
+    {
+        $version = $this->version();
+        $file = "main.{$version}.dart.js";
+
+        return $version !== '' && is_file(public_path($file)) ? '/'.$file : null;
+    }
+
+    /**
      * Rendered HTML for a page, cached under every input that changes it.
      *
      * @param  list<string|int>  $parts  what identifies this rendering (page, brand, language, versions…)

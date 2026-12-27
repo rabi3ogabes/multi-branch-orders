@@ -2,14 +2,16 @@
 
 namespace App\Domain\Shared\Settings;
 
+use Illuminate\Cache\CacheManager;
 use Illuminate\Contracts\Cache\Repository as Cache;
 
 /**
  * Cascading settings: branch → brand → company → global → config('platform.defaults').
  *
  * Each level's values are loaded with one query and cached until a value at
- * that level changes, so reading settings on hot paths (routing, dispatch)
- * costs one cache read per level.
+ * that level changes. What a request or queued job has read it keeps until it
+ * ends, so a hot path (food court, routing, dispatch) costs one cache read per
+ * level however many settings it asks for.
  */
 final class SettingsService
 {
@@ -18,7 +20,7 @@ final class SettingsService
     /** Marks "no value at this level" (null is a valid stored value). */
     private const MISSING = "\0missing";
 
-    public function __construct(private readonly Cache $cache) {}
+    public function __construct(private readonly CacheManager $caches) {}
 
     /**
      * Resolve a dotted key, e.g. `order.auto_accept`.
@@ -98,7 +100,7 @@ final class SettingsService
 
     public function flush(SettingLevel $level, ?int $scopeId = null): void
     {
-        $this->cache->forget($this->cacheKey($level, $scopeId));
+        $this->cache()->forget($this->cacheKey($level, $scopeId));
     }
 
     /**
@@ -107,7 +109,7 @@ final class SettingsService
     private function level(SettingLevel $level, ?int $id): array
     {
         /** @var array<string, mixed> */
-        return $this->cache->rememberForever(
+        return $this->cache()->rememberForever(
             $this->cacheKey($level, $id),
             fn (): array => Setting::query()
                 ->where('scope_type', $level)
@@ -115,6 +117,16 @@ final class SettingsService
                 ->pluck('value', 'key')
                 ->all(),
         );
+    }
+
+    /**
+     * The cache, remembering its answers for this request or job. Asked for
+     * each time rather than kept: a queue worker lives for an hour, and only
+     * the container knows when one job ends and the next begins.
+     */
+    private function cache(): Cache
+    {
+        return $this->caches->memo();
     }
 
     private function cacheKey(SettingLevel $level, ?int $id): string

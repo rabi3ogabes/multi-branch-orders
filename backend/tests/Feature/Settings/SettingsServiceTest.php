@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Shared\Settings\Setting;
 use App\Domain\Shared\Settings\SettingLevel;
 use App\Domain\Shared\Settings\SettingScope;
 use App\Domain\Shared\Settings\SettingsService;
@@ -71,3 +72,17 @@ it('serves repeat reads from cache', function () {
 it('rejects a scope id that does not match the level', function () {
     $this->settings->set('x', 1, SettingLevel::Branch);
 })->throws(InvalidArgumentException::class);
+
+it('sees a value another process changed from the next request or job on', function () {
+    $key = 'dispatch.offer_timeout_seconds';
+    $this->settings->set($key, 45, SettingLevel::Branch, 100);
+    expect($this->settings->get($key, $this->scope))->toBe(45);
+
+    // Another process saves a new value: the shared cache is cleared, not this one's memory.
+    Setting::query()->where('key', $key)->update(['value' => '20']);
+    cache()->forget('settings:branch:100');
+
+    // What the queue worker does between two jobs. The service itself lives on.
+    app()->forgetScopedInstances();
+    expect($this->settings->get($key, $this->scope))->toBe(20);
+});
