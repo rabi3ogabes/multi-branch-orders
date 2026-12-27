@@ -109,27 +109,22 @@ jobs:
           XML
           echo "Firebase app $(esc app_id) written for ${{ matrix.app }}."
 
-      - name: Keep one signing key across builds
-        # A runner makes a fresh debug key each time, and a phone refuses an
-        # update signed with another key: the tester had to uninstall first,
-        # which wiped their sign-in. The key now lives in the Actions cache,
-        # one per app, so each new APK installs over the last one.
-        uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: android-signing-key-${{ matrix.app }}
-
-      - name: Make the signing key the first time
+      - name: Put this app's signing key in place
+        # A phone refuses an update signed with another key: the tester has to
+        # uninstall first, which wipes their sign-in. So each app keeps one key
+        # for good, in the repository secrets, and a build without it stops
+        # rather than sign with a new one.
+        env:
+          SIGNING_KEY: ${{ secrets[format('ANDROID_SIGNING_KEY_{0}', matrix.app)] }}
         run: |
-          key="$HOME/.android/debug.keystore"
-          if [ ! -f "$key" ]; then
-            mkdir -p "$HOME/.android"
-            keytool -genkeypair -keystore "$key" -storepass android -keypass android \
-              -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-            echo "New signing key for ${{ matrix.app }}: phones need one last uninstall."
+          if [ -z "$SIGNING_KEY" ]; then
+            echo "::error::The ${{ matrix.app }} app's signing key (ANDROID_SIGNING_KEY_*) is missing from the repository secrets."
+            exit 1
           fi
-          keytool -list -v -keystore "$key" -storepass android | grep -m1 "SHA256" || true
+          key="$HOME/.android/debug.keystore"
+          mkdir -p "$HOME/.android"
+          (umask 077 && printf '%s' "$SIGNING_KEY" | base64 -d > "$key")
+          keytool -list -v -keystore "$key" -storepass android | grep -m1 "SHA256"
 
       - name: Name the set of Android libraries
         # Changes only when Flutter, Gradle or an Android plugin changes, so
@@ -184,7 +179,7 @@ jobs:
       - name: Save the Android libraries for the next builds
         # One copy for the three apps: the driver app uses practically every
         # library the other two do, and a copy is 1.5 GB of the 10 GB GitHub
-        # allows. Past that it deletes old entries, signing keys included.
+        # allows for everything the builds keep.
         if: matrix.app == 'driver' && steps.saved.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
