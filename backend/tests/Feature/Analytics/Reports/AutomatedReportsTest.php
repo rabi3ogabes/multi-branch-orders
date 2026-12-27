@@ -176,7 +176,7 @@ it('sends HQ the monthly report on the 1st at 09:00 company time, once', functio
 
     expect($this->reports->sweepMonthly(CarbonImmutable::parse('2026-12-15 06:00:00')))->toBe(0)
         ->and($this->reports->sweepMonthly(CarbonImmutable::parse('2027-01-01 06:00:00')))->toBe(1)
-        ->and(ReportRun::query()->where('kind', 'monthly')->pluck('period')->all())->toBe(['2026-11', '2026-12']);
+        ->and(ReportRun::query()->where('kind', 'monthly')->orderBy('id')->pluck('period')->all())->toBe(['2026-11', '2026-12']);
 });
 
 it('leaves the attachment out when reports.attach_xlsx is off', function () {
