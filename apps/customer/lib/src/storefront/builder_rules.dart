@@ -40,8 +40,13 @@ List<BuilderLayer> layersFor(MenuProduct product, OptionSelection selection) {
 }
 
 /// How far a stacked layer sinks into the one below, as a share of the
-/// thinner of the two: enough for the bun to hug the patty.
-const double stackOverlap = 0.35;
+/// thinner of the two: enough to close the gaps between photographed layers,
+/// whose edges drip and curl, while each still shows.
+const double stackOverlap = 0.6;
+
+/// How much a stack layer is enlarged in its round tile: a bun or a patty is
+/// shown whole, a thin slice or a sauce close enough to recognise.
+double stackTileZoom(double aspect) => aspect <= 0 ? 1 : (0.22 / aspect).clamp(1.0, 2.6);
 
 /// Where each layer of a stack sits, in widths of the stack: its bottom
 /// above the board and its height. [aspects] are bottom first.

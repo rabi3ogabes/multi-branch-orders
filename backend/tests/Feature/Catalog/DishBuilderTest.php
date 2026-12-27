@@ -197,6 +197,8 @@ it('seeds Craft Kitchen with five builder dishes whose every choice has a pictur
         foreach ($dish->optionGroups->flatMap->options as $option) {
             expect($option->layer_aspect)->toBeGreaterThan(0.0);
             Storage::disk('public')->assertExists($option->layer_path);
+            // Craft Kitchen shows photos only, never the earlier drawings.
+            expect($option->layer_path)->toEndWith('.webp');
         }
     }
 
