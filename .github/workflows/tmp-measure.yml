@@ -5,22 +5,41 @@ on:
 jobs:
   measure:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        include:
-          - { app: driver, key: android-libraries-driver-de2f8fab3f845a31 }
-          - { app: customer, key: android-libraries-customer-0d51979587a4e633 }
     steps:
       - uses: actions/cache/restore@v4
         with:
           path: |
             ~/.gradle/caches/modules-2
             ~/.gradle/wrapper
-          key: ${{ matrix.key }}
+          key: android-libraries-driver-de2f8fab3f845a31
       - run: |
-          cd ~/.gradle
-          echo "SIZE total"; du -sm wrapper caches/modules-2 | sed 's/^/SIZE /'
-          du -am wrapper/dists --max-depth=3 | sort -rn | head -8 | sed 's/^/SIZE /'
-          du -sm caches/modules-2/* | sort -rn | sed 's/^/SIZE /'
-          du -sm caches/modules-2/files-2.1/* | sort -rn | head -12 | sed 's/^/SIZE /'
-          find caches/modules-2/files-2.1 -type f -size +12M -printf '%s %P\n' | sort -rn | head -40 | awk '{printf "SIZE %d MB %s\n",$1/1048576,$2}' | sed -E 's#/[0-9a-f]{30,}/#/#'
+          cd ~/.gradle/caches/modules-2/files-2.1 && find . -type f -not -path './io.flutter/*' -printf '%P %s\n' | sort > /tmp/driver.txt
+          rm -rf ~/.gradle
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: android-libraries-customer-0d51979587a4e633
+      - run: |
+          cd ~/.gradle/caches/modules-2/files-2.1 && find . -type f -not -path './io.flutter/*' -printf '%P %s\n' | sort > /tmp/customer.txt
+          rm -rf ~/.gradle
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: android-libraries-restaurant-fbc2f144302b1307
+      - run: |
+          cd ~/.gradle/caches/modules-2/files-2.1 && find . -type f -not -path './io.flutter/*' -printf '%P %s\n' | sort > /tmp/restaurant.txt
+          rm -rf ~/.gradle
+      - run: |
+          cd /tmp
+          sum() { awk '{s+=$2} END {printf "%d files %d MB\n", NR, s/1048576}'; }
+          for a in driver customer restaurant; do echo "SIZE $a all: $(sum < $a.txt)"; done
+          echo "SIZE union: $(sort -u driver.txt customer.txt restaurant.txt | sum)"
+          for b in driver customer restaurant; do for a in driver customer restaurant; do
+            [ $a = $b ] || echo "SIZE $a needs beyond $b: $(comm -23 $a.txt $b.txt | sum) in $(comm -23 $a.txt $b.txt | cut -d/ -f1-3 | sort -u | wc -l) libraries"
+          done; done
+          comm -23 customer.txt driver.txt | cut -d/ -f1-3 | sort -u | head -30 | sed 's/^/SIZE customer-only /'
+          comm -23 restaurant.txt driver.txt | cut -d/ -f1-3 | sort -u | head -30 | sed 's/^/SIZE restaurant-only /'
