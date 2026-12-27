@@ -1,0 +1,48 @@
+name: Live site check
+
+# Looks at the live site from outside its server: the server cannot report its
+# own outage. A failed run means customers could not order; GitHub then emails
+# the person who last edited the schedule below (their GitHub notification
+# settings decide). It fails again on every run until the site is back.
+#
+# GitHub starts scheduled runs when it has room, often some minutes late, and
+# pauses them after 60 days without a commit to the repository.
+on:
+  schedule:
+    # Off the round minutes, when GitHub's queue is longest.
+    - cron: "3-59/10 * * * *"
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Health address to check
+        default: https://multi.athardesign.qa/api/v1/health?strict=1
+        required: true
+  pull_request:
+    paths:
+      - tool/uptime_check*.py
+      - .github/workflows/uptime.yml
+
+concurrency:
+  group: uptime-${{ github.ref }}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Is the site up?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tool
+
+      - name: Test the check itself
+        if: github.event_name == 'pull_request'
+        run: python3 -m unittest discover -s tool -p "*_test.py"
+
+      - name: Ask the site
+        env:
+          URL: ${{ github.event.inputs.url || 'https://multi.athardesign.qa/api/v1/health?strict=1' }}
+        run: python3 tool/uptime_check.py "$URL"

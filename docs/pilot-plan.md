@@ -62,7 +62,11 @@ Do not start until every box is ticked.
   - a real mailer instead of `MAIL_MAILER=log`, so weekly and monthly reports arrive
   - WhatsApp Cloud API configured (`docs/whatsapp.md`) and the `otp_code` authentication template
     approved in Arabic and English: production sends sign-in codes by WhatsApp only
-- [ ] Error tracking on (`SENTRY_LARAVEL_DSN`) and an uptime monitor on `/api/v1/health?strict=1`.
+- [ ] Error tracking on (`SENTRY_LARAVEL_DSN`).
+- [x] An uptime monitor on `/api/v1/health?strict=1`. *(2026-12-27: GitHub checks it from outside the
+      server about every 10 minutes and emails when it fails, see the
+      [incident runbook](runbooks/incident-handling.md). For the pilot, add a monitoring service that
+      checks every minute and can call or text the on-call engineer.)*
 - [x] Daily database backup running, and **one restore drill done** on a copy. *(2026-12-20:
       daily at 00:30 Qatar time, kept 7 daily / 4 weekly / 6 monthly; the drill restored all 73
       tables and every row of `site_multi_app` into a throwaway copy.)* Still open: a copy **off**

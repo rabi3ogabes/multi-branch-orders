@@ -38,3 +38,4 @@ env/*.json
 
 # Generated deliverables (Word/PDF/video renders) stay out of git
 docs/deliverables/
+__pycache__/
