@@ -12,14 +12,8 @@ final class PhoneNumber
     {
         $countryCode ??= (string) config('platform.default_country_code', '966');
 
-        $digits = strtr($input, [
-            '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4',
-            '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
-            '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4',
-            '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9',
-        ]);
-        $hasPlus = str_starts_with(trim($digits), '+');
-        $digits = (string) preg_replace('/\D+/', '', $digits);
+        $hasPlus = str_starts_with(trim($input), '+');
+        $digits = self::digits($input);
 
         if ($digits === '') {
             return null;
@@ -36,5 +30,16 @@ final class PhoneNumber
         }
 
         return preg_match('/^[1-9]\d{7,14}$/', $e164) === 1 ? '+'.$e164 : null;
+    }
+
+    /** The digits typed, Arabic-Indic ones included, and nothing else. */
+    public static function digits(string $input): string
+    {
+        return (string) preg_replace('/\D+/', '', strtr($input, [
+            '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4',
+            '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
+            '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4',
+            '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9',
+        ]));
     }
 }

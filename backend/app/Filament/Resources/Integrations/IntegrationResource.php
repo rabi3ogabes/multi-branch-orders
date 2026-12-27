@@ -10,6 +10,7 @@ use App\Domain\Integrations\IntegrationChannel;
 use App\Domain\Integrations\IntegrationDrivers;
 use App\Domain\Integrations\Integrations;
 use App\Domain\Integrations\Models\Integration;
+use App\Domain\Integrations\SignInCodes;
 use App\Domain\Maps\MapTiles;
 use App\Filament\Navigation\AdminNavigationGroup;
 use App\Filament\Resources\Integrations\Pages\CreateIntegration;
@@ -265,7 +266,8 @@ class IntegrationResource extends Resource
             ->emptyStateIcon(Heroicon::OutlinedPuzzlePiece)
             ->columns([
                 TextColumn::make('name')->label(__('integrations.fields.name'))->weight('semibold')
-                    ->description(fn (Integration $record) => __('integrations.drivers.'.$record->driver)),
+                    ->description(fn (Integration $record) => __('integrations.drivers.'.$record->driver)
+                        .(SignInCodes::on($record) ? ' · '.__('integrations.sign_in.badge') : '')),
                 TextColumn::make('channel')->label(__('integrations.fields.channel'))->badge()
                     ->formatStateUsing(fn (IntegrationChannel $state) => $state->label())
                     ->icon(fn (IntegrationChannel $state) => $state->icon())
@@ -295,6 +297,7 @@ class IntegrationResource extends Resource
             ])
             ->recordActions([
                 self::checkAction(),
+                self::signInCodesAction(),
                 EditAction::make(),
                 DeleteAction::make()
                     ->modalDescription(__('integrations.delete_help')),
@@ -327,6 +330,56 @@ class IntegrationResource extends Resource
     }
 
     /**
+     * Sign-in codes by WhatsApp. One window for the whole way: the first press
+     * gets the message approved or sends a test code, the second takes the code
+     * that arrived and switches over. Once on, the same button switches it off.
+     */
+    public static function signInCodesAction(): Action
+    {
+        $asksCode = fn (Integration $record): bool => ! SignInCodes::on($record) && SignInCodes::awaitingCode($record);
+
+        return Action::make('signInCodes')
+            ->label(__('integrations.sign_in.action'))
+            ->icon(Heroicon::OutlinedDevicePhoneMobile)
+            ->color('gray')
+            ->visible(fn (Integration $record) => SignInCodes::supports($record))
+            ->modalHeading(__('integrations.sign_in.heading'))
+            ->modalDescription(fn (Integration $record) => SignInCodes::on($record)
+                ? __('integrations.sign_in.description_on')
+                : __('integrations.sign_in.description_off'))
+            ->modalSubmitActionLabel(fn (Integration $record) => SignInCodes::on($record)
+                ? __('integrations.sign_in.submit_off')
+                : __('integrations.sign_in.submit_next'))
+            ->schema([
+                TextInput::make('phone')->label(__('integrations.sign_in.phone'))
+                    ->helperText(__('integrations.sign_in.phone_help'))
+                    ->tel()
+                    ->required()
+                    ->visible(fn (Integration $record) => ! SignInCodes::on($record))
+                    ->extraInputAttributes(['dir' => 'ltr']),
+                TextInput::make('code')->label(__('integrations.sign_in.code'))
+                    ->helperText(__('integrations.sign_in.code_help'))
+                    ->visible($asksCode)
+                    ->extraInputAttributes(['dir' => 'ltr', 'inputmode' => 'numeric', 'autocomplete' => 'one-time-code']),
+            ])
+            ->action(function (Action $action, Integration $record, array $data): void {
+                $codes = app(SignInCodes::class);
+                $step = match (true) {
+                    SignInCodes::on($record) => $codes->stop($record),
+                    filled($data['code'] ?? null) => $codes->confirm($record, (string) $data['code']),
+                    default => $codes->prepare($record, (string) ($data['phone'] ?? '')),
+                };
+
+                Notification::make()->title(__('integrations.sign_in.heading'))->body($step->message)->status($step->status)->send();
+
+                // Keep the window open: the code is typed into the same one.
+                if ($step->goesOn) {
+                    $action->halt();
+                }
+            });
+    }
+
+    /**
      * The settings as the edit form shows them: secrets left empty, so they
      * never reach the browser.
      *
@@ -349,7 +402,8 @@ class IntegrationResource extends Resource
     }
 
     /**
-     * Secrets left empty on edit keep their saved value.
+     * Secrets left empty on edit keep their saved value, and so does whether
+     * the provider carries the sign-in codes, which the form doesn't show.
      *
      * @param  array<string, mixed>  $data
      * @param  array<string, mixed>  $saved
@@ -365,6 +419,9 @@ class IntegrationResource extends Resource
                     $settings[$field->key] = $saved[$field->key] ?? null;
                 }
             }
+        }
+        if (array_key_exists(SignInCodes::SETTING, $saved)) {
+            $settings[SignInCodes::SETTING] = $saved[SignInCodes::SETTING];
         }
         $data['settings'] = $settings;
 

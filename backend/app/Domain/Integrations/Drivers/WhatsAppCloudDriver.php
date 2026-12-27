@@ -5,6 +5,7 @@ namespace App\Domain\Integrations\Drivers;
 use App\Domain\Integrations\CheckResult;
 use App\Domain\Integrations\Field;
 use App\Domain\Integrations\IntegrationChannel;
+use App\Domain\Integrations\SignInCodes;
 use Illuminate\Support\Facades\Http;
 use Throwable;
 
@@ -14,9 +15,11 @@ use Throwable;
  */
 final class WhatsAppCloudDriver implements IntegrationDriver
 {
+    public const string KEY = 'whatsapp_cloud';
+
     public function key(): string
     {
-        return 'whatsapp_cloud';
+        return self::KEY;
     }
 
     public function channel(): IntegrationChannel
@@ -48,6 +51,7 @@ final class WhatsAppCloudDriver implements IntegrationDriver
             'whatsapp.cloud.verify_token' => $settings['verify_token'] ?? null,
             'whatsapp.cloud.api_version' => filled($settings['api_version'] ?? null) ? (string) $settings['api_version'] : 'v23.0',
             'whatsapp.display_number' => $settings['display_number'] ?? null,
+            ...(($settings[SignInCodes::SETTING] ?? false) === true ? ['platform.otp.driver' => 'whatsapp'] : []),
         ];
     }
 

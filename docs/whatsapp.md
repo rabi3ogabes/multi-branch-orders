@@ -15,7 +15,23 @@ updates that follow inside the free service window cost nothing.
    `whatsapp_business_messaging` and `whatsapp_business_management` permissions.
 4. In **App settings → Basic**, copy the **App secret** (it signs every webhook).
 
-## 2. Environment
+## 2. Connect it
+
+**In the admin (recommended):** **Settings → Integrations → New provider**, channel *WhatsApp*. Enter
+the phone number ID, the business account ID and the permanent token, save, then press **Check**: it
+answers with the number and its verified name. Secrets are stored encrypted, reach the queue workers
+without a restart, and replace the environment values below while the provider is in use. For sign-in
+codes alone these three are enough; the app secret, verify token and webhook are for ordering by chat
+and delivery statuses.
+
+**Sign-in codes** has its own button beside Check. It creates the `otp_code` message in Arabic and
+English, waits for Meta to approve it, sends a test code to your phone, and moves the codes to
+WhatsApp only after you type that code in. Press it again to go back. On a demo site the seeded
+accounts keep the fixed code and their numbers are never messaged; everybody else gets a code of
+their own. Sign-in codes are paid messages: the WhatsApp account needs a payment method in Meta, or
+Meta accepts them and never delivers.
+
+**Or in the environment:**
 
 ```dotenv
 WHATSAPP_DRIVER=cloud                      # log = write messages to the log (dev/test)
@@ -29,11 +45,12 @@ WHATSAPP_DISPLAY_NUMBER=+9665XXXXXXXX      # the number customers message (wa.me
 WHATSAPP_COMPANY_ID=                       # which company this number orders for (empty: the first)
 WHATSAPP_DEFAULT_LOCALE=ar                 # reply language when a message has no letters
 WHATSAPP_RATE_CURRENCY=SAR
+OTP_DRIVER=whatsapp                        # sign-in codes by WhatsApp (log = written to the log)
 # Optional price estimates per template, in minor units: WHATSAPP_RATE_UTILITY (4),
 # WHATSAPP_RATE_AUTHENTICATION (4), WHATSAPP_RATE_MARKETING (17).
 ```
 
-Secrets live only in the environment. Without `WHATSAPP_APP_SECRET` every webhook POST is refused.
+Never put secrets in the repository. Without an app secret every webhook POST is refused.
 
 ## 3. Webhook
 
@@ -84,7 +101,7 @@ click-to-WhatsApp ad. The notification router reads it through `ConversationWind
 ## 5. Templates
 
 Templates are created and approved in **WhatsApp Manager → Message templates**; the platform only
-reads them. **Notifications → WhatsApp templates** in the admin (HQ admins) lists them with status
+reads them, except `otp_code`, which the **Sign-in codes** button creates for you. **Notifications → WhatsApp templates** in the admin (HQ admins) lists them with status
 and category, shows their components, has a **Sync from Meta** button, and lets HQ switch one off for
 the platform. `php artisan whatsapp:sync-templates` runs daily at 03:15 from the scheduler once the
 Business Account ID and access token are set; until then the scheduler skips it rather than logging
@@ -97,6 +114,7 @@ translation). Create these, in Arabic (`ar`) and English (`en`), with the body v
 | --- | --- | --- |
 | `order_status_update` | Utility | `{{1}}` order code, `{{2}}` status, `{{3}}` tracking link |
 | `manager_alert` | Utility | `{{1}}` title, `{{2}}` details |
+| `otp_code` | Authentication | `{{1}}` the code, repeated in the copy-code button (Meta writes the text) |
 | `daily_summary` | Utility | `{{1}}` branch, `{{2}}` date, `{{3}}` orders, `{{4}}` revenue, `{{5}}` cancelled |
 
 Paid template sends outside the service window stay off until HQ allows them per kind

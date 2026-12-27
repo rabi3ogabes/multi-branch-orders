@@ -2,9 +2,11 @@
 
 namespace App\Domain\Identity\Otp;
 
+use App\Domain\Demo\DemoAccounts;
 use App\Domain\Identity\Models\OtpCode;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 /**
  * Issues and checks one-time codes.
@@ -28,6 +30,8 @@ final class OtpService
 
     /**
      * @return array{expires_in: int, resend_in: int}
+     *
+     * @throws OtpNotSent when the code could not be delivered
      */
     public function issue(string $phone, OtpChannel $channel, string $locale, ?string $ip = null, bool $deliver = true): array
     {
@@ -47,7 +51,7 @@ final class OtpService
             ];
         }
 
-        $code = $this->generate();
+        $code = $this->generate($phone);
 
         DB::transaction(function () use ($phone, $channel, $code, $ttl, $ip, $now): void {
             OtpCode::where('phone', $phone)->whereNull('consumed_at')->update(['consumed_at' => $now]);
@@ -60,11 +64,18 @@ final class OtpService
             ]);
         });
 
-        if ($deliver) {
-            $this->sender->send($phone, $code, $channel, $locale);
+        $timing = ['expires_in' => $ttl, 'resend_in' => $cooldown];
+
+        // A demo account's number may be somebody's: its code is never sent.
+        if ($deliver && ! $this->isDemoAccount($phone)) {
+            try {
+                $this->sender->send($phone, $code, $channel, $locale);
+            } catch (Throwable $e) {
+                throw new OtpNotSent($timing, $e);
+            }
         }
 
-        return ['expires_in' => $ttl, 'resend_in' => $cooldown];
+        return $timing;
     }
 
     /**
@@ -136,6 +147,15 @@ final class OtpService
         return 0;
     }
 
+    /**
+     * Gives up on the phone's live code, so asking again sends a new one at
+     * once instead of pointing at a code that never arrived.
+     */
+    public function retire(string $phone): void
+    {
+        OtpCode::where('phone', $phone)->whereNull('consumed_at')->update(['consumed_at' => now()]);
+    }
+
     private function latestLive(string $phone): ?OtpCode
     {
         return OtpCode::where('phone', $phone)
@@ -144,10 +164,20 @@ final class OtpService
             ->first();
     }
 
-    private function generate(): string
+    private function isDemoAccount(string $phone): bool
+    {
+        return DemoAccounts::enabled() && DemoAccounts::isDemoPhone($phone);
+    }
+
+    /**
+     * The fixed code of a demo site, while no real codes go out. Once they do
+     * (WhatsApp), only the demo accounts keep it: anybody else gets their own.
+     */
+    private function generate(string $phone): string
     {
         $fixed = config('platform.otp.fixed_code');
-        if (is_string($fixed) && $fixed !== '' && app()->environment(['local', 'testing', 'demo'])) {
+        if (is_string($fixed) && $fixed !== '' && app()->environment(['local', 'testing', 'demo'])
+            && (config('platform.otp.driver') === 'log' || $this->isDemoAccount($phone))) {
             return $fixed;
         }
 
