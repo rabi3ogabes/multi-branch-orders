@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Shared\Support\RedisSocket;
 use Illuminate\Support\Str;
 use Pdo\Mysql;
 
@@ -164,6 +165,7 @@ return [
             'backoff_algorithm' => env('REDIS_BACKOFF_ALGORITHM', 'decorrelated_jitter'),
             'backoff_base' => env('REDIS_BACKOFF_BASE', 100),
             'backoff_cap' => env('REDIS_BACKOFF_CAP', 1000),
+            ...RedisSocket::settings(env('REDIS_URL'), env('REDIS_CLIENT', 'phpredis')),
         ],
 
         'cache' => [
@@ -177,6 +179,7 @@ return [
             'backoff_algorithm' => env('REDIS_BACKOFF_ALGORITHM', 'decorrelated_jitter'),
             'backoff_base' => env('REDIS_BACKOFF_BASE', 100),
             'backoff_cap' => env('REDIS_BACKOFF_CAP', 1000),
+            ...RedisSocket::settings(env('REDIS_URL'), env('REDIS_CLIENT', 'phpredis')),
         ],
 
     ],
