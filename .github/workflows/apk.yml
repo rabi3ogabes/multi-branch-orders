@@ -131,33 +131,34 @@ jobs:
           fi
           keytool -list -v -keystore "$key" -storepass android | grep -m1 "SHA256" || true
 
-      - name: Name the set of Android libraries this app needs
-        # Changes only when Flutter, the Gradle files or an Android plugin
-        # changes, so everyday builds share one saved copy.
+      - name: Name the set of Android libraries
+        # Changes only when Flutter, Gradle or an Android plugin changes, so
+        # everyday builds find the saved copy under the same name.
         id: libraries
         shell: bash
-        working-directory: apps/${{ matrix.app }}
         run: |
-          plugins=.flutter-plugins-dependencies
+          version=$(flutter --version --machine | jq -r .frameworkVersion)
+          plugins=apps/driver/.flutter-plugins-dependencies
           {
-            flutter --version --machine | jq -r .frameworkVersion
-            cat android/gradle/wrapper/gradle-wrapper.properties android/*.gradle.kts android/app/build.gradle.kts
-            if [ -f "$plugins" ]; then jq -r '.plugins.android[].path' "$plugins" | sort; else cat ../../pubspec.lock; fi
+            echo "$version"
+            cat apps/driver/android/gradle/wrapper/gradle-wrapper.properties apps/driver/android/settings.gradle.kts tool/android-desugar.sh
+            if [ -f "$plugins" ]; then jq -r '.plugins.android[].path' "$plugins" | sort; else cat pubspec.lock; fi
           } > "$RUNNER_TEMP/libraries.txt"
-          echo "set=$(sha256sum "$RUNNER_TEMP/libraries.txt" | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          prefix="android-libraries-$(echo "$version" | cut -d. -f1-2)-"
+          echo "prefix=$prefix" >> "$GITHUB_OUTPUT"
+          echo "key=$prefix$(sha256sum "$RUNNER_TEMP/libraries.txt" | cut -c1-16)" >> "$GITHUB_OUTPUT"
 
-      - name: Keep the Android libraries across builds
+      - name: Bring back the Android libraries of earlier builds
         # Every build used to download them all again, and Maven Central
         # answers "too many requests" when it is busy, which stopped a release.
-        # Only the downloads are kept, not Gradle's build output: this storage
-        # is limited and also holds the signing keys above.
-        uses: actions/cache@v4
+        id: saved
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/.gradle/caches/modules-2
             ~/.gradle/wrapper
-          key: android-libraries-${{ matrix.app }}-${{ steps.libraries.outputs.set }}
-          restore-keys: android-libraries-${{ matrix.app }}-
+          key: ${{ steps.libraries.outputs.key }}
+          restore-keys: ${{ steps.libraries.outputs.prefix }}
 
       - name: Build APK
         working-directory: apps/${{ matrix.app }}
@@ -179,6 +180,18 @@ jobs:
             echo "Build failed (attempt $attempt), retrying in $pause s"; sleep "$pause"
           done
           mv build/app/outputs/flutter-apk/app-release.apk "build/${{ matrix.app }}.apk"
+
+      - name: Save the Android libraries for the next builds
+        # One copy for the three apps: the driver app uses practically every
+        # library the other two do, and a copy is 1.5 GB of the 10 GB GitHub
+        # allows. Past that it deletes old entries, signing keys included.
+        if: matrix.app == 'driver' && steps.saved.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: ${{ steps.libraries.outputs.key }}
 
       - uses: actions/upload-artifact@v4
         with:
