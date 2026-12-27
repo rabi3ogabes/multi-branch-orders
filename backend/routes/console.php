@@ -23,6 +23,9 @@ use Illuminate\Support\Facades\Schedule;
 | What runs every minute or more often runs inside the scheduler's own process
 | (InProcess): starting PHP for each of these small checks cost the server far
 | more than the checks themselves.
+|
+| The two ten-second checks (orders:watch-acceptance and dispatch:tick) are
+| scheduled in AppServiceProvider, ahead of everything else.
 */
 
 $schedule = app(ConsoleSchedule::class);
@@ -34,8 +37,6 @@ Artisan::command('orders:watch-acceptance', function (AcceptanceMonitor $monitor
     }
 })->purpose('Escalate, reroute or cancel orders no branch has accepted');
 
-InProcess::command($schedule, 'orders:watch-acceptance')->everyTenSeconds()->withoutOverlapping(5)->onOneServer();
-
 Artisan::command('dispatch:tick', function (Dispatcher $dispatcher) {
     $tally = $dispatcher->sweep();
     if (array_sum($tally) > 0) {
@@ -45,8 +46,6 @@ Artisan::command('dispatch:tick', function (Dispatcher $dispatcher) {
         ));
     }
 })->purpose('Plan trips, offer them to drivers, alert HQ and reassign stuck trips');
-
-InProcess::command($schedule, 'dispatch:tick')->everyTenSeconds()->withoutOverlapping(5)->onOneServer();
 
 Artisan::command('notifications:watch-sla', function (SlaMonitor $monitor, WindowWaitMonitor $window) {
     $alerted = $monitor->sweep();
