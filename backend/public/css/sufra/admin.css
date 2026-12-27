@@ -1871,3 +1871,6 @@ html.sufra-embedded .sufra-viewing-as {
 @media (prefers-reduced-motion: reduce) {
     .sufra-demo__role, .sufra-demo__branch, .sufra-demo__brand { transition: none; }
 }
+
+/* Help under a field: a long name or link breaks instead of running into the next column. */
+.fi-sc-text { overflow-wrap: anywhere; }

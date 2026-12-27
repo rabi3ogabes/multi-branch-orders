@@ -18,6 +18,7 @@ class EditIntegration extends EditRecord
     {
         return [
             IntegrationResource::checkAction(),
+            IntegrationResource::signInCodesAction(),
             DeleteAction::make()->modalDescription(__('integrations.delete_help')),
         ];
     }

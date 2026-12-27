@@ -188,7 +188,8 @@ Behaviour worth knowing:
 - Asking again within `resend_in` seconds sends nothing and returns the live code's remaining `expires_in` and `resend_in`.
 - While the phone is locked for wrong codes (see verify), nothing is sent; the answer looks the same.
 - For a staff or driver number that may not sign in, a decoy code is recorded but never sent, so verify answers exactly as for a real account.
-- The code is delivered by the configured `OTP_DRIVER` (`log` or `whatsapp`, `config/platform.php`).
+- The code is delivered by the configured `OTP_DRIVER` (`log` or `whatsapp`, `config/platform.php`), or by the WhatsApp provider in Integrations once its sign-in codes are on.
+- If the code cannot be sent, the customer app gets `422` with `errors.phone`; asking again after the throttle sends a new one. The staff apps still get `202`, so the answer never shows who is registered.
 
 Errors: `422`, `429`.
 

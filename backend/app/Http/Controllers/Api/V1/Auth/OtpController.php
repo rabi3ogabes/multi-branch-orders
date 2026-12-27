@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Auth;
 
 use App\Domain\Identity\CustomerSignUp;
 use App\Domain\Identity\DeviceRegistry;
+use App\Domain\Identity\Otp\OtpNotSent;
 use App\Domain\Identity\Otp\OtpResult;
 use App\Domain\Identity\Otp\OtpService;
 use App\Http\Controllers\Api\V1\Auth\Concerns\IssuesSession;
@@ -37,7 +38,20 @@ class OtpController extends Controller
         // A decoy code is still recorded, so verify answers the same way too.
         $canSignIn = $app->allowsSignUp() || $this->findMember($request->phone(), $app->roles()) !== null;
 
-        $timing = $this->otp->issue($request->phone(), $request->channel(), app()->getLocale(), $request->ip(), deliver: $canSignIn);
+        try {
+            $timing = $this->otp->issue($request->phone(), $request->channel(), app()->getLocale(), $request->ip(), deliver: $canSignIn);
+        } catch (OtpNotSent $e) {
+            report($e);
+
+            // Anyone may sign up as a customer, so saying it failed gives nothing
+            // away. In the staff apps it would tell a stranger the number is registered.
+            if ($app->allowsSignUp()) {
+                $this->otp->retire($request->phone());
+                throw ValidationException::withMessages(['phone' => __('otp.not_sent')]);
+            }
+
+            $timing = $e->timing;
+        }
 
         return response()->json(['data' => [
             'phone' => $request->phone(),

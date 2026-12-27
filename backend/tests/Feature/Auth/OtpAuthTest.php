@@ -21,8 +21,13 @@ final class FakeOtpSender implements OtpSender
     /** @var array<string, string> */
     public array $sent = [];
 
+    public bool $down = false;
+
     public function send(string $phone, string $code, OtpChannel $channel, string $locale): void
     {
+        if ($this->down) {
+            throw new RuntimeException('WhatsApp refused the message.');
+        }
         $this->sent[$phone] = $code;
     }
 }
@@ -130,6 +135,29 @@ it('retires the previous code when a new one is requested', function () {
 it('throttles code requests per phone', function () {
     requestCode()->assertAccepted();
     requestCode()->assertTooManyRequests();
+});
+
+it('tells a customer their code could not be sent, and sends a new one when they ask again', function () {
+    $this->sender->down = true;
+    requestCode()->assertUnprocessable()->assertJsonPath('errors.phone.0', __('otp.not_sent'));
+    expect(OtpCode::whereNull('consumed_at')->exists())->toBeFalse();
+
+    $this->sender->down = false;
+    $this->travel(61)->seconds();
+    requestCode()->assertAccepted();
+    verifyCode($this->sender->sent['+966501234567'])->assertOk();
+});
+
+it('answers the driver app the same whether the code failed to send or the number is unknown', function () {
+    User::factory()->driver()->create(['phone' => '+966501234567']);
+    $this->sender->down = true;
+
+    $registered = requestCode('0501234567', 'driver')->assertAccepted()->json('data');
+    $unknown = requestCode('0509999999', 'driver')->assertAccepted()->json('data');
+
+    expect(array_diff_key($registered, ['phone' => 1]))->toBe(array_diff_key($unknown, ['phone' => 1]))
+        ->and(verifyCode('000000', ['app' => 'driver'])->json('errors'))
+        ->toBe(verifyCode('000000', ['app' => 'driver', 'phone' => '+966509999999'])->json('errors'));
 });
 
 it('answers in Arabic when the app asks for Arabic', function () {
