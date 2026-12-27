@@ -1,0 +1,26 @@
+name: tmp measure
+on:
+  push:
+    branches: [android-library-cache]
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - { app: driver, key: android-libraries-driver-de2f8fab3f845a31 }
+          - { app: customer, key: android-libraries-customer-0d51979587a4e633 }
+    steps:
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: ${{ matrix.key }}
+      - run: |
+          cd ~/.gradle
+          echo "SIZE total"; du -sm wrapper caches/modules-2 | sed 's/^/SIZE /'
+          du -am wrapper/dists --max-depth=3 | sort -rn | head -8 | sed 's/^/SIZE /'
+          du -sm caches/modules-2/* | sort -rn | sed 's/^/SIZE /'
+          du -sm caches/modules-2/files-2.1/* | sort -rn | head -12 | sed 's/^/SIZE /'
+          find caches/modules-2/files-2.1 -type f -size +12M -printf '%s %P\n' | sort -rn | head -40 | awk '{printf "SIZE %d MB %s\n",$1/1048576,$2}' | sed -E 's#/[0-9a-f]{30,}/#/#'
