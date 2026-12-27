@@ -382,6 +382,9 @@ class _DishCanvas extends StatelessWidget {
   final List<BuilderLayer> layers;
   final String summary;
 
+  /// Where a stack's bottom layer rests, as a share of the canvas height.
+  static const _stackTop = 0.86;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -410,7 +413,8 @@ class _DishCanvas extends StatelessWidget {
                   return Stack(
                     clipBehavior: Clip.none,
                     children: [
-                      Positioned.fill(child: CustomPaint(painter: _ScenePainter(scene))),
+                      // A photographed surface, filling the canvas with its own shadow.
+                      Positioned.fill(child: Image.asset('assets/builder/${scene.name}.webp', excludeFromSemantics: true)),
                       if (scene.isStack)
                         ..._stacked(size)
                       else
@@ -439,7 +443,7 @@ class _DishCanvas extends StatelessWidget {
   /// stack scaled down when it would outgrow the canvas.
   List<Widget> _stacked(double size) {
     final width = size * 0.8;
-    final base = size * _ScenePainter.stackTop;
+    final base = size * _stackTop;
     final room = base - size * 0.05;
     final layout = stackLayout([for (final layer in layers) layer.art.aspect]);
     final scale = layout.height * width > room ? room / (layout.height * width) : 1.0;
@@ -458,66 +462,6 @@ class _DishCanvas extends StatelessWidget {
         ),
     ];
   }
-}
-
-/// Paints the surface the dish is built on.
-class _ScenePainter extends CustomPainter {
-  const _ScenePainter(this.scene);
-
-  final BuilderScene scene;
-
-  /// Where a stack's bottom layer rests, as a share of the canvas height.
-  static const stackTop = 0.86;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final s = size.width;
-    final c = Offset(s / 2, s / 2);
-    final shadow = Paint()
-      ..color = const Color(0x38000000)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14);
-    void disc(double r, Color color) => canvas.drawCircle(c, s * r, Paint()..color = color);
-
-    switch (scene) {
-      case BuilderScene.board:
-        canvas.drawCircle(c.translate(0, s * 0.02), s * 0.476, shadow);
-        disc(0.477, const Color(0xFF38383B));
-        canvas.drawCircle(
-          c,
-          s * 0.461,
-          Paint()
-            ..shader = const RadialGradient(
-              center: Alignment(-0.3, -0.35),
-              colors: [Color(0xFF55555A), Color(0xFF3F3F43)],
-            ).createShader(Rect.fromCircle(center: c, radius: s * 0.461)),
-        );
-      case BuilderScene.bowl:
-        canvas.drawCircle(c.translate(0, s * 0.02), s * 0.478, shadow);
-        disc(0.48, const Color(0xFFF7F4EE));
-        disc(0.418, const Color(0xFFE2DBCE));
-        disc(0.396, const Color(0xFFEDE7DC));
-      case BuilderScene.plate:
-        canvas.drawCircle(c.translate(0, s * 0.02), s * 0.478, shadow);
-        disc(0.48, const Color(0xFFFBF9F4));
-        canvas.drawCircle(
-          c,
-          s * 0.39,
-          Paint()
-            ..color = const Color(0xFFE9E3D8)
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = s * 0.006,
-        );
-        disc(0.387, const Color(0xFFF3EEE5));
-      case BuilderScene.stack:
-        final board = Rect.fromCenter(center: Offset(s / 2, s * (stackTop + 0.025)), width: s * 0.9, height: s * 0.13);
-        canvas.drawOval(board.shift(Offset(0, s * 0.02)), shadow);
-        canvas.drawOval(board, Paint()..color = const Color(0xFF38383B));
-        canvas.drawOval(board.deflate(s * 0.012).shift(Offset(0, -s * 0.008)), Paint()..color = const Color(0xFF4A4A4E));
-    }
-  }
-
-  @override
-  bool shouldRepaint(_ScenePainter oldDelegate) => oldDelegate.scene != scene;
 }
 
 /// A layer arriving: it settles onto the dish (from above in a stack).
@@ -887,6 +831,14 @@ class _IngredientTile extends StatelessWidget {
   final String currency;
   final VoidCallback onTap;
 
+  static Widget _stackTile(LayerArt art) => Padding(
+    padding: const EdgeInsets.all(AppSpace.sm),
+    child: Transform.scale(
+      scale: stackTileZoom(art.aspect),
+      child: Center(child: _LayerImage(art: art, fit: BoxFit.contain)),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -903,12 +855,10 @@ class _IngredientTile extends StatelessWidget {
           style: theme.textTheme.headlineMedium?.copyWith(color: scheme.primary.withValues(alpha: 0.6), fontWeight: FontWeight.w800),
         ),
       ),
-      // A stack layer is a wide slice: shown whole. A layer seen from
-      // above covers the dish: shown close up.
-      LayerArt layer when scene.isStack => Padding(
-        padding: const EdgeInsets.all(AppSpace.sm),
-        child: Center(child: _LayerImage(art: layer, fit: BoxFit.contain)),
-      ),
+      // A stack layer is a wide slice: the thinner it is, the closer it is
+      // shown, and a bun by its crown. A layer seen from above covers the
+      // dish: shown close up.
+      LayerArt bottom when scene.isStack => _stackTile(option.layerTop ?? bottom),
       LayerArt layer => Transform.scale(scale: 1.9, child: _LayerImage(art: layer, fit: BoxFit.contain)),
     };
 

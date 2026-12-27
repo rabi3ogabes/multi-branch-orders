@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:customer/src/cart/cart_controller.dart';
 import 'package:customer/src/data/models.dart';
 import 'package:customer/src/storefront/builder_rules.dart';
@@ -109,6 +111,19 @@ void main() {
       expect(layout.layers[2].bottom, closeTo(layout.layers[1].bottom + 0.1 - stackOverlap * 0.1, 1e-9));
       expect(layout.height, closeTo(layout.layers[2].bottom + 0.4, 1e-9));
       expect(stackLayout(const []).height, 0);
+    });
+
+    test('thin stack layers come closer in their tile, thick ones stay whole', () {
+      expect(stackTileZoom(0.34), 1);
+      expect(stackTileZoom(0.1), closeTo(2.2, 1e-9));
+      expect(stackTileZoom(0.05), 2.6);
+      expect(stackTileZoom(0), 1);
+    });
+
+    test('every scene has its photographed surface in the app', () {
+      for (final scene in BuilderScene.values) {
+        expect(File('assets/builder/${scene.name}.webp').existsSync(), isTrue, reason: scene.name);
+      }
     });
 
     test('a one-choice step moves on once answered, a multi-choice step waits', () {

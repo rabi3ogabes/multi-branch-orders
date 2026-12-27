@@ -20,7 +20,8 @@ use RuntimeException;
 /**
  * Craft Kitchen: a demo brand whose pizza, burger, pasta, tacos and salad are
  * ordered with the visual dish builder, next to drinks ordered the standard way.
- * The ingredient pictures come from database/seeders/builder (make_art.py).
+ * The ingredient pictures are cut-out photos in database/seeders/builder. The
+ * layers of a dish share one canvas, so they line up when stacked.
  *
  * Idempotent. Run alone on a seeded site: php artisan db:seed --class=DemoBuilder
  */
@@ -119,8 +120,8 @@ final class DemoBuilder extends Seeder
                         'price_delta' => $delta,
                         'is_default' => $optionSort === 0 && $group['min'] > 0,
                         'sort' => $optionSort,
-                        'layer_path' => $this->publish($dish['art'].'/'.$art.'.svg'),
-                        'layer_top_path' => $top === null ? null : $this->publish($dish['art'].'/'.$top.'.svg'),
+                        'layer_path' => $this->publish($dish['art'].'/'.$art.'.webp'),
+                        'layer_top_path' => $top === null ? null : $this->publish($dish['art'].'/'.$top.'.webp'),
                     ]);
                 }
             }
