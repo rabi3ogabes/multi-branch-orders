@@ -49,6 +49,6 @@ class OrderItem extends Model
     /** @return HasMany<OrderItemOption, $this> */
     public function options(): HasMany
     {
-        return $this->hasMany(OrderItemOption::class);
+        return $this->hasMany(OrderItemOption::class)->orderBy('id');
     }
 }

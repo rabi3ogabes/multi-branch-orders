@@ -5,6 +5,7 @@ use App\Domain\Customers\Models\Customer;
 use App\Domain\Menu\Models\BranchProduct;
 use App\Domain\Orders\Models\Order;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\OrderKit;
 
@@ -38,6 +39,28 @@ it('rebuilds the cart of a past order', function () {
             ],
             'unavailable' => [],
         ]]);
+});
+
+it('keeps the dishes and choices in the order they were added', function () {
+    // The same rows stored last to first, as Postgres leaves them after changes.
+    $rows = fn (string $table) => DB::table($table)->orderByDesc('id')->get()->map(fn (object $row): array => (array) $row)->all();
+    [$items, $options] = [$rows('order_items'), $rows('order_item_options')];
+    DB::table('order_items')->delete();
+    DB::table('order_items')->insert($items);
+    DB::table('order_item_options')->insert($options);
+    // SQLite always reads by id, unless told to turn unordered reads around.
+    $sqlite = DB::getDriverName() === 'sqlite';
+    if ($sqlite) {
+        DB::statement('PRAGMA reverse_unordered_selects = ON');
+    }
+    $response = ($this->reorder)();
+    if ($sqlite) {
+        DB::statement('PRAGMA reverse_unordered_selects = OFF');
+    }
+
+    $response->assertOk()
+        ->assertJsonPath('data.items.*.product_id', [$this->kit->burger->id, $this->kit->fries->id])
+        ->assertJsonPath('data.items.0.option_ids', [$this->kit->options['large']->id, $this->kit->options['cheese']->id]);
 });
 
 it('drops a removed optional choice and moves sold-out items aside', function () {
