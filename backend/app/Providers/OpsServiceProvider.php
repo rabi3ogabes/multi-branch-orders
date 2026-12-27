@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Domain\Ops\Console\OpsDoctor;
 use App\Domain\Ops\Console\OpsWatch;
+use App\Domain\Shared\Scheduling\InProcess;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\ServiceProvider;
 
@@ -26,7 +27,7 @@ class OpsServiceProvider extends ServiceProvider
 
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
             // Not onOneServer: every scheduler host proves it is alive.
-            $schedule->command('ops:watch')->everyMinute()->withoutOverlapping(5);
+            InProcess::command($schedule, 'ops:watch')->everyMinute()->withoutOverlapping(5);
         });
     }
 }

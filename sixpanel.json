@@ -11,6 +11,7 @@
   "hooks": {
     "deploy": [
       "sh tool/fetch-web-build.sh",
+      "php backend/artisan schedule:interrupt",
       "php backend/artisan migrate --force",
       "php backend/artisan platform:install --if-configured",
       "php backend/artisan storage:link --force",

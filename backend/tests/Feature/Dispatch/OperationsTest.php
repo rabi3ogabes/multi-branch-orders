@@ -14,7 +14,7 @@ use Tests\Support\OrderKit;
 uses(RefreshDatabase::class);
 
 it('schedules dispatch:tick every 10 seconds on one server', function () {
-    $event = collect(app(Schedule::class)->events())->first(fn ($e) => str_contains((string) $e->command, 'dispatch:tick'));
+    $event = collect(app(Schedule::class)->events())->first(fn ($e) => $e->description === 'dispatch:tick');
 
     expect($event)->not->toBeNull()
         ->and($event->expression)->toBe('* * * * *')

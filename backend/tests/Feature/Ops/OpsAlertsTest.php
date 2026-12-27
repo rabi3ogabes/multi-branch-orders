@@ -23,7 +23,7 @@ beforeEach(function () {
 });
 
 it('runs ops:watch every minute on every scheduler host', function () {
-    $event = collect(app(Schedule::class)->events())->first(fn ($e) => str_contains((string) $e->command, 'ops:watch'));
+    $event = collect(app(Schedule::class)->events())->first(fn ($e) => $e->description === 'ops:watch');
 
     expect($event)->not->toBeNull()
         ->and($event->expression)->toBe('* * * * *')
