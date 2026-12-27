@@ -11,13 +11,21 @@ use App\Domain\Notifications\Managers\WindowWaitMonitor;
 use App\Domain\Notifications\Push\DevicePruner;
 use App\Domain\Orders\AcceptanceMonitor;
 use App\Domain\Orders\DriveThru\KitchenStarts;
+use App\Domain\Shared\Scheduling\InProcess;
+use Illuminate\Console\Scheduling\Schedule as ConsoleSchedule;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 
 /*
 | Automations run by the scheduler (`php artisan schedule:work` locally, one
 | cron line `* * * * * php artisan schedule:run` in production).
+|
+| What runs every minute or more often runs inside the scheduler's own process
+| (InProcess): starting PHP for each of these small checks cost the server far
+| more than the checks themselves.
 */
+
+$schedule = app(ConsoleSchedule::class);
 
 Artisan::command('orders:watch-acceptance', function (AcceptanceMonitor $monitor) {
     $tally = $monitor->sweep();
@@ -26,7 +34,7 @@ Artisan::command('orders:watch-acceptance', function (AcceptanceMonitor $monitor
     }
 })->purpose('Escalate, reroute or cancel orders no branch has accepted');
 
-Schedule::command('orders:watch-acceptance')->everyTenSeconds()->withoutOverlapping()->onOneServer();
+InProcess::command($schedule, 'orders:watch-acceptance')->everyTenSeconds()->withoutOverlapping(5)->onOneServer();
 
 Artisan::command('dispatch:tick', function (Dispatcher $dispatcher) {
     $tally = $dispatcher->sweep();
@@ -38,7 +46,7 @@ Artisan::command('dispatch:tick', function (Dispatcher $dispatcher) {
     }
 })->purpose('Plan trips, offer them to drivers, alert HQ and reassign stuck trips');
 
-Schedule::command('dispatch:tick')->everyTenSeconds()->withoutOverlapping()->onOneServer();
+InProcess::command($schedule, 'dispatch:tick')->everyTenSeconds()->withoutOverlapping(5)->onOneServer();
 
 Artisan::command('notifications:watch-sla', function (SlaMonitor $monitor, WindowWaitMonitor $window) {
     $alerted = $monitor->sweep();
@@ -51,7 +59,7 @@ Artisan::command('notifications:watch-sla', function (SlaMonitor $monitor, Windo
     }
 })->purpose('Alert branch managers about late orders and drive-thru cars kept waiting');
 
-Schedule::command('notifications:watch-sla')->everyMinute()->withoutOverlapping()->onOneServer();
+InProcess::command($schedule, 'notifications:watch-sla')->everyMinute()->withoutOverlapping()->onOneServer();
 
 Artisan::command('orders:start-scheduled', function (KitchenStarts $starts) {
     $started = $starts->sweep();
@@ -60,7 +68,7 @@ Artisan::command('orders:start-scheduled', function (KitchenStarts $starts) {
     }
 })->purpose('Tell branches to start drive-thru orders whose pickup time is near');
 
-Schedule::command('orders:start-scheduled')->everyMinute()->withoutOverlapping()->onOneServer();
+InProcess::command($schedule, 'orders:start-scheduled')->everyMinute()->withoutOverlapping()->onOneServer();
 
 Artisan::command('notifications:daily-summaries', function (DailySummary $summary) {
     $sent = $summary->sweep();
@@ -69,7 +77,7 @@ Artisan::command('notifications:daily-summaries', function (DailySummary $summar
     }
 })->purpose('Send each branch its daily summary at its local summary time');
 
-Schedule::command('notifications:daily-summaries')->everyMinute()->withoutOverlapping()->onOneServer();
+InProcess::command($schedule, 'notifications:daily-summaries')->everyMinute()->withoutOverlapping()->onOneServer();
 
 Artisan::command('notifications:prune-devices', function (DevicePruner $pruner) {
     $this->info(sprintf('Forgot %d app install(s) not seen for a while.', $pruner->prune()));
@@ -93,7 +101,7 @@ Artisan::command('marketing:broadcasts', function (BroadcastRunner $runner) {
     }
 })->purpose('Send scheduled marketing broadcasts that are due');
 
-Schedule::command('marketing:broadcasts')->everyMinute()->withoutOverlapping()->onOneServer();
+InProcess::command($schedule, 'marketing:broadcasts')->everyMinute()->withoutOverlapping()->onOneServer();
 
 Artisan::command('campaigns:install-defaults {--company= : Only this company id}', function (CampaignDefaults $defaults) {
     $companyId = $this->option('company');

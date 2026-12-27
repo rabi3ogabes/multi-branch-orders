@@ -37,6 +37,9 @@ php artisan schedule:work             # automations, e.g. unaccepted-order escal
 ```
 
 In production, one cron line runs the scheduler: `* * * * * php artisan schedule:run`.
+Small checks that run every minute or more often (`App\Domain\Shared\Scheduling\InProcess`) share that
+one PHP process, so looking for drivers every 10 s costs almost no CPU. Deploys run
+`schedule:interrupt`, so a scheduler still on the old code stops at once and cron starts the new one.
 
 Check it: `curl http://localhost:8000/api/v1/health` should return `{"status":"ok",...}`.
 
