@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:core/core.dart';
 import 'package:customer/src/shell/link_language.dart';
 import 'package:easy_localization/easy_localization.dart';
