@@ -87,6 +87,14 @@
                 android:value="Restaurant order alarm: keeps the live order board connected so new orders ring until staff accept them." />
         </service>
 
+        <!-- Pushes that Android shows by itself: the Sufra mark in the brand colour. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_sufra" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/notification_accent" />
+
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

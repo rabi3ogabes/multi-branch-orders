@@ -84,7 +84,7 @@ flutter build ipa       --release --dart-define-from-file=../../env/prod.json
 |---|---|
 | Restaurant, driver | **None.** No `flutter_launcher_icons` in any `pubspec.yaml`, no icon source image in `assets/`, and `android/app/src/main/res/mipmap-*` is not committed, so `melos run platforms` fills in the default Flutter logo. iOS `AppIcon.appiconset` likewise. |
 | Customer | Branded PWA icons are committed (`apps/customer/web/icons/Icon-192/512.png`, maskable variants, `favicon.png`). No native icons. |
-| Notification icons | `@mipmap/ic_launcher` is used as the Android small icon in `apps/restaurant/lib/src/alarm/platform/alarm_notifications.dart:54`, `apps/driver/lib/src/session/background_push.dart:31` and `apps/driver/lib/src/location/location_service.dart:69`. Full-colour launcher icons render as a white square in the status bar; add a monochrome `ic_stat_*` drawable per app. |
+| Notification icons | Done: all three apps use the one-colour Sufra mark `res/drawable/ic_stat_sufra.xml` in maroon (`NotificationLook` in `packages/core`). The release build removes files only named from Dart, so the icon and the alarm sounds are listed in `res/raw/keep.xml`, and `tool/apk_resources.py` checks every built APK. |
 
 Fix: add a 1024 x 1024 source (no transparency for iOS) and an adaptive foreground per app under
 `apps/<app>/assets/icon/`, add `flutter_launcher_icons` (dev dependency + `flutter_launcher_icons:`
@@ -172,13 +172,11 @@ Grouped by where the fix goes. Nothing below was changed on this branch.
 | Driver | `NSLocationWhenInUseUsageDescription`, `NSLocationAlwaysAndWhenInUseUsageDescription`, `NSCameraUsageDescription`, `NSPhotoLibraryUsageDescription`, `UIBackgroundModes` (`location`, `remote-notification`) | `apps/driver/ios/Runner/Info.plist` (+ `ar.lproj/InfoPlist.strings`) |
 | Driver | `permission_handler` iOS macro `PERMISSION_LOCATION=1` (without it drivers can never go online on iOS) | `apps/driver/ios/Podfile` |
 | Driver | Prominent disclosure does not say "when the app is closed or not in use" and is shown only before the "all the time" step | `packages/core/assets/translations/en.json`, `ar.json` (`driver.online.background_*`); flow in `apps/driver/lib/src/online/online_controller.dart` |
-| Driver | Status-bar icon uses the colour launcher icon | `apps/driver/lib/src/location/location_service.dart:69`, `apps/driver/lib/src/session/background_push.dart:31`, new drawable in `apps/driver/android/app/src/main/res/drawable/` |
 | Driver | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, `USE_FULL_SCREEN_INTENT` need Play declarations (or removal) | `apps/driver/android/app/src/main/AndroidManifest.xml` / Play Console |
 | Restaurant | `NSBluetoothAlwaysUsageDescription`, `NSBluetoothPeripheralUsageDescription`, `NSLocalNetworkUsageDescription`, `UIBackgroundModes` (`remote-notification`) | `apps/restaurant/ios/Runner/Info.plist` |
 | Restaurant | Critical-alerts entitlement requested in code but not provisioned | `apps/restaurant/ios/Runner/Runner.entitlements` + Apple request form |
 | Restaurant | Bluetooth scan on Android 11 and older needs `ACCESS_FINE_LOCATION` (`maxSdkVersion="30"`) if such tablets are used | `apps/restaurant/android/app/src/main/AndroidManifest.xml` |
 | Restaurant | `FOREGROUND_SERVICE_SPECIAL_USE`, `USE_FULL_SCREEN_INTENT` need Play declarations | Play Console (text in restaurant.md) |
-| Restaurant | Status-bar icon uses the colour launcher icon | `apps/restaurant/lib/src/alarm/platform/alarm_notifications.dart:54` |
 | Customer | No Android manifest at all: `INTERNET`, `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `POST_NOTIFICATIONS`, `<queries>` for `tel`/`https` | `apps/customer/android/app/src/main/AndroidManifest.xml` |
 | Customer | `NSLocationWhenInUseUsageDescription` | `apps/customer/ios/Runner/Info.plist` |
 | Customer | No native push (web only) | `apps/customer/lib/main.dart` |

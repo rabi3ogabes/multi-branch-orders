@@ -24,6 +24,7 @@ on:
       - packages/**
       - tool/android-desugar.sh
       - tool/android-brand.sh
+      - tool/apk_resources.py
       - .github/workflows/apk.yml
 
 concurrency:
@@ -175,6 +176,11 @@ jobs:
             echo "Build failed (attempt $attempt), retrying in $pause s"; sleep "$pause"
           done
           mv build/app/outputs/flutter-apk/app-release.apk "build/${{ matrix.app }}.apk"
+
+      - name: Check the alarm sounds and icons are in the APK
+        # The release build drops files it thinks are unused. Without its sound
+        # a phone refuses to show the new-order alarm or a delivery offer.
+        run: python3 tool/apk_resources.py apps/${{ matrix.app }} apps/${{ matrix.app }}/build/${{ matrix.app }}.apk
 
       - name: Save the Android libraries for the next builds
         # One copy for the three apps: the driver app uses practically every

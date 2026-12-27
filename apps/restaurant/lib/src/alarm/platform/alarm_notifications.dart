@@ -1,5 +1,6 @@
 import 'dart:ui' show DartPluginRegistrant;
 
+import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
@@ -51,7 +52,7 @@ class AlarmNotifications {
     if (_ready) return;
     await _plugin.initialize(
       settings: const InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        android: AndroidInitializationSettings(NotificationLook.icon),
         iOS: DarwinInitializationSettings(
           requestAlertPermission: false,
           requestBadgePermission: false,
@@ -132,6 +133,7 @@ class AlarmNotifications {
           priority: Priority.max,
           category: AndroidNotificationCategory.call,
           fullScreenIntent: true,
+          color: NotificationLook.color,
           ongoing: true,
           autoCancel: false,
           sound: const RawResourceAndroidNotificationSound(soundName),
@@ -182,6 +184,7 @@ class AlarmNotifications {
           importance: Importance.max,
           priority: Priority.max,
           fullScreenIntent: true,
+          color: NotificationLook.color,
           sound: const RawResourceAndroidNotificationSound(soundName),
           audioAttributesUsage: AudioAttributesUsage.alarm,
           visibility: NotificationVisibility.public,
@@ -231,6 +234,7 @@ class AlarmNotifications {
         channelName,
         importance: Importance.low,
         priority: Priority.low,
+        color: NotificationLook.color,
         ongoing: true,
         autoCancel: false,
         playSound: false,
