@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app names these from Dart, which the release build cannot see: without
+     this list it removes them as unused, and Android then refuses to show the
+     notification at all. tool/apk_resources.py checks every built app. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@raw/offer,@drawable/ic_stat_sufra" />

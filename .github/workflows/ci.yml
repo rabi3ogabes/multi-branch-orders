@@ -79,6 +79,9 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Test the build and monitoring scripts
+        run: python3 -m unittest discover -s tool -p "*_test.py"
+
       - name: Install Melos
         run: dart pub global activate melos
 

@@ -3,7 +3,8 @@
 # project: android-brand/res is copied over android/app/src/main/res, and
 # android-brand/label.txt (and label_ar.txt) become the app's name. When the app switches
 # icons for events (android-brand/icons.txt), its MainActivity and one
-# launcher alias per icon are added too.
+# launcher alias per icon are added too. Pushes that Android shows by itself get
+# the status-bar mark (drawable/ic_stat_sufra) in the brand colour.
 # Usage: sh tool/android-brand.sh apps/customer
 set -eu
 app_dir="$1"
@@ -30,9 +31,14 @@ if [ -f "$brand/label_ar.txt" ]; then
 XML
 fi
 sed -i.bak 's#android:label="[^"]*"#android:label="@string/app_name"#' "$android/AndroidManifest.xml" && rm -f "$android/AndroidManifest.xml.bak"
+if [ -f "$android/res/drawable/ic_stat_sufra.xml" ] && ! grep -q "default_notification_icon" "$android/AndroidManifest.xml"; then
+  sed -i.bak 's#</application>#    <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_sufra" />\
+        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/notification_accent" />\
+    </application>#' "$android/AndroidManifest.xml" && rm -f "$android/AndroidManifest.xml.bak"
+fi
 if [ -f "$brand/icons.txt" ]; then
   activity=$(find "$android/kotlin" -name MainActivity.kt | head -n 1)
   cp "$brand/kotlin/MainActivity.kt" "$activity"
   python3 tool/android_icon_aliases.py "$app_dir"
 fi
-grep -n "android:label\|activity-alias" "$android/AndroidManifest.xml"
+grep -n "android:label\|activity-alias\|default_notification" "$android/AndroidManifest.xml"

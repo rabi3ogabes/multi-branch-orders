@@ -1,5 +1,6 @@
 import 'dart:ui' show DartPluginRegistrant;
 
+import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
@@ -28,7 +29,7 @@ abstract final class OfferPushNotification {
     final plugin = FlutterLocalNotificationsPlugin();
     await plugin.initialize(
       settings: const InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        android: AndroidInitializationSettings(NotificationLook.icon),
         iOS: DarwinInitializationSettings(
           requestAlertPermission: false,
           requestBadgePermission: false,
@@ -68,6 +69,7 @@ abstract final class OfferPushNotification {
           priority: Priority.max,
           category: AndroidNotificationCategory.call,
           fullScreenIntent: true,
+          color: NotificationLook.color,
           autoCancel: true,
           sound: const RawResourceAndroidNotificationSound(soundName),
           vibrationPattern: _vibration,

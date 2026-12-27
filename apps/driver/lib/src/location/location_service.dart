@@ -1,3 +1,4 @@
+import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 
@@ -66,7 +67,8 @@ class GeolocatorLocationSource implements LocationSource {
             notificationTitle: notificationTitle(),
             notificationText: notificationText(),
             notificationChannelName: 'Live location',
-            notificationIcon: const AndroidResource(name: 'ic_launcher', defType: 'mipmap'),
+            notificationIcon: const AndroidResource(name: NotificationLook.icon, defType: 'drawable'),
+            color: NotificationLook.color,
             enableWakeLock: true,
             setOngoing: true,
           ),
