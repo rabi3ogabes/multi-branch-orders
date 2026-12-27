@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'src/alarm/platform/alarm_notifications.dart';
 import 'src/app.dart';
 
-const _identity = AppIdentity(name: 'restaurant', version: '0.1.0');
+const _identity = AppIdentity(name: 'restaurant');
 
 /// Rings the kitchen alarm for pushes that arrive while the app is in the
 /// background, killed, or the screen is off.

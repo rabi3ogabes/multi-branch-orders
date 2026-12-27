@@ -16,7 +16,7 @@ import 'core_providers.dart';
 ///
 /// ```dart
 /// void main() => bootstrap(
-///   identity: const AppIdentity(name: 'driver', version: '1.0.0'),
+///   identity: const AppIdentity(name: 'driver'),
 ///   app: () => const DriverApp(),
 /// );
 /// ```

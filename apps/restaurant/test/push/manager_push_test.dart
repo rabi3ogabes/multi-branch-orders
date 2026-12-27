@@ -1,3 +1,4 @@
+import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:restaurant/src/push/manager_push_inbox.dart';
@@ -12,7 +13,7 @@ class _FakeRegistrar implements PushRegistrar {
   Stream<PushMessage> get messages => relay.stream;
 
   @override
-  Future<void> start(Future<void> Function(String token) onToken) async {}
+  Future<void> start(Future<Result<void>> Function(String token) onToken) async {}
 
   @override
   Future<void> stop() async {}
