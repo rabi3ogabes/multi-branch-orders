@@ -45,7 +45,13 @@ final class SignInCodes
     /** Whether a test code is out and waiting to be typed in. */
     public static function awaitingCode(Integration $integration): bool
     {
-        return is_string(Cache::get(self::key($integration)));
+        return self::test($integration) !== null;
+    }
+
+    /** The number the waiting test code went to. */
+    public static function testPhone(Integration $integration): ?string
+    {
+        return self::test($integration)['phone'] ?? null;
     }
 
     /**
@@ -76,7 +82,7 @@ final class SignInCodes
             return SignInCodesStep::failed(__('integrations.check.failed', ['reason' => $e->getMessage()]));
         }
 
-        Cache::put(self::key($integration), self::hash($integration, $code), now()->addMinutes(self::TEST_MINUTES));
+        Cache::put(self::key($integration), ['phone' => $to, 'hash' => self::hash($integration, $code)], now()->addMinutes(self::TEST_MINUTES));
 
         return SignInCodesStep::codeSent(__('integrations.sign_in.sent', ['to' => $to]));
     }
@@ -86,11 +92,11 @@ final class SignInCodes
      */
     public function confirm(Integration $integration, string $code): SignInCodesStep
     {
-        $expected = Cache::get(self::key($integration));
-        if (! is_string($expected)) {
+        $test = self::test($integration);
+        if ($test === null) {
             return SignInCodesStep::failed(__('integrations.sign_in.expired'));
         }
-        if (! hash_equals($expected, self::hash($integration, PhoneNumber::digits($code)))) {
+        if (! hash_equals($test['hash'], self::hash($integration, PhoneNumber::digits($code)))) {
             return SignInCodesStep::failed(__('integrations.sign_in.wrong_code'));
         }
 
@@ -139,6 +145,16 @@ final class SignInCodes
         }
 
         return implode(app()->getLocale() === 'ar' ? '، ' : ', ', $lines);
+    }
+
+    /** @return array{phone: string, hash: string}|null */
+    private static function test(Integration $integration): ?array
+    {
+        $test = Cache::get(self::key($integration));
+
+        return is_array($test) && is_string($test['phone'] ?? null) && is_string($test['hash'] ?? null)
+            ? ['phone' => $test['phone'], 'hash' => $test['hash']]
+            : null;
     }
 
     private static function key(Integration $integration): string

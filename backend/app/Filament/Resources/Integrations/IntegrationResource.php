@@ -34,6 +34,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
@@ -293,7 +294,7 @@ class IntegrationResource extends Resource
                     ->tooltip(fn (Integration $record) => $record->check_message ?? __('integrations.columns.never_checked')),
                 TextColumn::make('checked_at')->label(__('integrations.columns.checked_at'))
                     ->since()->placeholder(__('integrations.columns.never_checked'))
-                    ->visibleFrom('lg'),
+                    ->visibleFrom('2xl'),
             ])
             ->recordActions([
                 self::checkAction(),
@@ -344,6 +345,7 @@ class IntegrationResource extends Resource
             ->color('gray')
             ->visible(fn (Integration $record) => SignInCodes::supports($record))
             ->modalHeading(__('integrations.sign_in.heading'))
+            ->modalWidth(Width::Large)
             ->modalDescription(fn (Integration $record) => SignInCodes::on($record)
                 ? __('integrations.sign_in.description_on')
                 : __('integrations.sign_in.description_off'))
@@ -355,6 +357,7 @@ class IntegrationResource extends Resource
                     ->helperText(__('integrations.sign_in.phone_help'))
                     ->tel()
                     ->required()
+                    ->default(fn (Integration $record) => SignInCodes::testPhone($record))
                     ->visible(fn (Integration $record) => ! SignInCodes::on($record))
                     ->extraInputAttributes(['dir' => 'ltr']),
                 TextInput::make('code')->label(__('integrations.sign_in.code'))

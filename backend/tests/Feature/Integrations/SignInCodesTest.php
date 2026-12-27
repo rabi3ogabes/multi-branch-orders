@@ -134,6 +134,18 @@ it('sends a new test code when the code is left empty', function () {
         ->and(SignInCodes::on($this->integration->refresh()))->toBeFalse();
 });
 
+it('remembers the number while a code is waiting, so only the code is left to type', function () {
+    fakeMeta(['ar' => 'APPROVED', 'en' => 'APPROVED']);
+    ($this->press)(['phone' => '+97466000001']);
+
+    Livewire::test(ListIntegrations::class)
+        ->mountTableAction('signInCodes', $this->integration)
+        ->assertTableActionDataSet(['phone' => '+97466000001'])
+        ->setTableActionData(['code' => sentTestCode()])->callMountedTableAction();
+
+    expect(SignInCodes::on($this->integration->refresh()))->toBeTrue();
+});
+
 it('says why Meta refused, and changes nothing', function () {
     fakeMeta(['ar' => 'APPROVED', 'en' => 'APPROVED'], message: ['error' => ['message' => 'Recipient phone number not in allowed list', 'code' => 131030]], messageStatus: 400);
 
