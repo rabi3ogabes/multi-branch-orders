@@ -42,6 +42,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="{{ $siteName }}">
 @if ($appBuilt)
+@if ($mainScript = app(\App\Domain\Seo\AppShell::class)->mainScript())
+<link rel="preload" href="{{ $mainScript }}" as="script">
+@endif
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 @endif

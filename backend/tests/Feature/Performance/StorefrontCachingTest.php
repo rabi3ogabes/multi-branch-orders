@@ -8,8 +8,11 @@ use App\Domain\Menu\Support\MenuCache;
 use App\Domain\Shared\Settings\SettingLevel;
 use App\Domain\Shared\Settings\SettingsService;
 use Carbon\CarbonImmutable;
+use Illuminate\Cache\Events\CacheHit;
+use Illuminate\Cache\Events\CacheMissed;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Tests\Support\OrderKit;
 
 uses(RefreshDatabase::class);
@@ -111,3 +114,21 @@ it('serves settings from the cache until a value changes', function () {
 
     expect($settings->get('order.busy_at_percent', $scope))->toBe(80);
 });
+
+it('asks the cache once per settings level, however many settings a page reads', function (string $path) {
+    $path .= '?lat='.OrderKit::HOME['lat'].'&lng='.OrderKit::HOME['lng'];
+    $this->getJson($path)->assertOk();
+
+    // A new request: nothing is remembered from the one before.
+    app()->forgetScopedInstances();
+    $reads = [];
+    Event::listen([CacheHit::class, CacheMissed::class], function (CacheHit|CacheMissed $event) use (&$reads): void {
+        if (str_starts_with($event->key, 'settings:')) {
+            $reads[] = $event->key;
+        }
+    });
+    $this->getJson($path)->assertOk();
+
+    expect($reads)->not->toBeEmpty()
+        ->and(array_values(array_unique($reads)))->toBe($reads);
+})->with(['/api/v1/foodcourt', '/api/v1/brands/slow-grill/storefront']);

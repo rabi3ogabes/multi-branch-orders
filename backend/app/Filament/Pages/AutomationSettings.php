@@ -46,6 +46,17 @@ class AutomationSettings extends Page
     /** @var array<string, mixed> */
     public array $data = [];
 
+    /**
+     * What the person may tune, and where the picked scope sits: worked out
+     * once per request. Every field on the page asks for both.
+     *
+     * @var array<string, string>|null
+     */
+    private ?array $scopeOptions = null;
+
+    /** @var array<string, SettingScope> by scope ("brand:3") */
+    private array $scopes = [];
+
     public static function getNavigationLabel(): string
     {
         return __('admin_automation.title');
@@ -99,13 +110,18 @@ class AutomationSettings extends Page
         $values = $this->form->getState();
         [$level, $id] = $this->parseScope();
         $service = app(SettingsService::class);
+        $scope = $this->currentScope();
         $parent = $this->parentScope();
 
+        // Only what changed is written: a save touches one or two of ~100 settings.
         foreach (SettingDefinitions::all() as $key => $def) {
             $value = $this->cast($values[$this->stateKey($key)] ?? null, $def['type']);
+            $setHere = $service->sourceOf($key, $scope) === $level;
             if ($value === $this->cast($service->get($key, $parent), $def['type'])) {
-                $service->forget($key, $level, $id);
-            } else {
+                if ($setHere) {
+                    $service->forget($key, $level, $id);
+                }
+            } elseif (! $setHere || $service->get($key, $scope) !== $value) {
                 $service->set($key, $value, $level, $id);
             }
         }
@@ -118,8 +134,11 @@ class AutomationSettings extends Page
     {
         [$level, $id] = $this->parseScope();
         $service = app(SettingsService::class);
+        $scope = $this->currentScope();
         foreach (array_keys(SettingDefinitions::all()) as $key) {
-            $service->forget($key, $level, $id);
+            if ($service->sourceOf($key, $scope) === $level) {
+                $service->forget($key, $level, $id);
+            }
         }
 
         $this->loadValues();
@@ -145,6 +164,14 @@ class AutomationSettings extends Page
      * @return array<string, string>
      */
     public function scopeOptions(): array
+    {
+        return $this->scopeOptions ??= $this->findScopeOptions();
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function findScopeOptions(): array
     {
         /** @var User $user */
         $user = auth()->user();
@@ -315,7 +342,7 @@ class AutomationSettings extends Page
     {
         [$level, $id] = $this->parseScope();
 
-        return match ($level) {
+        return $this->scopes[(string) $this->scope] ??= match ($level) {
             SettingLevel::Company => new SettingScope(companyId: $id),
             SettingLevel::Brand => new SettingScope(companyId: Brand::findOrFail($id)->company_id, brandId: $id),
             SettingLevel::Branch => (function () use ($id): SettingScope {

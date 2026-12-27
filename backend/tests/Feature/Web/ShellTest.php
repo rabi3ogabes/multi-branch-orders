@@ -1,6 +1,7 @@
 <?php
 
 use App\Domain\Branches\Models\Brand;
+use App\Domain\Seo\AppShell;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
@@ -155,4 +156,22 @@ it('ships the share card the pages point at', function () {
 
     expect(is_file($card))->toBeTrue();
     expect(getimagesize($card))->toMatchArray([0 => 1200, 1 => 630, 'mime' => 'image/jpeg']);
+});
+
+it('asks for the script right away when it is deployed', function () {
+    withFakeFlutterBuild(function () {
+        $version = app(AppShell::class)->version();
+        $script = public_path("main.{$version}.dart.js");
+        $preload = '<link rel="preload" href="/main.'.$version.'.dart.js" as="script">';
+
+        expect((string) $this->get('/?lang=en')->assertOk()->getContent())->not->toContain('rel="preload"');
+
+        cache()->flush();
+        file_put_contents($script, "/* test stand-in */\n");
+        try {
+            expect((string) $this->get('/?lang=en')->assertOk()->getContent())->toContain($preload);
+        } finally {
+            @unlink($script);
+        }
+    });
 });

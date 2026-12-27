@@ -15,6 +15,7 @@
       "php backend/artisan platform:install --if-configured",
       "php backend/artisan storage:link --force",
       "php backend/artisan filament:optimize",
+      "php backend/artisan route:cache",
       "php backend/artisan queue:restart"
     ]
   },
