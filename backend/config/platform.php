@@ -117,6 +117,14 @@ return [
         ],
     ],
 
+    // The restaurant app on the branches' phones, for the dashboard's "Branch
+    // phones" panel. Older versions than min_version can miss an order's first
+    // alarm; raise it when a release fixes the alarm again.
+    'restaurant_app' => [
+        'min_version' => env('RESTAURANT_APP_MIN_VERSION', '1.0.94'),
+        'download_url' => env('RESTAURANT_APP_DOWNLOAD_URL', 'https://github.com/rabi3ogabes/multi-branch-orders/releases/download/v{version}/sufra-restaurant-{version}.apk'),
+    ],
+
     // Driver dispatch engine (not per company; per-company knobs are the
     // dispatch.* and driver_pay.* settings below).
     'dispatch' => [

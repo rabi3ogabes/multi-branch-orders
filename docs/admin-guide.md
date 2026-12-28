@@ -47,6 +47,21 @@ Everything you see is filtered to what you manage:
 The **Dashboard** is the landing page with your account. For live operations, go straight to the
 **Control tower**.
 
+**Branch phones**, at the bottom of the dashboard (HQ admins and brand managers), shows the phones
+and tablets signed in to the restaurant app for each branch, with their app version and when they
+were last seen. Branches that need something come first:
+
+| Shows | Means | Do |
+| --- | --- | --- |
+| **Ready to ring** | Signed up for order alerts, on a good version, seen in the last day. | Nothing. |
+| **Update the app** | Older versions can miss an order's first alarm. | Press **Set up a phone** and install from the code. |
+| **Alerts are off** | Signed in without order alerts: rings only while the app is open. | Sign out, sign in again, allow notifications. |
+| **Not seen lately** | Nothing from the phone for a day. | Open the app on it and check its internet. |
+| **No phone** | Nobody is signed in: new orders ring nowhere. | Press **Set up a phone** and sign in to the branch. |
+
+The panel cannot see a phone's own notification settings or volume: after setting one up, place a
+test order. The version it asks for is `RESTAURANT_APP_MIN_VERSION` (`config/platform.php`).
+
 ---
 
 ## 2. Control tower (Analytics)

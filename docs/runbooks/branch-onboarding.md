@@ -152,7 +152,8 @@ Checklist for a new branch:
 
 ## 6. Tablet and printer
 
-On the branch tablet, install the restaurant app, then:
+On the branch tablet, install the restaurant app (admin **Dashboard › Branch phones › Set up a
+phone** shows a code to scan), then:
 
 1. Sign in with the manager's or staff member's phone number and the 6-digit code.
 2. **Choose your branch** → the new branch. The device remembers it.
@@ -163,7 +164,8 @@ On the branch tablet, install the restaurant app, then:
    receipt**, copies), then **Test print**.
 5. **Settings › Appearance**: dark theme and **Large text** suit most kitchens.
 
-Keep the tablet on charge and on the branch Wi-Fi. A sign-out stops the alarm on that device.
+Keep the tablet on charge and on the branch Wi-Fi. A sign-out stops the alarm on that device. The
+dashboard's **Branch phones** should now show the branch as **Ready to ring**.
 
 **Handing an order to a driver.** Dispatch offers delivery orders to drivers on its own. When staff
 want a particular driver, **Assign a driver** (on a ready order's card, or in any accepted or
