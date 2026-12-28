@@ -210,13 +210,26 @@ class FirebasePhoneTokenSource implements PushTokenSource {
   Future<void> deleteToken() => FirebaseMessaging.instance.deleteToken();
 }
 
+/// What came of turning order updates on.
+enum PushOptIn {
+  /// The server has this device: updates arrive.
+  on,
+
+  /// Allowed, but the server couldn't be told yet; the app keeps trying.
+  soon,
+
+  /// Not allowed, or not possible here.
+  blocked,
+}
+
 /// Push for order updates, in the browser and on the phone.
 ///
 /// Offered once, after the first order (checkout calls [shouldOffer], then
 /// [optIn] or [markOffered]), never on launch. The token goes to
-/// `POST /devices` with the source's platform, again whenever Firebase
-/// rotates it, and is removed on sign-out ([forget]). Every call is a safe
-/// no-op when Firebase isn't configured ([supported] is false).
+/// `POST /devices` with the source's platform, until the server has it and
+/// again whenever Firebase rotates it, and is removed on sign-out
+/// ([forget]). Every call is a safe no-op when Firebase isn't configured
+/// ([supported] is false).
 class WebPush {
   WebPush({
     required PushTokenSource source,
@@ -250,8 +263,16 @@ class WebPush {
     }
   }
 
-  String? _token;
+  /// Tells the server about this device, trying again while it can't.
+  PushSignUp? _signUp;
   StreamSubscription<String>? _refresh;
+
+  /// The token Firebase gave last, and the one the server has.
+  String? _latest;
+  String? _token;
+
+  /// The customer said yes here, and the account doesn't know it yet.
+  bool _optedIn = false;
 
   /// Push can work in this build and browser or phone.
   bool get supported => _source.available;
@@ -284,26 +305,27 @@ class WebPush {
     }
   }
 
-  /// Asks the browser for permission and registers the token. True when
-  /// this browser will get order updates.
-  Future<bool> optIn() async {
+  /// Asks for permission and signs this device up. Completes after the first
+  /// try; without a signal the rest happens by itself ([PushOptIn.soon]).
+  Future<PushOptIn> optIn() async {
     await _waitUntilReady();
-    if (!supported) return false;
+    if (!supported) return PushOptIn.blocked;
     await markOffered();
     try {
-      final granted = await _source.requestPermission();
-      if (!granted) return false;
-      final registered = await _register();
-      if (registered) await _onOptedIn?.call();
-      return registered;
+      if (!await _source.requestPermission()) return PushOptIn.blocked;
     } on Object catch (error) {
       debugPrint('Push: opt-in failed: $error');
-      return false;
+      return PushOptIn.blocked;
     }
+    _optedIn = true;
+    await _register();
+    if (_token != null) return PushOptIn.on;
+    // A browser without a token has its push service turned off.
+    return onPhone || _latest != null ? PushOptIn.soon : PushOptIn.blocked;
   }
 
-  /// Re-registers the token when permission was granted earlier (after a
-  /// new sign-in, or when FCM rotated it). Never prompts.
+  /// Signs this device up again when permission was granted earlier (the app
+  /// started, or a new sign-in). Never prompts.
   Future<void> resume() async {
     await _waitUntilReady();
     if (!supported) return;
@@ -318,10 +340,9 @@ class WebPush {
   /// server (while the session can still do so) and throws it away. Never
   /// throws, and gives up after a few seconds so sign-out isn't held up.
   Future<void> forget() async {
-    await _refresh?.cancel();
-    _refresh = null;
     final token = _token;
-    _token = null;
+    _optedIn = false;
+    await _stop();
     if (token == null) return;
     try {
       await _auth.unregisterDevice(token).timeout(const Duration(seconds: 5));
@@ -335,53 +356,60 @@ class WebPush {
     }
   }
 
-  Future<bool> _register() async {
-    final token = await _source.token();
-    if (token == null || token.isEmpty) return false;
-    final registered = await _send(token);
-    if (registered) _watchRotation();
-    return registered;
+  Future<void> _register() async {
+    // Not awaited: two calls at once must not leave two sign-ups behind.
+    unawaited(_stop());
+    late final PushSignUp signUp;
+    signUp = PushSignUp(
+      getToken: () async => _latest = await _source.token(),
+      register: (token) => _send(signUp, token),
+    );
+    _signUp = signUp;
+    _refresh = _source.tokenRefresh.listen(
+      (token) => unawaited(signUp.tokenChanged(token)),
+      onError: (Object error) => debugPrint('Push: token refresh failed: $error'),
+    );
+    await signUp.start();
   }
 
-  Future<bool> _send(String token) async {
+  Future<Result<void>> _send(PushSignUp signUp, String token) async {
     final result = await _auth.registerDevice(
       fcmToken: token,
       platform: _source.platform,
       appVersion: _appVersion,
     );
-    if (result.isSuccess) _token = token;
-    return result.isSuccess;
+    // An answer that comes in after sign-out is nobody's any more.
+    if (!result.isSuccess || !identical(signUp, _signUp)) return result;
+    _token = token;
+    if (_optedIn) {
+      _optedIn = false;
+      await _onOptedIn?.call();
+    }
+    return result;
   }
 
-  /// Stops listening for new tokens (the provider is going away).
-  void dispose() {
+  Future<void> _stop() async {
+    _signUp?.stop();
+    _signUp = null;
+    _token = null;
+    _latest = null;
     final refresh = _refresh;
     _refresh = null;
-    if (refresh != null) unawaited(refresh.cancel());
+    await refresh?.cancel();
   }
 
-  /// Registers each new token Firebase hands out, so pushes keep arriving.
-  void _watchRotation() {
-    _refresh ??= _source.tokenRefresh.listen(
-      (token) async {
-        if (token.isEmpty || token == _token) return;
-        try {
-          await _send(token);
-        } on Object catch (error) {
-          debugPrint('Push: could not register the new token: $error');
-        }
-      },
-      onError: (Object error) => debugPrint('Push: token refresh failed: $error'),
-    );
-  }
+  /// Stops trying and listening (the provider is going away).
+  void dispose() => unawaited(_stop());
 }
 
-/// What to say after [WebPush.optIn]: on, or where to allow notifications
-/// (the browser's settings or the phone's).
-String blockedOr(WebPush push, {required bool enabled}) {
-  if (enabled) return 'customer.push.enabled'.tr();
-  return (push.onPhone ? 'customer.push.blocked_phone' : 'customer.push.blocked').tr();
-}
+/// What to say after [WebPush.optIn]: on, on its way, or where to allow
+/// notifications (the browser's settings or the phone's).
+String optInMessage(WebPush push, PushOptIn result) => switch (result) {
+  PushOptIn.on => 'customer.push.enabled'.tr(),
+  PushOptIn.soon => 'customer.push.soon'.tr(),
+  PushOptIn.blocked =>
+    (push.onPhone ? 'customer.push.blocked_phone' : 'customer.push.blocked').tr(),
+};
 
 /// A push the app saw while it runs: its `data`, and the notification's
 /// title and body (already localised by the server).

@@ -22,6 +22,9 @@ class _FakeTokenSource implements PushTokenSource {
   bool deleted = false;
   final rotations = StreamController<String>.broadcast();
 
+  /// Firebase can't be reached: asking for a token throws.
+  bool unreachable = false;
+
   @override
   Future<bool> get permissionGranted async => allow && asked;
 
@@ -32,7 +35,7 @@ class _FakeTokenSource implements PushTokenSource {
   }
 
   @override
-  Future<String?> token() async => current;
+  Future<String?> token() async => unreachable ? throw Exception('SERVICE_NOT_AVAILABLE') : current;
 
   @override
   Stream<String> get tokenRefresh => rotations.stream;
@@ -50,6 +53,9 @@ class _FakeAuthApi implements AuthApi {
   final registered = <(String, String)>[];
   final removed = <String>[];
 
+  /// What the server answers to a sign-up; null for yes.
+  AppFailure? trouble;
+
   @override
   Future<Result<Object?>> registerDevice({
     required String fcmToken,
@@ -57,7 +63,8 @@ class _FakeAuthApi implements AuthApi {
     String? appVersion,
   }) async {
     registered.add((fcmToken, platform));
-    return const Success<Object?>(null);
+    final failure = trouble;
+    return failure == null ? const Success<Object?>(null) : Failure<Object?>(failure);
   }
 
   @override
@@ -75,6 +82,7 @@ void main() {
   late _FakeAuthApi auth;
   late InMemoryKeyValueStore store;
   var readyCalls = 0;
+  var optIns = 0;
 
   WebPush push({_FakeTokenSource? other}) => WebPush(
     source: other ?? source,
@@ -84,6 +92,9 @@ void main() {
     ready: () async {
       readyCalls++;
     },
+    onOptedIn: () async {
+      optIns++;
+    },
   );
 
   setUp(() {
@@ -91,6 +102,7 @@ void main() {
     auth = _FakeAuthApi();
     store = InMemoryKeyValueStore();
     readyCalls = 0;
+    optIns = 0;
   });
 
   tearDown(() => source.close());
@@ -99,10 +111,11 @@ void main() {
     final phone = push();
 
     expect(phone.onPhone, isTrue);
-    expect(await phone.optIn(), isTrue);
+    expect(await phone.optIn(), PushOptIn.on);
     expect(source.asked, isTrue);
     expect(auth.registered, [('token-1', 'android')]);
     expect(readyCalls, greaterThan(0), reason: 'waits for Firebase to start first');
+    expect(optIns, 1, reason: 'the account hears about it');
   });
 
   test('a rotated token is registered again', () async {
@@ -141,7 +154,7 @@ void main() {
 
     expect(phone.supported, isFalse);
     expect(await phone.shouldOffer(), isFalse);
-    expect(await phone.optIn(), isFalse);
+    expect(await phone.optIn(), PushOptIn.blocked);
     await phone.resume();
 
     expect(off.asked, isFalse);
@@ -152,7 +165,7 @@ void main() {
   test('a refusal registers nothing', () async {
     final refused = _FakeTokenSource(allow: false);
 
-    expect(await push(other: refused).optIn(), isFalse);
+    expect(await push(other: refused).optIn(), PushOptIn.blocked);
     expect(auth.registered, isEmpty);
     await refused.close();
   });
@@ -162,8 +175,76 @@ void main() {
     final web = push(other: browser);
 
     expect(web.onPhone, isFalse);
-    expect(await web.optIn(), isTrue);
+    expect(await web.optIn(), PushOptIn.on);
     expect(auth.registered, [('token-1', 'web')]);
+    await browser.close();
+  });
+
+  // testWidgets for its clock: pump() moves the waits along.
+
+  testWidgets('without a signal it says soon, and signs up when it is back', (tester) async {
+    auth.trouble = const NetworkFailure();
+    final phone = push();
+
+    expect(await phone.optIn(), PushOptIn.soon);
+    expect(auth.registered, hasLength(1));
+    expect(optIns, 0);
+
+    auth.trouble = null;
+    await tester.pump(const Duration(seconds: 5));
+    expect(auth.registered, hasLength(2));
+    expect(optIns, 1);
+
+    await tester.pump(const Duration(hours: 1));
+    expect(auth.registered, hasLength(2), reason: 'it worked, so it stops');
+    phone.dispose();
+  });
+
+  testWidgets('an app that starts without a signal keeps trying', (tester) async {
+    source
+      ..asked = true
+      ..unreachable = true;
+    final phone = push();
+    await phone.resume();
+    expect(auth.registered, isEmpty);
+
+    source.unreachable = false;
+    await tester.pump(const Duration(seconds: 5));
+    expect(auth.registered, [('token-1', 'android')]);
+    expect(optIns, 0, reason: 'the customer said yes earlier');
+    phone.dispose();
+  });
+
+  testWidgets('signing up twice at once leaves one sign-up', (tester) async {
+    source.asked = true;
+    auth.trouble = const NetworkFailure();
+    final phone = push();
+    await Future.wait([phone.resume(), phone.optIn()]);
+    final before = auth.registered.length;
+
+    auth.trouble = null;
+    await tester.pump(const Duration(hours: 1));
+    expect(auth.registered, hasLength(before + 1));
+    phone.dispose();
+  });
+
+  testWidgets('sign-out stops the trying', (tester) async {
+    auth.trouble = const ServerFailure(503);
+    final phone = push();
+    await phone.optIn();
+    await phone.forget();
+    auth.trouble = null;
+
+    await tester.pump(const Duration(hours: 1));
+    expect(auth.registered, hasLength(1));
+  });
+
+  testWidgets('a browser with its push service off is told where to allow it', (tester) async {
+    final browser = _FakeTokenSource(platform: 'web')..unreachable = true;
+    final web = push(other: browser);
+
+    expect(await web.optIn(), PushOptIn.blocked);
+    web.dispose();
     await browser.close();
   });
 }
