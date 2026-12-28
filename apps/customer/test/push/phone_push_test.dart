@@ -232,14 +232,15 @@ void main() {
     auth.trouble = const ServerFailure(503);
     final phone = push();
     await phone.optIn();
-    await phone.forget();
+    // Not awaited: letting go of the token stream ends outside the test's clock.
+    unawaited(phone.forget());
     auth.trouble = null;
 
     await tester.pump(const Duration(hours: 1));
     expect(auth.registered, hasLength(1));
   });
 
-  testWidgets('a browser with its push service off is told where to allow it', (tester) async {
+  test('a browser with its push service off is told where to allow it', () async {
     final browser = _FakeTokenSource(platform: 'web')..unreachable = true;
     final web = push(other: browser);
 
