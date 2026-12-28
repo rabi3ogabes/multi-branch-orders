@@ -130,6 +130,11 @@ class OrderActions {
     notify(outcome.messageKey.tr());
   }
 
+  /// Prints what the printer settings print on accept, for an order the
+  /// branch accepted by itself: nobody taps it, so nothing else prints it.
+  Future<PrintOutcome> printAutoAccepted(Order order) =>
+      _ref.read(printServiceProvider).printOnAccept(_ticket(order));
+
   Future<void> _printOnAccept(Order order, Notify notify) async {
     final outcome = await _ref.read(printServiceProvider).printOnAccept(_ticket(order));
     // Silent on success and when auto-print is off; failures never block.

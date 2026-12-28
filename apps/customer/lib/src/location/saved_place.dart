@@ -173,6 +173,8 @@ class _SavedPlaceGuardState extends ConsumerState<SavedPlaceGuard> {
       SnackBar(
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 4),
+        // With a button it would stay until someone taps it.
+        persist: false,
         content: Text('customer.location.confirm_saved'.tr(args: [place.label])),
         action: SnackBarAction(
           label: 'customer.location.change_short'.tr(),

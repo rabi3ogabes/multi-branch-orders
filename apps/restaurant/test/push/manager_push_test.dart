@@ -43,6 +43,18 @@ const _summary = PushMessage(
   opened: true,
 );
 
+const _anomaly = PushMessage(
+  data: {
+    'type': 'manager.alert',
+    'kind': 'anomaly',
+    'anomaly': 'rejection_spike',
+    'company_id': '1',
+    'branch_id': '3',
+  },
+  title: 'Olaya is rejecting many orders',
+  body: '6 of the last 20 orders.',
+);
+
 void main() {
   group('ManagerPush.tryParse', () {
     test('reads an unaccepted-order alert', () {
@@ -73,6 +85,12 @@ void main() {
     test('reads a low rating', () {
       final push = ManagerPush.tryParse(_alert(kind: 'low_rating'))! as ManagerAlertPush;
       expect(push.kind, ManagerAlertKind.lowRating);
+    });
+
+    test('reads an unusual pattern, which is about no single order', () {
+      final push = ManagerPush.tryParse(_anomaly)! as ManagerAnomalyPush;
+      expect(push.branchId, 3);
+      expect(push.title, 'Olaya is rejecting many orders');
     });
 
     test('reads the daily summary', () {
@@ -112,6 +130,14 @@ void main() {
     test('the summary opens the board for staff without the manager view', () {
       final target = managerPushTarget(summary, currentBranchId: 3, isManager: false);
       expect((target as OpenManagerPush).path, AppRoutes.board);
+    });
+
+    test('an unusual pattern opens the manager view', () {
+      final push = ManagerPush.tryParse(_anomaly)!;
+      final open =
+          managerPushTarget(push, currentBranchId: 3, isManager: true) as OpenManagerPush;
+      expect(open.path, AppRoutes.manager);
+      expect(open.orderCode, isNull);
     });
 
     test('a push for another branch opens nothing', () {

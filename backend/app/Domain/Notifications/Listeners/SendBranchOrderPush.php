@@ -14,10 +14,10 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Queue\InteractsWithQueue;
 
 /**
- * Wakes the restaurant tablet: a new order (or one rerouted here), an
- * escalation, a drive-thru car at the window, or a cancellation that stops
- * the alarm. Queued, so checkout
- * never waits on FCM.
+ * Wakes the restaurant tablet: a new order (or one rerouted here, or one
+ * accepted automatically), an escalation or a drive-thru car at the window.
+ * Once a waiting order is answered or cancelled, every device of the branch
+ * is told to stop ringing. Queued, so checkout never waits on FCM.
  */
 final class SendBranchOrderPush implements ShouldQueue
 {
@@ -38,7 +38,10 @@ final class SendBranchOrderPush implements ShouldQueue
         }
 
         if ($event instanceof OrderStatusChanged) {
-            return $event->to === OrderStatus::PendingAcceptance || $event->to->isCancellation();
+            return $event->to === OrderStatus::PendingAcceptance
+                || $event->from === OrderStatus::PendingAcceptance
+                || $event->to->isCancellation()
+                || $this->autoAccepted($event);
         }
 
         if ($event instanceof OrderAcceptanceEscalated) {
@@ -62,13 +65,24 @@ final class SendBranchOrderPush implements ShouldQueue
             $event instanceof OrderStatusChanged => $this->push->send(
                 $order,
                 $order->branch_id,
-                $event->to === OrderStatus::PendingAcceptance ? BranchOrderPush::NEW : BranchOrderPush::CANCELLED,
+                match (true) {
+                    $event->to === OrderStatus::PendingAcceptance => BranchOrderPush::NEW,
+                    $this->autoAccepted($event) => BranchOrderPush::AUTO_ACCEPTED,
+                    // Also when it was accepted: the other devices stop ringing.
+                    default => BranchOrderPush::CANCELLED,
+                },
             ),
             $event instanceof OrderAcceptanceEscalated => $this->push->send($order, $order->branch_id, BranchOrderPush::ESCALATED, $event->level),
             $event instanceof CustomerCheckedIn => $this->push->send($order, $order->branch_id,
                 $event->kind === CustomerCheckedIn::ARRIVED ? BranchOrderPush::ARRIVED : BranchOrderPush::START),
             default => $this->rerouted($event),
         };
+    }
+
+    /** Straight from checkout to the kitchen: nobody had to accept it. */
+    private function autoAccepted(OrderStatusChanged $event): bool
+    {
+        return $event->from === OrderStatus::Placed && $event->to === OrderStatus::Accepted;
     }
 
     /** The old branch's alarm stops; the new branch rings. */

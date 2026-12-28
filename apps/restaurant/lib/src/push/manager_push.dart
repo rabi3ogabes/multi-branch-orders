@@ -92,6 +92,9 @@ sealed class ManagerPush {
     final body = _text(message.body);
     switch (data['type']?.toString()) {
       case ManagerAlertPush.wireType:
+        if (data['kind']?.toString() == ManagerAnomalyPush.wireKind) {
+          return ManagerAnomalyPush(branchId: branchId, title: title, body: body);
+        }
         final kind = ManagerAlertKind.parse(data['kind']?.toString());
         final code = data['order_code']?.toString().trim() ?? '';
         if (kind == null || code.isEmpty) return null;
@@ -143,6 +146,15 @@ final class ManagerAlertPush extends ManagerPush {
   final int? orderId;
 }
 
+/// `manager.alert` of kind `anomaly`: an unusual pattern (many rejections,
+/// falling ratings, late drivers). About the branch or the brand, never one
+/// order.
+final class ManagerAnomalyPush extends ManagerPush {
+  const ManagerAnomalyPush({super.branchId, super.title, super.body});
+
+  static const wireKind = 'anomaly';
+}
+
 /// `manager.summary`: the daily summary is ready.
 final class ManagerSummaryPush extends ManagerPush {
   const ManagerSummaryPush({this.date, super.branchId, super.title, super.body});
@@ -175,8 +187,9 @@ final class OtherBranchPush extends ManagerPushTarget {
   final int branchId;
 }
 
-/// Alerts open their order on the board; the summary opens the manager
-/// view (the board for staff without it). Pure, so it is unit tested.
+/// Alerts open their order on the board; the summary and an unusual pattern
+/// open the manager view (the board for staff without it). Pure, so it is
+/// unit tested.
 ManagerPushTarget managerPushTarget(
   ManagerPush push, {
   required int? currentBranchId,
@@ -188,6 +201,7 @@ ManagerPushTarget managerPushTarget(
   }
   return switch (push) {
     ManagerAlertPush(:final orderCode) => OpenManagerPush(AppRoutes.board, orderCode: orderCode),
-    ManagerSummaryPush() => OpenManagerPush(isManager ? AppRoutes.manager : AppRoutes.board),
+    ManagerSummaryPush() ||
+    ManagerAnomalyPush() => OpenManagerPush(isManager ? AppRoutes.manager : AppRoutes.board),
   };
 }

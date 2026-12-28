@@ -67,6 +67,24 @@ String orderDateTime(BuildContext context, DateTime time) {
   return '${MaterialLocalizations.of(context).formatShortMonthDay(local)} · ${clockTime(local)}';
 }
 
+/// Why an order ended, in the reader's language. The server keeps a code
+/// (`too_busy`); a reason written by hand is shown as it is.
+String cancelReasonText(String reason, {bool rejected = false}) {
+  if (!_reasonCode.hasMatch(reason)) return reason;
+  // "Too busy" is worded for a reject and for a cancel; the other list has
+  // the codes only it knows.
+  final groups = rejected ? const ['reject', 'cancel'] : const ['cancel', 'reject'];
+  for (final group in groups) {
+    final key = 'restaurant.${group}_reasons.$reason';
+    final translated = key.tr();
+    // A missing key comes back as itself.
+    if (translated != key) return translated;
+  }
+  return reason;
+}
+
+final RegExp _reasonCode = RegExp(r'^[a-z_]+$');
+
 class _OrderDetail extends StatelessWidget {
   const _OrderDetail({required this.order});
 
@@ -137,7 +155,7 @@ class _OrderDetail extends StatelessWidget {
           _Callout(
             icon: Icons.cancel_rounded,
             title: 'restaurant.manager.cancel_reason'.tr(),
-            text: cancelReason,
+            text: cancelReasonText(cancelReason, rejected: order.status == OrderStatus.rejected),
             color: tokens.danger,
             background: tokens.dangerSoft,
           ),

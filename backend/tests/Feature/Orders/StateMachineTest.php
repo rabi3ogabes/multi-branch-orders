@@ -151,6 +151,37 @@ it('answers an illegal status change over the API with a clear 409', function ()
         ->assertJsonPath('to', 'ready');
 });
 
+it('answers a repeated tap with the order, once', function () {
+    $order = ($this->order)(OrderStatus::PendingAcceptance);
+    $this->actingAsApp($this->kit->northStaff, 'restaurant')
+        ->postJson("/api/v1/orders/{$order->code}/status", ['status' => 'accepted', 'prep_minutes' => 25])
+        ->assertOk();
+    $acceptedAt = $order->refresh()->accepted_at;
+
+    // The reply was lost on weak Wi-Fi and the app sends the same tap again.
+    Event::fake([OrderStatusChanged::class]);
+    $this->travel(5)->seconds();
+    $this->postJson("/api/v1/orders/{$order->code}/status", ['status' => 'accepted', 'prep_minutes' => 25])
+        ->assertOk()
+        ->assertJsonPath('data.status', 'accepted')
+        ->assertJsonPath('data.timing.predicted_prep_min', 25);
+
+    Event::assertNotDispatched(OrderStatusChanged::class);
+    expect($order->refresh()->accepted_at->equalTo($acceptedAt))->toBeTrue()
+        ->and($order->events()->where('to_status', 'accepted')->count())->toBe(1);
+});
+
+it('tells a colleague who was a moment later that the order was already accepted', function () {
+    $order = ($this->order)(OrderStatus::PendingAcceptance);
+    $this->actingAsApp($this->kit->northStaff, 'restaurant')
+        ->postJson("/api/v1/orders/{$order->code}/status", ['status' => 'accepted'])->assertOk();
+
+    $this->actingAsApp($this->kit->manager($this->kit->north), 'restaurant')
+        ->postJson("/api/v1/orders/{$order->code}/status", ['status' => 'accepted'])
+        ->assertStatus(409)
+        ->assertJsonPath('from', 'accepted');
+});
+
 it('needs a reason to reject, and keeps driver statuses out of the restaurant’s hands', function () {
     $order = ($this->order)(OrderStatus::PendingAcceptance);
     $this->actingAsApp($this->kit->northStaff, 'restaurant');

@@ -5,6 +5,7 @@ import 'package:restaurant/src/data/models.dart';
 import 'package:restaurant/src/printing/ticket.dart';
 
 import '../board/fixtures.dart';
+import '../support/translations.dart';
 
 void main() {
   group('prep time', () {
@@ -67,6 +68,30 @@ void main() {
       expect(ticket.lines.first.options, ['Cheese']);
       expect(ticket.deliveryAddress, isNull);
       expect(ticket.car, isNull);
+    });
+
+    test('a delivery ticket says what each number of the address is', () {
+      loadEnglishStrings();
+      final ticket = ticketFromOrder(
+        testOrder(
+          'QA66PL',
+          type: OrderType.delivery,
+          delivery: const OrderDelivery(
+            address: DeliveryAddress(
+              zone: '66',
+              street: '840',
+              building: '25',
+              floor: '3',
+              apartment: '12',
+              directions: 'Green door',
+            ),
+          ),
+        ),
+      );
+      expect(
+        ticket.deliveryAddress,
+        'Zone 66 · Street 840 · Building 25 · Floor 3 · Apartment 12 · Green door',
+      );
     });
 
     test('a drive-thru ticket carries the car, its colour in the ticket language', () {

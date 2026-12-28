@@ -1,3 +1,4 @@
+import '../board/order_summary.dart';
 import '../data/models.dart';
 import '../printing/ticket.dart';
 
@@ -16,10 +17,10 @@ TicketData ticketFromOrder(
   final driveThru = order.driveThru;
   final vehicle = driveThru?.vehicle;
   final color = vehicle?.color;
-  final addressLine = address == null
-      ? null
+  final deliverTo = address == null
+      ? ''
       : [
-          address.oneLine,
+          addressLine(address),
           ?address.directions,
         ].where((part) => part.trim().isNotEmpty).join(' · ');
   return TicketData(
@@ -49,7 +50,7 @@ TicketData ticketFromOrder(
     branchName: branchName.isNotEmpty ? branchName : (order.branch?.name ?? ''),
     customerName: order.customer?.name,
     customerPhoneLast4: order.customer?.phoneLast4,
-    deliveryAddress: (addressLine == null || addressLine.isEmpty) ? null : addressLine,
+    deliveryAddress: deliverTo.isEmpty ? null : deliverTo,
     car: driveThru == null
         ? null
         : TicketCar(

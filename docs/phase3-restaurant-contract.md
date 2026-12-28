@@ -97,7 +97,9 @@ When an order enters `pending_acceptance` (and on escalation level 1/2) the back
 ```json
 { "type": "order.new", "order_code": "K7Q4MZ", "branch_id": "3", "level": "0", "title": "New order #K7Q4MZ", "body": "2 items · SAR 62.00" }
 ```
-`type` ∈ `order.new` | `order.escalated` | `order.cancelled` (stop the alarm). Sending goes through a
+`type` ∈ `order.new` | `order.escalated` | `order.cancelled` (stop the alarm: cancelled, moved to
+another branch, or accepted or rejected on another device) | `order.auto_accepted` (the branch accepts
+by itself: one chime, never the alarm; older apps ignore it). Sending goes through a
 `PushSender` interface: `log` driver (default, dev/test) and `fcm` (HTTP v1, service-account JSON
 path in `FCM_CREDENTIALS`, project in `FCM_PROJECT_ID`), selected by `PUSH_DRIVER`. Sending is
 queued and never blocks checkout.

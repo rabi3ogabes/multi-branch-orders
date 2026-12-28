@@ -87,7 +87,8 @@ often off, raise **Settings › Automation › Delivery › Arrival distance** f
 
 1. Call the branch phone (on the branch's **Details** tab).
 2. Tablet problems: charged, on Wi-Fi, app open, signed in to the right branch, notifications and
-   sound allowed. A signed-out tablet does not ring.
+   sound allowed (a red bar in the app says when notifications are blocked). A signed-out tablet
+   does not ring.
 3. If the branch cannot take orders: set **Status** → **Paused** with **Paused until**, or
    **Closed**, on the branch's **Operations** tab (or from the tablet). New orders go to sister
    branches covering the address, or customers see the branch as closed.

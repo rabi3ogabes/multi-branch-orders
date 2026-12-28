@@ -106,15 +106,37 @@ it('rings again on escalation and stops the alarm on cancellation', function () 
         ->and($en[2]['title'])->toBe("Order #{$order->code} was cancelled");
 });
 
-it('sends nothing for kitchen progress', function () {
+it('stops the ringing on every device of the branch once someone accepts', function () {
     $order = ($this->place)();
     $this->push->sent = [];
 
     app(OrderStateMachine::class)->transition($order, OrderStatus::Accepted, Actor::staff($this->kit->northStaff));
 
-    // No restaurant alarm; the customer's "order confirmed" update (Phase 6) is the only push.
-    expect(collect($this->push->sent)->flatMap(fn ($s) => $s['tokens'])->all())->toBe(['customer-phone'])
-        ->and($this->push->sent[0]['data']['type'])->toBe('order.status');
+    // The other devices only stop ringing; the customer hears that it was confirmed.
+    $types = collect($this->push->sent)->flatMap(fn ($s) => array_fill_keys($s['tokens'], $s['data']['type']))->all();
+    expect($types)->toEqualCanonicalizing([
+        'north-tablet' => 'order.cancelled',
+        'north-manager-phone' => 'order.cancelled',
+        'customer-phone' => 'order.status',
+    ]);
+
+    // Cooking is nothing to wake a tablet for.
+    $this->push->sent = [];
+    app(OrderStateMachine::class)->transition($order, OrderStatus::Preparing, Actor::staff($this->kit->northStaff));
+    expect(collect($this->push->sent)->flatMap(fn ($s) => $s['tokens'])->all())->not->toContain('north-tablet');
+});
+
+it('tells the branch about an order it accepted automatically, without an alarm', function () {
+    $this->kit->north->update(['auto_accept' => true]);
+    $order = ($this->place)();
+
+    $en = collect($this->push->sent)->filter(fn ($s) => in_array('north-tablet', $s['tokens'], true))->pluck('data')->values();
+    expect($en->pluck('type')->all())->toBe(['order.auto_accepted'])
+        ->and($en[0]['order_code'])->toBe($order->code)
+        ->and($en[0]['title'])->toBe("New order #{$order->code} · accepted automatically")
+        ->and($en[0]['body'])->toBe('2 items · SAR 69.00');
+    $ar = collect($this->push->sent)->first(fn ($s) => $s['tokens'] === ['north-manager-phone']);
+    expect($ar['data']['title'])->toBe("طلب جديد #{$order->code} · قُبل تلقائيًا");
 });
 
 it('moves the alarm when an order is rerouted', function () {

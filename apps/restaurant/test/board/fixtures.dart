@@ -4,6 +4,7 @@ import 'package:restaurant/src/data/models.dart';
 final DateTime t0 = DateTime.utc(2026, 12, 16, 12);
 
 /// A board order with sensible defaults; override only what a test needs.
+/// [history] is the statuses its timeline went through.
 Order testOrder(
   String code, {
   OrderStatus status = OrderStatus.pendingAcceptance,
@@ -21,12 +22,15 @@ Order testOrder(
   OrderDriver? driver,
   DriveThru? driveThru,
   List<OrderItem>? items,
+  int branchId = 3,
+  OrderDelivery? delivery,
+  List<OrderStatus> history = const [],
 }) {
   return Order(
     id: code.hashCode & 0xFFFF,
     code: code,
     brandId: 1,
-    branchId: 3,
+    branchId: branchId,
     type: type,
     channel: channel,
     status: status,
@@ -46,8 +50,13 @@ Order testOrder(
       readyAt: readyAt,
       predictedPrepMin: predictedPrepMin,
     ),
+    delivery: delivery,
     driveThru: driveThru,
     notes: notes,
+    timeline: [
+      for (final entry in history)
+        OrderTimelineEntry(status: entry, label: entry.wire, at: placedAt ?? t0),
+    ],
     items:
         items ??
         const [

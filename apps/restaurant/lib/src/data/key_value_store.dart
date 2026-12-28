@@ -58,6 +58,9 @@ abstract final class StoreKeys {
   static const actionQueue = 'restaurant.offline.queue';
   static const boardScope = 'restaurant.board.scope';
 
+  /// Orders already handled by `AutoAcceptAlerts`; the branch id follows.
+  static const autoAccepted = 'restaurant.board.auto_accepted';
+
   /// Prefix for feature-owned keys, e.g. `restaurant.printing.printer`.
   static const prefix = 'restaurant.';
 }

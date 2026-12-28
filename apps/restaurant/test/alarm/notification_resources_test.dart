@@ -70,6 +70,32 @@ void main() {
     expectShippedLook();
   });
 
+  test('manager alerts get a channel that pops up, named in the app language', () async {
+    final notifications = AlarmNotifications();
+    // The board starts its keep-alive service while the first call still runs.
+    await Future.wait([
+      notifications.init(channelName: 'الطلبات', managerChannelName: 'تنبيهات المدير'),
+      notifications.startKeepAlive(title: 'Lusail', body: 'Board is live'),
+    ]);
+
+    // Set up once: a second time would drop what a tapped notification does.
+    expect(calls.where((call) => call.method == 'initialize'), hasLength(1));
+    final channels = {
+      for (final call in calls)
+        if (call.method == 'createNotificationChannel')
+          (call.arguments as Map<Object?, Object?>)['id']: call.arguments as Map<Object?, Object?>,
+    };
+    expect(channels.keys, ['new_orders', 'manager_alerts']);
+    expect(channels['new_orders']!['name'], 'الطلبات');
+    expect(channels['manager_alerts']!['name'], 'تنبيهات المدير');
+    expect(channels['manager_alerts']!['importance'], Importance.high.value);
+    // The build makes this the default channel of the pushes Android shows.
+    expect(
+      File('android-brand/channel.txt').readAsStringSync().trim(),
+      AlarmNotifications.managerChannelId,
+    );
+  });
+
   // Android restarts a "sticky" service on its own after killing the app, and
   // the plugin crashes on that restart: the next order's push is then lost.
   test('a killed app is left for the next push to start, not restarted by Android', () async {

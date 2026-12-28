@@ -53,6 +53,27 @@ String vehicleColorLabel(String color) {
   return translated == key ? typed : translated;
 }
 
+/// Where the order goes, on one line and in the reader's language:
+/// `Zone 66 · Street 840 · Building 25 · Floor 3 · Apartment 12`. Empty
+/// parts are left out, and one that already reads as words ("Al Waab
+/// Street", "Villa 7") stays as typed. Directions are not included.
+String addressLine(DeliveryAddress address) => [
+  _addressPart('zone', address.zone),
+  _addressPart('street', address.street),
+  _addressPart('building', address.building),
+  _addressPart('floor', address.floor),
+  _addressPart('apartment', address.apartment),
+].nonNulls.join(' · ');
+
+/// A word, not a number like `840`, `25A` or `12-B` that needs its label.
+final RegExp _word = RegExp(r'\p{L}{3,}', unicode: true);
+
+String? _addressPart(String name, String? value) {
+  final text = value?.trim() ?? '';
+  if (text.isEmpty) return null;
+  return _word.hasMatch(text) ? text : 'restaurant.board.address.$name'.tr(args: [text]);
+}
+
 /// Colour and make, e.g. `White Land Cruiser`. Null when neither is known.
 String? vehicleSummary(DriveThruVehicle vehicle) {
   final color = vehicle.color;

@@ -6,8 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ui_kit/ui_kit.dart';
 
+import '../accept/auto_accepted.dart';
 import '../alarm/alarm_overlay.dart';
 import '../alarm/alarm_providers.dart';
+import '../alarm/notification_access.dart';
 import '../board/board_controller.dart';
 import '../controls/branch_controls_sheet.dart';
 import '../data/models.dart';
@@ -33,8 +35,8 @@ const double kRailBreakpoint = 840;
 /// It also keeps the branch feed alive, applies `branch.status_changed` to
 /// the session, surfaces offline actions the server refused, opens manager
 /// pushes (`manager.alert` → the order, `manager.summary` → the manager
-/// view), and announces drive-thru cars at the window (and, quietly, cars
-/// coming close).
+/// view), announces drive-thru cars at the window (and, quietly, cars
+/// coming close) and orders the branch accepted by itself.
 class HomeShell extends ConsumerWidget {
   const HomeShell({super.key, required this.location, required this.child});
 
@@ -68,6 +70,9 @@ class HomeShell extends ConsumerWidget {
     ref.listen<ArrivalNotice?>(arrivalAlertsProvider, (_, next) {
       if (next != null) _onArrival(context, ref, next, location: location);
     });
+    ref.listen<AutoAcceptNotice?>(autoAcceptAlertsProvider, (_, next) {
+      if (next != null) _onAutoAccepted(context, next, location: location);
+    });
 
     final destinations = visibleDestinations(isManager: isManager);
     final index = destinationIndexFor(destinations, location);
@@ -81,6 +86,7 @@ class HomeShell extends ConsumerWidget {
           child: AlarmOverlay(
             child: Column(
               children: [
+                const NotificationsBlockedBar(),
                 const AppUpdateBar(),
                 Expanded(child: TabFade(index: index, child: child)),
               ],
@@ -167,6 +173,8 @@ class HomeShell extends ConsumerWidget {
         SnackBar(
           content: Text(managerPushText(notice.push)),
           duration: const Duration(seconds: 8),
+          // With a button it would stay until someone taps it.
+          persist: false,
           action: SnackBarAction(
             label: 'restaurant.push.open'.tr(),
             onPressed: () {
@@ -207,6 +215,7 @@ class HomeShell extends ConsumerWidget {
       SnackBar(
         content: ArrivalSnackContent(notice: notice, driveThru: entry?.order.driveThru),
         duration: Duration(seconds: notice.isClose ? 6 : 8),
+        persist: false,
         action: onBoard
             ? null
             : SnackBarAction(
@@ -217,6 +226,35 @@ class HomeShell extends ConsumerWidget {
               ),
       ),
     );
+  }
+
+  /// An order went straight to the kitchen (it has chimed), or its ticket
+  /// didn't print.
+  static void _onAutoAccepted(
+    BuildContext context,
+    AutoAcceptNotice notice, {
+    required String location,
+  }) {
+    final failed = notice.printError != null;
+    unawaited(failed ? AppHaptics.error() : AppHaptics.warning());
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(autoAcceptText(notice)),
+          duration: const Duration(seconds: 8),
+          // With a button it would stay until someone taps it.
+          persist: false,
+          action: location.startsWith(AppRoutes.board)
+              ? null
+              : SnackBarAction(
+                  label: 'restaurant.push.open'.tr(),
+                  onPressed: () {
+                    if (context.mounted) context.go(AppRoutes.board);
+                  },
+                ),
+        ),
+      );
   }
 
   static void _showQueueEvent(BuildContext context, QueueEvent event) {
@@ -251,6 +289,7 @@ String managerPushText(ManagerPush push) {
     ManagerAlertPush(kind: ManagerAlertKind.lateDelivery, :final orderCode) =>
       'restaurant.push.late_delivery'.tr(args: [orderCode]),
     ManagerAlertPush(:final orderCode) => 'restaurant.push.sla_breach'.tr(args: [orderCode]),
+    ManagerAnomalyPush() => 'restaurant.push.anomaly'.tr(),
     ManagerSummaryPush() => 'restaurant.push.summary'.tr(),
   };
 }

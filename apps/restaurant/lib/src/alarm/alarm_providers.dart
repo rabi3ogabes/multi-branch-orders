@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../board/board_controller.dart';
 import '../realtime/branch_event.dart';
 import '../realtime/branch_feed.dart';
+import '../session/session_controller.dart';
 import '../shared/listenable_bridge.dart';
 import 'alarm_controller.dart';
 import 'platform/alarm_notifications.dart';
@@ -27,7 +28,8 @@ final alarmNotificationsProvider = Provider<AlarmNotifications>((ref) => AlarmNo
 /// The alarm, fed by the board's New column and `order.escalated` events.
 ///
 /// Created by the board screen and kept for the session, so it keeps ringing
-/// while staff are on another tab.
+/// while staff are on another tab. Signing out, an expired session and the
+/// branch picker end it on this device.
 final alarmControllerProvider = Provider<AlarmController>((ref) {
   final notifications = ref.watch(alarmNotificationsProvider);
   final controller = AlarmController(
@@ -40,6 +42,13 @@ final alarmControllerProvider = Provider<AlarmController>((ref) {
     // because the list is still empty.
     if (board.hasData) controller.sync(board.awaiting);
   }, fireImmediately: true);
+
+  ref.listen<SessionState>(sessionControllerProvider, (previous, next) {
+    if (previous is! SessionSignedIn || next is SessionSignedIn) return;
+    controller.clear();
+    // Also the ones that arrived while the app was closed.
+    unawaited(_quietly(notifications.cancelAll));
+  });
 
   // Every branch on the board, so an escalation at another branch rings too.
   ref.listen<AsyncValue<BranchEvent>>(boardEventsProvider, (_, next) {
@@ -54,6 +63,8 @@ final alarmControllerProvider = Provider<AlarmController>((ref) {
       () => notifications.init(
         channelName: 'restaurant.alarm.channel_name'.tr(),
         channelDescription: 'restaurant.alarm.channel_description'.tr(),
+        managerChannelName: 'restaurant.push.channel_name'.tr(),
+        managerChannelDescription: 'restaurant.push.channel_description'.tr(),
         onTap: (code) {
           if (code != null && code.isNotEmpty) controller.focus(code);
         },

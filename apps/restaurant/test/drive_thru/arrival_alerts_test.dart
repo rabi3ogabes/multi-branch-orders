@@ -2,11 +2,43 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:restaurant/src/alarm/alarm_providers.dart';
+import 'package:restaurant/src/alarm/platform/alarm_notifications.dart';
 import 'package:restaurant/src/alarm/platform/alarm_sound.dart';
+import 'package:restaurant/src/board/board_controller.dart';
 import 'package:restaurant/src/drive_thru/arrival_alerts.dart';
+import 'package:restaurant/src/push/manager_push.dart';
 import 'package:restaurant/src/realtime/branch_event.dart';
 import 'package:restaurant/src/realtime/branch_feed.dart';
 import 'package:restaurant/src/session/push_registrar.dart';
+import 'package:restaurant/src/session/session_controller.dart';
+
+/// Hands the app the pushes a test sends.
+class _FakeRegistrar extends NoopPushRegistrar {
+  _FakeRegistrar();
+
+  final relay = PushMessageRelay();
+
+  @override
+  Stream<PushMessage> get messages => relay.stream;
+}
+
+class _CountingBoard extends BoardController {
+  int refreshes = 0;
+
+  @override
+  BoardState build() => const BoardState();
+
+  @override
+  void scheduleRefresh() => refreshes++;
+}
+
+class _FakeNotifications extends AlarmNotifications {
+  final List<String> cancelled = [];
+
+  @override
+  Future<void> cancelOrder(String orderCode) async => cancelled.add(orderCode);
+}
 
 void main() {
   late SilentChimeSound chime;
@@ -147,5 +179,63 @@ void main() {
     await send(const CustomerCheckedIn(code: 'DT42KQ', kind: CheckInKind.onTheWay));
     expect(notices, isEmpty);
     expect(chime.plays, 0);
+  });
+
+  group('order pushes while the app is open', () {
+    late _FakeRegistrar registrar;
+    late _CountingBoard board;
+    late _FakeNotifications notifications;
+    late List<ArrivalNotice> told;
+
+    setUp(() {
+      registrar = _FakeRegistrar();
+      notifications = _FakeNotifications();
+      told = [];
+      final container = ProviderContainer.test(
+        overrides: [
+          arrivalChimeProvider.overrideWithValue(chime),
+          branchEventsProvider.overrideWith((ref) => events.stream),
+          currentBranchProvider.overrideWithValue(null),
+          boardControllerProvider.overrideWith(_CountingBoard.new),
+          alarmNotificationsProvider.overrideWithValue(notifications),
+          pushRegistrarProvider.overrideWithValue(registrar),
+        ],
+      );
+      container.listen<ArrivalNotice?>(arrivalAlertsProvider, (_, next) {
+        if (next != null) told.add(next);
+      });
+      board = container.read(boardControllerProvider.notifier) as _CountingBoard;
+      addTearDown(registrar.relay.close);
+    });
+
+    Future<void> push(String type) async {
+      registrar.relay.add(PushMessage(data: {'type': type, 'order_code': 'K7Q4MZ'}));
+      await Future<void>.delayed(Duration.zero);
+    }
+
+    test('every one reloads the board, so a new order rings without the live feed', () async {
+      for (final type in ['order.new', 'order.escalated', 'order.auto_accepted']) {
+        await push(type);
+      }
+      expect(board.refreshes, 3);
+      expect(told, isEmpty, reason: 'only cars are told here');
+      expect(chime.plays, 0);
+
+      await push('order.customer_arrived');
+      expect(board.refreshes, 4);
+      expect(told.single.orderCode, 'K7Q4MZ');
+      expect(chime.plays, 1);
+    });
+
+    test('an order answered on another device stops its notification here', () async {
+      await push('order.cancelled');
+      expect(board.refreshes, 1);
+      expect(notifications.cancelled, ['K7Q4MZ']);
+    });
+
+    test('other pushes leave the board alone', () async {
+      await push('manager.alert');
+      expect(board.refreshes, 0);
+    });
   });
 }

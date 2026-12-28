@@ -78,7 +78,7 @@ manager can tailor them later under **Marketing › Automatic campaigns** (see t
 | --- | --- | --- |
 | **Status** | Open | Open, Busy (longer ETAs), Paused, Closed. Choosing Paused shows **Paused until**: orders resume on their own then. |
 | **Busy: extra minutes** | 15 min | Added to every ETA while the branch is busy. |
-| **Accept orders automatically** | off | On: orders skip the tablet's accept step and go straight to preparing. |
+| **Accept orders automatically** | off | On: orders skip the tablet's accept step. The tablet chimes once instead of ringing, and the kitchen ticket prints by itself. |
 | **Kitchen capacity** | 12 | Orders in preparation at once before ETAs stretch. Drives auto-busy and auto-pause. |
 | **Timezone** | Asia/Riyadh | **Set it to the branch's real zone** (for example `Asia/Qatar`). Hours, peak pay, quiet hours and every report use it. |
 
@@ -157,11 +157,14 @@ phone** shows a code to scan), then:
 
 1. Sign in with the manager's or staff member's phone number and the 6-digit code.
 2. **Choose your branch** → the new branch. The device remembers it.
-3. Allow notifications. The new-order alarm rings until someone accepts or rejects.
+3. Allow notifications. The new-order alarm rings until someone accepts or rejects, on any of the
+   branch's devices. A red bar, **Notifications are blocked**, stays on top until they are allowed.
 4. **Settings › Kitchen printer**: choose **Wi-Fi / LAN** (IP address, port 9100) or **Bluetooth**
    (pair the printer in Android settings first; the PIN is usually 0000 or 1234), pick **58 mm** or
    **80 mm** paper, choose what prints on accept (**Print kitchen ticket**, **Print customer
-   receipt**, copies), then **Test print**.
+   receipt**, copies), then **Test print**. For Bluetooth, allow **Nearby devices** when Android
+   asks. With **Accept orders automatically** on, every tablet with a printer set prints each
+   order: set the printer on one tablet only.
 5. **Settings › Appearance**: dark theme and **Large text** suit most kitchens.
 
 Keep the tablet on charge and on the branch Wi-Fi. A sign-out stops the alarm on that device. The
@@ -179,8 +182,8 @@ shows who is collecting.
 
 1. Open the brand storefront `https://{your-host}/b/{brand-slug}` on a phone, set a delivery pin
    inside the new zone and place a small cash order with a test customer number.
-2. The tablet rings (or, with auto-accept, the order goes straight to preparing). Accept, mark
-   **Preparing**, then **Ready**. If a printer is set, the ticket prints on accept.
+2. The tablet rings (or, with auto-accept, it chimes once and the order is already accepted).
+   Accept, mark **Preparing**, then **Ready**. If a printer is set, the ticket prints on accept.
 3. In **Analytics › Control tower**, the order appears under the branch; in **Operations ›
    Dispatcher**, watch a driver get the offer, or hand it to a driver with **Assign a driver**.
    With no driver online, cancel the order from the tablet instead and check the customer gets the

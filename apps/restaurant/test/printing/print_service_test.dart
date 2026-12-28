@@ -204,6 +204,16 @@ void main() {
     });
   });
 
+  test('Bluetooth asks for "Nearby devices" before it looks whether Bluetooth is on', () async {
+    // Android 12+: until it is allowed the plugin also says Bluetooth is off.
+    await expectLater(
+      BluetoothPrinter(mac: 'AA', gateway: FakeGateway(enabled: false, permission: false)).open(),
+      throwsA(
+        isA<PrinterException>().having((e) => e.kind, 'kind', PrintErrorKind.permissionDenied),
+      ),
+    );
+  });
+
   group('PrinterSettings', () {
     test('round-trips through JSON', () {
       const settings = PrinterSettings(
@@ -310,8 +320,26 @@ void main() {
       expect(startNowNotificationId('DT42KQ'), isNot(arrivalNotificationId('DT42KQ')));
     });
 
+    test('an order accepted automatically wakes the tablet, never the alarm', () {
+      final accepted = AlarmPushEvent.tryParse(const {
+        'type': 'order.auto_accepted',
+        'order_code': 'K7Q4MZ',
+        'branch_id': '3',
+        'level': '0',
+        'title': 'New order #K7Q4MZ · accepted automatically',
+        'body': '2 items · SAR 62.00',
+      });
+      expect(accepted!.type, AlarmPushType.autoAccepted);
+      expect(accepted.type.rings, isFalse);
+      expect(accepted.branchId, 3);
+      // Its own notification: "stop ringing" for the order leaves it alone.
+      expect(autoAcceptedNotificationId('K7Q4MZ'), isNot(alarmNotificationId('K7Q4MZ')));
+      expect(autoAcceptedNotificationId('K7Q4MZ'), isNot(startNowNotificationId('K7Q4MZ')));
+    });
+
     test('only drive-thru pushes chime', () {
       expect(AlarmPushType.newOrder.chimes, isFalse);
+      expect(AlarmPushType.autoAccepted.chimes, isFalse);
       expect(AlarmPushType.escalated.chimes, isFalse);
       expect(AlarmPushType.cancelled.chimes, isFalse);
     });

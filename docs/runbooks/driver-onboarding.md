@@ -37,7 +37,8 @@ app works in Arabic and English (full right-to-left) with a large-text option.
 ## 3. Sign in and allow permissions
 
 1. Enter the phone number, then the 6-digit code from WhatsApp.
-2. Allow **notifications**. Offers arrive as high-priority pushes.
+2. Allow **notifications**. Offers arrive as high-priority pushes. While they are blocked, a red bar
+   stays on top of the app with **Open settings**.
 3. On the home screen, tap to go online. The app asks for location in steps:
    - **While using the app**: required. Without it the driver cannot go online ("Location is
      needed to receive offers").
@@ -70,7 +71,7 @@ and let dispatch reassign a trip if a driver stops moving.
 of a trip.
 
 1. **Offer.** The offer card shows what the trip pays (**You earn**), distance to pickup, pickup to
-   drop, number of orders, drop-off areas and any **cash to collect**, with a 30-second ring.
+   drop, number of orders, drop-off zones and any **cash to collect**, with a 30-second ring.
    **Accept** or **Decline**. A decline or a timeout moves the offer to the next driver at once.
    The branch can also hand a trip straight to a driver from its tablet (no offer): it rings as
    **New trip**.

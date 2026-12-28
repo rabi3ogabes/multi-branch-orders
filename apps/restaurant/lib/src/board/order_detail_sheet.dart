@@ -476,6 +476,7 @@ class _CustomerBlock extends StatelessWidget {
     final tokens = AppTokens.of(context);
     final customer = order.customer;
     final address = order.delivery?.address;
+    final where = address == null ? '' : addressLine(address);
     final muted = theme.textTheme.bodyMedium?.copyWith(color: tokens.textMuted);
 
     return Column(
@@ -502,7 +503,7 @@ class _CustomerBlock extends StatelessWidget {
         ),
         if (address != null) ...[
           const SizedBox(height: AppSpace.xs),
-          if (address.oneLine.isNotEmpty) Text(address.oneLine, style: theme.textTheme.bodyLarge),
+          if (where.isNotEmpty) Text(where, style: theme.textTheme.bodyLarge),
           if (address.directions case final directions?) Text(directions, style: muted),
           if (address.carPlate case final plate?)
             Text('restaurant.board.detail.car_plate'.tr(args: [plate]), style: muted),

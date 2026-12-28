@@ -59,8 +59,9 @@ were last seen. Branches that need something come first:
 | **Not seen lately** | Nothing from the phone for a day. | Open the app on it and check its internet. |
 | **No phone** | Nobody is signed in: new orders ring nowhere. | Press **Set up a phone** and sign in to the branch. |
 
-The panel cannot see a phone's own notification settings or volume: after setting one up, place a
-test order. The version it asks for is `RESTAURANT_APP_MIN_VERSION` (`config/platform.php`).
+The panel cannot see a phone's own notification settings or volume (the app itself shows a red bar
+while its notifications are blocked): after setting one up, place a test order. The version it asks
+for is `RESTAURANT_APP_MIN_VERSION` (`config/platform.php`).
 
 **Telling phones to update:** the restaurant and driver apps are installed by hand. When a phone runs
 an older version than `RESTAURANT_APP_MIN_VERSION` or `DRIVER_APP_MIN_VERSION`, the app shows a bar
