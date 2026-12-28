@@ -393,9 +393,9 @@ class WebPush {
     _signUp = null;
     _token = null;
     _latest = null;
-    final refresh = _refresh;
+    final cancelled = _refresh?.cancel();
     _refresh = null;
-    await refresh?.cancel();
+    await cancelled;
   }
 
   /// Stops trying and listening (the provider is going away).
