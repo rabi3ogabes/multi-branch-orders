@@ -14,10 +14,13 @@ moments a person has to step in.
 - `GET /api/v1/health`: `status` is `down` (HTTP 503) when the database or cache fails;
   `ops.status` is `degraded` (still 200) for a queue backlog, a stale scheduler or failed jobs.
   Uptime monitors should call `/api/v1/health?strict=1`, which answers 503 for degraded as well.
-- **Email from GitHub, "Live site check: failed"**: the alarm for an outage the platform cannot
-  report itself. GitHub asks the live site from outside about every 10 minutes (often some minutes
-  late) and the run fails when three tries in a row go wrong; open the run to read what is not
-  working. It repeats on every run until the site is back. The email goes to the GitHub account that
+- **Outside uptime service**: the alarm for an outage the platform cannot report itself. Not set up
+  yet: it is a launch item in the [pilot plan](../pilot-plan.md). Until then nobody is told quickly
+  when the whole server is down.
+- **Email from GitHub, "Live site check: failed"**: a second look from outside, **not an alarm to
+  rely on**. It is planned every 10 minutes, but GitHub really starts scheduled runs hours apart (3
+  to 8 hours on this account in December 2026). The run fails when three tries in a row go wrong;
+  open it to read what is not working. The email goes to the GitHub account that
   last changed the schedule in `.github/workflows/uptime.yml`, so its owner must have
   **Settings › Notifications › Actions** set to email. To test it, open **Actions › Live site check ›
   Run workflow** and enter an address that does not exist.
