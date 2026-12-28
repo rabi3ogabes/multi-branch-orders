@@ -1,5 +1,5 @@
 {
     "(and :count more error)": "(وخطأ آخر)",
-    "(and :count more errors)": "(و:count أخطاء أخرى)",
+    "(and :count more errors)": "(وأخطاء أخرى: :count)",
     "The given data was invalid.": "البيانات المرسلة غير صحيحة."
 }

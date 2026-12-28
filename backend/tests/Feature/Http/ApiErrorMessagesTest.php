@@ -107,7 +107,7 @@ it('explains a wrong field in Arabic, by its name', function () {
         ->assertJsonPath('errors.label.0', 'حقل اسم العنوان مطلوب.')
         ->assertJsonPath('errors.phone.0', 'أدخل رقم هاتف صحيحًا، بالأرقام فقط.')
         ->assertJsonPath('errors.zone.0', 'طول المنطقة يجب ألا يزيد على 10 حرفًا.');
-    expect($response->json('message'))->toBe('حقل اسم العنوان مطلوب. (و2 أخطاء أخرى)');
+    expect($response->json('message'))->toBe('حقل اسم العنوان مطلوب. (وأخطاء أخرى: 2)');
 
     // Fields inside a list and an object have names too.
     $cart = $kit->delivery(['address' => ['phone' => '12']]);
