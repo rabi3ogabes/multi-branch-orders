@@ -5,7 +5,10 @@ namespace App\Filament\Resources\Drivers;
 use App\Domain\Drivers\Enums\DriverStatus;
 use App\Domain\Drivers\Enums\Vehicle;
 use App\Domain\Drivers\Models\Driver;
+use App\Domain\Identity\AppRelease;
+use App\Domain\Identity\Enums\ClientApp;
 use App\Domain\Identity\Enums\UserType;
+use App\Domain\Identity\Models\Device;
 use App\Filament\Navigation\AdminNavigationGroup;
 use App\Filament\Resources\Drivers\Pages\CreateDriver;
 use App\Filament\Resources\Drivers\Pages\EditDriver;
@@ -186,7 +189,7 @@ class DriverResource extends Resource
     {
         return $table
             ->defaultSort('last_seen_at', 'desc')
-            ->modifyQueryUsing(fn (Builder $query) => $query->with(['user', 'company']))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['user.driverPhones', 'company']))
             ->columns([
                 TextColumn::make('user.name')->label(__('dispatch_admin.drivers.fields.name'))
                     ->searchable()->sortable()->weight('semibold'),
@@ -212,6 +215,19 @@ class DriverResource extends Resource
                     ->placeholder(__('dispatch_admin.drivers.fields.no_limit')),
                 TextColumn::make('last_seen_at')->label(__('dispatch_admin.drivers.fields.last_seen'))
                     ->since()->sortable()->placeholder(__('dispatch_admin.drivers.fields.never')),
+                TextColumn::make('app')->label(__('dispatch_admin.drivers.fields.app'))->badge()
+                    ->state(fn (Driver $record): string => self::appLabel($record))
+                    ->color(fn (Driver $record): string => match (true) {
+                        ! $record->active => 'gray',
+                        self::phone($record) === null => 'danger',
+                        self::appIsOld($record) => 'warning',
+                        default => 'success',
+                    })
+                    ->tooltip(fn (Driver $record) => match (true) {
+                        self::phone($record) === null => __('dispatch_admin.drivers.app.no_alerts_help'),
+                        self::appIsOld($record) => __('dispatch_admin.drivers.app.old_help', ['version' => AppRelease::for(ClientApp::Driver)?->version]),
+                        default => null,
+                    }),
                 IconColumn::make('active')->label(__('dispatch_admin.drivers.fields.active'))->boolean(),
             ])
             ->filters([
@@ -220,6 +236,29 @@ class DriverResource extends Resource
                 TernaryFilter::make('active')->label(__('dispatch_admin.drivers.fields.active')),
             ])
             ->recordActions([EditAction::make()]);
+    }
+
+    /** The phone the driver used last, or null when offers reach no phone. */
+    private static function phone(Driver $driver): ?Device
+    {
+        return $driver->user->driverPhones->first();
+    }
+
+    private static function appIsOld(Driver $driver): bool
+    {
+        return AppRelease::for(ClientApp::Driver)?->isNewerThan(self::phone($driver)?->app_version) ?? false;
+    }
+
+    private static function appLabel(Driver $driver): string
+    {
+        $phone = self::phone($driver);
+
+        return match (true) {
+            $phone === null => __('dispatch_admin.drivers.app.no_alerts'),
+            $phone->app_version === null => __('dispatch_admin.drivers.app.unknown'),
+            self::appIsOld($driver) => __('dispatch_admin.drivers.app.old', ['version' => $phone->app_version]),
+            default => $phone->app_version,
+        };
     }
 
     public static function getRelations(): array

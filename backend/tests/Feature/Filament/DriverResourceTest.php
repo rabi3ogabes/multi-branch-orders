@@ -7,6 +7,7 @@ use App\Domain\Drivers\Models\Driver;
 use App\Domain\Drivers\Models\DriverCashEntry;
 use App\Domain\Drivers\Models\DriverShift;
 use App\Domain\Identity\Enums\Role;
+use App\Domain\Identity\Models\Device;
 use App\Domain\Shared\Settings\SettingLevel;
 use App\Domain\Shared\Settings\SettingScope;
 use App\Domain\Shared\Settings\SettingsService;
@@ -49,6 +50,30 @@ it('lists the company drivers only, filtered by status', function () {
     $this->get('/admin/drivers')->assertOk();
     $this->get('/admin/drivers/'.$this->available->id.'/edit')->assertOk();
     $this->get('/admin/drivers/'.$this->otherDriver->id.'/edit')->assertNotFound();
+});
+
+it('shows which app version each driver runs, and who has to update', function () {
+    config(['platform.driver_app.min_version' => '1.0.94']);
+    $phone = fn (Driver $driver, string $app, ?string $version, int $minutesAgo) => Device::query()->create([
+        'user_id' => $driver->user_id, 'fcm_token' => fake()->uuid(), 'platform' => 'android',
+        'app' => $app, 'app_version' => $version, 'last_seen_at' => now()->subMinutes($minutesAgo),
+    ]);
+    // The phone used last counts, and only the driver app.
+    $phone($this->available, 'driver', '0.1.0', 600);
+    $phone($this->available, 'driver', '1.0.100', 5);
+    $phone($this->offline, 'driver', '1.0.93', 5);
+    $silent = $this->kit->driver(24.7030, 46.7000);
+    $phone($silent, 'customer', '1.0.95', 5);
+    $unknown = $this->kit->driver(24.7040, 46.7000);
+    $phone($unknown, 'driver', null, 5);
+    $this->actingAs($this->hq);
+
+    Livewire::test(ListDrivers::class)
+        ->assertTableColumnStateSet('app', '1.0.100', $this->available)
+        ->assertTableColumnStateSet('app', '1.0.93 · update', $this->offline)
+        ->assertTableColumnStateSet('app', 'No alerts', $silent)
+        ->assertTableColumnStateSet('app', 'Version unknown', $unknown)
+        ->assertSee('Install 1.0.94 or newer');
 });
 
 it('keeps drivers to HQ admins', function () {

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Domain\Branches\Models\Branch;
 use App\Domain\Branches\Models\Brand;
 use App\Domain\Branches\Models\Company;
+use App\Domain\Identity\Enums\ClientApp;
 use App\Domain\Identity\Enums\Role;
 use App\Domain\Identity\Enums\UserType;
 use App\Domain\Identity\Models\Device;
@@ -101,5 +102,18 @@ class User extends Authenticatable implements FilamentUser
     public function devices(): HasMany
     {
         return $this->hasMany(Device::class);
+    }
+
+    /**
+     * The phones this driver gets delivery offers on, last used first.
+     *
+     * @return HasMany<Device, $this>
+     */
+    public function driverPhones(): HasMany
+    {
+        return $this->devices()
+            ->where('app', ClientApp::Driver->value)
+            ->orderByDesc('last_seen_at')
+            ->orderByDesc('id');
     }
 }
