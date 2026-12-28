@@ -72,6 +72,7 @@ return [
         'pickup_only' => 'Only pickup orders are handed over at the counter.',
         'not_paid' => 'Nothing was paid, so there is nothing to refund.',
         'staff_status' => 'The restaurant can’t set this status.',
+        'trip_not_ready' => 'Order :code is on the same trip and isn’t ready yet.',
     ],
 
     'drive_thru' => [

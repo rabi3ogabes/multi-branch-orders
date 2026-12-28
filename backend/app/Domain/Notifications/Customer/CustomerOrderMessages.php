@@ -35,10 +35,34 @@ final class CustomerOrderMessages
 
     public const PUSH_TYPE = 'order.status';
 
+    /**
+     * Which update the customer gets for a change, or null for none. A
+     * manager's step back is silent, and an order accepted in passing (set
+     * straight from new to preparing or ready) is still "accepted".
+     */
+    public function updateFor(Order $order, ?OrderStatus $from, OrderStatus $to): ?OrderStatus
+    {
+        if ($from !== null && $to->isBefore($from)) {
+            return null;
+        }
+        if ($this->keyFor($order, $to) !== null) {
+            return $to;
+        }
+
+        return $from?->step() === 0 && in_array($to, [OrderStatus::Preparing, OrderStatus::Ready], true) ? OrderStatus::Accepted : null;
+    }
+
     /** The message for a new status, or null when the customer is not told. */
     public function forStatus(Order $order, OrderStatus $status): ?Notification
     {
-        $key = match (true) {
+        $key = $this->keyFor($order, $status);
+
+        return $key === null ? null : $this->build($order, $status, $key, urgent: true);
+    }
+
+    private function keyFor(Order $order, OrderStatus $status): ?string
+    {
+        return match (true) {
             $status === OrderStatus::Accepted => 'accepted',
             $status === OrderStatus::OnTheWay => 'on_the_way',
             $status === OrderStatus::Arrived => 'arrived',
@@ -49,8 +73,6 @@ final class CustomerOrderMessages
             $status === OrderStatus::FailedDelivery => 'failed',
             default => null,
         };
-
-        return $key === null ? null : $this->build($order, $status, $key, urgent: true);
     }
 
     /** The order moved to a sister branch: shown live on the tracking page only. */

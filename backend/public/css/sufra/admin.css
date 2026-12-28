@@ -1788,6 +1788,52 @@ html.sufra-embedded .sufra-viewing-as {
     .sbb-move:active:not(:disabled), .sbb-move-chip:active { transform: none; }
 }
 
+/* Branch board: a manager sets the status by hand (ManualStatus). */
+.sbb-manual { border-radius: 1.1rem; border: 1px solid var(--sbb-line-strong, rgb(28 25 23 / 0.14)); background: var(--sbb-card); box-shadow: var(--sbb-shadow); }
+.sbb-manual-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: 100%; padding: 0.85rem 1rem; text-align: start; border-radius: 1.1rem; cursor: pointer; }
+.sbb-manual-head:focus-visible { outline: 2px solid var(--sufra-gold); outline-offset: 2px; }
+.sbb-manual-head .sbb-moves-kicker { display: block; }
+.sbb-manual-now { display: block; margin-top: 0.15rem; font-size: 1.02rem; font-weight: 800; color: var(--sbb-ink); }
+.sbb-manual-toggle { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.84rem; font-weight: 800; color: var(--sufra-maroon); white-space: nowrap; }
+.dark .sbb-manual-toggle { color: var(--sufra-gold); }
+.sbb-manual-chevron { width: 1.1rem; height: 1.1rem; transition: transform 0.2s ease-out; }
+.sbb-manual.is-open .sbb-manual-chevron { transform: rotate(180deg); }
+.sbb-manual-body { display: flex; flex-direction: column; gap: 0.6rem; padding: 0 1rem 1rem; }
+
+.sbb-steps { display: flex; flex-direction: column; }
+.sbb-step { position: relative; }
+.sbb-step::before { content: ''; position: absolute; inset-inline-start: 1.22rem; top: 2.1rem; bottom: -0.65rem; width: 2px; background: var(--sbb-line-strong, rgb(28 25 23 / 0.14)); }
+.sbb-step.is-done::before { background: color-mix(in srgb, var(--sufra-gold) 65%, transparent); }
+.sbb-step:last-child::before { display: none; }
+.sbb-step-btn { position: relative; display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 2.75rem; padding: 0.4rem 0.65rem; border-radius: 0.8rem; text-align: start; transition: background-color 0.18s; }
+.sbb-step-btn:not(:disabled) { cursor: pointer; }
+.sbb-step-btn:not(:disabled):hover, .sbb-step.is-picked .sbb-step-btn { background: var(--sbb-soft); }
+.sbb-step-btn:focus-visible { outline: 2px solid var(--sufra-gold); outline-offset: -2px; }
+.sbb-step-dot { display: grid; place-items: center; flex: none; width: 1.25rem; height: 1.25rem; border-radius: 999px; color: #fff; background: var(--sbb-card); border: 2px solid var(--sbb-line-strong, rgb(28 25 23 / 0.2)); }
+.sbb-step-btn:not(:disabled) .sbb-step-dot { border-color: var(--sufra-gold); }
+.sbb-step.is-done .sbb-step-dot { background: var(--sufra-gold); border-color: var(--sufra-gold); }
+.sbb-step.is-now .sbb-step-dot { background: var(--sufra-maroon); border-color: var(--sufra-maroon); box-shadow: 0 0 0 4px rgb(138 21 56 / 0.15); }
+.sbb-step-check { width: 0.85rem; height: 0.85rem; }
+.sbb-step-label { flex: 1; font-size: 0.92rem; font-weight: 700; color: var(--sbb-ink); }
+.sbb-step-btn:disabled .sbb-step-label { color: var(--sbb-muted); }
+.sbb-step.is-now .sbb-step-label { font-weight: 800; color: var(--sbb-ink); }
+.sbb-step-now { padding: 0.15rem 0.6rem; border-radius: 999px; font-size: 0.7rem; font-weight: 800; color: #fff; background: var(--sufra-maroon); }
+.sbb-step-blocked { padding-inline-start: 2.65rem; padding-bottom: 0.4rem; font-size: 0.76rem; color: var(--sbb-muted); }
+.sbb-step-confirm { display: flex; flex-direction: column; gap: 0.6rem; margin: 0.25rem 0 0.75rem; padding: 0.9rem; border-radius: 0.9rem; background: var(--sbb-soft); }
+.sbb-step .sbb-step-confirm { margin-inline-start: 2.65rem; }
+.sbb-step-confirm .sbb-moves-row { flex-wrap: nowrap; }
+.sbb-step-confirm .sbb-move--primary, .sbb-step-confirm .sbb-move--danger { flex: 1 1 0; min-width: 0; }
+.sbb-step-confirm .sbb-move--ghost { background: transparent; }
+@media (max-width: 40rem) {
+    .sbb-step .sbb-step-confirm { position: relative; margin-inline-start: 0; }
+}
+.sbb-effects { display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.82rem; line-height: 1.5; color: var(--sbb-muted); }
+.sbb-effects li { position: relative; padding-inline-start: 0.95rem; }
+.sbb-effects li::before { content: ''; position: absolute; inset-inline-start: 0.1rem; top: 0.52rem; width: 0.35rem; height: 0.35rem; border-radius: 999px; background: var(--sufra-gold); }
+@media (prefers-reduced-motion: reduce) {
+    .sbb-manual-chevron, .sbb-step-btn { transition: none; }
+}
+
 /* ------------------------------------------------ demo sign-in picker */
 
 /* The demo accounts under the sign-in form (demo sites only): HQ and the

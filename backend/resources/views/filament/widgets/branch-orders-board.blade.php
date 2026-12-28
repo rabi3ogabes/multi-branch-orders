@@ -374,6 +374,8 @@
                     </section>
                 @endif
 
+                @include('filament.widgets.partials.branch-order-status', ['manual' => $sheet['manual'], 'offered' => $moves])
+
                 <section class="sbb-sheet-block">
                     <h3>{{ $t('sheet.customer') }}</h3>
                     <p class="sbb-sheet-strong">{{ $sheet['customer'] ?? '—' }}</p>

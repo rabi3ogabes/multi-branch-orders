@@ -59,6 +59,36 @@ final class OrderStateMachine
         });
     }
 
+    /**
+     * A manager sets the status by hand, past steps nobody pressed or back
+     * after a wrong press. The skipped steps leave their times on the order,
+     * but it is one change: one event, one message to the customer.
+     *
+     * @param  array<string, mixed>  $meta  as for transition()
+     *
+     * @throws TransitionDenied
+     */
+    public function set(Order $order, OrderStatus $to, Actor $actor, array $meta = []): Order
+    {
+        return DB::transaction(function () use ($order, $to, $actor, $meta) {
+            $locked = $this->lock($order);
+            $from = $locked->status;
+            if (! in_array($to, $from->settable($locked->isDelivery()), true)) {
+                throw TransitionDenied::between($from, $to);
+            }
+
+            $to->isBefore($from) ? $this->stepBack($locked, $to) : $this->stepOn($locked, $to, $meta);
+            $locked->save();
+
+            $this->record($locked, 'status', $from, $to, $actor, [...$meta, 'manual' => true]);
+            OrderStatusChanged::dispatch($locked, $from, $to, $actor);
+
+            $order->setRawAttributes($locked->getAttributes(), true);
+
+            return $locked;
+        });
+    }
+
     public function canTransition(Order $order, OrderStatus $to): bool
     {
         try {
@@ -213,6 +243,45 @@ final class OrderStateMachine
 
             default:
                 break;
+        }
+    }
+
+    /**
+     * Forward by hand, with the times of the steps nobody pressed. Nobody saw
+     * the kitchen's real prep time, so none is recorded or learned from.
+     *
+     * @param  array<string, mixed>  $meta
+     */
+    private function stepOn(Order $order, OrderStatus $to, array $meta): void
+    {
+        $now = CarbonImmutable::now();
+        $neverAccepted = $order->accepted_at === null;
+
+        if ($neverAccepted && $to !== OrderStatus::Accepted && ! $to->isCancellation()) {
+            $this->apply($order, OrderStatus::Accepted, $meta);
+        }
+        if ($to->hasLeftBranch() && $order->ready_actual_at === null) {
+            $order->ready_actual_at = $order->ready_at !== null && $order->ready_at->lessThan($now) ? $order->ready_at : $now;
+        }
+
+        $this->apply($order, $to, $meta);
+
+        if ($neverAccepted && $to === OrderStatus::Ready) {
+            $order->actual_prep_min = null;
+        }
+        if ($to === OrderStatus::Arrived) {
+            $order->arrived_at = $now;
+        }
+    }
+
+    /** Back by hand: what the later steps recorded is no longer true. */
+    private function stepBack(Order $order, OrderStatus $to): void
+    {
+        $order->status = $to;
+        $order->arrived_at = null;
+        if (! $to->hasLeftBranch() && $to->isBefore(OrderStatus::Ready)) {
+            $order->ready_actual_at = null;
+            $order->actual_prep_min = null;
         }
     }
 
