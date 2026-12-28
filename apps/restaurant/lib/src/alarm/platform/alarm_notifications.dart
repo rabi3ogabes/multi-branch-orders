@@ -241,6 +241,11 @@ class AlarmNotifications {
         enableVibration: false,
         showWhen: false,
       ),
+      // Never "sticky": when Android kills the app it would restart this
+      // service alone, without the details above, and the plugin crashes on
+      // that. The crashed app then misses the next order's push. Left alone,
+      // the push starts the app fresh and it rings.
+      startType: AndroidServiceStartType.startNotSticky,
       foregroundServiceTypes: const {
         AndroidServiceForegroundType.foregroundServiceTypeSpecialUse,
       },
