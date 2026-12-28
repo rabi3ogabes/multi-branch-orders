@@ -120,15 +120,16 @@ return [
     // The staff apps, installed by hand from the GitHub releases. A phone on an
     // older version than min_version is told to update (GET /app-release), and
     // counts as outdated on the dashboard's "Branch phones" panel. Raise it when
-    // a release matters to every phone, once that release is out. 1.0.96 is
-    // the first that offers updates by itself; restaurant apps older than
-    // 1.0.94 can miss an order's first alarm.
+    // a release matters to every phone, once that release is out. Before
+    // 1.0.99 an order the branch accepts automatically makes no sound, and a
+    // trip given to a driver by hand makes none on a locked phone; apps before
+    // 1.0.96 don't offer updates by themselves.
     'restaurant_app' => [
-        'min_version' => env('RESTAURANT_APP_MIN_VERSION', '1.0.96'),
+        'min_version' => env('RESTAURANT_APP_MIN_VERSION', '1.0.99'),
         'download_url' => env('RESTAURANT_APP_DOWNLOAD_URL', 'https://github.com/rabi3ogabes/multi-branch-orders/releases/download/v{version}/sufra-restaurant-{version}.apk'),
     ],
     'driver_app' => [
-        'min_version' => env('DRIVER_APP_MIN_VERSION', '1.0.96'),
+        'min_version' => env('DRIVER_APP_MIN_VERSION', '1.0.99'),
         'download_url' => env('DRIVER_APP_DOWNLOAD_URL', 'https://github.com/rabi3ogabes/multi-branch-orders/releases/download/v{version}/sufra-driver-{version}.apk'),
     ],
 
