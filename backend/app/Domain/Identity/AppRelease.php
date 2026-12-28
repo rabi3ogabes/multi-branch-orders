@@ -26,4 +26,10 @@ final readonly class AppRelease
             ? null
             : new self($version, str_replace('{version}', $version, $url));
     }
+
+    /** Whether a phone on $version should update; one that never said its version should. */
+    public function isNewerThan(?string $version): bool
+    {
+        return $version === null || version_compare($version, $this->version, '<');
+    }
 }

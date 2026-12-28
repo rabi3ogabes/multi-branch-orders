@@ -110,10 +110,18 @@ return [
             'cash_limit' => 'Cash limit',
             'cash_limit_help' => 'Above this, the driver isn’t offered cash orders. Leave empty for no limit.',
             'last_seen' => 'Last seen',
+            'app' => 'App',
             'active' => 'Active',
             'active_help' => 'Inactive drivers can’t go online.',
             'never' => 'Never',
             'no_limit' => 'No limit',
+        ],
+        'app' => [
+            'no_alerts' => 'No alerts',
+            'no_alerts_help' => 'Offers arrive only while the app is open. Sign in to the Driver app again and allow notifications.',
+            'old' => ':version · update',
+            'old_help' => 'Older versions can miss a delivery offer. Install :version or newer.',
+            'unknown' => 'Version unknown',
         ],
         'status' => [
             'offline' => 'Offline',
