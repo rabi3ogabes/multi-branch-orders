@@ -10,6 +10,7 @@ import '../accept/kitchen_button.dart';
 import '../accept/order_actions.dart';
 import '../accept/order_flows.dart';
 import '../accept/prep_time.dart';
+import '../board/board_controller.dart';
 import '../board/board_order_card.dart';
 import '../board/board_ticker.dart';
 import '../board/order_summary.dart';
@@ -23,9 +24,12 @@ import 'alarm_providers.dart';
 /// Safe to nest: only the outermost [AlarmOverlay] draws, so it can wrap the
 /// whole shell and the board at the same time.
 class AlarmOverlay extends ConsumerWidget {
-  const AlarmOverlay({super.key, required this.child});
+  const AlarmOverlay({super.key, required this.child, this.clock = DateTime.now});
 
   final Widget child;
+
+  /// Injected so tests control time.
+  final DateTime Function() clock;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -58,7 +62,12 @@ class AlarmOverlay extends ConsumerWidget {
               ),
             ),
             child: showTakeover
-                ? AlarmTakeover(key: const ValueKey('alarm-takeover'), alarm: alarm)
+                // Its own clock: the board's one is below this overlay.
+                ? BoardTicker(
+                    key: const ValueKey('alarm-takeover'),
+                    clock: clock,
+                    child: AlarmTakeover(alarm: alarm),
+                  )
                 : const SizedBox.shrink(key: ValueKey('alarm-idle')),
           ),
         ],
@@ -166,7 +175,6 @@ class _AlarmTakeoverState extends ConsumerState<AlarmTakeover>
     };
     final wide = MediaQuery.sizeOf(context).width >= 720;
     final firstName = customerFirstName(order);
-    final now = BoardTicker.nowOf(context);
 
     final card = AnimatedBuilder(
       animation: _pulse,
@@ -246,12 +254,7 @@ class _AlarmTakeoverState extends ConsumerState<AlarmTakeover>
                 _Fact(icon: typeIcon(order.type), text: typeLabelKey(order.type).tr()),
                 _Fact(icon: channelIcon(order.channel), text: channelLabelKey(order.channel).tr()),
                 if (firstName != null) _Fact(icon: Icons.person_rounded, text: firstName),
-                _Fact(
-                  icon: Icons.timer_outlined,
-                  text: 'restaurant.alarm.waiting_for'.tr(
-                    args: [OrderCard.formatElapsed(elapsedSincePlaced(order, now))],
-                  ),
-                ),
+                _WaitingTime(order: order),
               ],
             ),
             const SizedBox(height: AppSpace.lg),
@@ -442,6 +445,37 @@ class _Fact extends StatelessWidget {
         const SizedBox(width: AppSpace.xs),
         Text(text, style: Theme.of(context).textTheme.titleMedium),
       ],
+    );
+  }
+}
+
+/// How long the customer has been waiting, counted every second.
+///
+/// The only part of the card that changes each second, and a semantics node
+/// of its own: the card is a live region, so a screen reader would otherwise
+/// read the whole order out again on every tick.
+class _WaitingTime extends ConsumerWidget {
+  const _WaitingTime({required this.order});
+
+  final Order order;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // The same correction as on the board card, for tablets whose clock drifts.
+    final skew = ref.watch(
+      boardControllerProvider.select((board) => board.entryFor(order.code)?.skew),
+    );
+    final waited = elapsedSincePlaced(
+      order,
+      BoardTicker.nowOf(context),
+      skew: skew ?? Duration.zero,
+    );
+    return Semantics(
+      container: true,
+      child: _Fact(
+        icon: Icons.timer_outlined,
+        text: 'restaurant.alarm.waiting_for'.tr(args: [OrderCard.formatElapsed(waited)]),
+      ),
     );
   }
 }
