@@ -140,6 +140,26 @@ void main() {
     });
   });
 
+  testWidgets('OrderDetailScreen shows the address, not the restaurant branch', (tester) async {
+    final api = FakeCustomerApi();
+    final container = featureContainer(api: api, session: signedInSession());
+    await pumpFeature(tester, container, const OrderDetailScreen(code: 'A1B2C3'));
+    await settle(tester);
+
+    expect(find.text('Villa'), findsOneWidget);
+    expect(find.text('820'), findsOneWidget);
+    expect(find.text('Apartment 4'), findsOneWidget);
+    expect(find.text('Blue door'), findsOneWidget);
+    expect(find.text('Olaya'), findsNothing);
+  });
+
+  test('an order address is read from fields or a line of text', () {
+    expect(OrderAddress.parse('Olaya St')?.label, 'Olaya St');
+    expect(OrderAddress.parse(const <String, Object?>{'zone': '66', 'street': null})?.zone, '66');
+    expect(OrderAddress.parse(const <String, Object?>{'zone': null, 'street': ''}), isNull);
+    expect(OrderAddress.parse(null), isNull);
+  });
+
   testWidgets('OrderDetailScreen offers rating when allowed', (tester) async {
     final api = FakeCustomerApi()..history = [order(canRate: true)];
     final container = featureContainer(api: api, session: signedInSession(ordersCount: 1));

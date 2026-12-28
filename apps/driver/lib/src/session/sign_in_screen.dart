@@ -282,7 +282,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       textInputAction: TextInputAction.done,
       textDirection: kLtr,
       autofillHints: const [AutofillHints.telephoneNumber],
-      inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]'))],
+      inputFormatters: [const LatinDigitsFormatter(), FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]'))],
       style: theme.textTheme.headlineSmall,
       decoration: InputDecoration(
         labelText: 'driver.sign_in.phone_label'.tr(),
@@ -318,7 +318,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       textDirection: kLtr,
       maxLength: _codeLength,
       autofillHints: const [AutofillHints.oneTimeCode],
-      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      inputFormatters: [const LatinDigitsFormatter(), FilteringTextInputFormatter.digitsOnly],
       style: theme.textTheme.displaySmall?.copyWith(
         letterSpacing: 12,
         fontFeatures: AppTypography.tabular,

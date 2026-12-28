@@ -101,7 +101,17 @@ Map<String, Object?> orderJson({
   'timing': {'placed_at': '2026-12-17T12:00:00Z', 'promised_at': '2026-12-17T12:30:00Z'},
   'brand': brandJson(),
   'branch': {'id': 3, 'name': 'Olaya'},
-  'delivery': {'address': 'Olaya St, Building 12'},
+  'delivery': {
+    'address': {
+      'label': 'Villa',
+      'zone': '66',
+      'street': '820',
+      'building': '12',
+      'floor': null,
+      'apartment': '4',
+      'directions': 'Blue door',
+    },
+  },
   'tracking_url': 'https://app.test/t/$code?k=tok123',
   'items': [
     {
@@ -201,7 +211,12 @@ Map<String, Object?> vehicleJson({
   bool isDefault = true,
 }) => {'id': id, 'plate': plate, 'color': color, 'make': make, 'is_default': isDefault};
 
-Map<String, Object?> quoteJson({int subtotal = 5500, int fee = 900, int balance = 0}) => {
+Map<String, Object?> quoteJson({
+  int subtotal = 5500,
+  int fee = 900,
+  int balance = 0,
+  List<String> paymentMethods = const ['cash', 'card'],
+}) => {
   'money': {
     'subtotal': subtotal,
     'delivery_fee': fee,
@@ -211,6 +226,7 @@ Map<String, Object?> quoteJson({int subtotal = 5500, int fee = 900, int balance 
   },
   'eta_minutes': 28,
   'branch': {'id': 3, 'name': 'Olaya', 'status': 'open'},
+  'payment_methods': paymentMethods,
   'loyalty': {
     'enabled': true,
     'balance': balance,

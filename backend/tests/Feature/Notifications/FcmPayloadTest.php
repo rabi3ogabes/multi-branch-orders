@@ -81,6 +81,17 @@ it('sends a localized notification with android, apns and webpush blocks', funct
     ]);
 });
 
+it('puts an offer on the Android channel for offers', function () {
+    Http::fake([
+        'oauth2.googleapis.com/*' => Http::response(['access_token' => 'ya29.test', 'expires_in' => 3599]),
+        'fcm.googleapis.com/*' => Http::response(['name' => 'projects/demo/messages/1']),
+    ]);
+
+    $this->sender->send(new PushMessage(['type' => 'marketing'], true, new PushNotification('Hi', 'Two for one'), channel: 'offers'), ['live']);
+
+    expect(sentFcmMessage()['android']['notification'])->toBe(['sound' => 'default', 'channel_id' => 'offers']);
+});
+
 it('keeps data-only pushes exactly as before (background delivery)', function () {
     Http::fake([
         'oauth2.googleapis.com/*' => Http::response(['access_token' => 'ya29.test', 'expires_in' => 3599]),

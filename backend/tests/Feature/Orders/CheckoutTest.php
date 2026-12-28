@@ -191,7 +191,13 @@ it('holds a card at checkout, captures it on delivery and releases it on cancel'
 });
 
 it('offers cash only when no card gateway is configured', function () {
+    $this->postJson('/api/v1/orders/quote', $this->kit->delivery())
+        ->assertOk()->assertJsonPath('data.payment_methods', ['cash', 'card']);
+
     config(['platform.payments.card_driver' => null]);
+
+    $this->postJson('/api/v1/orders/quote', $this->kit->delivery())
+        ->assertOk()->assertJsonPath('data.payment_methods', ['cash']);
 
     ($this->checkout)($this->kit->delivery(['payment_method' => 'card']))
         ->assertUnprocessable()
@@ -313,6 +319,25 @@ it('saves a point pinned at checkout to the customer’s addresses, once', funct
     // Without the flag nothing new is kept.
     ($this->checkout)($this->kit->delivery(['lat' => OrderKit::HOME['lat'] + 0.01, 'address' => ['building' => '1']]))->assertCreated();
     expect(Address::query()->where('customer_id', $order->customer_id)->count())->toBe(1);
+});
+
+it('sends the order out with the door details typed on an already saved spot', function () {
+    $this->actingAsApp($this->kit->customer, 'customer');
+    $this->postJson('/api/v1/me/addresses', ['label' => 'Tower', ...OrderKit::HOME, 'building' => '9', 'apartment' => '12'])->assertCreated();
+
+    $typed = ['save_address' => true, 'address' => ['building' => '9', 'floor' => '4', 'apartment' => '41', 'directions' => ' Blue door ', 'phone' => '']];
+    $order = Order::query()->where('code', ($this->checkout)($this->kit->delivery($typed))->assertCreated()->json('data.code'))->sole();
+
+    // The driver gets the door typed for this order…
+    expect($order->delivery_address)->toMatchArray(['label' => 'Tower', 'building' => '9', 'floor' => '4', 'apartment' => '41', 'directions' => 'Blue door']);
+
+    // …and the saved address gains what it lacked, keeping what it had.
+    $address = Address::query()->where('customer_id', $order->customer_id)->sole();
+    expect($address->id)->toBe($order->address_id)
+        ->and($address->apartment)->toBe('12')
+        ->and($address->floor)->toBe('4')
+        ->and($address->directions)->toBe('Blue door')
+        ->and($address->phone)->toBeNull();
 });
 
 it('rejects a cart that breaks the menu rules, line by line', function () {

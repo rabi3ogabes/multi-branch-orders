@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Domain\Orders\Checkout;
+use App\Domain\Orders\Enums\PaymentMethod;
+use App\Domain\Orders\Payments\Payments;
 use App\Domain\Orders\Pricing\PricedLine;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\QuoteRequest;
@@ -16,10 +18,11 @@ use Illuminate\Http\JsonResponse;
  * branch gets a small preference and personal vouchers apply).
  * `coupon`: {code, type} of the applied code, or null.
  * `free_delivery`: 'coupon' | 'perk' | null, why delivery_fee is zero (see Checkout).
+ * `payment_methods`: what checkout may offer; card only once a gateway is set up.
  */
 class QuoteController extends Controller
 {
-    public function __invoke(QuoteRequest $request, Checkout $checkout): JsonResponse
+    public function __invoke(QuoteRequest $request, Checkout $checkout, Payments $payments): JsonResponse
     {
         $user = $request->user('sanctum');
         ['quote' => $quote, 'discount' => $discount, 'coupon' => $coupon, 'free_delivery' => $freeDelivery, 'loyalty' => $loyalty] = $checkout->quote($request->validated(), $user instanceof User ? $user : null);
@@ -51,6 +54,7 @@ class QuoteController extends Controller
             ],
             'coupon' => $coupon === null ? null : ['code' => $coupon->code, 'type' => $coupon->type->value],
             'free_delivery' => $freeDelivery,
+            'payment_methods' => array_map(fn (PaymentMethod $method) => $method->value, $payments->offered()),
             'loyalty' => $loyalty->toArray(),
             'prep_minutes' => $quote->prepMinutes,
             'eta_minutes' => $quote->etaMinutes,

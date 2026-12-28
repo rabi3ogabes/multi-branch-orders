@@ -565,13 +565,14 @@ Route, price and time a cart. Call on every cart change and before checkout. Wor
     "money": { "currency": "SAR", "subtotal": 6600, "delivery_fee": 900, "discount": 800, "total": 6700 },
     "coupon": { "code": "WELCOME10", "type": "percent" },
     "free_delivery": null,
+    "payment_methods": ["cash", "card"],
     "loyalty": { "enabled": true, "balance": 340, "point_value": 5, "max_points": 120, "applied_points": 0, "discount": 0 },
     "prep_minutes": 14, "eta_minutes": 32, "eta_at": "2026-12-17T10:02:00Z"
   }
 }
 ```
 
-`free_delivery` is `"coupon"`, `"perk"` (loyalty tier) or `null`. `money.total` already includes the coupon and points discount. Guests get `loyalty.balance` and `applied_points` of 0.
+`free_delivery` is `"coupon"`, `"perk"` (loyalty tier) or `null`. `money.total` already includes the coupon and points discount. Guests get `loyalty.balance` and `applied_points` of 0. `payment_methods` is what checkout may offer: `card` is listed only once a card gateway is set up, and an order paid any other way is refused.
 
 Errors: `422` validation (`errors.items…`, `errors.coupon_code`, `errors.points`, `errors.address_id`, `errors.branch_id`) or route unavailable (`reason`); `429`.
 

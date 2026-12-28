@@ -21,6 +21,12 @@ final class Payments
         return $method === PaymentMethod::Cash || $this->cardDriver() !== null;
     }
 
+    /** @return list<PaymentMethod> what a customer can pay with today, cash first */
+    public function offered(): array
+    {
+        return array_values(array_filter(PaymentMethod::cases(), $this->supports(...)));
+    }
+
     public function gateway(PaymentMethod $method): PaymentGateway
     {
         return match ($method) {

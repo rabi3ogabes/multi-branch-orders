@@ -266,6 +266,7 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
                   hint: '9100',
                   keyboardType: TextInputType.number,
                   formatters: [
+                    const LatinDigitsFormatter(),
                     FilteringTextInputFormatter.digitsOnly,
                     LengthLimitingTextInputFormatter(5),
                   ],

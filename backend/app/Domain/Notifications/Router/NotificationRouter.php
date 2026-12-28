@@ -174,6 +174,7 @@ final class NotificationRouter
                 new PushNotification($content->title, $content->body),
                 $notification->link,
                 $notification->collapseKey,
+                $notification->kind === NotificationKind::Marketing ? 'offers' : null,
             );
         });
 

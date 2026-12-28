@@ -11,6 +11,8 @@ namespace App\Domain\Notifications\Push;
  * system shows the title and body itself while the app is in the background,
  * and a tap opens `link` (a path such as /orders/K7Q4MZ, or an absolute URL).
  * `collapseKey` lets a newer push replace an older one (one per order).
+ * `channel` is the Android notification channel (`offers`), when it isn't the
+ * app's default one; a customer can silence offers and keep order updates.
  */
 final readonly class PushMessage
 {
@@ -23,6 +25,7 @@ final readonly class PushMessage
         public ?PushNotification $notification = null,
         public ?string $link = null,
         public ?string $collapseKey = null,
+        public ?string $channel = null,
     ) {}
 
     public function isDataOnly(): bool

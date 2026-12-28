@@ -23,6 +23,7 @@ import '../shared/failure_text.dart';
 import '../shared/formatters.dart';
 import '../shared/ltr.dart';
 import '../shared/map_tiles.dart';
+import '../shared/site_link.dart';
 import '../shared/soft_section.dart';
 import '../shared/web_bridge.dart';
 import '../shell/app_routes.dart';
@@ -354,14 +355,14 @@ class _TrackingPanel extends ConsumerWidget {
 }
 
 /// Back on one side; share and help (a call to the restaurant) on the other.
-class _Header extends StatelessWidget {
+class _Header extends ConsumerWidget {
   const _Header({required this.tracking, required this.trackingKey});
 
   final Tracking tracking;
   final TrackingKey trackingKey;
 
-  Future<void> _share(BuildContext context) async {
-    final url = Uri.base
+  Future<void> _share(BuildContext context, AppEnv env) async {
+    final url = siteBase(env)
         .replace(
           path: '/t/${Uri.encodeComponent(tracking.code)}',
           queryParameters: {'k': trackingKey.token},
@@ -386,7 +387,7 @@ class _Header extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final phone = tracking.branchPhone;
     return Row(
       children: [
@@ -410,7 +411,7 @@ class _Header extends StatelessWidget {
             icon: Icons.ios_share_rounded,
             iconSize: 20,
             tooltip: 'customer.common.share'.tr(),
-            onTap: () => unawaited(_share(context)),
+            onTap: () => unawaited(_share(context, ref.read(envProvider))),
           ),
         ),
         if (phone != null) ...[

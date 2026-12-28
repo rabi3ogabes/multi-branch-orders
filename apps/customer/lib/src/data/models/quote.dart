@@ -23,6 +23,7 @@ class Quote {
     this.distanceKm,
     this.couponType,
     this.freeDelivery,
+    this.cardAccepted = false,
   });
 
   factory Quote.fromJson(Json json) {
@@ -50,6 +51,10 @@ class Quote {
       freeDelivery: freeDelivery,
       prepMinutes: optInt(json['prep_minutes']),
       distanceKm: optDouble(json['distance_km']),
+      cardAccepted: switch (json['payment_methods']) {
+        final List<Object?> methods => methods.contains('card'),
+        _ => false,
+      },
     );
   }
 
@@ -83,6 +88,9 @@ class Quote {
   final int? prepMinutes;
   final double? distanceKm;
 
+  /// Whether the server takes a card today; cash always works.
+  final bool cardAccepted;
+
   Quote withCouponError(String? error) => Quote(
     subtotal: subtotal,
     deliveryFee: deliveryFee,
@@ -100,6 +108,7 @@ class Quote {
     distanceKm: distanceKm,
     couponType: couponType,
     freeDelivery: freeDelivery,
+    cardAccepted: cardAccepted,
   );
 }
 

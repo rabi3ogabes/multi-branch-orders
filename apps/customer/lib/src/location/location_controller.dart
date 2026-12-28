@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 
+import '../cart/cart_controller.dart';
 import '../data/data_providers.dart';
 import '../data/json.dart';
 import '../data/key_value_store.dart';
@@ -159,7 +160,7 @@ class LocationController extends Notifier<PickedLocation?> {
       lastIssue = null;
       final picked = PickedLocation(lat: position.lat, lng: position.lng);
       if (!ref.mounted) return picked;
-      await set(picked);
+      await choose(picked);
       return picked;
     } on LocationIssue catch (issue) {
       lastIssue = issue;
@@ -169,6 +170,14 @@ class LocationController extends Notifier<PickedLocation?> {
       lastIssue = LocationIssue.unavailable;
       return null;
     }
+  }
+
+  /// The customer says to deliver to [location]: like [set], and the cart
+  /// follows, so an order never goes to an address picked before.
+  Future<void> choose(PickedLocation location) async {
+    final cart = ref.read(cartControllerProvider.notifier);
+    await set(location);
+    await cart.deliverTo(location.addressId);
   }
 
   /// Uses [location] from now on and remembers it.

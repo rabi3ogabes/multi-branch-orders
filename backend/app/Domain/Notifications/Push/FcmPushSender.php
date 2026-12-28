@@ -148,6 +148,9 @@ final class FcmPushSender implements PushSender, PushTopics
         }
 
         $android = ['sound' => 'default'];
+        if ($message->channel !== null) {
+            $android['channel_id'] = $message->channel;
+        }
         $apnsHeaders = ['apns-priority' => $priority ? '10' : '5', 'apns-push-type' => 'alert'];
         $web = ['title' => $notification->title, 'body' => $notification->body, 'icon' => '/icons/Icon-192.png'];
 

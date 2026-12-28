@@ -31,7 +31,7 @@ Future<PickedLocation?> showLocationPicker(BuildContext context, {bool apply = t
     builder: (_) => const LocationPickerSheet(),
   );
   if (picked != null && apply) {
-    await container.read(locationControllerProvider.notifier).set(picked);
+    await container.read(locationControllerProvider.notifier).choose(picked);
   }
   return picked;
 }
