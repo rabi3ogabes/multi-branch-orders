@@ -57,6 +57,58 @@ enum OrderStatus: string
         return in_array($to, $this->next(), true);
     }
 
+    /**
+     * What a manager may set by hand: any later step, past the ones nobody
+     * pressed, or an earlier one after a wrong press (while the food is still
+     * in the kitchen, or from "arrived" to "on the way"). Never a step that
+     * belongs to dispatch, and never out of a finished order: its money and
+     * points are settled.
+     *
+     * @return list<self>
+     */
+    public function settable(bool $delivery): array
+    {
+        $road = $delivery ? [self::OnTheWay, self::Arrived, self::Delivered] : [self::Delivered];
+
+        return match ($this) {
+            self::Placed, self::PendingAcceptance => [self::Accepted, self::Preparing, self::Ready, ...$road, self::Rejected],
+            self::Accepted => [self::Preparing, self::Ready, ...$road, self::CancelledByBranch],
+            self::Preparing => [self::Accepted, self::Ready, ...$road, self::CancelledByBranch],
+            self::Ready, self::DriverAssigned, self::DriverAtBranch => [self::Accepted, self::Preparing, ...$road, self::CancelledByBranch],
+            self::PickedUp => [...$road, self::FailedDelivery],
+            self::OnTheWay => [self::Arrived, self::Delivered, self::FailedDelivery],
+            self::Arrived => [self::OnTheWay, self::Delivered, self::FailedDelivery],
+            default => [],
+        };
+    }
+
+    /** How far along its journey, 0 (new) to 6 (delivered); null for a side exit. */
+    public function step(): ?int
+    {
+        return match ($this) {
+            self::Placed, self::PendingAcceptance => 0,
+            self::Accepted => 1,
+            self::Preparing => 2,
+            self::Ready, self::DriverAssigned, self::DriverAtBranch => 3,
+            self::PickedUp, self::OnTheWay => 4,
+            self::Arrived => 5,
+            self::Delivered => 6,
+            default => null,
+        };
+    }
+
+    /** An earlier step of the journey than [$other]. */
+    public function isBefore(self $other): bool
+    {
+        return $this->step() !== null && $other->step() !== null && $this->step() < $other->step();
+    }
+
+    /** The order has left the branch (or was handed over). */
+    public function hasLeftBranch(): bool
+    {
+        return $this->step() !== null && $this->step() >= 4;
+    }
+
     /** Statuses only a delivery order passes through. */
     public function isDeliveryOnly(): bool
     {

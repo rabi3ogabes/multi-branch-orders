@@ -6,12 +6,14 @@ use App\Domain\Analytics\ControlTower\ControlTowerAccess;
 use App\Domain\Branches\Models\Branch;
 use App\Domain\Identity\Enums\Role;
 use App\Domain\Orders\Board\BranchBoard;
+use App\Domain\Orders\Board\ManualStatus;
 use App\Domain\Orders\Board\OrderMoves;
 use App\Domain\Orders\Board\OrderSheet;
 use App\Domain\Orders\Models\Order;
 use App\Domain\Orders\TransitionDenied;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Closure;
 use Filament\Notifications\Notification;
 use Filament\Widgets\Widget;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -31,7 +33,9 @@ use Throwable;
  * filter and type live in the address, so a board can be bookmarked.
  *
  * The order sheet carries the kitchen's buttons (accept, reject, move on a
- * step, cancel), under the same rules as the restaurant app.
+ * step, cancel), under the same rules as the restaurant app. HQ, brand and
+ * branch managers can also set any later status by hand, or take a wrong
+ * press back (ManualStatus).
  */
 class BranchOrdersBoard extends Widget
 {
@@ -119,17 +123,40 @@ class BranchOrdersBoard extends Widget
      */
     public function moveOrder(string $to, ?string $reason = null, ?int $prepMinutes = null): void
     {
+        $this->change(
+            fn (Order $order, User $user) => app(OrderMoves::class)->move($order, $user, $to, $reason, $prepMinutes),
+            fn (Order $order): string => OrderMoves::doneMessage($order, $to),
+        );
+    }
+
+    /**
+     * A manager sets the open order's status by hand. [$seen] is the status
+     * on their screen: an order that moved on meanwhile is left as it is.
+     */
+    public function setStatus(string $to, string $seen, ?string $reason = null, ?int $prepMinutes = null): void
+    {
+        $this->change(
+            fn (Order $order, User $user) => app(ManualStatus::class)->set($order, $user, $seen, $to, $reason, $prepMinutes),
+            fn (Order $order): string => ManualStatus::doneMessage($order),
+        );
+    }
+
+    /**
+     * Runs a change on the open order and says how it went.
+     *
+     * @param  Closure(Order, User): Order  $change
+     * @param  Closure(Order): string  $done
+     */
+    private function change(Closure $change, Closure $done): void
+    {
         $user = self::user();
-        $branch = $this->branch();
-        $order = $branch === null || $this->openOrderId === null
-            ? null
-            : Order::withoutGlobalScopes()->where('branch_id', $branch->id)->find($this->openOrderId);
+        $order = $this->openedOrder();
         if ($user === null || $order === null) {
             return;
         }
 
         try {
-            app(OrderMoves::class)->move($order, $user, $to, $reason, $prepMinutes);
+            $change($order, $user);
         } catch (AuthorizationException) {
             Notification::make()->title(BranchBoard::say('branch_board.actions.not_allowed'))->danger()->send();
 
@@ -149,7 +176,17 @@ class BranchOrdersBoard extends Widget
             return;
         }
 
-        Notification::make()->title(OrderMoves::doneMessage($order, $to))->success()->send();
+        Notification::make()->title($done($order))->success()->send();
+    }
+
+    /** The order whose sheet is open, when it is this branch's. */
+    private function openedOrder(): ?Order
+    {
+        $branch = $this->branch();
+
+        return $branch === null || $this->openOrderId === null
+            ? null
+            : Order::withoutGlobalScopes()->where('branch_id', $branch->id)->find($this->openOrderId);
     }
 
     /**
@@ -195,16 +232,16 @@ class BranchOrdersBoard extends Widget
     public function sheet(): ?array
     {
         $branch = $this->branch();
-        if ($branch === null || $this->openOrderId === null) {
-            return null;
-        }
-        $order = Order::withoutGlobalScopes()->where('branch_id', $branch->id)->find($this->openOrderId);
-
-        if ($order === null) {
+        $order = $this->openedOrder();
+        if ($branch === null || $order === null) {
             return null;
         }
 
-        return [...OrderSheet::for($order, $branch->timezone), 'actions' => app(OrderMoves::class)->options($order, self::user())];
+        return [
+            ...OrderSheet::for($order, $branch->timezone),
+            'actions' => app(OrderMoves::class)->options($order, self::user()),
+            'manual' => app(ManualStatus::class)->options($order, self::user()),
+        ];
     }
 
     /** @return array<string, mixed> */

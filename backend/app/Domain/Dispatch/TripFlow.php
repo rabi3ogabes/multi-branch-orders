@@ -25,6 +25,7 @@ use App\Domain\Orders\Enums\PaymentMethod;
 use App\Domain\Orders\Models\Order;
 use App\Domain\Orders\OrderStateMachine;
 use App\Domain\Orders\Support\Actor;
+use App\Domain\Orders\TransitionDenied;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Cache\Repository as Cache;
@@ -372,6 +373,71 @@ final class TripFlow
         });
 
         return $this->updated($trip, null);
+    }
+
+    /**
+     * A manager sets an order's status by hand, and its trip follows. An
+     * order that leaves with nobody assigned stops looking for a driver; with
+     * a driver, the whole trip leaves together. A delivered cash order counts
+     * as collected in full, and a finished trip pays and frees its driver.
+     *
+     * @param  OrderStatus  $seen  the status the manager was looking at
+     * @param  array<string, mixed>  $meta  as for OrderStateMachine::transition()
+     *
+     * @throws TransitionDenied when the order has moved on since, or another order of its trip can't leave yet
+     */
+    public function setStatus(Order $order, OrderStatus $seen, OrderStatus $to, User $by, array $meta = [], ?CarbonImmutable $now = null): Order
+    {
+        $now ??= CarbonImmutable::now();
+        $actor = Actor::staff($by);
+
+        $trip = DB::transaction(function () use ($order, $seen, $to, $actor, $meta, $now) {
+            $tripId = Order::withoutGlobalScopes()->findOrFail($order->id)->trip_id;
+            $trip = $tripId === null ? null : Trip::withoutGlobalScopes()->lockForUpdate()->find($tripId);
+            $locked = Order::withoutGlobalScopes()->lockForUpdate()->findOrFail($order->id);
+            if ($locked->status !== $seen || $locked->trip_id !== $tripId) {
+                throw TransitionDenied::between($locked->status, $to);
+            }
+
+            if ($trip !== null && $trip->driver_id === null) {
+                if ($to->hasLeftBranch()) {
+                    $this->detachOrder($locked, $now);
+                }
+                $trip = null;
+            }
+            if ($trip !== null && $to->hasLeftBranch() && in_array($trip->status, [TripStatus::Assigned, TripStatus::AtBranch], true)) {
+                $this->leaveTogether($trip, $locked, $actor, $now);
+            }
+
+            $driver = $trip === null ? null : Driver::withoutGlobalScopes()->findOrFail((int) $trip->driver_id);
+            $cash = $driver !== null && $to === OrderStatus::Delivered && $locked->payment_method === PaymentMethod::Cash;
+            if ($cash) {
+                $meta += ['cash_collected' => $locked->total, 'cash_expected' => $locked->total];
+            }
+
+            $this->machine->set($locked, $to, $actor, $meta);
+
+            if ($cash) {
+                $locked->forceFill(['cash_collected' => $locked->total])->save();
+                $this->cash->collect($driver, $locked, $locked->total);
+            }
+            if ($to === OrderStatus::FailedDelivery) {
+                $locked->forceFill(['failed_reason' => $meta['reason'] ?? null])->save();
+            }
+            if ($trip !== null && in_array($to, [OrderStatus::Delivered, OrderStatus::FailedDelivery], true)) {
+                $this->completeIfDone($trip, $driver, $now);
+            }
+            $order->setRawAttributes($locked->getAttributes(), true);
+
+            return $trip;
+        });
+
+        // A cancelled order leaves its trip by itself (SyncTripWithOrder).
+        if ($trip !== null && ! $to->isCancellation()) {
+            $this->updated($trip, null);
+        }
+
+        return $order->refresh();
     }
 
     /**
@@ -747,6 +813,31 @@ final class TripFlow
         $this->updated($current, $notify, $driver);
 
         return $current;
+    }
+
+    /**
+     * A manager says [$order] has left: its driver took every order of the
+     * trip along.
+     *
+     * @throws TransitionDenied when another order of the trip is still in the kitchen
+     */
+    private function leaveTogether(Trip $trip, Order $order, Actor $actor, CarbonImmutable $now): void
+    {
+        foreach ($this->orders($trip) as $other) {
+            if ($other->id === $order->id || $other->status->isFinal()) {
+                continue;
+            }
+            if ($other->status->isBefore(OrderStatus::Ready)) {
+                throw new TransitionDenied($order->status, OrderStatus::OnTheWay, __('orders.errors.trip_not_ready', ['code' => $other->code]));
+            }
+            $this->machine->set($other, OrderStatus::OnTheWay, $actor);
+        }
+
+        $trip->forceFill([
+            'status' => TripStatus::PickedUp,
+            'arrived_branch_at' => $trip->arrived_branch_at ?? $now,
+            'picked_up_at' => $now,
+        ])->save();
     }
 
     private function completeIfDone(Trip $trip, Driver $driver, CarbonImmutable $now): void

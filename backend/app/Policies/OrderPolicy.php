@@ -52,6 +52,16 @@ class OrderPolicy
             && $this->worksAtBranch($user, $branch->id, $branch->brand_id);
     }
 
+    /** Set the status by hand: HQ, the brand's managers and the branch's managers; never branch staff. */
+    public function setStatus(User $user, Order $order): bool
+    {
+        $branch = Branch::withoutGlobalScopes()->find($order->branch_id);
+
+        return $branch !== null
+            && $this->tenant()->canAccessBranch($branch->id)
+            && $this->managesBranch($user, $branch->id, $branch->brand_id);
+    }
+
     private function isOwner(User $user, Order $order): bool
     {
         return $order->customer()->where('user_id', $user->id)->exists();

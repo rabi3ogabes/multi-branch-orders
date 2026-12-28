@@ -42,7 +42,7 @@ final class PrepHistory
             ->where('accepted_at', '<', $to)
             ->orderBy('accepted_at')
             ->orderBy('id')
-            ->get(['id', 'accepted_at', 'ready_actual_at', 'cancelled_at']);
+            ->get(['id', 'accepted_at', 'ready_actual_at', 'actual_prep_min', 'cancelled_at']);
 
         $queues = [];
         $kitchen = new SplMinHeap;
@@ -59,7 +59,9 @@ final class PrepHistory
             $kitchen->insert($finished === null ? PHP_INT_MAX : $finished->getTimestamp());
         }
 
+        // An order a manager set past "ready" by hand has no prep time to learn from.
         $finished = $orders->filter(fn (Order $o) => $o->accepted_at !== null && $o->accepted_at->greaterThanOrEqualTo($from)
+            && $o->actual_prep_min !== null
             && $o->ready_actual_at !== null && $o->ready_actual_at->greaterThanOrEqualTo($o->accepted_at));
         $lines = $this->lines($finished->pluck('id')->all());
 

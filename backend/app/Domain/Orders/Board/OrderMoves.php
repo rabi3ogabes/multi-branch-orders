@@ -65,7 +65,7 @@ final class OrderMoves
         $options = [...$none, 'can' => true];
 
         if ($this->allowed($order, OrderStatus::Accepted)) {
-            $options['accept'] = ['default' => $this->defaultPrep($order), 'choices' => self::PREP_CHOICES];
+            $options['accept'] = ['default' => self::defaultPrep($order), 'choices' => self::PREP_CHOICES];
         }
         if ($this->allowed($order, OrderStatus::Rejected)) {
             $options['reject'] = self::REJECT_REASONS;
@@ -164,7 +164,7 @@ final class OrderMoves
     }
 
     /** The prediction, rounded to the nearest offered choice. */
-    private function defaultPrep(Order $order): int
+    public static function defaultPrep(Order $order): int
     {
         $predicted = max(1, (int) $order->predicted_prep_min);
         $best = self::PREP_CHOICES[0];

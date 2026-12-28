@@ -35,7 +35,8 @@ beforeEach(function () {
     $this->finished = function (Branch $branch, CarbonImmutable $accepted, ?CarbonImmutable $ready, array $lines, array $overrides = []): Order {
         $order = $this->kit->order($branch, [
             'status' => $ready === null ? 'cancelled_by_branch' : 'delivered',
-            'accepted_at' => $accepted, 'ready_actual_at' => $ready, ...$overrides,
+            'accepted_at' => $accepted, 'ready_actual_at' => $ready,
+            'actual_prep_min' => $ready === null ? null : (int) round($accepted->diffInMinutes($ready)), ...$overrides,
         ]);
         foreach ($lines as [$minutes, $quantity]) {
             DB::table('order_items')->insert([

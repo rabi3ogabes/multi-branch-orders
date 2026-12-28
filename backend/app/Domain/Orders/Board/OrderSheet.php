@@ -8,6 +8,7 @@ use App\Domain\Orders\Models\OrderEvent;
 use App\Domain\Orders\Models\OrderItem;
 use App\Domain\Orders\Models\OrderItemOption;
 use App\Filament\Support\Money;
+use App\Models\User;
 
 /**
  * One order as the branch board's side sheet shows it: who, what, where,
@@ -25,6 +26,7 @@ final class OrderSheet
         $address = is_array($order->delivery_address) ? $order->delivery_address : [];
         $vehicle = is_array($order->vehicle) ? $order->vehicle : [];
         $lanes = $order->branch->laneNames();
+        $managers = self::managers($order);
 
         return [
             'id' => $order->id,
@@ -80,10 +82,36 @@ final class OrderSheet
                 ->map(fn (OrderEvent $event): array => [
                     'label' => $order->statusLabel($event->to_status),
                     'time' => $event->created_at->setTimezone($timezone)->format('H:i'),
-                    'by' => __('branch_board.actors.'.$event->actor_type->value),
+                    'by' => isset($managers[$event->id])
+                        ? BranchBoard::say('branch_board.actors.manager', ['name' => $managers[$event->id]])
+                        : __('branch_board.actors.'.$event->actor_type->value),
                 ])
                 ->values()
                 ->all(),
         ];
+    }
+
+    /**
+     * Who set a status by hand (ManualStatus): event id => name.
+     *
+     * @return array<int, string>
+     */
+    private static function managers(Order $order): array
+    {
+        $byHand = $order->events->filter(fn (OrderEvent $e): bool => ($e->meta['manual'] ?? false) === true && $e->actor_id !== null);
+        if ($byHand->isEmpty()) {
+            return [];
+        }
+        $names = User::query()->whereKey($byHand->pluck('actor_id')->unique()->all())->pluck('name', 'id');
+
+        $managers = [];
+        foreach ($byHand as $event) {
+            $name = $names->get((int) $event->actor_id);
+            if (is_string($name)) {
+                $managers[$event->id] = $name;
+            }
+        }
+
+        return $managers;
     }
 }

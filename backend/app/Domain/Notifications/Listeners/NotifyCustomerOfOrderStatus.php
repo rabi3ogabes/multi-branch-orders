@@ -38,19 +38,26 @@ final class NotifyCustomerOfOrderStatus implements ShouldQueue
 
     public function shouldQueue(OrderStatusChanged|OrderRerouted $event): bool
     {
-        return $event instanceof OrderRerouted || $this->messages->forStatus($event->order, $event->to) !== null;
+        return $event instanceof OrderRerouted || $this->messages->updateFor($event->order, $event->from, $event->to) !== null;
     }
 
     public function handle(OrderStatusChanged|OrderRerouted $event): void
     {
         $notification = $event instanceof OrderRerouted
             ? $this->messages->forReroute($event->order)
-            : $this->messages->forStatus($event->order, $event->to);
+            : $this->forChange($event);
 
         if ($notification instanceof Notification) {
             // A retry does not message the customer again if an earlier try did.
             $this->deliverOnce(fn () => $this->notify($event->order->customer_id, $notification));
         }
+    }
+
+    private function forChange(OrderStatusChanged $event): ?Notification
+    {
+        $update = $this->messages->updateFor($event->order, $event->from, $event->to);
+
+        return $update === null ? null : $this->messages->forStatus($event->order, $update);
     }
 
     private function notify(int $customerId, Notification $notification): void
