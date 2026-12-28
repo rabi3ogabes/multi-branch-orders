@@ -69,4 +69,14 @@ void main() {
     );
     expectShippedLook();
   });
+
+  // Android restarts a "sticky" service on its own after killing the app, and
+  // the plugin crashes on that restart: the next order's push is then lost.
+  test('a killed app is left for the next push to start, not restarted by Android', () async {
+    await AlarmNotifications().startKeepAlive(title: 'Lusail', body: 'Board is live');
+    expect(
+      argumentsOf('startForegroundService')['startType'],
+      AndroidServiceStartType.startNotSticky.index,
+    );
+  });
 }
