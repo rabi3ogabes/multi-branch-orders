@@ -133,8 +133,10 @@ class StopAddress {
     required this.lng,
     this.line,
     this.area,
+    this.zone,
     this.building,
     this.floor,
+    this.apartment,
     this.notes,
     this.carPlate,
   });
@@ -142,18 +144,27 @@ class StopAddress {
   factory StopAddress.fromJson(Map<String, Object?> json) => StopAddress(
     line: optText(json['line']),
     area: optText(json['area']),
+    zone: optText(json['zone']),
     building: optText(json['building']),
     floor: optText(json['floor']),
+    apartment: optText(json['apartment']),
     notes: optText(json['notes']),
     carPlate: optText(json['car_plate']),
     lat: doubleOr(json['lat']),
     lng: doubleOr(json['lng']),
   );
 
+  /// The street, by number ("840") or by name.
   final String? line;
+
+  /// The area's name, on older orders.
   final String? area;
+
+  /// The zone's number ("66").
+  final String? zone;
   final String? building;
   final String? floor;
+  final String? apartment;
 
   /// Directions from the customer, e.g. "Gate 3".
   final String? notes;

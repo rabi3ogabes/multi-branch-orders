@@ -330,6 +330,26 @@ void main() {
     expect(uploader.sourceError.value, isNull);
   });
 
+  test('a GPS that failed to start is asked again, a working one is left alone', () async {
+    await uploader.start(interval: const Duration(seconds: 4));
+    await uploader.restartIfFailed();
+    expect(source.watched, hasLength(1));
+
+    source.fail(StateError('location services off'));
+    await _settle();
+    await uploader.restartIfFailed();
+    expect(source.watched, hasLength(2));
+
+    source.emit(at(0));
+    await _settle();
+    expect(uploader.sourceError.value, isNull);
+    expect(uploader.lastPoint, isNotNull);
+
+    await uploader.stop();
+    await uploader.restartIfFailed();
+    expect(source.watched, hasLength(2));
+  });
+
   test('intervals are clamped to 2 s – 5 min', () async {
     await uploader.start(interval: Duration.zero);
     expect(uploader.interval, LocationUploader.minInterval);

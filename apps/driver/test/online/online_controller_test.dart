@@ -101,6 +101,31 @@ void main() {
       expect(harness.container.read(onlineControllerProvider).offlineByServer, isFalse);
     });
 
+    test('signing out stops location sharing, whatever the profile still says', () async {
+      await start(status: 'available');
+      expect(harness.uploader.isRunning, isTrue);
+
+      await harness.signIn(null);
+      expect(harness.uploader.isRunning, isFalse);
+
+      harness.profiles.replace(makeProfile(status: 'on_trip'));
+      await harness.settle();
+      expect(harness.uploader.isRunning, isFalse);
+    });
+
+    test('the next driver starts from their own profile', () async {
+      await start(status: 'available');
+      await harness.signIn(null);
+
+      harness.profiles.initial = makeProfile();
+      harness.container.invalidate(driverProfileProvider);
+      await harness.signIn(makeUser(id: 71));
+
+      expect(isOnline(), isFalse);
+      expect(harness.uploader.isRunning, isFalse);
+      expect(harness.container.read(onlineControllerProvider).offlineByServer, isFalse);
+    });
+
     test('an upload refused as offline reads the profile again', () async {
       await start(status: 'available');
       final before = harness.profiles.refreshes;

@@ -9,6 +9,7 @@ import '../data/models.dart';
 import '../online/online_controller.dart';
 import '../realtime/driver_event.dart';
 import '../realtime/driver_feed.dart';
+import '../session/session_controller.dart';
 import '../trip/trip_controller.dart';
 
 /// The time source for offer expiry. Override with a fixed clock in tests.
@@ -96,17 +97,25 @@ final class OfferAcceptFailed extends AcceptResult {
 /// Offers arrive by realtime and push (through [driverEventsProvider]) and,
 /// as a safety net, by polling `currentOffer()` every [offerPollInterval]
 /// while the driver is online without a trip. The offer closes on accept,
-/// decline, `offer.withdrawn`, or when its countdown runs out.
+/// decline, `offer.withdrawn`, or when its countdown runs out. Signing out, or
+/// in as someone else, clears it.
 class OfferController extends Notifier<OfferState> {
   Timer? _poll;
   Timer? _expiry;
   bool _polling = false;
+
+  /// Rises with each sign-in or sign-out: an answer for the last one is dropped.
+  int _session = 0;
 
   /// Offers that already closed: a late push or poll must not reopen them.
   final Set<int> _handled = {};
 
   @override
   OfferState build() {
+    final driver = ref.watch(currentUserProvider.select((user) => user?.id));
+    _session++;
+    if (driver == null) return const OfferState();
+
     ref.onDispose(() {
       _poll?.cancel();
       _expiry?.cancel();
@@ -139,11 +148,12 @@ class OfferController extends Notifier<OfferState> {
 
   /// Asks the server for a pending offer (D4) unless one is already shown.
   Future<void> pollNow() async {
-    if (_polling || state.isShowing) return;
+    if (_polling || state.isShowing || ref.read(currentUserProvider) == null) return;
     _polling = true;
+    final session = _session;
     try {
       final offer = await ref.read(driverApiProvider).currentOffer();
-      if (ref.mounted && offer != null) present(offer);
+      if (ref.mounted && session == _session && offer != null) present(offer);
     } on AppFailure catch (failure) {
       debugPrint('Offer poll failed: $failure');
     } finally {
@@ -185,15 +195,19 @@ class OfferController extends Notifier<OfferState> {
     final offer = state.offer;
     if (offer == null || state.isBusy) return null;
     state = OfferState(offer: offer, isAccepting: true);
+    final session = _session;
+    final trips = ref.read(tripControllerProvider.notifier)..expectTrip(offer.tripId);
     try {
       final trip = await ref.read(driverApiProvider).acceptOffer(offer.id);
-      if (!ref.mounted) return OfferAccepted(trip);
-      ref.read(tripControllerProvider.notifier).show(trip);
+      if (!ref.mounted || session != _session) return OfferAccepted(trip);
+      trips.show(trip);
       unawaited(ref.read(driverProfileProvider.notifier).refresh());
       _close(offer.id, OfferClosure.accepted);
       return OfferAccepted(trip);
     } on AppFailure catch (failure) {
-      if (!ref.mounted) return OfferAcceptFailed(failure);
+      if (!ref.mounted || session != _session) return OfferAcceptFailed(failure);
+      // The branch may still hand them this very trip.
+      trips.expectTrip(null);
       if (failure is ConflictFailure || failure is NotFoundFailure) {
         // Expired, withdrawn or taken while the driver decided.
         _close(offer.id, OfferClosure.taken);
@@ -211,12 +225,13 @@ class OfferController extends Notifier<OfferState> {
     final offer = state.offer;
     if (offer == null || state.isBusy) return;
     state = OfferState(offer: offer, isDeclining: true);
+    final session = _session;
     try {
       await ref.read(driverApiProvider).declineOffer(offer.id, reason: reason);
     } on AppFailure catch (failure) {
       debugPrint('Decline failed: $failure');
     }
-    if (ref.mounted) _close(offer.id, OfferClosure.declined);
+    if (ref.mounted && session == _session) _close(offer.id, OfferClosure.declined);
   }
 
   /// Forgets the last closure once the screen has reacted to it.

@@ -46,6 +46,7 @@ final class SendDriverPush implements ShouldQueue
                 'offer_id' => (string) $event->offerId,
                 'trip_id' => (string) $event->tripId,
                 'expires_at' => (string) ($event->offer['expires_at'] ?? ''),
+                'expires_in_s' => (string) $event->secondsLeft(),
                 'earnings' => (string) ($event->offer['earnings'] ?? 0),
             ], [
                 'amount' => $this->money((int) ($event->offer['earnings'] ?? 0), (string) ($event->offer['currency'] ?? '')),

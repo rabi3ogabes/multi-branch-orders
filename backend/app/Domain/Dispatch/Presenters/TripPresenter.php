@@ -120,6 +120,7 @@ final class TripPresenter
                 'zone' => $address['zone'] ?? null,
                 'building' => $address['building'] ?? null,
                 'floor' => $address['floor'] ?? null,
+                'apartment' => $address['apartment'] ?? null,
                 'notes' => $address['directions'] ?? null,
                 'car_plate' => self::text($address['car_plate'] ?? null),
                 'lat' => $order->delivery_lat,

@@ -13,6 +13,7 @@ import '../offline/action_queue.dart';
 import '../offline/action_runner.dart';
 import '../offline/offline_providers.dart';
 import '../offline/pending_action.dart';
+import '../session/session_controller.dart';
 import '../trip/trip_controller.dart';
 
 /// Result of asking for location before going online.
@@ -32,6 +33,9 @@ enum LocationAccess {
 
 /// The location permission prompts the online toggle needs. Tests use a fake.
 abstract interface class LocationPermissionGate {
+  /// Whether location is switched on for the whole phone.
+  Future<bool> isServiceEnabled();
+
   /// Location services on, then "while using the app".
   Future<LocationAccess> requestForeground();
 
@@ -52,6 +56,16 @@ abstract interface class LocationPermissionGate {
 /// [LocationPermissionGate] backed by permission_handler and geolocator.
 class DeviceLocationPermissionGate implements LocationPermissionGate {
   const DeviceLocationPermissionGate();
+
+  @override
+  Future<bool> isServiceEnabled() async {
+    try {
+      return await Geolocator.isLocationServiceEnabled();
+    } on Object catch (error) {
+      debugPrint('Location service check failed: $error');
+      return true;
+    }
+  }
 
   @override
   Future<LocationAccess> requestForeground() async {
@@ -147,13 +161,15 @@ class OnlineState {
 /// - When the server refuses an upload because it has the driver offline,
 ///   the profile is read again; a switch to offline the driver did not ask
 ///   for raises [OnlineState.offlineByServer].
+/// - Signed out, nothing is shared and the last driver's choice is forgotten.
 class OnlineController extends Notifier<OnlineState> {
   bool _rechecking = false;
 
   @override
   OnlineState build() {
+    ref.watch(currentUserProvider.select((user) => user?.id));
     ref.listen<AsyncValue<DriverProfile>>(driverProfileProvider, (previous, next) {
-      _noticeServerChange(previous?.value, next.value);
+      _noticeServerChange(_known(previous), _known(next));
       _syncUploader();
     });
     ref.listen<int>(locationRefusalsProvider, (previous, next) {
@@ -178,15 +194,22 @@ class OnlineController extends Notifier<OnlineState> {
     return const OnlineState();
   }
 
-  DriverProfile? get _profile => ref.read(driverProfileProvider).value;
+  DriverProfile? get _profile => _known(ref.read(driverProfileProvider));
+
+  /// The profile, unless it is being replaced: after a new sign-in the old
+  /// value is the last driver's.
+  static DriverProfile? _known(AsyncValue<DriverProfile>? profile) =>
+      profile == null || profile.isLoading ? null : profile.value;
 
   /// Switches status. Returns the failure to show, or null on success
   /// (including "queued, will sync").
   Future<AppFailure?> setOnline(bool online) async {
     if (state.isBusy) return null;
     state = OnlineState(target: online, isBusy: true);
+    final driver = ref.read(currentUserProvider)?.id;
     final outcome = await ref.read(actionRunnerProvider).setStatus(online: online);
-    if (!ref.mounted) return null;
+    // Signed out meanwhile: the answer is the last driver's.
+    if (!ref.mounted || ref.read(currentUserProvider)?.id != driver) return null;
     final profiles = ref.read(driverProfileProvider.notifier);
     switch (outcome) {
       case ActionDone(:final value):
@@ -241,9 +264,10 @@ class OnlineController extends Notifier<OnlineState> {
   /// Starts, retimes or stops the uploader to match the current status.
   void _syncUploader() {
     if (!ref.mounted) return;
-    final online = state.target ?? _profile?.isOnline ?? false;
-    final uploader = ref.read(locationUploaderProvider);
+    final signedIn = ref.read(currentUserProvider) != null;
     final profile = _profile;
+    final online = signedIn && (state.target ?? profile?.isOnline ?? false);
+    final uploader = ref.read(locationUploaderProvider);
     if (!online || profile == null) {
       if (uploader.isRunning) unawaited(uploader.stop());
       return;
@@ -264,5 +288,7 @@ final onlineControllerProvider = NotifierProvider<OnlineController, OnlineState>
 final isOnlineProvider = Provider<bool>((ref) {
   final pending = ref.watch(onlineControllerProvider).target;
   if (pending != null) return pending;
-  return ref.watch(driverProfileProvider).value?.isOnline ?? false;
+  final profile = ref.watch(driverProfileProvider);
+  // Loading after a sign-in, the old value is the last driver's.
+  return !profile.isLoading && (profile.value?.isOnline ?? false);
 });

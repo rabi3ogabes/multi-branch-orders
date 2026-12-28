@@ -2,7 +2,9 @@
 
 namespace App\Domain\Dispatch\Events;
 
+use App\Domain\Dispatch\Presenters\OfferPresenter;
 use App\Domain\Shared\Queue\BroadcastRetry;
+use Carbon\CarbonImmutable;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
@@ -44,6 +46,14 @@ class OfferMade implements ShouldBroadcast, ShouldDispatchAfterCommit
     /** @return array<string, mixed> */
     public function broadcastWith(): array
     {
-        return ['offer' => $this->offer];
+        return ['offer' => [...$this->offer, 'expires_in_s' => $this->secondsLeft()]];
+    }
+
+    /** Seconds left now: a queued or retried send goes out later than the offer was made. */
+    public function secondsLeft(): float
+    {
+        $expiresAt = $this->offer['expires_at'] ?? null;
+
+        return is_string($expiresAt) ? OfferPresenter::secondsLeft(CarbonImmutable::parse($expiresAt)) : 0.0;
     }
 }

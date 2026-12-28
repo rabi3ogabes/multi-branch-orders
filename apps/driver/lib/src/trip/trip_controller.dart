@@ -13,6 +13,25 @@ import '../offline/action_runner.dart';
 import '../offline/offline_providers.dart';
 import '../realtime/driver_event.dart';
 import '../realtime/driver_feed.dart';
+import '../session/session_controller.dart';
+
+/// How often the trip is read again while the driver waits for the kitchen:
+/// the one moment only the server can end, if its event and push were missed.
+const kitchenPollInterval = Duration(seconds: 25);
+
+/// Something that happened to the trip without the driver, to tell them.
+enum TripNotice {
+  /// The branch or HQ gave them a trip.
+  assigned('driver.trip.notice.assigned'),
+
+  /// The kitchen finished while they waited at the branch.
+  foodReady('driver.trip.notice.food_ready');
+
+  const TripNotice(this.messageKey);
+
+  /// Translation key of the message.
+  final String messageKey;
+}
 
 /// A step the driver takes on a trip.
 enum TripStepKind { arrivedBranch, pickup, arrivedCustomer, delivered, failed }
@@ -99,6 +118,7 @@ class TripState {
     this.isBusy = false,
     this.failure,
     this.withdrawnReason,
+    this.notice,
   });
 
   /// The active trip (server copy with any queued steps applied), or null.
@@ -116,6 +136,9 @@ class TripState {
   /// Set when dispatch took the trip away (`trip.withdrawn`).
   final String? withdrawnReason;
 
+  /// What the driver has not been told yet (see `tellTripNotice`).
+  final TripNotice? notice;
+
   bool get hasTrip => trip != null;
 
   TripState copyWith({
@@ -127,12 +150,15 @@ class TripState {
     bool clearFailure = false,
     String? withdrawnReason,
     bool clearWithdrawn = false,
+    TripNotice? notice,
+    bool clearNotice = false,
   }) => TripState(
     trip: clearTrip ? null : (trip ?? this.trip),
     isLoading: isLoading ?? this.isLoading,
     isBusy: isBusy ?? this.isBusy,
     failure: clearFailure ? null : (failure ?? this.failure),
     withdrawnReason: clearWithdrawn ? null : (withdrawnReason ?? this.withdrawnReason),
+    notice: clearNotice ? null : (notice ?? this.notice),
   );
 }
 
@@ -163,10 +189,40 @@ final class StepFailed extends StepResult {
 /// Steps go through [ActionRunner]: online they are sent at once; offline
 /// they are queued and the trip advances locally ([advanceTrip]) so the
 /// driver keeps working. Realtime `trip.updated` and queue syncs keep the
-/// server copy current without undoing queued steps.
+/// server copy current without undoing queued steps. Missed events are made
+/// up for: the trip is read again when the socket or the network comes back,
+/// and every [kitchenPollInterval] while waiting for the kitchen.
+///
+/// It belongs to the signed-in driver: signing out, or in as someone else,
+/// starts it afresh.
 class TripController extends Notifier<TripState> {
+  Timer? _kitchenPoll;
+
+  /// Rises with each sign-in or sign-out: an answer for the last one is dropped.
+  int _session = 0;
+
+  /// Rises whenever something newer than a running [refresh] set the trip.
+  int _changes = 0;
+
+  /// The first copy arrived: a trip that appears from now on is news.
+  bool _loaded = false;
+
+  /// The trip of the offer the driver is accepting.
+  int? _expected;
+
   @override
   TripState build() {
+    final driver = ref.watch(currentUserProvider.select((user) => user?.id));
+    _session++;
+    _loaded = false;
+    _expected = null;
+    if (driver == null) return const TripState();
+
+    ref.onDispose(() {
+      _kitchenPoll?.cancel();
+      _kitchenPoll = null;
+    });
+    listenSelf((_, next) => _pollKitchen(next.trip?.nextAction == NextAction.waitReady));
     ref.listen<AsyncValue<DriverEvent>>(driverEventsProvider, (_, next) {
       if (next case AsyncData(:final value)) _onEvent(value);
     });
@@ -176,28 +232,53 @@ class TripController extends Notifier<TripState> {
     ref.listen<bool>(connectivityProvider, (previous, online) {
       if (online && previous == false) unawaited(refresh());
     });
+    ref.listen<AsyncValue<int>>(feedConnectionsProvider, (_, next) {
+      if (next case AsyncData(:final value) when value > 0) unawaited(refresh());
+    });
     unawaited(Future.microtask(refresh));
     return const TripState(isLoading: true);
   }
 
   /// Fetches the active trip (D7).
   Future<void> refresh() async {
-    if (!ref.mounted) return;
+    if (!ref.mounted || ref.read(currentUserProvider) == null) return;
+    final api = ref.read(driverApiProvider);
+    final session = _session;
+    bool current() => ref.mounted && session == _session;
+
     state = state.copyWith(isLoading: true);
     try {
-      final trip = await ref.read(driverApiProvider).currentTrip();
-      if (!ref.mounted) return;
+      Trip? trip;
+      int before;
+      do {
+        // Again when a step or an event changed the trip while this was on
+        // its way: the answer may be older than what is on screen.
+        before = _changes;
+        trip = await api.currentTrip();
+        if (!current()) return;
+      } while (before != _changes);
       state = state.copyWith(isLoading: false, clearFailure: true);
       _adopt(trip, authoritative: true);
+      _loaded = true;
     } on AppFailure catch (failure) {
-      if (!ref.mounted) return;
+      if (!current()) return;
       state = state.copyWith(isLoading: false, failure: failure);
     }
   }
 
   /// Shows [trip] at once, e.g. the trip an accepted offer returned (D5).
   void show(Trip trip) {
+    _changes++;
     state = state.copyWith(trip: trip, clearFailure: true, clearWithdrawn: true);
+  }
+
+  /// The trip of the offer being accepted, or null when it was not: its
+  /// arrival is no news to the driver.
+  void expectTrip(int? tripId) => _expected = tripId;
+
+  /// The driver has been told.
+  void acknowledgeNotice() {
+    if (state.notice != null) state = state.copyWith(clearNotice: true);
   }
 
   /// Clears a finished trip and the withdrawn notice.
@@ -262,6 +343,7 @@ class TripController extends Notifier<TripState> {
     int? cashCollected,
   }) async {
     if (!ref.read(connectivityProvider)) return const StepFailed(NetworkFailure());
+    final session = _session;
     state = state.copyWith(isBusy: true);
     try {
       final trip = await ref
@@ -272,13 +354,14 @@ class TripController extends Notifier<TripState> {
             photoPath: photoPath,
             cashCollected: cashCollected,
           );
-      if (!ref.mounted) return const StepDone();
+      if (!ref.mounted || session != _session) return const StepDone();
       state = state.copyWith(isBusy: false);
+      _changes++;
       _adopt(trip, authoritative: true);
       _afterStep();
       return const StepDone();
     } on AppFailure catch (failure) {
-      if (ref.mounted) state = state.copyWith(isBusy: false);
+      if (ref.mounted && session == _session) state = state.copyWith(isBusy: false);
       return StepFailed(failure);
     }
   }
@@ -297,16 +380,19 @@ class TripController extends Notifier<TripState> {
     String? orderCode,
   }) async {
     if (state.isBusy) return const StepFailed(ConflictFailure());
+    final session = _session;
     state = state.copyWith(isBusy: true);
     final outcome = await run();
-    if (!ref.mounted) return const StepDone();
+    if (!ref.mounted || session != _session) return const StepDone();
     state = state.copyWith(isBusy: false);
     switch (outcome) {
       case ActionDone(:final value):
+        _changes++;
         _adopt(value, authoritative: true);
         _afterStep();
         return const StepDone();
       case ActionQueued():
+        _changes++;
         final trip = state.trip;
         if (trip != null) {
           state = state.copyWith(trip: advanceTrip(trip, kind, orderCode: orderCode));
@@ -314,7 +400,13 @@ class TripController extends Notifier<TripState> {
         _afterStep();
         return const StepQueued();
       case ActionFailed(:final failure):
-        if (failure is ConflictFailure || failure is NotFoundFailure) unawaited(refresh());
+        // Out of step with the server, or the orders to pick up changed
+        // unseen: without a new copy every retry would fail the same way.
+        if (failure is ConflictFailure ||
+            failure is NotFoundFailure ||
+            (kind == TripStepKind.pickup && failure is ValidationFailure)) {
+          unawaited(refresh());
+        }
         return StepFailed(failure);
     }
   }
@@ -345,7 +437,7 @@ class TripController extends Notifier<TripState> {
       if (authoritative && !_hasQueuedSteps(current?.id)) {
         // Keep a just-completed trip on screen until the driver dismisses it.
         if (current != null && current.nextAction == NextAction.done) return;
-        state = state.copyWith(clearTrip: true);
+        state = state.copyWith(clearTrip: true, clearNotice: true);
       }
       return;
     }
@@ -355,7 +447,31 @@ class TripController extends Notifier<TripState> {
         tripProgress(trip) < tripProgress(current)) {
       return;
     }
-    state = state.copyWith(trip: trip, clearWithdrawn: true);
+    state = state.copyWith(trip: trip, clearWithdrawn: true, notice: _noticeFor(current, trip));
+  }
+
+  /// What to tell the driver about [next] replacing [current]; null when they
+  /// did it themself or already know.
+  TripNotice? _noticeFor(Trip? current, Trip next) {
+    if (!next.isActive) return null;
+    if (current?.id != next.id) {
+      return _loaded && next.id != _expected ? TripNotice.assigned : null;
+    }
+    return current?.nextAction == NextAction.waitReady && next.nextAction == NextAction.pickup
+        ? TripNotice.foodReady
+        : null;
+  }
+
+  /// Reads the trip again now and then while the driver waits for the food.
+  void _pollKitchen(bool waiting) {
+    if (!waiting) {
+      _kitchenPoll?.cancel();
+      _kitchenPoll = null;
+      return;
+    }
+    _kitchenPoll ??= Timer.periodic(kitchenPollInterval, (_) {
+      if (!state.isBusy && ref.read(connectivityProvider)) unawaited(refresh());
+    });
   }
 
   bool _hasQueuedSteps(int? tripId) {
@@ -373,9 +489,13 @@ class TripController extends Notifier<TripState> {
 
   void _onEvent(DriverEvent event) {
     if (event case TripUpdated(:final trip)) {
+      _changes++;
       _adopt(trip, authoritative: false);
     } else if (event case TripWithdrawn(:final tripId, :final reason)) {
       if (state.trip?.id == tripId) {
+        _changes++;
+        // Given back to them later, it is news again.
+        _expected = null;
         state = TripState(withdrawnReason: reason);
         unawaited(ref.read(driverProfileProvider.notifier).refresh());
       }
@@ -387,7 +507,10 @@ class TripController extends Notifier<TripState> {
     switch (event) {
       case ActionSynced(:final response):
         final trip = _decode(response);
-        if (trip != null) _adopt(trip, authoritative: false);
+        if (trip != null) {
+          _changes++;
+          _adopt(trip, authoritative: false);
+        }
         if (!_hasQueuedSteps(state.trip?.id)) unawaited(refresh());
       case ActionDropped():
       case ActionConflicted():

@@ -105,6 +105,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (open == true) await action();
   }
 
+  /// Opens the settings page that can bring location back: the phone's own
+  /// switch when it is off, else this app's permissions. Coming back starts
+  /// the sharing again.
+  Future<void> _openLocationFix() async {
+    final gate = ref.read(locationPermissionGateProvider);
+    if (await gate.isServiceEnabled()) {
+      await gate.openAppSettings();
+    } else {
+      await gate.openLocationSettings();
+    }
+  }
+
   Future<void> _refresh() async {
     ref.invalidate(earningsProvider(EarningsPeriod.today));
     await Future.wait([
@@ -141,7 +153,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final isOnline = ref.watch(isOnlineProvider);
     final trip = ref.watch(tripControllerProvider.select((state) => state.trip));
     final locationError = ref.watch(locationErrorProvider);
-    final value = profile.value;
+    // Loading after a sign-in, the old value is the last driver's.
+    final value = profile.isLoading ? null : profile.value;
 
     return OfferLauncher(
       child: Scaffold(
@@ -190,8 +203,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     icon: Icons.location_disabled_rounded,
                     text: 'driver.home.location_problem'.tr(),
                     actionLabel: 'driver.online.open_settings'.tr(),
-                    onAction: () =>
-                        unawaited(ref.read(locationPermissionGateProvider).openAppSettings()),
+                    onAction: () => unawaited(_openLocationFix()),
                   ),
                 ],
                 const SizedBox(height: AppSpace.lg),

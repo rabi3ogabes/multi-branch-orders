@@ -16,8 +16,11 @@ import 'package:driver/src/offline/pending_action.dart';
 import 'package:driver/src/online/online_controller.dart';
 import 'package:driver/src/realtime/driver_event.dart';
 import 'package:driver/src/realtime/driver_feed.dart';
+import 'package:driver/src/session/session_controller.dart';
+import 'package:driver/src/shell/connection_status.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:ui_kit/ui_kit.dart';
 
 /// Shared fixtures and fakes for the driver feature tests (§3 payloads).
 
@@ -182,9 +185,13 @@ class FakeDriverApi implements DriverApi {
   final List<int> declined = [];
   int currentTripCalls = 0;
 
+  /// Answers still on their way, used before [currentTripResult].
+  final List<Future<Trip?>> slowTrips = [];
+
   @override
   Future<Trip?> currentTrip() async {
     currentTripCalls++;
+    if (slowTrips.isNotEmpty) return slowTrips.removeAt(0);
     return currentTripResult;
   }
 
@@ -275,7 +282,8 @@ class FakeActionRunner implements ActionRunner {
 class FakeProfileController extends DriverProfileController {
   FakeProfileController(this.initial);
 
-  final DriverProfile initial;
+  /// What a load answers.
+  DriverProfile initial;
   int refreshes = 0;
 
   @override
@@ -299,6 +307,9 @@ class FakeUploader implements LocationUploader {
   final ValueNotifier<int> _refusals = ValueNotifier<int>(0);
 
   @override
+  final ValueNotifier<LocationPoint?> lastFix = ValueNotifier<LocationPoint?>(null);
+
+  @override
   bool get isRunning => _running;
 
   @override
@@ -319,6 +330,11 @@ class FakeUploader implements LocationUploader {
   }
 
   @override
+  Future<void> restartIfFailed() async {
+    calls.add('restart');
+  }
+
+  @override
   Future<void> stop({bool flush = true}) async {
     calls.add('stop');
     _running = false;
@@ -331,6 +347,13 @@ class FakeUploader implements LocationUploader {
 /// Grants location without asking.
 class FakePermissionGate implements LocationPermissionGate {
   LocationAccess access = LocationAccess.granted;
+  bool serviceEnabled = true;
+
+  /// The settings pages opened: `app` or `location`.
+  final List<String> opened = [];
+
+  @override
+  Future<bool> isServiceEnabled() async => serviceEnabled;
 
   @override
   Future<LocationAccess> requestForeground() async => access;
@@ -342,23 +365,40 @@ class FakePermissionGate implements LocationPermissionGate {
   Future<bool> requestBackground() async => true;
 
   @override
-  Future<void> openAppSettings() async {}
+  Future<void> openAppSettings() async => opened.add('app');
 
   @override
-  Future<void> openLocationSettings() async {}
+  Future<void> openLocationSettings() async => opened.add('location');
 }
+
+SessionUser makeUser({int id = 70}) =>
+    SessionUser.fromJson({'id': id, 'name': 'Driver $id', 'phone': '+9665000000$id'});
+
+/// Who is signed in, for [FeatureHarness.signIn].
+class _FakeSession extends Notifier<SessionUser?> {
+  @override
+  SessionUser? build() => makeUser();
+
+  void become(SessionUser? user) => state = user;
+}
+
+final _sessionProvider = NotifierProvider<_FakeSession, SessionUser?>(_FakeSession.new);
 
 /// Everything a feature test needs, wired with fakes.
 class FeatureHarness {
   FeatureHarness({
     DriverProfile? profile,
     this.connected = true,
+    this.locationError,
     DateTime Function()? clock,
   }) : profile = profile ?? makeProfile(),
        clock = clock ?? DateTime.now;
 
   final DriverProfile profile;
   final bool connected;
+
+  /// What the GPS complains about while online.
+  final Object? locationError;
   final DateTime Function() clock;
 
   final FakeDriverApi api = FakeDriverApi();
@@ -366,6 +406,9 @@ class FeatureHarness {
   final FakeUploader uploader = FakeUploader();
   final FakePermissionGate gate = FakePermissionGate();
   final StreamController<DriverEvent> events = StreamController<DriverEvent>.broadcast();
+
+  /// Socket connections: 0 for the first, then 1, 2… for each reconnect.
+  final StreamController<int> connections = StreamController<int>.broadcast();
   final SilentOfferAlert alert = SilentOfferAlert();
   late final FakeProfileController profiles = FakeProfileController(profile);
 
@@ -376,13 +419,18 @@ class FeatureHarness {
     overrides: [
       driverApiProvider.overrideWithValue(api),
       actionRunnerProvider.overrideWithValue(runner),
+      currentUserProvider.overrideWith((ref) => ref.watch(_sessionProvider)),
       driverProfileProvider.overrideWith(() => profiles),
+      driverFeedProvider.overrideWithValue(null),
       driverEventsProvider.overrideWith((ref) => events.stream),
+      feedConnectionsProvider.overrideWith((ref) => connections.stream),
+      connectionStatusProvider.overrideWithValue(ConnectionStatus.online),
+      appUpdateSupportedProvider.overrideWithValue(false),
       actionQueueEventsProvider.overrideWith((ref) => const Stream<QueueEvent>.empty()),
       connectivityProvider.overrideWithValue(connected),
       pendingActionsProvider.overrideWithValue(const <PendingAction>[]),
       locationUploaderProvider.overrideWithValue(uploader),
-      locationErrorProvider.overrideWithValue(null),
+      locationErrorProvider.overrideWithValue(locationError),
       arrivalFixProvider.overrideWithValue(() async => arrivalFix),
       locationPermissionGateProvider.overrideWithValue(gate),
       offerClockProvider.overrideWithValue(clock),
@@ -395,13 +443,22 @@ class FeatureHarness {
   Future<void> settle() async {
     await container.read(driverProfileProvider.future);
     // Microtasks only, so this also works inside testWidgets' fake clock.
-    for (var i = 0; i < 10; i++) {
+    for (var i = 0; i < 20; i++) {
       await Future<void>.microtask(() {});
     }
+  }
+
+  /// Signs in as [user], or out with null. Not inside testWidgets: providers
+  /// rebuild on the next event-loop turn.
+  Future<void> signIn(SessionUser? user) async {
+    container.read(_sessionProvider.notifier).become(user);
+    await Future<void>.delayed(Duration.zero);
+    await settle();
   }
 
   Future<void> dispose() async {
     container.dispose();
     await events.close();
+    await connections.close();
   }
 }

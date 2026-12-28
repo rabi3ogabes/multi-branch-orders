@@ -141,6 +141,14 @@ class LocationUploader {
     await _resubscribe();
   }
 
+  /// Listens to the GPS again when it was failing: location was off, or not
+  /// allowed yet. Call it when the app comes back to the front, the only
+  /// moment Android lets the location service start.
+  Future<void> restartIfFailed() async {
+    if (_disposed || !_running.value || _sourceError.value == null) return;
+    await _resubscribe();
+  }
+
   /// Uploads every [interval] from now on (e.g. `onTripIntervalS` while on a
   /// trip). Only the upload timer changes: the GPS stream keeps running as
   /// it is (see [fixInterval]), so a trip that arrives while the app is in
@@ -181,8 +189,9 @@ class LocationUploader {
   // ---------------------------------------------------------------------------
 
   /// (Re)subscribes to the source at [_fixRate]. The previous stream is
-  /// cancelled first: geolocator keeps one platform stream. Only [start]
-  /// calls this, while the app is in front. Calls run one after another.
+  /// cancelled first: geolocator keeps one platform stream. Only [start] and
+  /// [restartIfFailed] call this, while the app is in front. Calls run one
+  /// after another.
   Future<void> _resubscribe() {
     final next = _resubscribing.then((_) async {
       await _positions?.cancel();

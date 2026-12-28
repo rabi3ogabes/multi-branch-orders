@@ -5,6 +5,7 @@ import 'package:ui_kit/ui_kit.dart';
 import '../data/models.dart';
 import '../shared/formatters.dart';
 import '../shared/ltr.dart';
+import 'address_text.dart';
 
 /// The label key and tone for a stop's order status.
 (String, StatusTone) stopStatusOf(TripStop stop) => switch (stop.status) {
@@ -81,7 +82,7 @@ class _StopTile extends StatelessWidget {
               ? ('driver.stop_status.ready', StatusTone.success)
               : ('driver.stop_status.preparing', StatusTone.warning))
         : stopStatusOf(stop);
-    final place = stop.address.area ?? stop.address.line ?? '';
+    final place = stop.address.area ?? addressPlace(stop.address);
 
     return Opacity(
       opacity: stop.isFinal && !showReadiness ? 0.55 : 1,

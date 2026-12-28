@@ -43,6 +43,8 @@ typedef ChannelAuthorizer =
 /// - Reconnects with exponential backoff (1s → 30s, with jitter).
 /// - Re-subscribes every channel after a reconnect, so callers subscribe once
 ///   and keep their stream.
+/// - Asks again for a channel whose authorisation failed, so one lost request
+///   does not leave a connected app without its events.
 /// - Answers server pings and pings back when idle, so a dead socket is
 ///   detected even behind proxies that drop silent connections.
 class ReverbClient {
@@ -50,6 +52,7 @@ class ReverbClient {
     required this.uri,
     required ChannelAuthorizer authorizer,
     SocketConnector? connector,
+    this.authRetryDelay = const Duration(seconds: 5),
   }) : _authorizer = authorizer,
        _connector = connector ?? _WebSocketAdapter.new;
 
@@ -84,6 +87,10 @@ class ReverbClient {
   }
 
   final Uri uri;
+
+  /// Wait before a failed channel authorisation is tried again; doubles with
+  /// each failure, up to a minute.
+  final Duration authRetryDelay;
   final ChannelAuthorizer _authorizer;
   final SocketConnector _connector;
 
@@ -93,6 +100,9 @@ class ReverbClient {
   /// How many [subscribe] calls hold each channel: the last [unsubscribe]
   /// leaves it, so two listeners of one channel never cut each other off.
   final Map<String, int> _holders = {};
+
+  /// Channels waiting to ask for their authorisation again.
+  final Map<String, Timer> _authRetries = {};
 
   RealtimeSocket? _socket;
   StreamSubscription<Object?>? _socketSub;
@@ -155,6 +165,7 @@ class ReverbClient {
       return;
     }
     _holders.remove(channel);
+    _authRetries.remove(channel)?.cancel();
     final controller = _channels.remove(channel);
     if (controller == null) return;
     if (_state.value == RealtimeState.connected) {
@@ -232,7 +243,8 @@ class ReverbClient {
     }
   }
 
-  Future<void> _sendSubscribe(String channel) async {
+  Future<void> _sendSubscribe(String channel, {int failures = 0}) async {
+    _authRetries.remove(channel)?.cancel();
     final socket = _socket;
     final socketId = _socketId;
     if (socket == null || socketId == null) return;
@@ -244,16 +256,32 @@ class ReverbClient {
     }
     try {
       final signed = await _authorizer(socketId, channel);
-      // The socket may have been replaced while we were authorising.
-      if (!identical(socket, _socket)) return;
+      // The socket may have been replaced, or the channel left, meanwhile.
+      if (!identical(socket, _socket) || !_channels.containsKey(channel)) return;
       socket.send(
         PusherMessage.subscribeTo(channel, auth: signed.auth, channelData: signed.channelData)
             .encode(),
       );
     } on Object catch (error) {
       _channels[channel]?.addError(error);
+      if (_isRefusal(error)) return;
+      if (!identical(socket, _socket) || !_channels.containsKey(channel)) return;
+      final wait = authRetryDelay * math.pow(2, math.min(failures, 10)).toInt();
+      _authRetries.remove(channel)?.cancel();
+      _authRetries[channel] = Timer(
+        wait > _maxAuthRetryDelay ? _maxAuthRetryDelay : wait,
+        () => unawaited(_sendSubscribe(channel, failures: failures + 1)),
+      );
     }
   }
+
+  static const _maxAuthRetryDelay = Duration(minutes: 1);
+
+  /// Signed out, or not this user's channel: asking again gives the same
+  /// answer. Everything else (no signal, a busy server) passes.
+  static bool _isRefusal(Object error) =>
+      error is DioException &&
+      (error.response?.statusCode == 401 || error.response?.statusCode == 403);
 
   void _armActivityTimer() {
     _activityTimer?.cancel();
@@ -291,6 +319,10 @@ class ReverbClient {
   Future<void> _teardown() async {
     _activityTimer?.cancel();
     _pongTimer?.cancel();
+    for (final retry in _authRetries.values) {
+      retry.cancel();
+    }
+    _authRetries.clear();
     final socket = _socket;
     final cancelling = _socketSub?.cancel();
     _socketSub = null;

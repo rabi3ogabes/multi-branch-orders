@@ -104,7 +104,8 @@ Things the driver should know:
   its location from the background (an ongoing "sharing location" notification), with the screen
   off or Maps in front, including when a trip arrives while it is in the background. If location
   is switched off or its permission removed, the app stops reporting (it never resends an old
-  position as live), so dispatch treats the phone as silent.
+  position as live), so dispatch treats the phone as silent. Home then shows **Open settings**;
+  back in the app with location on, sharing starts again by itself.
 - **Reassignment.** Before pickup, a trip goes to another driver if the app sends no location for
   90 seconds, or if the driver is more than 1 km from the branch and gets no closer for 4 minutes.
   A trip the branch or HQ gave the driver by hand stays with them when they're slow to move (HQ

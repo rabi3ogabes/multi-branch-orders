@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:driver/src/data/models.dart';
 import 'package:driver/src/offline/pending_action.dart';
@@ -195,5 +197,156 @@ void main() {
 
       expect(read().trip?.nextAction, NextAction.pickup);
     });
+
+    test('every reconnect of the live feed reads the trip again', () async {
+      await start();
+      final before = harness.api.currentTripCalls;
+
+      harness.connections.add(0);
+      await harness.settle();
+      expect(harness.api.currentTripCalls, before, reason: 'the first connection missed nothing');
+
+      harness.connections.add(1);
+      await harness.settle();
+      harness.connections.add(2);
+      await harness.settle();
+      expect(harness.api.currentTripCalls, before + 2);
+    });
+
+    test('a refused pickup reads the trip again: its orders may have changed', () async {
+      harness.api.currentTripResult = _batch(nextAction: 'pickup');
+      final controller = await start();
+      harness.runner
+        ..mode = RunnerMode.failed
+        ..failure = const ValidationFailure(message: 'The order codes do not match');
+      harness.api.currentTripResult = makeTrip(
+        nextAction: 'pickup',
+        stops: [stopJson(code: 'AAA111')],
+      );
+
+      final result = await controller.pickup(['AAA111', 'BBB222']);
+      await harness.settle();
+
+      expect(result, isA<StepFailed>());
+      expect(read().trip?.orderCodes, ['AAA111']);
+    });
+
+    test('an answer older than the trip on screen is asked for again', () async {
+      harness.api.currentTripResult = null;
+      final controller = await start();
+      final late = Completer<Trip?>();
+      harness.api.slowTrips.add(late.future);
+      unawaited(controller.refresh());
+
+      // The driver accepts an offer while the old question is on its way.
+      controller.show(_batch());
+      harness.api.currentTripResult = _batch();
+      late.complete(null);
+      await harness.settle();
+
+      expect(read().trip?.id, 55);
+      expect(read().isLoading, isFalse);
+    });
+
+    group('notices', () {
+      test('a trip the branch gives the driver is news, once', () async {
+        harness.api.currentTripResult = null;
+        final controller = await start();
+
+        harness.events.add(TripUpdated(_batch()));
+        await harness.settle();
+        expect(read().notice, TripNotice.assigned);
+
+        controller.acknowledgeNotice();
+        harness.events.add(TripUpdated(_batch(secondReady: false)));
+        await harness.settle();
+        expect(read().notice, isNull);
+      });
+
+      test('the trip already under way when the app opens is not', () async {
+        await start();
+        expect(read().trip, isNotNull);
+        expect(read().notice, isNull);
+      });
+
+      test('ready food is news to a driver who waits at the branch', () async {
+        harness.api.currentTripResult = _batch(nextAction: 'wait_ready');
+        await start();
+
+        harness.events.add(TripUpdated(_batch(nextAction: 'pickup')));
+        await harness.settle();
+
+        expect(read().notice, TripNotice.foodReady);
+      });
+
+      test('a trip taken away takes its news with it', () async {
+        harness.api.currentTripResult = null;
+        await start();
+        harness.events
+          ..add(TripUpdated(_batch()))
+          ..add(const TripWithdrawn(tripId: 55, reason: 'manual'));
+        await harness.settle();
+
+        expect(read().notice, isNull);
+        expect(read().withdrawnReason, 'manual');
+      });
+    });
+
+    group('session', () {
+      test('signing out clears the trip and the next driver loads their own', () async {
+        await start();
+        final before = harness.api.currentTripCalls;
+
+        await harness.signIn(null);
+        expect(read().trip, isNull);
+        expect(read().isLoading, isFalse);
+        expect(harness.api.currentTripCalls, before);
+
+        harness.api.currentTripResult = makeTrip(id: 99);
+        await harness.signIn(makeUser(id: 71));
+        expect(read().trip?.id, 99);
+        expect(read().notice, isNull);
+      });
+
+      test('an answer for the driver who left is dropped', () async {
+        harness.api.currentTripResult = null;
+        final controller = await start();
+        final late = Completer<Trip?>();
+        harness.api.slowTrips.add(late.future);
+        unawaited(controller.refresh());
+
+        await harness.signIn(null);
+        late.complete(_batch());
+        await harness.settle();
+
+        expect(read().trip, isNull);
+      });
+    });
+  });
+
+  // testWidgets runs on a fake clock, so pump drives the timer.
+  testWidgets('the trip is read now and then while the kitchen prepares it', (tester) async {
+    final harness = FeatureHarness(profile: makeProfile(status: 'on_trip'));
+    harness.api.currentTripResult = _batch(nextAction: 'wait_ready');
+    harness.container.listen(tripControllerProvider, (_, _) {});
+    await harness.settle();
+    final before = harness.api.currentTripCalls;
+
+    await tester.pump(kitchenPollInterval);
+    await harness.settle();
+    expect(harness.api.currentTripCalls, before + 1);
+
+    harness.api.currentTripResult = _batch(nextAction: 'pickup');
+    await tester.pump(kitchenPollInterval);
+    await harness.settle();
+    expect(harness.container.read(tripControllerProvider).trip?.nextAction, NextAction.pickup);
+    expect(harness.container.read(tripControllerProvider).notice, TripNotice.foodReady);
+
+    // Nothing left to wait for: no more questions.
+    await tester.pump(kitchenPollInterval * 3);
+    await harness.settle();
+    expect(harness.api.currentTripCalls, before + 2);
+
+    await harness.dispose();
   });
 }

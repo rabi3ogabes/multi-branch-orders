@@ -10,6 +10,7 @@ import '../data/models.dart';
 import '../shared/failure_text.dart';
 import '../shared/formatters.dart';
 import '../shell/app_routes.dart';
+import '../trip/address_text.dart';
 import '../trip/toast.dart';
 import 'offer_alert.dart';
 import 'offer_controller.dart';
@@ -253,7 +254,9 @@ class _OfferBody extends StatelessWidget {
                     children: [
                       for (final stop in offer.stops)
                         StatusChip(
-                          label: '${stop.sequence} · ${stop.area ?? 'driver.offer.area_unknown'.tr()}',
+                          label:
+                              '${stop.sequence} · '
+                              '${zoneText(stop.area) ?? 'driver.offer.area_unknown'.tr()}',
                           icon: Icons.place_rounded,
                         ),
                     ],

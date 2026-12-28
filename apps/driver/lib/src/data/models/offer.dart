@@ -4,7 +4,7 @@ import '../json.dart';
 import 'trip.dart';
 
 /// A delivery offered to this driver (D4, `offer.new`, push). Stops show the
-/// area only: the customer's details appear once the offer is accepted.
+/// zone only: the customer's details appear once the offer is accepted.
 @immutable
 class Offer {
   const Offer({
@@ -27,12 +27,18 @@ class Offer {
     final stops = [for (final stop in jsonList(json['stops'])) OfferStop.fromJson(stop)]
       ..sort((a, b) => a.sequence.compareTo(b.sequence));
     final timeout = intOr(json['timeout_s'], 30);
+    final left = optDouble(json['expires_in_s']);
     return Offer(
       id: reqInt(json, 'id'),
       tripId: reqInt(json, 'trip_id'),
-      // A missing expiry would hang the countdown: fall back to the timeout.
-      expiresAt:
-          optDateTime(json['expires_at']) ?? DateTime.now().toUtc().add(Duration(seconds: timeout)),
+      expiresAt: left != null
+          // Counted from now, so a phone whose clock is wrong still shows the
+          // offer, for as long as it lasts.
+          ? DateTime.now().toUtc().add(Duration(milliseconds: (left * 1000).round()))
+          // An older server; a missing expiry would hang the countdown, so
+          // then the full window.
+          : optDateTime(json['expires_at']) ??
+                DateTime.now().toUtc().add(Duration(seconds: timeout)),
       timeoutS: timeout,
       earnings: intOr(json['earnings']),
       currency: stringOr(json['currency'], 'SAR'),
@@ -49,7 +55,7 @@ class Offer {
   final int id;
   final int tripId;
 
-  /// UTC. The offer is gone after this.
+  /// UTC, by this phone's clock. The offer is gone after this.
   final DateTime expiresAt;
 
   /// The full offer window in seconds (for the countdown ring).
@@ -92,5 +98,7 @@ class OfferStop {
   final int sequence;
   final double lat;
   final double lng;
+
+  /// The zone's number ("66"), or an area's name.
   final String? area;
 }

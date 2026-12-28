@@ -204,13 +204,13 @@ Response:
 ### Offer resource (D4, push, realtime)
 ```json
 { "data": {
-  "id": 901, "trip_id": 55, "expires_at": "…", "timeout_s": 30, "earnings": 1150, "currency": "SAR",
+  "id": 901, "trip_id": 55, "expires_at": "…", "expires_in_s": 27.4, "timeout_s": 30, "earnings": 1150, "currency": "SAR",
   "eta_to_branch_min": 6, "pickup_to_drop_km": 4.2, "total_km": 5.9, "orders_count": 2, "cash_to_collect": 6400,
   "branch": { "id": 3, "name": "Olaya", "brand": "Burger House", "brand_color": "#C8102E", "lat": 24.7, "lng": 46.6, "address": "…" },
-  "stops": [ { "sequence": 1, "lat": 24.72, "lng": 46.68, "area": "Al Malqa" } ]
+  "stops": [ { "sequence": 1, "lat": 24.72, "lng": 46.68, "area": "66" } ]
 } }
 ```
-Stops show only the area, never the customer's name or phone, until the offer is accepted. `cash_to_collect` is the sum of COD totals.
+`expires_in_s` is the seconds left when it was sent; the app counts down from receiving it. Stops show only the zone (as `area`), never the customer's name or phone, until the offer is accepted. `cash_to_collect` is the sum of COD totals.
 
 ### Trip resource (D5, D7–D12 return it)
 ```json
@@ -222,7 +222,7 @@ Stops show only the area, never the customer's name or phone, until the offer is
   "stops": [ {
     "sequence": 1, "order_code": "BH7K2Q", "status": "preparing", "ready": false,
     "customer": { "name": "Sara", "phone": "+9665…" },
-    "address": { "line": "…", "area": "Al Malqa", "building": "12", "floor": "2", "notes": "Gate 3", "lat": 24.72, "lng": 46.68 },
+    "address": { "line": "…", "area": "Al Malqa", "zone": "66", "building": "12", "floor": "2", "apartment": "5", "notes": "Gate 3", "lat": 24.72, "lng": 46.68 },
     "payment_method": "cash", "total": 6400, "cash_to_collect": 6400,
     "items_count": 3, "notes": "No onions", "arrived_at": null, "delivered_at": null
   } ]
@@ -273,7 +273,7 @@ The private channel `driver.{userId}` exists already; the authorising id is the 
 
 The new channel `dispatch.{companyId}` is authorised for company staff who can view dispatch (`company_admin` and `hq_admin`). Its event is `dispatch.alert` with payload `{ trip_id, branch_id, reason, since }`.
 
-Push goes through the existing `PushSender`, to the driver's devices where app=`driver`. It is a high-priority data message: `{ "type": "driver.offer", "offer_id": "901", "trip_id": "55", "expires_at": "…", "earnings": "1150", "title": …, "body": … }`. Other push types are `driver.trip_withdrawn` and `driver.trip_updated`. Every value is a string, because FCM data needs strings.
+Push goes through the existing `PushSender`, to the driver's devices where app=`driver`. It is a high-priority data message: `{ "type": "driver.offer", "offer_id": "901", "trip_id": "55", "expires_at": "…", "expires_in_s": "30", "earnings": "1150", "title": …, "body": … }`. Other push types are `driver.trip_withdrawn` and `driver.trip_updated`. Every value is a string, because FCM data needs strings.
 
 ## 5. HQ dispatcher (filament agent)
 
