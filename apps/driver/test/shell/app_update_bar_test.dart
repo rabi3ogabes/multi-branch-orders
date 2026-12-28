@@ -47,7 +47,7 @@ void main() {
     final opened = await pumpBar(tester);
 
     await tester.tap(find.text('update.action'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(opened, [_download]);
     expect(find.text('update.opened'), findsOneWidget);
   });
@@ -56,7 +56,7 @@ void main() {
     await pumpBar(tester, opens: false);
 
     await tester.tap(find.text('update.action'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('update.failed'), findsOneWidget);
   });
 

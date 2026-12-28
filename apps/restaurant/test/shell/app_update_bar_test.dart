@@ -1,8 +1,8 @@
 import 'package:core/core.dart';
-import 'package:restaurant/src/shell/app_update_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:restaurant/src/shell/app_update_bar.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 final _download = Uri.https('example.test', '/sufra-restaurant-1.0.95.apk');
@@ -47,7 +47,7 @@ void main() {
     final opened = await pumpBar(tester);
 
     await tester.tap(find.text('update.action'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(opened, [_download]);
     expect(find.text('update.opened'), findsOneWidget);
   });
@@ -56,7 +56,7 @@ void main() {
     await pumpBar(tester, opens: false);
 
     await tester.tap(find.text('update.action'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('update.failed'), findsOneWidget);
   });
 
