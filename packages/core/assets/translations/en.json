@@ -934,6 +934,7 @@
       "message": "Get a notification when your order is accepted, on its way and at your door.",
       "enable": "Turn on notifications",
       "enabled": "Notifications are on.",
+      "soon": "Almost there: notifications turn on by themselves once you're back online.",
       "blocked": "Notifications are blocked. Allow them in your browser settings.",
       "blocked_phone": "Notifications are blocked. Allow them for Sufra in your phone's settings."
     },

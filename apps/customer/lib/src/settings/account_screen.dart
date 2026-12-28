@@ -788,10 +788,10 @@ class _BrowserPushRow extends ConsumerWidget {
 
   static Future<void> _enablePush(BuildContext context, WebPush push) async {
     final messenger = ScaffoldMessenger.of(context);
-    final enabled = await push.optIn();
+    final result = await push.optIn();
     messenger.showSnackBar(
       SnackBar(
-        content: Text(blockedOr(push, enabled: enabled)),
+        content: Text(optInMessage(push, result)),
       ),
     );
   }
