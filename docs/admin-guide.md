@@ -212,7 +212,9 @@ shown greyed out and can't be picked.
 ### Drivers
 
 Driver profiles: **Driver account**, **Vehicle**, **Active**, **Cash limit**, cash in hand, status,
-rating, last seen. The **Shifts** table on each driver shows orders, distance, earnings, cash
+rating, last seen. **App** shows the version on the phone the driver used last: green is good,
+**update** means it is older than `DRIVER_APP_MIN_VERSION`, and **No alerts** means offers arrive only
+while the app is open. The **Shifts** table on each driver shows orders, distance, earnings, cash
 collected and handed in, and **Reconcile** to record cash handed in.
 Walkthrough: [driver onboarding](runbooks/driver-onboarding.md).
 
