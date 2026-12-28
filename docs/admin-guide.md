@@ -82,7 +82,7 @@ older) can't show it: install those once by hand with **Set up a phone**.
   and drivers (available or on a trip, last seen).
 - **By brand and branch**: a table per brand or per branch with now, late, unaccepted, drivers busy,
   avg accept, on time, orders and revenue today, in each branch's local day.
-- **Alerts**: unaccepted orders, kitchen late, low ratings, auto-pauses, rejection spikes, rating
+- **Alerts**: unaccepted orders, kitchen late, delivery late, low ratings, auto-pauses, rejection spikes, rating
   drops, driver delays and, for HQ, failing background jobs and a stopped scheduler. Press
   **Acknowledge** when you take one; others see who did. **Show all** includes acknowledged ones.
 
@@ -297,7 +297,7 @@ orders at once; resetting a scope returns it to the inherited values.
 | **Loyalty** | Points on/off, points per 1.00, value of a point, redemption cap and minimum, referral rewards, expiry |
 | **Loyalty tiers** | Silver, Gold, Platinum thresholds, points multipliers, free deliveries a month |
 | **Marketing** | Pushes per customer per week, quiet hours, low-rating apology voucher, quiet-kitchen flash offer size and limits |
-| **Notifications** | Paid WhatsApp switches (order updates, manager alerts, daily summary, marketing; all off by default), late-order alerts and grace, daily summary and its time, forgetting stale app installs |
+| **Notifications** | Paid WhatsApp switches (order updates, manager alerts, daily summary, marketing; all off by default), late-order alerts and grace, late-delivery alerts and wait (20 min past the promised time), daily summary and its time, forgetting stale app installs |
 | **Analytics** | Anomaly alerts, cooldown, rejection spike, rating drop and driver delay thresholds |
 | **Reports** | Prep accuracy tolerance, on-time grace, repeat window, cohort months, weekly and monthly reports, Excel attachment |
 | **Prep time** | Learned model on/off, training window, minimum orders, required improvement |

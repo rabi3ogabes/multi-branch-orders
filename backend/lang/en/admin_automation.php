@@ -334,6 +334,14 @@ return [
                 'label' => 'Drive-thru window wait',
                 'help' => 'Minutes a checked-in car may wait at the window before the managers hear about it.',
             ],
+            'late_delivery_alerts' => [
+                'label' => 'Alert managers about late deliveries',
+                'help' => 'A delivery that left the kitchen and still isn’t with the customer after the minutes below alerts the branch managers once, even when the driver’s phone looks fine.',
+            ],
+            'late_delivery_minutes' => [
+                'label' => 'Late-delivery wait',
+                'help' => 'Minutes past the promised time before the managers hear about it.',
+            ],
             'daily_summary' => [
                 'label' => 'Daily summary to managers',
                 'help' => 'Orders, revenue, average accept and prep times and cancellations, once a day.',

@@ -56,6 +56,7 @@ return [
             'unaccepted' => 'طلب بانتظار القبول',
             'sla_breach' => 'طلب متأخر',
             'car_waiting' => 'سيارة تنتظر عند النافذة',
+            'late_delivery' => 'توصيل متأخر',
             'low_rating' => 'تقييم منخفض',
             'summary' => 'الملخص اليومي',
         ],

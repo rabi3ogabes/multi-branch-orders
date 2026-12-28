@@ -322,6 +322,10 @@ return [
             // the branch managers hear once.
             'drive_thru_wait_alerts' => true,
             'drive_thru_wait_minutes' => 5,
+            // Delivery: out of the kitchen and this many minutes past the
+            // promised time; the branch managers hear once.
+            'late_delivery_alerts' => true,
+            'late_delivery_minutes' => 20,
             // Managers' end-of-day numbers, at this branch-local time.
             'daily_summary' => true,
             'daily_summary_time' => '23:30',
