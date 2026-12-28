@@ -29,6 +29,14 @@ return [
         'closed_today' => 'مغلق الآن.',
         'paused' => 'لا نستقبل طلبات الآن. نعود الساعة :time.',
         'items' => 'غير متوفر حاليًا: :items.',
+        // A dish HQ keeps to some order types ("Fries is for delivery and pickup only.").
+        'order_types' => '«:item» :types فقط.',
+        'type_and' => ' و',
+        'for_type' => [
+            'delivery' => 'للتوصيل',
+            'pickup' => 'للاستلام من الفرع',
+            'drive_thru' => 'للطلب من السيارة',
+        ],
         'overloaded' => 'ضغط طلبات كبير الآن. حاول مرة أخرى بعد دقائق.',
         'branch_inactive' => 'هذا الفرع لا يستقبل طلبات.',
         'min_order' => 'الحد الأدنى لطلب التوصيل :amount.',

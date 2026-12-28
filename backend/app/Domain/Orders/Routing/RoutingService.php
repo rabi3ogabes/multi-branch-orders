@@ -6,6 +6,7 @@ use App\Domain\Branches\Enums\BranchStatus;
 use App\Domain\Branches\Models\Branch;
 use App\Domain\Branches\ZoneService;
 use App\Domain\Customers\Models\Customer;
+use App\Domain\Menu\BranchMenus;
 use App\Domain\Orders\Enums\OrderType;
 use App\Domain\Orders\Models\Order;
 use App\Domain\Orders\Pricing\CartLine;
@@ -144,6 +145,12 @@ final class RoutingService
 
         $cart = $this->pricer->priceAt($branch, $lines, $now, $type);
         if (! $cart->isAvailable()) {
+            // A dish kept to some order types never comes back by waiting: say what it is for.
+            $kept = self::keptToOtherTypes($lines, $type);
+            if ($kept !== []) {
+                return new RouteUnavailable('items', implode(' ', $kept), null, array_map(strval(...), array_keys($kept)));
+            }
+
             $names = $cart->unavailableNames();
 
             return new RouteUnavailable('items', __('orders.unavailable.items', ['items' => implode('، ', $names)]), null, $names);
@@ -201,6 +208,34 @@ final class RoutingService
             ->value('branch_id');
 
         return $id === null ? null : (int) $id;
+    }
+
+    /**
+     * The dishes in the cart that are not offered for this kind of order,
+     * each with the sentence that says so ("Fries is for pickup only.").
+     *
+     * @param  list<CartLine>  $lines
+     * @return array<string, string> name → sentence
+     */
+    private static function keptToOtherTypes(array $lines, OrderType $type): array
+    {
+        $kept = [];
+        foreach ($lines as $line) {
+            if (BranchMenus::offersFor($line->product, $type)) {
+                continue;
+            }
+            $name = $line->product->localized('name');
+            $types = array_map(
+                fn (OrderType $t): string => __('orders.unavailable.for_type.'.$t->value),
+                array_values(array_filter(OrderType::cases(), fn (OrderType $t): bool => BranchMenus::offersFor($line->product, $t))),
+            );
+            $kept[$name] = __('orders.unavailable.order_types', [
+                'item' => $name,
+                'types' => implode(__('orders.unavailable.type_and'), $types),
+            ]);
+        }
+
+        return $kept;
     }
 
     /** "18:00" today, "Fri 12:00" otherwise, in the branch's timezone. */

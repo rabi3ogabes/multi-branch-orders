@@ -3,6 +3,7 @@
 use App\Domain\Dispatch\DispatchError;
 use App\Domain\Orders\Routing\RouteUnavailable;
 use App\Domain\Orders\TransitionDenied;
+use App\Http\ApiErrorMessage;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocaleFromHeader;
 use Illuminate\Foundation\Application;
@@ -53,4 +54,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        // "Too Many Attempts.", "Server Error" and the like, in the person's own language.
+        $exceptions->respond(ApiErrorMessage::localize(...));
     })->create();

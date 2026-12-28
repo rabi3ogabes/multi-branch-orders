@@ -96,11 +96,11 @@ final class Checkout
         if ($type === OrderType::Delivery) {
             if (isset($input['address_id'])) {
                 if ($customer === null) {
-                    throw ValidationException::withMessages(['address_id' => __('validation.exists', ['attribute' => 'address'])]);
+                    throw ValidationException::withMessages(['address_id' => __('validation.exists', ['attribute' => __('validation.attributes.address_id')])]);
                 }
                 $address = Address::query()->where('customer_id', $customer->id)->find((int) $input['address_id']);
                 if ($address === null) {
-                    throw ValidationException::withMessages(['address_id' => __('validation.exists', ['attribute' => 'address'])]);
+                    throw ValidationException::withMessages(['address_id' => __('validation.exists', ['attribute' => __('validation.attributes.address_id')])]);
                 }
                 [$lat, $lng] = [$address->lat, $address->lng];
             } else {
@@ -113,7 +113,7 @@ final class Checkout
         } else {
             $branch = Branch::withoutGlobalScopes()->where('brand_id', $brandId)->find((int) $input['branch_id']);
             if ($branch === null) {
-                throw ValidationException::withMessages(['branch_id' => __('validation.exists', ['attribute' => 'branch'])]);
+                throw ValidationException::withMessages(['branch_id' => __('validation.exists', ['attribute' => __('validation.attributes.branch_id')])]);
             }
             if ($type === OrderType::DriveThru && ! $branch->drive_thru) {
                 throw ValidationException::withMessages(['branch_id' => __('orders.drive_thru.unavailable')]);

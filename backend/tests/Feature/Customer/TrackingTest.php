@@ -148,6 +148,22 @@ it('broadcasts tracking.updated on the public channel for every status change an
     Event::assertDispatchedTimes(TrackingUpdated::class, 2);
 });
 
+it('broadcasts in the customer’s language, whatever the worker’s is', function () {
+    $user = $this->order->customer->user;
+    $label = function (string $customer, string $worker) use ($user): string {
+        $user->forceFill(['locale' => $customer])->save();
+        app()->setLocale($worker);
+        $label = (new TrackingUpdated(Order::query()->findOrFail($this->order->id)))->broadcastWith()['status_label'];
+        expect(app()->getLocale())->toBe($worker);
+
+        return $label;
+    };
+    $status = $this->order->status->value;
+
+    expect($label('ar', 'en'))->toBe(__('orders.status.'.$status, [], 'ar'))
+        ->and($label('en', 'ar'))->toBe(__('orders.status.'.$status, [], 'en'));
+});
+
 it('broadcasts the driver position at most every 5 seconds per order', function () {
     Event::fake([TrackingDriverMoved::class]);
     $driver = $this->kit->driver(24.7010, 46.7000);

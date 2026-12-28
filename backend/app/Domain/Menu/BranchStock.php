@@ -17,7 +17,8 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * The restaurant app's stock screen: what the branch sells and what the
- * kitchen has run out of.
+ * kitchen has run out of. Only the menu the branch serves is on it: the
+ * brand's shared one, or its own (see BranchMenus).
  *
  * Sold out "until tomorrow" sets `out_of_stock_until` to the branch's next
  * day opening (it comes back on its own); "manual" sets `sold_out` with no
@@ -48,6 +49,7 @@ final class BranchStock
 
         $categories = Category::withoutGlobalScopes()
             ->where('brand_id', $branch->brand_id)
+            ->where('branch_id', BranchMenus::menuOwner($branch))
             ->where('is_active', true)
             ->orderBy('sort')->orderBy('id')
             ->with(['products' => fn ($q) => $q->withoutGlobalScopes()->where('is_active', true)->orderBy('sort')->orderBy('id')
@@ -129,7 +131,8 @@ final class BranchStock
 
     private function productOverride(Branch $branch, int $productId): BranchProduct
     {
-        $onMenu = Product::withoutGlobalScopes()->whereKey($productId)->where('brand_id', $branch->brand_id)->exists();
+        $product = Product::withoutGlobalScopes()->whereKey($productId)->first();
+        $onMenu = $product !== null && BranchMenus::serves($branch, $product);
         $override = BranchProduct::withoutGlobalScopes()->firstOrNew(['branch_id' => $branch->id, 'product_id' => $productId]);
 
         if (! $onMenu || ($override->exists && ! $override->is_available)) {
@@ -142,7 +145,9 @@ final class BranchStock
     private function optionOverride(Branch $branch, int $optionId): BranchOption
     {
         $onMenu = Option::query()->whereKey($optionId)
-            ->whereHas('group.product', fn ($q) => $q->withoutGlobalScopes()->where('brand_id', $branch->brand_id))
+            ->whereHas('group.product', fn ($q) => $q->withoutGlobalScopes()
+                ->where('brand_id', $branch->brand_id)
+                ->where('branch_id', BranchMenus::menuOwner($branch)))
             ->exists();
         $override = BranchOption::withoutGlobalScopes()->firstOrNew(['branch_id' => $branch->id, 'option_id' => $optionId]);
 
