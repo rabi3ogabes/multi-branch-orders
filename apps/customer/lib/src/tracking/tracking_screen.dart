@@ -887,13 +887,13 @@ class _PushOfferCardState extends ConsumerState<_PushOfferCard> {
     final push = ref.read(webPushProvider);
     final offers = ref.read(pushOfferProvider.notifier);
     final messenger = ScaffoldMessenger.of(context);
-    final on = await push.optIn();
+    final result = await push.optIn();
     offers.dismiss();
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(blockedOr(push, enabled: on)),
+          content: Text(optInMessage(push, result)),
         ),
       );
   }
