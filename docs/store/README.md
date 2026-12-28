@@ -78,6 +78,10 @@ flutter build appbundle --release --dart-define-from-file=../../env/prod.json --
 flutter build ipa       --release --dart-define-from-file=../../env/prod.json --dart-define=APP_VERSION=1.0.0
 ```
 
+**In-app update bar:** the restaurant and driver apps offer newer versions from the GitHub releases
+(`GET /app-release`). The stores forbid downloads from elsewhere: once an app is in a store, set
+`RESTAURANT_APP_DOWNLOAD_URL` / `DRIVER_APP_DOWNLOAD_URL` to its store page before submitting.
+
 ### (b) App icons
 
 | App | Finding |

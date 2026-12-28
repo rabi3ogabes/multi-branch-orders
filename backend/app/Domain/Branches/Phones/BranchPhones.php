@@ -2,6 +2,7 @@
 
 namespace App\Domain\Branches\Phones;
 
+use App\Domain\Identity\AppRelease;
 use App\Domain\Identity\Enums\ClientApp;
 use App\Domain\Identity\Models\Device;
 use App\Models\User;
@@ -57,13 +58,13 @@ final class BranchPhones
 
     public static function minVersion(): string
     {
-        return (string) config('platform.restaurant_app.min_version');
+        return AppRelease::for(ClientApp::Restaurant)->version ?? '0';
     }
 
     /** Where a branch downloads the app, in the version alerts are reliable on. */
     public static function downloadUrl(): string
     {
-        return str_replace('{version}', self::minVersion(), (string) config('platform.restaurant_app.download_url'));
+        return AppRelease::for(ClientApp::Restaurant)->url ?? '';
     }
 
     /**

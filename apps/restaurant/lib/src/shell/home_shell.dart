@@ -20,6 +20,7 @@ import '../realtime/branch_event.dart';
 import '../realtime/branch_feed.dart';
 import '../session/session_controller.dart';
 import 'app_routes.dart';
+import 'app_update_bar.dart';
 import 'branch_status_pill.dart';
 import 'connection_status.dart';
 
@@ -77,7 +78,14 @@ class HomeShell extends ConsumerWidget {
         if (branch != null) _TopBar(branch: branch),
         // The takeover rings over Stock, Manager and Settings too, not only the board.
         Expanded(
-          child: AlarmOverlay(child: TabFade(index: index, child: child)),
+          child: AlarmOverlay(
+            child: Column(
+              children: [
+                const AppUpdateBar(),
+                Expanded(child: TabFade(index: index, child: child)),
+              ],
+            ),
+          ),
         ),
       ],
     );

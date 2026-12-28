@@ -22,3 +22,4 @@ export 'src/push/push_sign_up.dart';
 export 'src/realtime/pusher_message.dart';
 export 'src/realtime/reverb_client.dart';
 export 'src/result/result.dart';
+export 'src/update/app_update.dart';
