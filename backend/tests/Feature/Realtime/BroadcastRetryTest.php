@@ -96,4 +96,4 @@ it('drops a stale position instead of failing while the websocket server is down
     // Stale by the last try: nothing to send, so the job ends cleanly instead of failing.
     $this->travel(TrackingDriverMoved::FRESH_SECONDS + 1)->seconds();
     $job->handle(app(BroadcastingFactory::class));
-})->throwsNoExceptions();
+});
