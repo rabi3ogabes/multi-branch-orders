@@ -4,9 +4,13 @@ use App\Domain\Branches\Models\Branch;
 use App\Domain\Branches\Models\Brand;
 use App\Domain\Branches\Models\Company;
 use App\Domain\Identity\Enums\Role;
+use App\Domain\Marketing\Campaigns\CampaignTrigger;
 use App\Domain\Notifications\Models\NotificationLog;
 use App\Domain\Notifications\Reports\NotificationCostReport;
+use App\Domain\Notifications\Templates\MessageEvent;
+use App\Domain\Notifications\Templates\MessageEvents;
 use App\Filament\Pages\NotificationCosts;
+use App\Filament\Resources\NotificationLogs\NotificationLogResource;
 use App\Filament\Resources\NotificationLogs\Pages\ListNotificationLogs;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -56,6 +60,21 @@ it('shows HQ every notification of its company, read-only', function () {
     $this->get('/admin/notification-logs/'.$this->foreign->id)->assertNotFound();
     $this->get('/admin/notification-logs/create')->assertNotFound();
 });
+
+it('names every event in words, in both languages, and keeps an unknown code as it is', function (string $locale) {
+    app()->setLocale($locale);
+    $events = [
+        ...array_map(fn (MessageEvent $event) => $event->key, MessageEvents::all()),
+        ...array_map(fn (CampaignTrigger $trigger) => 'marketing.'.$trigger->value, CampaignTrigger::cases()),
+        'manager.anomaly', 'reports.weekly', 'reports.monthly',
+    ];
+
+    foreach ($events as $event) {
+        expect(NotificationLogResource::eventLabel($event))->not->toBe($event)->not->toContain('.');
+    }
+    expect(NotificationLogResource::eventLabel('order.from_the_future'))->toBe('order.from_the_future')
+        ->and(NotificationLogResource::eventLabel('odd'))->toBe('odd');
+})->with(['en', 'ar']);
 
 it('limits a branch manager to their branch', function () {
     $this->actingAs($this->kit->manager($this->kit->north));

@@ -70,6 +70,11 @@ return [
         'log' => [
             'model' => 'notification',
             'models' => 'notifications',
+            'events' => [
+                'anomaly' => 'Unusual pattern',
+                'report_weekly' => 'Weekly report',
+                'report_monthly' => 'Monthly report',
+            ],
             'fields' => [
                 'created_at' => 'When',
                 'event' => 'Event',

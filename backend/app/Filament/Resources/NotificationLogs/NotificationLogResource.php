@@ -118,6 +118,21 @@ class NotificationLogResource extends Resource
         return __('notifications.admin.category.'.($category->value ?? 'none'));
     }
 
+    /** What the event code (order.accepted, marketing.birthday…) means; the code itself when it has no name. */
+    public static function eventLabel(string $event): string
+    {
+        [$group, $name] = array_pad(explode('.', $event, 2), 2, '');
+        $key = match ($group) {
+            'order', 'manager' => $event === 'manager.anomaly' ? 'notifications.admin.log.events.anomaly' : 'message_templates.events.'.$event,
+            'marketing' => 'marketing.triggers.'.$name,
+            'reports' => 'notifications.admin.log.events.report_'.$name,
+            default => $event,
+        };
+        $label = __($key);
+
+        return is_string($label) && $label !== $key ? $label : $event;
+    }
+
     public static function statusColor(?DeliveryStatus $status): string
     {
         return match ($status) {
@@ -147,7 +162,9 @@ class NotificationLogResource extends Resource
             ->modifyQueryUsing(fn (Builder $query) => $query->with('user:id,name,phone'))
             ->columns([
                 TextColumn::make('created_at')->label($field('created_at'))->dateTime('Y-m-d H:i:s')->sortable(),
-                TextColumn::make('event')->label($field('event'))->searchable()->fontFamily('mono')->size('sm'),
+                TextColumn::make('event')->label($field('event'))->searchable()
+                    ->formatStateUsing(fn (string $state) => static::eventLabel($state))
+                    ->tooltip(fn (NotificationLog $record) => $record->event),
                 TextColumn::make('channel')->label($field('channel'))->badge()
                     ->formatStateUsing(fn (NotificationChannel $state) => static::channelLabel($state)),
                 TextColumn::make('status')->label($field('status'))->badge()
@@ -187,7 +204,9 @@ class NotificationLogResource extends Resource
 
         return $schema->components([
             Section::make()->columns(3)->schema([
-                TextEntry::make('event')->label($field('event'))->fontFamily('mono'),
+                TextEntry::make('event')->label($field('event'))
+                    ->formatStateUsing(fn (string $state) => static::eventLabel($state))
+                    ->tooltip(fn (NotificationLog $record) => $record->event),
                 TextEntry::make('channel')->label($field('channel'))->badge()
                     ->formatStateUsing(fn (NotificationChannel $state) => static::channelLabel($state)),
                 TextEntry::make('status')->label($field('status'))->badge()
