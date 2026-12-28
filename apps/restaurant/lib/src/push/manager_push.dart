@@ -60,6 +60,9 @@ enum ManagerAlertKind {
   /// A drive-thru car checked in at the window and is still waiting.
   carWaiting('car_waiting'),
 
+  /// A delivery out of the kitchen is well past its promised time.
+  lateDelivery('late_delivery'),
+
   /// A customer rated the order low; the details are in the push text.
   lowRating('low_rating');
 

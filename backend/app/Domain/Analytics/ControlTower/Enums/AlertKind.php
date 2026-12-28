@@ -11,6 +11,8 @@ enum AlertKind: string
     case SlaBreach = 'sla_breach';
     /** A drive-thru car checked in at the window and still waiting for its order. */
     case CarWaiting = 'car_waiting';
+    /** A delivery out of the kitchen, well past its promised time. */
+    case LateDelivery = 'late_delivery';
     /** A customer rated an order at or below the low-stars line. */
     case LowRating = 'low_rating';
     /** The overload guard paused a branch. */
@@ -42,6 +44,7 @@ enum AlertKind: string
             self::Unaccepted => 'heroicon-m-bell-alert',
             self::SlaBreach => 'heroicon-m-clock',
             self::CarWaiting => 'heroicon-m-truck',
+            self::LateDelivery => 'heroicon-m-map-pin',
             self::LowRating => 'heroicon-m-star',
             self::BranchPaused => 'heroicon-m-pause-circle',
             self::RejectionSpike => 'heroicon-m-arrow-trending-up',

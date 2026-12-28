@@ -248,6 +248,8 @@ String managerPushText(ManagerPush push) {
       'restaurant.push.low_rating'.tr(args: [orderCode]),
     ManagerAlertPush(kind: ManagerAlertKind.carWaiting, :final orderCode) =>
       'restaurant.push.car_waiting'.tr(args: [orderCode]),
+    ManagerAlertPush(kind: ManagerAlertKind.lateDelivery, :final orderCode) =>
+      'restaurant.push.late_delivery'.tr(args: [orderCode]),
     ManagerAlertPush(:final orderCode) => 'restaurant.push.sla_breach'.tr(args: [orderCode]),
     ManagerSummaryPush() => 'restaurant.push.summary'.tr(),
   };

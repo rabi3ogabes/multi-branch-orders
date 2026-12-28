@@ -65,6 +65,11 @@ void main() {
       expect(push.kind, ManagerAlertKind.carWaiting);
     });
 
+    test('reads a late delivery', () {
+      final push = ManagerPush.tryParse(_alert(kind: 'late_delivery'))! as ManagerAlertPush;
+      expect(push.kind, ManagerAlertKind.lateDelivery);
+    });
+
     test('reads a low rating', () {
       final push = ManagerPush.tryParse(_alert(kind: 'low_rating'))! as ManagerAlertPush;
       expect(push.kind, ManagerAlertKind.lowRating);

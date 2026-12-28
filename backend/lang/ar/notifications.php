@@ -36,6 +36,8 @@ return [
         'sla_breach_body' => 'في فرع :branch، تجاوز الطلب موعد جاهزيته بـ :minutes دقيقة وما زال في المطبخ.',
         'car_waiting_title' => 'سيارة تنتظر عند النافذة · #:code',
         'car_waiting_body' => 'في فرع :branch، وصلت قبل :minutes دقيقة وما زالت بلا طلب.',
+        'late_delivery_title' => 'توصيل الطلب #:code متأخر',
+        'late_delivery_body' => 'من فرع :branch، تجاوز الموعد الموعود بـ :minutes دقيقة ولم يُسلَّم بعد. اتصل بالسائق.',
         'low_rating_title' => 'تقييم الطلب #:code: :stars★',
         'low_rating_body' => 'في :branch. كتب العميل: :comment. مكالمة سريعة منك تصنع الفرق.',
         'open_action' => 'افتح لوحة الطلبات',

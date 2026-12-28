@@ -56,6 +56,7 @@ return [
             'unaccepted' => 'Order waiting to be accepted',
             'sla_breach' => 'Order running late',
             'car_waiting' => 'Car waiting at the window',
+            'late_delivery' => 'Delivery running late',
             'low_rating' => 'Low rating',
             'summary' => 'Daily summary',
         ],

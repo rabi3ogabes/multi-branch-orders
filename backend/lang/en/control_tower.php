@@ -83,6 +83,7 @@ return [
         'unaccepted' => 'Unaccepted',
         'sla_breach' => 'Kitchen late',
         'car_waiting' => 'Car kept waiting',
+        'late_delivery' => 'Delivery late',
         'low_rating' => 'Low rating',
         'branch_paused' => 'Auto-paused',
         'rejection_spike' => 'Rejection spike',
@@ -111,6 +112,10 @@ return [
         'car_waiting' => [
             'title' => 'A car has waited :minutes min for order #:code',
             'body' => 'At :branch, the drive-thru window.',
+        ],
+        'late_delivery' => [
+            'title' => 'Order #:code is late to the customer',
+            'body' => 'From :branch, :minutes min past its promised time and not delivered.',
         ],
         'low_rating' => [
             'title' => 'Order #:code rated :stars★',

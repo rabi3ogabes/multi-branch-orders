@@ -32,6 +32,7 @@ final class MessageEvents
             self::pair('manager.unaccepted', 'manager', ['code', 'branch', 'minutes']),
             self::pair('manager.sla_breach', 'manager', ['code', 'branch', 'minutes']),
             self::pair('manager.car_waiting', 'manager', ['code', 'branch', 'minutes']),
+            self::pair('manager.late_delivery', 'manager', ['code', 'branch', 'minutes']),
             self::pair('manager.low_rating', 'manager', ['code', 'branch', 'stars', 'comment']),
             self::pair('manager.summary', 'manager', ['branch', 'date', 'orders', 'revenue', 'cancelled']),
         ];

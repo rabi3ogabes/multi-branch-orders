@@ -6,6 +6,7 @@ use App\Domain\Marketing\Broadcasts\BroadcastRunner;
 use App\Domain\Marketing\Campaigns\CampaignDefaults;
 use App\Domain\Marketing\Segments\SegmentBuilder;
 use App\Domain\Notifications\Managers\DailySummary;
+use App\Domain\Notifications\Managers\LateDeliveryMonitor;
 use App\Domain\Notifications\Managers\SlaMonitor;
 use App\Domain\Notifications\Managers\WindowWaitMonitor;
 use App\Domain\Notifications\Push\DevicePruner;
@@ -47,7 +48,7 @@ Artisan::command('dispatch:tick', function (Dispatcher $dispatcher) {
     }
 })->purpose('Plan trips, offer them to drivers, alert HQ and reassign stuck trips');
 
-Artisan::command('notifications:watch-sla', function (SlaMonitor $monitor, WindowWaitMonitor $window) {
+Artisan::command('notifications:watch-sla', function (SlaMonitor $monitor, WindowWaitMonitor $window, LateDeliveryMonitor $road) {
     $alerted = $monitor->sweep();
     if ($alerted > 0) {
         $this->info(sprintf('Alerted managers about %d late order(s).', $alerted));
@@ -56,7 +57,11 @@ Artisan::command('notifications:watch-sla', function (SlaMonitor $monitor, Windo
     if ($cars > 0) {
         $this->info(sprintf('Alerted managers about %d car(s) waiting at the drive-thru window.', $cars));
     }
-})->purpose('Alert branch managers about late orders and drive-thru cars kept waiting');
+    $deliveries = $road->sweep();
+    if ($deliveries > 0) {
+        $this->info(sprintf('Alerted managers about %d late delivery(ies).', $deliveries));
+    }
+})->purpose('Alert branch managers about late orders, drive-thru cars kept waiting and late deliveries');
 
 InProcess::command($schedule, 'notifications:watch-sla')->everyMinute()->withoutOverlapping()->onOneServer();
 

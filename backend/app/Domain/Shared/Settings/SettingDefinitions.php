@@ -89,6 +89,8 @@ final class SettingDefinitions
             'notifications.sla_prep_grace_minutes' => ['group' => 'notifications', 'type' => 'int', 'min' => 0, 'max' => 120, 'suffix' => 'min'],
             'notifications.drive_thru_wait_alerts' => ['group' => 'notifications', 'type' => 'bool'],
             'notifications.drive_thru_wait_minutes' => ['group' => 'notifications', 'type' => 'int', 'min' => 1, 'max' => 60, 'suffix' => 'min'],
+            'notifications.late_delivery_alerts' => ['group' => 'notifications', 'type' => 'bool'],
+            'notifications.late_delivery_minutes' => ['group' => 'notifications', 'type' => 'int', 'min' => 1, 'max' => 240, 'suffix' => 'min'],
             'notifications.daily_summary' => ['group' => 'notifications', 'type' => 'bool'],
             'notifications.daily_summary_time' => ['group' => 'notifications', 'type' => 'time'],
             'notifications.device_prune_days' => ['group' => 'notifications', 'type' => 'int', 'min' => 7, 'max' => 365, 'suffix' => 'days'],

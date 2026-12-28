@@ -6,6 +6,7 @@ use App\Domain\Identity\Enums\Role;
 use App\Domain\Identity\Models\Device;
 use App\Domain\Notifications\Mail\NotificationMail;
 use App\Domain\Notifications\Managers\DailySummary;
+use App\Domain\Notifications\Managers\LateDeliveryMonitor;
 use App\Domain\Notifications\Managers\ManagerAlerts;
 use App\Domain\Notifications\Managers\SlaMonitor;
 use App\Domain\Notifications\Managers\WindowWaitMonitor;
@@ -158,6 +159,50 @@ it('follows the branch’s window wait, and keeps quiet when those alerts are of
 
     $this->kit->setting('notifications.drive_thru_wait_alerts', false);
     expect(app(WindowWaitMonitor::class)->sweep(CarbonImmutable::now()->addMinutes(5)))->toBe(0)
+        ->and($this->push->sent)->toBe([]);
+});
+
+it('alerts the managers once when a delivery is well past its promised time', function () {
+    ($this->device)($this->manager, 'manager-phone');
+    $order = fn (string $status, int $minutesLate, array $more = []) => $this->kit->order($this->kit->north, [
+        'type' => 'delivery', 'status' => $status, 'promised_at' => CarbonImmutable::now()->subMinutes($minutesLate), ...$more,
+    ]);
+    $late = $order('on_the_way', 25);
+    $soon = $order('arrived', 15);
+    $order('delivered', 60);
+    $order('preparing', 60);
+    $order('on_the_way', 2 * 24 * 60);
+    $order('ready', 60, ['type' => 'pickup']);
+
+    expect(app(LateDeliveryMonitor::class)->sweep())->toBe(1);
+    $alerts = $this->push->ofType('manager.alert');
+    expect($alerts)->toHaveCount(1)
+        ->and($alerts[0]['message']->data['kind'])->toBe('late_delivery')
+        ->and($alerts[0]['message']->data['order_code'])->toBe($late->code)
+        ->and($alerts[0]['message']->notification?->title)->toBe("Delivery #{$late->code} is running late")
+        ->and($alerts[0]['message']->notification?->body)->toContain('25 min');
+    expect(ControlTowerAlert::query()->where('kind', AlertKind::LateDelivery->value)->sole()->order_id)->toBe($late->id);
+
+    // Once per order; the next one is alerted when its own time runs out.
+    expect(app(LateDeliveryMonitor::class)->sweep())->toBe(0);
+    app(LateDeliveryMonitor::class)->sweep(CarbonImmutable::now()->addMinutes(6));
+    expect(collect($this->push->ofType('manager.alert'))->pluck('message.data.order_code')->all())->toBe([$late->code, $soon->code]);
+});
+
+it('watches a delivery at every step between the kitchen and the customer', function (string $status) {
+    $this->kit->order($this->kit->north, ['type' => 'delivery', 'status' => $status, 'promised_at' => CarbonImmutable::now()->subMinutes(30)]);
+
+    $this->artisan('notifications:watch-sla')->expectsOutputToContain('1 late delivery')->assertSuccessful();
+})->with(['ready', 'driver_assigned', 'driver_at_branch', 'picked_up', 'on_the_way', 'arrived']);
+
+it('follows the branch’s late-delivery minutes, and keeps quiet when those alerts are off', function () {
+    ($this->device)($this->manager, 'manager-phone');
+    $this->kit->setting('notifications.late_delivery_minutes', 45);
+    $this->kit->order($this->kit->north, ['type' => 'delivery', 'status' => 'on_the_way', 'promised_at' => CarbonImmutable::now()->subMinutes(40)]);
+    expect(app(LateDeliveryMonitor::class)->sweep())->toBe(0);
+
+    $this->kit->setting('notifications.late_delivery_alerts', false);
+    expect(app(LateDeliveryMonitor::class)->sweep(CarbonImmutable::now()->addMinutes(10)))->toBe(0)
         ->and($this->push->sent)->toBe([]);
 });
 
