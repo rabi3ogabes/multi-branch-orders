@@ -3,10 +3,13 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Domain\Branches\Models\Branch;
+use App\Domain\Orders\Enums\ActorType;
 use App\Domain\Orders\Enums\OrderStatus;
 use App\Domain\Orders\Models\Order;
+use App\Domain\Orders\Models\OrderEvent;
 use App\Domain\Orders\OrderStateMachine;
 use App\Domain\Orders\Support\Actor;
+use App\Domain\Orders\TransitionDenied;
 use App\Domain\Tracking\DriverCard;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\OrderHistoryRequest;
@@ -88,17 +91,39 @@ class BranchOrderController extends Controller
         /** @var User $user */
         $user = $request->user();
         $reason = $request->validated('reason');
+        $to = OrderStatus::from((string) $request->validated('status'));
 
-        $machine->transition(
-            $order,
-            OrderStatus::from((string) $request->validated('status')),
-            Actor::staff($user),
-            array_filter([
-                'reason' => $reason === null ? null : (string) $reason,
-                'prep_minutes' => $request->validated('prep_minutes') === null ? null : (int) $request->validated('prep_minutes'),
-            ], fn ($value) => $value !== null),
-        );
+        try {
+            $machine->transition(
+                $order,
+                $to,
+                Actor::staff($user),
+                array_filter([
+                    'reason' => $reason === null ? null : (string) $reason,
+                    'prep_minutes' => $request->validated('prep_minutes') === null ? null : (int) $request->validated('prep_minutes'),
+                ], fn ($value) => $value !== null),
+            );
+        } catch (TransitionDenied $e) {
+            if ($e->from !== $to || ! $this->movedBy($user, $order, $to)) {
+                throw $e;
+            }
+        }
 
         return new OrderResource($order->refresh()->load(self::RELATIONS));
+    }
+
+    /**
+     * Whether this person already made this very change. The app sends a tap
+     * again when the reply was lost on weak Wi-Fi: it gets the order, not a
+     * conflict. A colleague who was a moment later still gets the conflict.
+     */
+    private function movedBy(User $user, Order $order, OrderStatus $to): bool
+    {
+        $last = OrderEvent::query()->where('order_id', $order->id)->where('type', 'status')->latest('id')->first();
+
+        return $last !== null
+            && $last->to_status === $to->value
+            && $last->actor_type === ActorType::Staff
+            && $last->actor_id === $user->id;
     }
 }

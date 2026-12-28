@@ -563,6 +563,7 @@ class _AddressDetailsDialogState extends State<_AddressDetailsDialog> {
         controller: controller,
         maxLength: maxLength,
         keyboardType: keyboardType,
+        inputFormatters: [if (keyboardType == TextInputType.phone) const LatinDigitsFormatter()],
         decoration: InputDecoration(labelText: key.tr(), counterText: ''),
       ),
     );

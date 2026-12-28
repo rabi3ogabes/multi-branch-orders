@@ -84,7 +84,8 @@ void main() {
 
       expect(order.delivery!.distanceKm, 3.4);
       expect(order.delivery!.location!.lat, closeTo(24.7136, 1e-9));
-      expect(order.delivery!.address!.oneLine, 'Olaya St, 12, 3');
+      expect(order.delivery!.address!.street, 'Olaya St');
+      expect(order.delivery!.address!.building, '12');
       expect(order.delivery!.address!.directions, 'Blue door');
 
       expect(order.timing.placedAt, DateTime.utc(2026, 12, 16, 12));

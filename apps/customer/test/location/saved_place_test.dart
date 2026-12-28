@@ -1,3 +1,4 @@
+import 'package:customer/src/cart/cart_controller.dart';
 import 'package:customer/src/data/models.dart';
 import 'package:customer/src/location/location_controller.dart';
 import 'package:customer/src/location/saved_place.dart';
@@ -41,14 +42,40 @@ void main() {
   });
 
   group('checkoutAddressFor', () {
-    test('the address the point names or sits on, else the default, else the first', () {
+    test('the address the point names or sits on; a point elsewhere stays', () {
       expect(checkoutAddressFor(placeOf(_home), const [_home, _work])?.id, 1);
       // About 30 m from Home.
       expect(checkoutAddressFor(const PickedLocation(lat: 24.7202, lng: 46.6902), const [_home, _work])?.id, 1);
-      expect(checkoutAddressFor(const PickedLocation(lat: 25.29, lng: 51.53), const [_home, _work])?.id, 2);
+      const elsewhere = PickedLocation(lat: 25.29, lng: 51.53);
+      expect(checkoutAddressFor(elsewhere, const [_home, _work]), isNull);
       expect(checkoutAddressFor(null, const [_home])?.id, 1);
       expect(checkoutAddressFor(null, const []), isNull);
     });
+
+    test('signing in on the checkout page picks the default address, else the first', () {
+      const elsewhere = PickedLocation(lat: 25.29, lng: 51.53);
+      expect(checkoutAddressFor(elsewhere, const [_home, _work], signedInHere: true)?.id, 2);
+      expect(checkoutAddressFor(elsewhere, const [_home], signedInHere: true)?.id, 1);
+      // The one they are standing at still wins over the default.
+      expect(checkoutAddressFor(placeOf(_home), const [_home, _work], signedInHere: true)?.id, 1);
+    });
+  });
+
+  test('choosing where to deliver takes the cart along', () async {
+    final container = featureContainer(api: FakeCustomerApi());
+    final cart = container.read(cartControllerProvider.notifier);
+    await cart.ready;
+    cart.setAddressId(1);
+    final location = container.read(locationControllerProvider.notifier);
+    await location.ready;
+
+    await location.choose(placeOf(_work));
+    expect(container.read(cartControllerProvider).addressId, 2);
+
+    // A pin is no saved address: the order goes to the pin.
+    await location.choose(const PickedLocation(lat: 25.29, lng: 51.53));
+    expect(container.read(cartControllerProvider).addressId, isNull);
+    expect(container.read(locationControllerProvider)?.lat, 25.29);
   });
 
   group('SavedPlaceGuard', () {

@@ -44,7 +44,8 @@ class CartController extends Notifier<CartState> {
   KeyValueStore get _kv => ref.read(keyValueStoreProvider);
 
   /// Remembers [store] as the brand being browsed. An empty cart takes its
-  /// brand, branch and a sensible order type at once.
+  /// brand, branch and a sensible order type at once, and keeps a voucher
+  /// applied before anything was added.
   ///
   /// A cart of the same brand takes the store's current menu: each line's
   /// product and options come back in the store's language and at its
@@ -54,7 +55,7 @@ class CartController extends Notifier<CartState> {
   void attachStore(Storefront store) {
     _store = store;
     if (state.isEmpty) {
-      state = _branded(CartState(type: state.type, points: 0), store);
+      state = _branded(CartState(type: state.type, couponCode: state.couponCode, points: 0), store);
     } else if (state.brandId == store.brand.id) {
       final next = state.copyWith(
         branchId: store.branch.id,
@@ -156,6 +157,15 @@ class CartController extends Notifier<CartState> {
   /// Null clears the saved address choice.
   void setAddressId(int? id) =>
       _save(id == null ? state.copyWith(clearAddress: true) : state.copyWith(addressId: id));
+
+  /// The customer chose where to deliver outside checkout (the map, "where I
+  /// am now"): a saved address picked for this cart earlier no longer holds.
+  /// Null for a point that is no saved address.
+  Future<void> deliverTo(int? addressId) async {
+    await ready;
+    if (!ref.mounted || state.addressId == addressId) return;
+    setAddressId(addressId);
+  }
 
   /// Replaces the cart with a reorder (C6) matched against [store]'s menu.
   /// Returns what couldn't come back: the server's `unavailable` list plus

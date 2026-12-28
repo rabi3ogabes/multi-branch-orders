@@ -256,7 +256,7 @@ class _Sections extends ConsumerWidget {
         if (delivery)
           _AddressSection(cart: cart, state: state, signedIn: signedIn)
         else if (driveThru) ...[
-          _DriveThruBranchSection(store: store),
+          _DriveThruBranchSection(store: store, quote: state.quote),
           gap,
           _CarSection(state: state, signedIn: signedIn),
           gap,
@@ -265,7 +265,7 @@ class _Sections extends ConsumerWidget {
             branchId: cart.branchId ?? state.quote?.branchId ?? store?.branch.id,
           ),
         ] else
-          _PickupSection(store: store),
+          _PickupSection(store: store, quote: state.quote),
         gap,
         SoftSection(
           title: 'customer.checkout.payment_title'.tr(),
@@ -273,6 +273,7 @@ class _Sections extends ConsumerWidget {
           child: _PaymentPicker(
             value: state.payment,
             type: cart.type,
+            cardAccepted: state.cardAccepted,
             onChanged: controller.setPayment,
           ),
         ),
@@ -574,21 +575,35 @@ class _AddressSection extends ConsumerStatefulWidget {
 class _AddressSectionState extends ConsumerState<_AddressSection> {
   bool _adopted = false;
 
+  /// They were a guest when this page opened.
+  late final bool _cameAsGuest;
+
   @override
   void initState() {
     super.initState();
+    _cameAsGuest = ref.read(sessionControllerProvider).status == SessionStatus.signedOut;
     // Once the customer's saved addresses arrive (they signed in with their
     // number on this page, or were already), the matching one is chosen for
     // them, once per visit: a choice they make after that stays.
     ref.listenManual<AsyncValue<List<Address>>>(addressesProvider, (_, next) {
       final saved = next.value;
-      if (_adopted || saved == null || saved.isEmpty) return;
+      // Right after signing in, the guest's empty list is still there while
+      // the real one loads.
+      if (_adopted || saved == null || next.isLoading) return;
+      if (!ref.read(sessionControllerProvider).signedIn) return;
       _adopted = true;
       // After the frame: the list may already be there while this builds.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || ref.read(cartControllerProvider).addressId != null) return;
-        final pick = checkoutAddressFor(ref.read(locationControllerProvider), saved);
-        if (pick != null) ref.read(checkoutControllerProvider.notifier).setAddress(pick.id);
+        if (!mounted) return;
+        final chosen = ref.read(cartControllerProvider).addressId;
+        // Still theirs: keep it. One they have deleted since is let go.
+        if (chosen != null && saved.any((address) => address.id == chosen)) return;
+        final pick = checkoutAddressFor(
+          ref.read(locationControllerProvider),
+          saved,
+          signedInHere: _cameAsGuest,
+        );
+        if (pick?.id != chosen) ref.read(checkoutControllerProvider.notifier).setAddress(pick?.id);
       });
     }, fireImmediately: true);
   }
@@ -738,28 +753,40 @@ class _AddressDetails extends StatelessWidget {
   }
 }
 
+/// The branch the order goes to: the one the quote chose, which may not be
+/// the one whose menu is open. Its opening times and preparation are known
+/// only when it is the same.
+({String? name, bool sameAsStore}) _servingBranch(Storefront? store, Quote? quote) {
+  if (quote == null || quote.branchId == 0 || quote.branchId == store?.branch.id) {
+    return (name: store?.branch.name, sameAsStore: true);
+  }
+  return (name: quote.branchName ?? store?.branch.name, sameAsStore: false);
+}
+
 class _PickupSection extends StatelessWidget {
-  const _PickupSection({required this.store});
+  const _PickupSection({required this.store, required this.quote});
 
   final Storefront? store;
+  final Quote? quote;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final tokens = AppTokens.of(context);
-    final branch = store?.branch;
+    final (:name, :sameAsStore) = _servingBranch(store, quote);
+    final prep = sameAsStore ? store?.pickup.prepMin : quote?.prepMinutes;
     return SoftSection(
       title: 'customer.checkout.pickup_title'.tr(),
       icon: Icons.storefront_rounded,
-      child: branch == null
+      child: name == null
           ? const Skeleton.line(width: 180)
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(branch.name, style: theme.textTheme.titleMedium),
-                if (store?.pickup.prepMin != null)
+                Text(name, style: theme.textTheme.titleMedium),
+                if (prep != null)
                   Text(
-                    'customer.store.pickup_in'.tr(args: ['${store!.pickup.prepMin}']),
+                    'customer.store.pickup_in'.tr(args: ['$prep']),
                     style: theme.textTheme.bodySmall?.copyWith(color: tokens.textMuted),
                   ),
               ],
@@ -770,32 +797,34 @@ class _PickupSection extends StatelessWidget {
 
 /// Drive-thru: the branch the customer drives up to, and how soon.
 class _DriveThruBranchSection extends StatelessWidget {
-  const _DriveThruBranchSection({required this.store});
+  const _DriveThruBranchSection({required this.store, required this.quote});
 
   final Storefront? store;
+  final Quote? quote;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final tokens = AppTokens.of(context);
+    final (:name, :sameAsStore) = _servingBranch(store, quote);
     final branch = store?.branch;
     final driveThru = store?.driveThru ?? StoreDriveThru.none;
-    final prep = driveThru.prepMin;
+    final prep = sameAsStore ? driveThru.prepMin : quote?.prepMinutes;
     return SoftSection(
       title: 'customer.drive_thru.branch_title'.tr(),
       icon: Icons.directions_car_rounded,
-      child: branch == null
+      child: branch == null || name == null
           ? const Skeleton.line(width: 180)
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(branch.name, style: theme.textTheme.titleMedium),
-                if (!branch.isOpen)
+                Text(name, style: theme.textTheme.titleMedium),
+                if (sameAsStore && !branch.isOpen)
                   Text(
                     _closedText(branch),
                     style: theme.textTheme.bodySmall?.copyWith(color: tokens.danger),
                   )
-                else if (!driveThru.available)
+                else if (sameAsStore && !driveThru.available)
                   Text(
                     'customer.drive_thru.unavailable'.tr(),
                     style: theme.textTheme.bodySmall?.copyWith(color: tokens.danger),
@@ -1131,10 +1160,18 @@ class _StartSection extends ConsumerWidget {
 }
 
 class _PaymentPicker extends StatelessWidget {
-  const _PaymentPicker({required this.value, required this.type, required this.onChanged});
+  const _PaymentPicker({
+    required this.value,
+    required this.type,
+    required this.cardAccepted,
+    required this.onChanged,
+  });
 
   final PaymentMethod value;
   final OrderType type;
+
+  /// A card is offered only when the server can take one.
+  final bool cardAccepted;
   final ValueChanged<PaymentMethod> onChanged;
 
   @override
@@ -1144,18 +1181,18 @@ class _PaymentPicker extends StatelessWidget {
       OrderType.pickup => 'customer.checkout.pay_at_counter'.tr(),
       OrderType.driveThru => 'customer.drive_thru.pay_at_window'.tr(),
     };
+    final cash = _ChoiceTile(
+      key: CheckoutKeys.payment(PaymentMethod.cash),
+      icon: Icons.payments_rounded,
+      title: 'customer.checkout.pay_cash'.tr(),
+      subtitle: where,
+      selected: value == PaymentMethod.cash,
+      onTap: () => onChanged(PaymentMethod.cash),
+    );
+    if (!cardAccepted) return cash;
     return Row(
       children: [
-        Expanded(
-          child: _ChoiceTile(
-            key: CheckoutKeys.payment(PaymentMethod.cash),
-            icon: Icons.payments_rounded,
-            title: 'customer.checkout.pay_cash'.tr(),
-            subtitle: where,
-            selected: value == PaymentMethod.cash,
-            onTap: () => onChanged(PaymentMethod.cash),
-          ),
-        ),
+        Expanded(child: cash),
         const SizedBox(width: AppSpace.md),
         Expanded(
           child: _ChoiceTile(
@@ -1387,6 +1424,7 @@ class _PlainFieldState extends State<_PlainField> {
         onChanged: widget.onChanged,
         maxLength: widget.maxLength,
         keyboardType: widget.keyboardType,
+        inputFormatters: [if (widget.keyboardType == TextInputType.phone) const LatinDigitsFormatter()],
         minLines: 1,
         maxLines: widget.maxLines,
         decoration: InputDecoration(
@@ -1623,8 +1661,9 @@ class _PlaceButton extends StatelessWidget {
       size: AppButtonSize.large,
       expand: true,
       isLoading: state.placing,
-      // Nothing to pay for until the quote goes through.
-      onPressed: state.quoteFailed ? null : onPlace,
+      // Nothing to pay for until the quote goes through, and not at a price
+      // that is being worked out again.
+      onPressed: state.quoteFailed || state.quoting ? null : onPlace,
     );
   }
 }

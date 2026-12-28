@@ -19,8 +19,12 @@ final class BranchOrderPush
 {
     public const NEW = 'order.new';
 
+    /** Accepted automatically: one chime, no alarm. Apps that don't know it ignore it. */
+    public const AUTO_ACCEPTED = 'order.auto_accepted';
+
     public const ESCALATED = 'order.escalated';
 
+    /** Stop ringing: cancelled, moved to another branch, or answered on another device. */
     public const CANCELLED = 'order.cancelled';
 
     /** A drive-thru customer is at the branch: take the bag out. */
@@ -63,6 +67,7 @@ final class BranchOrderPush
     public function message(Order $order, int $branchId, string $type, int $level, int $itemCount, string $locale): PushMessage
     {
         $titleKey = match ($type) {
+            self::AUTO_ACCEPTED => 'restaurant.push.auto_accepted_title',
             self::ESCALATED => 'restaurant.push.escalated_title',
             self::CANCELLED => 'restaurant.push.cancelled_title',
             self::ARRIVED => 'restaurant.push.arrived_title',

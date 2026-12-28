@@ -70,6 +70,11 @@ return [
         'log' => [
             'model' => 'إشعار',
             'models' => 'الإشعارات',
+            'events' => [
+                'anomaly' => 'نمط غير معتاد',
+                'report_weekly' => 'التقرير الأسبوعي',
+                'report_monthly' => 'التقرير الشهري',
+            ],
             'fields' => [
                 'created_at' => 'الوقت',
                 'event' => 'الحدث',

@@ -1,3 +1,5 @@
+import 'package:customer/src/cart/cart_controller.dart';
+import 'package:customer/src/data/key_value_store.dart';
 import 'package:customer/src/data/models.dart';
 import 'package:customer/src/storefront/branch_picker.dart';
 import 'package:customer/src/storefront/storefront_controller.dart';
@@ -36,6 +38,30 @@ void main() {
     // An older server sends neither: one branch, nothing to choose.
     expect(Storefront.fromJson(storefrontJson()).branches, isEmpty);
     expect(Storefront.fromJson(storefrontJson()).picked, BranchPick.first);
+  });
+
+  test('the branch a saved cart was filled at is still the chosen one after a restart', () async {
+    final store = InMemoryKeyValueStore();
+    final before = featureContainer(api: FakeCustomerApi(), store: store);
+    final chosen = Storefront.fromJson({
+      ...storefrontJson(),
+      'picked': 'chosen',
+      'branch': {...(storefrontJson()['branch']! as Map<String, Object?>), 'id': 4},
+    });
+    final fries = chosen.menu.productById(12)!;
+    await before.read(cartControllerProvider.notifier).add(fries, 1, const [], null, store: chosen);
+    expect(before.read(cartControllerProvider).branchChosen, isTrue);
+
+    final after = featureContainer(api: FakeCustomerApi(), store: store);
+    expect(after.read(chosenBranchProvider('burger-house')), isNull);
+    await after.read(cartControllerProvider.notifier).ready;
+    await Future<void>.delayed(Duration.zero);
+    expect(after.read(chosenBranchProvider('burger-house')), 4);
+    expect(after.read(chosenBranchProvider('another-brand')), isNull);
+
+    // Handing the choice back to the app stands.
+    after.read(chosenBranchProvider('burger-house').notifier).choose(null);
+    expect(after.read(chosenBranchProvider('burger-house')), isNull);
   });
 
   testWidgets('says which branch serves, and the customer can choose another', (tester) async {

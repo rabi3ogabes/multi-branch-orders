@@ -112,6 +112,7 @@ void main() {
     rig.alarm.mute();
 
     expect(rig.sound.isPlaying, isFalse);
+    expect(rig.stopped, ['A'], reason: 'its notification may be ringing too');
     expect(rig.state.isMuted, isTrue);
     expect(rig.state.isRinging, isTrue, reason: 'the order still waits');
     expect(rig.state.mutedUntil, t0.add(const Duration(seconds: 30)));
@@ -133,7 +134,7 @@ void main() {
     expect(rig.state.isMuted, isFalse);
     expect(rig.sound.isPlaying, isTrue);
     expect(rig.timers.single.isActive, isFalse);
-    expect(rig.state.featured?.code, 'B');
+    expect(rig.state.featured?.code, 'A', reason: 'it waited longest');
   });
 
   test('mute does nothing when nothing rings', () {
@@ -176,9 +177,47 @@ void main() {
     expect(rig.state.featured?.code, 'B');
 
     rig.alarm.focusNext();
-    expect(rig.state.featured?.code, 'A');
-    rig.alarm.focusNext();
     expect(rig.state.featured?.code, 'C');
+    rig.alarm.focusNext();
+    expect(rig.state.featured?.code, 'A');
+  });
+
+  test('the order on screen stays under the finger when others arrive', () {
+    final b = _new('B', 5);
+    rig.alarm.sync([b]);
+    expect(rig.state.featured?.code, 'B');
+
+    // One moved here from another branch was placed earlier.
+    rig.alarm.sync([_new('A', 0), b, _new('C', 6)]);
+    expect(rig.ringing, ['A', 'B', 'C']);
+    expect(rig.state.featured?.code, 'B');
+    expect(rig.state.othersWaiting, 2);
+
+    // Handled: now the one that waited longest.
+    rig.alarm.acknowledge('B');
+    expect(rig.state.featured?.code, 'A');
+
+    // Its accept failed: it rings again, without taking the screen back.
+    rig.alarm.release('B');
+    expect(rig.ringing, ['A', 'B', 'C']);
+    expect(rig.state.featured?.code, 'A');
+  });
+
+  test('leaving the branch silences everything at once', () {
+    rig.alarm.sync([_new('A', 0), _new('B', 1)]);
+    rig.alarm.acknowledge('A');
+    rig.alarm.focus('LATER');
+    rig.stopped.clear();
+
+    rig.alarm.clear();
+    expect(rig.state.isRinging, isFalse);
+    expect(rig.sound.isPlaying, isFalse);
+    expect(rig.stopped, ['B']);
+
+    // Back at work: the same order rings again if it still waits.
+    rig.alarm.sync([_new('A', 0), _new('LATER', 1)]);
+    expect(rig.ringing, ['A', 'LATER']);
+    expect(rig.state.featured?.code, 'A');
   });
 
   test('3 simultaneous orders, accepted one by one', () {
@@ -187,31 +226,31 @@ void main() {
     final c = _new('C', 1);
     rig.alarm.sync([a, b, c]);
 
-    expect(rig.ringing, ['C', 'A', 'B'], reason: 'newest first, then by code');
-    expect(rig.state.featured?.code, 'C');
+    expect(rig.ringing, ['A', 'B', 'C'], reason: 'oldest first, then by code');
+    expect(rig.state.featured?.code, 'A');
     expect(rig.state.othersWaiting, 2);
     expect(rig.sound.starts, 1, reason: 'one loop for all of them');
 
     // Kitchen accepts the featured order; the board then drops it.
-    rig.alarm.acknowledge('C');
-    expect(rig.state.featured?.code, 'A');
+    rig.alarm.acknowledge('A');
+    expect(rig.state.featured?.code, 'B');
     expect(rig.state.othersWaiting, 1);
     expect(rig.sound.isPlaying, isTrue, reason: 'others still wait');
-    rig.alarm.sync([a, b]);
+    rig.alarm.sync([b, c]);
 
-    rig.alarm.acknowledge('A');
-    rig.alarm.sync([b]);
-    expect(rig.ringing, ['B']);
+    rig.alarm.acknowledge('B');
+    rig.alarm.sync([c]);
+    expect(rig.ringing, ['C']);
     expect(rig.state.othersWaiting, 0);
     expect(rig.sound.isPlaying, isTrue);
 
-    rig.alarm.acknowledge('B');
+    rig.alarm.acknowledge('C');
     rig.alarm.sync(const []);
     expect(rig.state.isRinging, isFalse);
     expect(rig.sound.isPlaying, isFalse);
     expect(rig.sound.starts, 1);
     expect(rig.sound.stops, 1);
-    expect(rig.stopped, ['C', 'A', 'B']);
+    expect(rig.stopped, ['A', 'B', 'C']);
   });
 
   test('never silent while an order waits: every path back to ringing', () {

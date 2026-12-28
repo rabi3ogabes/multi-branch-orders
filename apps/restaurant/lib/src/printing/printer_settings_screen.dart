@@ -109,10 +109,12 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
     _BtState next;
     var devices = const <BluetoothDeviceInfo>[];
     try {
-      if (!await gateway.isEnabled()) {
-        next = _BtState.off;
-      } else if (!await gateway.isPermissionGranted()) {
+      // Permission first: it asks for "Nearby devices" on Android 12+, and
+      // until that is allowed the plugin says Bluetooth is off.
+      if (!await gateway.isPermissionGranted()) {
         next = _BtState.noPermission;
+      } else if (!await gateway.isEnabled()) {
+        next = _BtState.off;
       } else {
         devices = await gateway.pairedDevices();
         next = _BtState.ready;
@@ -266,6 +268,7 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
                   hint: '9100',
                   keyboardType: TextInputType.number,
                   formatters: [
+                    const LatinDigitsFormatter(),
                     FilteringTextInputFormatter.digitsOnly,
                     LengthLimitingTextInputFormatter(5),
                   ],

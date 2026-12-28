@@ -37,7 +37,8 @@ app works in Arabic and English (full right-to-left) with a large-text option.
 ## 3. Sign in and allow permissions
 
 1. Enter the phone number, then the 6-digit code from WhatsApp.
-2. Allow **notifications**. Offers arrive as high-priority pushes.
+2. Allow **notifications**. Offers arrive as high-priority pushes. While they are blocked, a red bar
+   stays on top of the app with **Open settings**.
 3. On the home screen, tap to go online. The app asks for location in steps:
    - **While using the app**: required. Without it the driver cannot go online ("Location is
      needed to receive offers").
@@ -70,7 +71,7 @@ and let dispatch reassign a trip if a driver stops moving.
 of a trip.
 
 1. **Offer.** The offer card shows what the trip pays (**You earn**), distance to pickup, pickup to
-   drop, number of orders, drop-off areas and any **cash to collect**, with a 30-second ring.
+   drop, number of orders, drop-off zones and any **cash to collect**, with a 30-second ring.
    **Accept** or **Decline**. A decline or a timeout moves the offer to the next driver at once.
    The branch can also hand a trip straight to a driver from its tablet (no offer): it rings as
    **New trip**.
@@ -103,7 +104,8 @@ Things the driver should know:
   its location from the background (an ongoing "sharing location" notification), with the screen
   off or Maps in front, including when a trip arrives while it is in the background. If location
   is switched off or its permission removed, the app stops reporting (it never resends an old
-  position as live), so dispatch treats the phone as silent.
+  position as live), so dispatch treats the phone as silent. Home then shows **Open settings**;
+  back in the app with location on, sharing starts again by itself.
 - **Reassignment.** Before pickup, a trip goes to another driver if the app sends no location for
   90 seconds, or if the driver is more than 1 km from the branch and gets no closer for 4 minutes.
   A trip the branch or HQ gave the driver by hand stays with them when they're slow to move (HQ

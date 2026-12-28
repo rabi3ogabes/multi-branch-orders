@@ -175,10 +175,12 @@ class BluetoothPrinter implements PrinterConnection {
   @override
   Future<void> open() async {
     try {
-      if (!await gateway.isEnabled()) throw const PrinterException(PrintErrorKind.bluetoothOff);
+      // Permission first: it asks for "Nearby devices" on Android 12+, and
+      // until that is allowed the plugin says Bluetooth is off.
       if (!await gateway.isPermissionGranted()) {
         throw const PrinterException(PrintErrorKind.permissionDenied);
       }
+      if (!await gateway.isEnabled()) throw const PrinterException(PrintErrorKind.bluetoothOff);
       // The plugin keeps one link; reset it so we always talk to the chosen printer.
       if (await gateway.isConnected()) await gateway.disconnect();
       final ok = await gateway.connect(mac).timeout(connectTimeout);

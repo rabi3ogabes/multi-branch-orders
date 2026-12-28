@@ -4,6 +4,7 @@ import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../alarm/notification_access.dart';
 import '../data/auth_api.dart';
 import '../data/data_providers.dart';
 import '../data/models.dart';
@@ -219,6 +220,9 @@ class SessionController extends Notifier<SessionState> {
     await registrar.start(
       (token) => auth.registerDevice(fcmToken: token, platform: platform, appVersion: version),
     );
+    // The permission question has been answered by now: say so when the
+    // phone blocks new-order alerts.
+    if (ref.mounted) await ref.read(notificationsBlockedProvider.notifier).check();
   }
 
   Future<void> _onSessionExpired() async {

@@ -1,6 +1,7 @@
 /// Design system for the multi-brand platform.
 library;
 
+export 'src/components/alerts_blocked_bar.dart';
 export 'src/components/app_button.dart';
 export 'src/components/app_sheet.dart';
 export 'src/components/brand_launch_view.dart';
@@ -31,3 +32,4 @@ export 'src/tokens/app_colors.dart';
 export 'src/tokens/app_dimens.dart';
 export 'src/tokens/app_typography.dart';
 export 'src/utils/app_haptics.dart';
+export 'src/utils/latin_digits_formatter.dart';

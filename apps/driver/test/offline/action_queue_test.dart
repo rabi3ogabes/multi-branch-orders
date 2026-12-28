@@ -251,6 +251,52 @@ void main() {
     await sub.cancel();
   });
 
+  test('a trip step outlasts any number of server errors, a status change does not', () async {
+    final queue = build(maxServerAttempts: 3);
+    await queue.load();
+    final events = <QueueEvent>[];
+    final sub = queue.events.listen(events.add);
+    const errors = <AppFailure>[
+      ServerFailure(503),
+      RateLimitedFailure(),
+      NetworkFailure(),
+      UnknownFailure('Unexpected HTTP 408'),
+    ];
+    for (var i = 0; i < 12; i++) {
+      transport.responses.add(Failure<Object?>(errors[i % errors.length]));
+    }
+
+    final step = await queue.add(PendingAction.deliverWithOtp('BH7K2Q', otp: '4821'));
+    await queue.replay();
+    while (transport.responses.isNotEmpty) {
+      now = now.add(queue.maxDelay);
+      await queue.replay();
+    }
+    expect(queue.actions.single.idempotencyKey, step.idempotencyKey);
+    expect(timers.last.delay, queue.maxDelay);
+    expect(events, isEmpty);
+
+    now = now.add(queue.maxDelay);
+    await queue.replay();
+    await _flush();
+    expect(queue.actions, isEmpty);
+    expect(events.single, isA<ActionSynced>());
+
+    transport.responses.addAll([
+      for (var i = 0; i < 3; i++) const Failure<Object?>(ServerFailure(500)),
+    ]);
+    await queue.add(PendingAction.setStatus(online: true));
+    await queue.replay();
+    for (var i = 0; i < 2; i++) {
+      now = now.add(queue.maxDelay);
+      await queue.replay();
+    }
+    await _flush();
+    expect(queue.actions, isEmpty);
+    expect(events.last, isA<ActionDropped>());
+    await sub.cancel();
+  });
+
   test('a 409 conflict is dropped and asks for a refresh', () async {
     final queue = build();
     await queue.load();

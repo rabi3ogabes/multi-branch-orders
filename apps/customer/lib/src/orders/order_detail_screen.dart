@@ -10,6 +10,7 @@ import 'package:ui_kit/ui_kit.dart';
 import '../data/data_providers.dart';
 import '../data/models.dart';
 import '../drive_thru/car_parts.dart';
+import '../location/address_plate.dart';
 import '../shared/app_refresh.dart';
 import '../shared/brand_theme.dart';
 import '../shared/failure_text.dart';
@@ -401,12 +402,9 @@ class _OrderBodyState extends ConsumerState<_OrderBody> {
             OrderType.pickup => Icons.storefront_rounded,
             OrderType.driveThru => Icons.directions_car_rounded,
           },
-          child: Text(
-            order.type == OrderType.delivery
-                ? (order.deliveryAddress ?? order.branchName)
-                : order.branchName,
-            style: theme.textTheme.bodyLarge,
-          ),
+          child: order.type == OrderType.delivery
+              ? _DeliveredTo(address: order.deliveryAddress)
+              : Text(order.branchName, style: theme.textTheme.bodyLarge),
         ),
         if (order.driveThru?.vehicle case final CarDetails car) ...[
           gap,
@@ -475,6 +473,49 @@ class _OrderBodyState extends ConsumerState<_OrderBody> {
               ],
             ),
           ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Where the order goes: the address's name, its blue plate, and the door.
+class _DeliveredTo extends StatelessWidget {
+  const _DeliveredTo({required this.address});
+
+  /// Null for a bare point on the map.
+  final OrderAddress? address;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodyMedium?.copyWith(color: FreshStyle.of(context).sub);
+    final address = this.address;
+    if (address == null) {
+      return Text('customer.location.pinned'.tr(), style: theme.textTheme.bodyLarge);
+    }
+    final label = address.label;
+    final directions = address.directions;
+    final door = [
+      if (address.floor case final String floor) '${'customer.checkout.detail.floor'.tr()} $floor',
+      if (address.apartment case final String apartment)
+        '${'customer.checkout.detail.apartment'.tr()} $apartment',
+    ].join(' · ');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (label != null) Text(label, style: theme.textTheme.bodyLarge),
+        if (address.hasPlate) ...[
+          if (label != null) const SizedBox(height: AppSpace.sm),
+          AddressPlate(zone: address.zone, street: address.street, building: address.building),
+        ],
+        if (door.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.xs),
+          Text(door, style: muted),
+        ],
+        if (directions != null) ...[
+          const SizedBox(height: AppSpace.xs),
+          Text(directions, style: muted),
         ],
       ],
     );

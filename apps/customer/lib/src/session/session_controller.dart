@@ -5,11 +5,13 @@ import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../cart/cart_controller.dart';
 import '../data/auth_api.dart';
 import '../data/data_providers.dart';
 import '../data/json.dart';
 import '../data/key_value_store.dart';
 import '../data/models.dart';
+import '../location/location_controller.dart';
 import '../push/web_push.dart';
 import 'session_state.dart';
 
@@ -113,7 +115,9 @@ class SessionController extends Notifier<SessionState> {
   }
 
   /// Signs this browser out: stops its pushes, revokes the token (best
-  /// effort) and forgets the cached profile. The cart and location stay.
+  /// effort) and forgets the cached profile. The cart's dishes stay, and a
+  /// location that is only a pin; a saved address belongs to the account,
+  /// so whoever uses this phone next doesn't find it.
   Future<void> signOut() async {
     final auth = _auth;
     final tokens = _tokens;
@@ -130,6 +134,11 @@ class SessionController extends Notifier<SessionState> {
     );
     await tokens.clear();
     await _clearUser(store);
+    if (!ref.mounted) return;
+    final location = ref.read(locationControllerProvider.notifier);
+    if (ref.read(locationControllerProvider)?.addressId != null) await location.clear();
+    if (!ref.mounted) return;
+    await ref.read(cartControllerProvider.notifier).deliverTo(null);
     if (!ref.mounted) return;
     state = const SessionState.signedOut();
   }
@@ -157,6 +166,9 @@ class SessionController extends Notifier<SessionState> {
     if (!state.signedIn) return;
     // The auth interceptor has already cleared the token.
     await _clearUser(_store);
+    if (!ref.mounted) return;
+    // A guest can't order to a saved address; signing back in picks it again.
+    await ref.read(cartControllerProvider.notifier).deliverTo(null);
     if (!ref.mounted) return;
     state = const SessionState.signedOut();
   }

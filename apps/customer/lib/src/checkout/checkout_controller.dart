@@ -109,7 +109,10 @@ List<CheckoutIssue> checkoutIssues({
   if (closed) issues.add(CheckoutIssue.branchClosed);
   final delivery = cart.type == OrderType.delivery;
   if (delivery && !hasDeliveryPoint) issues.add(CheckoutIssue.needsLocation);
-  if (!closed && delivery && hasDeliveryPoint && store != null && !store.delivery.available) {
+  // The store page speaks for where the customer browses; a quote speaks for
+  // the address this order goes to, so once there is one, it decides.
+  final deliversHere = quote != null || store == null || store.delivery.available;
+  if (!closed && delivery && hasDeliveryPoint && !deliversHere) {
     issues.add(CheckoutIssue.deliveryUnavailable);
   }
   if (!closed && cart.type == OrderType.pickup && store != null && !store.pickup.available) {
@@ -136,6 +139,7 @@ class CheckoutState {
   const CheckoutState({
     required this.idempotencyKey,
     this.payment = PaymentMethod.cash,
+    this.cardAccepted = false,
     this.usePoints = false,
     this.referralCode = '',
     this.notes = '',
@@ -156,6 +160,9 @@ class CheckoutState {
   /// Sent with `POST /orders`; renewed whenever the order changes.
   final String idempotencyKey;
   final PaymentMethod payment;
+
+  /// Whether a card can be used, as the last quote said; cash until then.
+  final bool cardAccepted;
   final bool usePoints;
   final String referralCode;
   final String notes;
@@ -208,6 +215,7 @@ class CheckoutState {
   CheckoutState copyWith({
     String? idempotencyKey,
     PaymentMethod? payment,
+    bool? cardAccepted,
     bool? usePoints,
     String? referralCode,
     String? notes,
@@ -231,6 +239,7 @@ class CheckoutState {
   }) => CheckoutState(
     idempotencyKey: idempotencyKey ?? this.idempotencyKey,
     payment: payment ?? this.payment,
+    cardAccepted: cardAccepted ?? this.cardAccepted,
     usePoints: usePoints ?? this.usePoints,
     referralCode: referralCode ?? this.referralCode,
     notes: notes ?? this.notes,
@@ -411,9 +420,10 @@ class CheckoutController extends Notifier<CheckoutState> {
   /// Places the order (C4). Returns it on success, or null when something
   /// blocks it ([CheckoutState.showErrors] turns on) or the call failed
   /// ([CheckoutState.placeError]). A retry after a failure reuses the same
-  /// idempotency key unless the order was changed in between.
+  /// idempotency key unless the order was changed in between. While the price
+  /// is being worked out again nothing is placed: the one on screen is old.
   Future<CustomerOrder?> place() async {
-    if (state.placing) return null;
+    if (state.placing || state.quoting) return null;
     final blocking = issues();
     if (blocking.isNotEmpty) {
       state = state.copyWith(showErrors: true);
@@ -507,6 +517,7 @@ class CheckoutController extends Notifier<CheckoutState> {
       state = CheckoutState(
         idempotencyKey: state.idempotencyKey,
         payment: state.payment,
+        cardAccepted: state.cardAccepted,
         usePoints: state.usePoints,
         referralCode: state.referralCode,
         notes: state.notes,
@@ -542,10 +553,13 @@ class CheckoutController extends Notifier<CheckoutState> {
         quote: quote,
         quoting: false,
         clearQuoteError: true,
+        cardAccepted: quote.cardAccepted,
+        payment: quote.cardAccepted ? state.payment : PaymentMethod.cash,
         usePoints: state.usePoints && usable,
       );
-    } on AppFailure catch (failure) {
+    } on Object catch (failure) {
       if (!ref.mounted || seq != _quoteSeq) return;
+      if (failure is! AppFailure) debugPrint('Checkout: quote unreadable: $failure');
       // Drop the old price with it: a fee, an arrival time and a live
       // "Place order" must not stand for an order the server refused.
       state = state.copyWith(quoting: false, quoteError: failure, clearQuote: true);

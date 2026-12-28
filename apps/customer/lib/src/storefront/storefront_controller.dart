@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../cart/cart_controller.dart';
 import '../data/data_providers.dart';
 import '../data/models.dart';
 import '../location/location_controller.dart';
@@ -22,17 +25,33 @@ final storefrontProvider = FutureProvider.autoDispose.family<Storefront, String>
 }, retry: featureRetry);
 
 /// The branch the customer chose for [slug], or null to let the app pick
-/// (the one that delivers, else the nearest). Kept while the app runs.
+/// (the one that delivers, else the nearest). Kept while the app runs, and
+/// taken back from a saved cart that was filled at a chosen branch, so the
+/// menu and checkout still speak of that branch after a restart.
 class ChosenBranch extends Notifier<int?> {
   ChosenBranch(this.slug);
 
   final String slug;
+  bool _decided = false;
 
   @override
-  int? build() => null;
+  int? build() {
+    unawaited(_restore());
+    return null;
+  }
+
+  Future<void> _restore() async {
+    await ref.read(cartControllerProvider.notifier).ready;
+    if (!ref.mounted || _decided || state != null) return;
+    final cart = ref.read(cartControllerProvider);
+    if (cart.isNotEmpty && cart.brandSlug == slug && cart.branchChosen) state = cart.branchId;
+  }
 
   /// [branchId] serves from now on; null goes back to the app's pick.
-  void choose(int? branchId) => state = branchId;
+  void choose(int? branchId) {
+    _decided = true;
+    state = branchId;
+  }
 }
 
 final chosenBranchProvider = NotifierProvider.family<ChosenBranch, int?, String>(ChosenBranch.new);

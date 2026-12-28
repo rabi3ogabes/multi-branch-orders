@@ -18,10 +18,12 @@ class AlarmSnapshot {
     this.mutedUntil,
   });
 
-  /// Orders waiting for acceptance that nobody has handled yet, newest first.
+  /// Orders waiting for acceptance that nobody has handled yet, oldest
+  /// first: the one closest to going to another branch comes first.
   final List<Order> ringing;
 
-  /// The order staff asked to see (tapped notification, "next" button).
+  /// The order to show large: the one staff asked to see (tapped
+  /// notification, "next" button), else the one already on screen.
   final String? focusedCode;
 
   /// Escalation level per code (0 when absent).
@@ -33,7 +35,7 @@ class AlarmSnapshot {
   bool get isRinging => ringing.isNotEmpty;
   bool get isMuted => mutedUntil != null;
 
-  /// The order shown large on the takeover: the focused one, else the newest.
+  /// The order shown large on the takeover: the focused one, else the oldest.
   Order? get featured {
     if (ringing.isEmpty) return null;
     for (final order in ringing) {
@@ -69,11 +71,14 @@ class AlarmSnapshot {
 /// - Orders ring while they wait for acceptance ([sync] with the board's New
 ///   column) and nobody has handled them locally ([acknowledge]).
 /// - The sound loops while at least one order rings.
+/// - The order on screen stays there while it rings, so a tap never lands on
+///   another order that has just come in. Then the oldest comes up.
 /// - [mute] pauses the sound for [muteDuration], then it rings again by
 ///   itself. A new order or a higher escalation ends the mute at once: the
 ///   alarm is never silenced for good while an order waits.
-/// - [onStopped] fires for each order that stops ringing (cancel its system
-///   notification).
+/// - [clear] stops everything when nobody works at a branch here any more.
+/// - [onStopped] fires for each order that stops ringing, and for each muted
+///   one: cancel its system notification, which has a sound of its own.
 class AlarmController {
   AlarmController({
     required AlarmSound sound,
@@ -135,6 +140,12 @@ class AlarmController {
     _apply(before);
   }
 
+  /// Signed out, or back at the branch picker: nothing rings here any more.
+  void clear() {
+    _focused = null;
+    sync(const []);
+  }
+
   /// `order.escalated`: raises urgency, and ends a mute.
   void escalate(String code, int level) {
     if (_disposed) return;
@@ -170,6 +181,11 @@ class AlarmController {
     _muteTimer?.cancel();
     _mutedUntil = _clock().add(muteDuration);
     _muteTimer = _timer(muteDuration, _onMuteElapsed);
+    // An order that came in while the tablet was locked also rings through
+    // its notification.
+    for (final code in before) {
+      onStopped?.call(code);
+    }
     _apply(before);
   }
 
@@ -237,17 +253,18 @@ class AlarmController {
       unawaited(_sound.stop());
     }
 
-    final ringing = [for (final code in now) _waiting[code]!]..sort(_newestFirst);
+    final ringing = [for (final code in now) _waiting[code]!]..sort(_oldestFirst);
+    final onScreen = snapshot.featured?.code;
     _state.value = AlarmSnapshot(
       ringing: List.unmodifiable(ringing),
-      focusedCode: _focused,
+      focusedCode: now.contains(_focused) ? _focused : onScreen,
       levels: Map.unmodifiable(_levels),
       mutedUntil: _mutedUntil,
     );
   }
 
-  static int _newestFirst(Order a, Order b) {
-    final byTime = b.timing.placedAt.compareTo(a.timing.placedAt);
+  static int _oldestFirst(Order a, Order b) {
+    final byTime = a.timing.placedAt.compareTo(b.timing.placedAt);
     return byTime != 0 ? byTime : a.code.compareTo(b.code);
   }
 }

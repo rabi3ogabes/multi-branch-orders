@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Api\V1;
 
 use App\Domain\Orders\Enums\PaymentMethod;
+use App\Http\Requests\Api\V1\Concerns\TidiesPhone;
 use Illuminate\Validation\Rule;
 
 /**
@@ -12,6 +13,8 @@ use Illuminate\Validation\Rule;
  */
 class CheckoutRequest extends QuoteRequest
 {
+    use TidiesPhone;
+
     public function authorize(): bool
     {
         return (bool) $this->user()?->tokenCan('app:customer');
@@ -35,7 +38,7 @@ class CheckoutRequest extends QuoteRequest
             'address.floor' => ['sometimes', 'nullable', 'string', 'max:20'],
             'address.apartment' => ['sometimes', 'nullable', 'string', 'max:20'],
             'address.directions' => ['sometimes', 'nullable', 'string', 'max:500'],
-            'address.phone' => ['sometimes', 'nullable', 'string', 'max:20', 'regex:/^\+?[0-9 ]{6,20}$/'],
+            'address.phone' => ['sometimes', 'nullable', 'string', 'max:20', self::PHONE_RULE],
             'address.car_plate' => ['sometimes', 'nullable', 'string', 'max:15'],
             // Keep the pinned point in the customer's addresses for next time.
             'save_address' => ['sometimes', 'boolean'],
@@ -59,6 +62,11 @@ class CheckoutRequest extends QuoteRequest
     protected function prepareForValidation(): void
     {
         $this->merge(['idempotency_key' => $this->header('Idempotency-Key')]);
+
+        $address = $this->input('address');
+        if (is_array($address) && isset($address['phone'])) {
+            $this->merge(['address' => [...$address, 'phone' => self::tidyPhone($address['phone'])]]);
+        }
     }
 
     /**

@@ -306,6 +306,7 @@ class OrderDelivery {
 class DeliveryAddress {
   const DeliveryAddress({
     this.label,
+    this.zone,
     this.street,
     this.building,
     this.floor,
@@ -316,6 +317,7 @@ class DeliveryAddress {
 
   factory DeliveryAddress.fromJson(Json json) => DeliveryAddress(
     label: optText(json['label']),
+    zone: optText(json['zone']),
     street: optText(json['street']),
     building: optText(json['building']),
     floor: optText(json['floor']),
@@ -325,6 +327,10 @@ class DeliveryAddress {
   );
 
   final String? label;
+
+  /// Qatar's address plate: the zone, street and building numbers. The
+  /// street can also be a name.
+  final String? zone;
   final String? street;
   final String? building;
   final String? floor;
@@ -333,10 +339,6 @@ class DeliveryAddress {
 
   /// The car parked at the address.
   final String? carPlate;
-
-  /// Street, building, floor and apartment on one line (directions excluded).
-  String get oneLine =>
-      [street, building, floor, apartment].whereType<String>().join(', ');
 }
 
 /// A drive-thru order's car, the lane it pulled into and the customer's

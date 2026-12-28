@@ -29,6 +29,10 @@ class AlarmNotifications {
   static const String channelId = 'new_orders';
   static const String keepAliveChannelId = 'board_live';
 
+  /// Manager alerts, which Android shows by itself. The same id is the
+  /// app's default push channel (`android-brand/channel.txt`).
+  static const String managerChannelId = 'manager_alerts';
+
   /// Raw resource (Android) and bundle file (iOS) of the alarm sound.
   static const String soundName = 'new_order';
 
@@ -38,18 +42,46 @@ class AlarmNotifications {
   /// FLAG_INSISTENT: the sound repeats until the notification is cancelled.
   static const int _flagInsistent = 4;
 
-  bool _ready = false;
+  Future<void>? _started;
 
-  /// Initialises the plugin and creates the channels. Safe to call more than once.
+  /// Initialises the plugin and creates the channels. Safe to call more than
+  /// once: the first call counts, and calls made meanwhile wait for it (a
+  /// second one would take [onTap] away again).
   ///
   /// [onTap] receives the order code when staff tap a notification (or the
-  /// full-screen intent opens the app).
+  /// full-screen intent opens the app). [managerChannelName] creates the
+  /// channel for manager alerts; the background isolate, which has no
+  /// translations, leaves it alone.
   Future<void> init({
     String channelName = 'New orders',
     String channelDescription = 'Rings until a new order is accepted or rejected',
+    String? managerChannelName,
+    String? managerChannelDescription,
     ValueChanged<String?>? onTap,
   }) async {
-    if (_ready) return;
+    final started = _started ??= _start(
+      channelName: channelName,
+      channelDescription: channelDescription,
+      managerChannelName: managerChannelName,
+      managerChannelDescription: managerChannelDescription,
+      onTap: onTap,
+    );
+    try {
+      await started;
+    } on Object {
+      // The next call tries again.
+      if (identical(_started, started)) _started = null;
+      rethrow;
+    }
+  }
+
+  Future<void> _start({
+    required String channelName,
+    required String channelDescription,
+    required String? managerChannelName,
+    required String? managerChannelDescription,
+    required ValueChanged<String?>? onTap,
+  }) async {
     await _plugin.initialize(
       settings: const InitializationSettings(
         android: AndroidInitializationSettings(NotificationLook.icon),
@@ -76,8 +108,18 @@ class AlarmNotifications {
           audioAttributesUsage: AudioAttributesUsage.alarm,
         ),
       );
+      if (managerChannelName != null) {
+        // High importance: it pops up over other apps, with the usual sound.
+        await android.createNotificationChannel(
+          AndroidNotificationChannel(
+            managerChannelId,
+            managerChannelName,
+            description: managerChannelDescription,
+            importance: Importance.high,
+          ),
+        );
+      }
     }
-    _ready = true;
   }
 
   /// Asks for notification (Android 13+, iOS) and full-screen intent
@@ -158,12 +200,14 @@ class AlarmNotifications {
     );
   }
 
-  /// A drive-thru car is at the window (or a held order's car set off): a
-  /// heads-up notification that wakes the screen and chimes once (not
-  /// insistent, not ongoing). Tapping it opens the board.
+  /// A drive-thru car is at the window (or a held order's car set off, or
+  /// the branch accepted an order automatically): a heads-up notification
+  /// that wakes the screen and chimes once (not insistent, not ongoing).
+  /// Tapping it opens the board.
   ///
   /// [id] defaults to the order's arrival id; a held order's "start now"
-  /// passes [startNowNotificationId] so the two never replace each other.
+  /// passes [startNowNotificationId], and an order accepted automatically
+  /// [autoAcceptedNotificationId], so they never replace each other.
   Future<void> showArrival({
     required String orderCode,
     required String title,
@@ -271,8 +315,8 @@ class AlarmNotifications {
 /// Entry point for `FirebaseMessaging.onBackgroundMessage` (app in the
 /// background, killed, or screen off). Rings for `order.new` and
 /// `order.escalated`, stops ringing for `order.cancelled`, and wakes the
-/// tablet with one chime for `order.customer_arrived` and `order.start_now`.
-/// Never throws.
+/// tablet with one chime for `order.auto_accepted`, `order.customer_arrived`
+/// and `order.start_now`. Never throws.
 ///
 /// Wire it from a top-level handler in `main.dart`:
 /// ```dart
@@ -294,6 +338,13 @@ Future<void> handleBackgroundPush(Map<String, Object?> data) async {
           orderCode: event.orderCode,
           title: event.title.isNotEmpty ? event.title : 'New order #${event.orderCode}',
           body: event.body,
+        );
+      case AlarmPushType.autoAccepted:
+        await notifications.showArrival(
+          orderCode: event.orderCode,
+          title: event.title.isNotEmpty ? event.title : 'New order #${event.orderCode}',
+          body: event.body,
+          id: autoAcceptedNotificationId(event.orderCode),
         );
       case AlarmPushType.cancelled:
         await notifications.cancelOrder(event.orderCode);

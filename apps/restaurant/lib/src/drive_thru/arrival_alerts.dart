@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ui_kit/ui_kit.dart';
 
+import '../alarm/alarm_providers.dart';
 import '../alarm/platform/alarm_push_event.dart';
 import '../alarm/platform/alarm_sound.dart';
 import '../board/board_controller.dart';
@@ -32,10 +33,11 @@ final arrivalChimeProvider = Provider<ChimeSound>((ref) {
 ///
 /// Fed by `order.customer_checked_in` on the branch socket (kind `arrived`,
 /// and `close` for a car inside the approach distance) and by the
-/// `order.customer_arrived` push, which also refreshes the board in case the
-/// socket missed it. An arrival chimes once per car; a close car is told
-/// once per order, without a sound. `located` only moves the card (the
-/// board refetches on every check-in). The home shell shows the toast.
+/// `order.customer_arrived` push. Every order push that arrives while the app
+/// is open also refreshes the board, in case the socket missed it. An arrival
+/// chimes once per car; a close car is told once per order, without a sound.
+/// `located` only moves the card (the board refetches on every check-in). The
+/// home shell shows the toast.
 ///
 /// A held order ("start when I set off") released by a check-in
 /// (`released: true`, any kind but `arrived`, which chimes anyway) or by
@@ -67,14 +69,28 @@ class ArrivalAlerts extends Notifier<ArrivalNotice?> {
 
   void _receive(PushMessage message) {
     final push = AlarmPushEvent.tryParse(message.data);
-    if (push == null || !push.type.chimes || !ref.mounted) return;
+    if (push == null || !ref.mounted) return;
+    // Every order push means the board changed, and the live feed may be
+    // down: a new order must not wait for the next poll to ring.
+    ref.read(boardControllerProvider.notifier).scheduleRefresh();
+    if (push.type == AlarmPushType.cancelled) unawaited(_silence(push.orderCode));
+    if (!push.type.chimes) return;
     final branchId = ref.read(currentBranchProvider)?.id;
     if (push.branchId != null && branchId != null && push.branchId != branchId) return;
-    ref.read(boardControllerProvider.notifier).scheduleRefresh();
     if (push.type == AlarmPushType.startNow) {
       _release(push.orderCode, opened: message.opened);
     } else {
       _announce(push.orderCode, opened: message.opened);
+    }
+  }
+
+  /// Stops the notification of an order that rang while the app was closed
+  /// and was answered on another device before the board loaded it.
+  Future<void> _silence(String code) async {
+    try {
+      await ref.read(alarmNotificationsProvider).cancelOrder(code);
+    } on Object catch (error) {
+      debugPrint('Alarm notifications: $error');
     }
   }
 

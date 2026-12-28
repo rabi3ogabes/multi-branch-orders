@@ -3,7 +3,9 @@
 use App\Domain\Dispatch\CashLedger;
 use App\Domain\Dispatch\Dispatcher;
 use App\Domain\Dispatch\Enums\OfferStatus;
+use App\Domain\Dispatch\Events\OfferMade;
 use App\Domain\Dispatch\Models\Trip;
+use App\Domain\Dispatch\Presenters\OfferPresenter;
 use App\Domain\Dispatch\TripFlow;
 use App\Domain\Drivers\Models\Driver;
 use App\Domain\Drivers\Models\DriverLocation;
@@ -199,6 +201,48 @@ describe('offers', function () {
         ($this->as)()->getJson('/api/v1/driver/offers/current')->assertExactJson(['data' => null]);
         ($this->as)()->getJson('/api/v1/driver/me')->assertJsonPath('data.current_trip_id', $first['id'])->assertJsonPath('data.status', 'on_trip');
     });
+
+    it('counts the seconds left from now, not from a clock on the phone', function () {
+        $push = new PushRecorder;
+        $this->app->instance(PushSender::class, $push);
+        Device::query()->create(['user_id' => $this->driver->user_id, 'fcm_token' => 'driver-phone', 'platform' => 'android', 'app' => 'driver', 'locale' => 'ar']);
+        $this->kit->deliveryOrder($this->kit->north);
+        app(Dispatcher::class)->sweep();
+        expect($push->ofType('driver.offer')[0]['expires_in_s'])->toBe('30');
+
+        $offer = DriverOffer::query()->sole();
+        $made = new OfferMade($this->driver->user_id, $offer->id, $offer->trip_id, OfferPresenter::present($offer));
+        $this->travel(12)->seconds();
+
+        ($this->as)()->getJson('/api/v1/driver/offers/current')
+            ->assertOk()
+            ->assertJsonPath('data.expires_in_s', 18)
+            ->assertJsonPath('data.timeout_s', 30);
+        // An event sent again later says what is left by then, and never less than nothing.
+        expect($made->broadcastWith()['offer']['expires_in_s'])->toBe(18.0);
+        $this->travel(1)->minutes();
+        expect($made->broadcastWith()['offer']['expires_in_s'])->toBe(0.0);
+    });
+
+    it('shows the zone before accepting and the whole address after', function (array $address, ?string $area) {
+        $this->kit->deliveryOrder($this->kit->north, overrides: ['delivery_address' => $address]);
+        app(Dispatcher::class)->sweep();
+
+        $offer = ($this->as)()->getJson('/api/v1/driver/offers/current')->assertOk()->json('data');
+        expect($offer['stops'][0])->toHaveKeys(['sequence', 'lat', 'lng', 'area'])->toHaveCount(4)
+            ->and($offer['stops'][0]['area'])->toBe($area);
+
+        $stop = ($this->as)()->postJson("/api/v1/driver/offers/{$offer['id']}/accept")->assertOk()->json('data.stops.0.address');
+        expect($stop['zone'])->toBe($address['zone'] ?? null)
+            ->and($stop['line'])->toBe($address['street'])
+            ->and($stop['building'])->toBe($address['building'])
+            ->and($stop['floor'])->toBe($address['floor'] ?? null)
+            ->and($stop['apartment'])->toBe($address['apartment'] ?? null);
+    })->with([
+        'a zone' => [['label' => 'Home', 'zone' => '66', 'street' => '840', 'building' => '25', 'floor' => '3', 'apartment' => '12'], '66'],
+        'an older order with an area' => [['label' => 'Home', 'area' => 'Al Olaya', 'street' => 'Tahlia St', 'building' => '12'], 'Al Olaya'],
+        'neither' => [['label' => 'Home', 'zone' => ' ', 'street' => 'Tahlia St', 'building' => '12'], null],
+    ]);
 
     it('does not let a driver answer someone else\'s offer', function () {
         $this->kit->deliveryOrder($this->kit->north);

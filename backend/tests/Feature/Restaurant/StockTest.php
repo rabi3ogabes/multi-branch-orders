@@ -1,9 +1,11 @@
 <?php
 
 use App\Domain\Branches\Support\OpeningHours;
+use App\Domain\Menu\BranchMenus;
 use App\Domain\Menu\Events\MenuStockChanged;
 use App\Domain\Menu\Models\BranchOption;
 use App\Domain\Menu\Models\BranchProduct;
+use App\Domain\Menu\Models\Option;
 use App\Domain\Menu\Models\Product;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -133,6 +135,38 @@ it('only toggles items on the branch’s own menu', function () {
         ->assertUnprocessable()->assertJsonPath('errors.id.0', 'This item isn’t on this branch’s menu.');
     ($this->toggle)(['type' => 'option', 'id' => 999999, 'available' => false])
         ->assertUnprocessable()->assertJsonValidationErrors('id');
+});
+
+it('lists only the menu the branch serves once one branch has its own', function () {
+    app(BranchMenus::class)->separate($this->kit->north);
+    $own = Product::withoutGlobalScopes()->where('branch_id', $this->kit->north->id)->where('name_en', 'Fries')->sole();
+    $dishes = fn ($staff, $branch) => collect($this->actingAsApp($staff, 'restaurant')->getJson("/api/v1/branches/{$branch->id}/stock")->assertOk()->json('data.categories'))
+        ->flatMap(fn (array $c) => array_column($c['products'], 'id'))->sort()->values()->all();
+
+    // North: its own copies. South: still the shared dishes, not north's copies.
+    expect($dishes($this->kit->northStaff, $this->kit->north))->toContain($own->id)->not->toContain($this->kit->fries->id)->toHaveCount(2)
+        ->and($dishes($this->kit->southStaff, $this->kit->south))->toEqualCanonicalizing([$this->kit->burger->id, $this->kit->fries->id]);
+
+    // Marking the copy it serves works, and customers see it.
+    ($this->toggle)(['type' => 'product', 'id' => $own->id, 'available' => false])->assertOk();
+    expect(($this->menuProduct)($own->id)['is_available'])->toBeFalse();
+});
+
+it('refuses to mark a dish or a choice from a menu the branch doesn’t serve', function () {
+    app(BranchMenus::class)->separate($this->kit->north);
+    $ownCheese = Option::query()->where('name_en', 'Cheese')
+        ->whereHas('group.product', fn ($q) => $q->withoutGlobalScopes()->where('branch_id', $this->kit->north->id))->sole();
+
+    foreach ([['product', $this->kit->fries->id], ['option', $this->kit->options['cheese']->id]] as [$type, $id]) {
+        ($this->toggle)(['type' => $type, 'id' => $id, 'available' => false])
+            ->assertUnprocessable()->assertJsonPath('errors.id.0', 'This item isn’t on this branch’s menu.');
+    }
+    ($this->toggle)(['type' => 'option', 'id' => $ownCheese->id, 'available' => false])->assertOk();
+
+    // Back on the shared menu it is the other way round.
+    $this->kit->north->refresh()->forceFill(['menu_mode' => BranchMenus::SHARED])->save();
+    ($this->toggle)(['type' => 'option', 'id' => $ownCheese->id, 'available' => true])->assertUnprocessable();
+    ($this->toggle)(['type' => 'product', 'id' => $this->kit->fries->id, 'available' => false])->assertOk();
 });
 
 it('validates the toggle', function (array $body, string $field) {

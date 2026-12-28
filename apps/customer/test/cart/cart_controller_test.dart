@@ -57,6 +57,16 @@ void main() {
     expect(state.shortfall(3000), 0);
   });
 
+  test('a voucher applied before anything is added survives opening a store', () {
+    final container = makeContainer();
+    final cart = container.read(cartControllerProvider.notifier)..setCoupon('REWARD-7KQ2MX');
+
+    cart.attachStore(storefront());
+
+    expect(container.read(cartControllerProvider).couponCode, 'REWARD-7KQ2MX');
+    expect(container.read(cartControllerProvider).brandId, 1);
+  });
+
   test('a store loaded in another language renames the cart', () async {
     final container = makeContainer();
     final cart = container.read(cartControllerProvider.notifier);

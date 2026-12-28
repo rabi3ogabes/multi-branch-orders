@@ -34,8 +34,8 @@ enum FailureHandling {
   /// The server wasn't reached (offline, timeout). Kept, never dropped.
   retryWhenOnline,
 
-  /// 5xx, 408, 429: kept and retried with backoff, dropped after
-  /// `maxServerAttempts`.
+  /// 5xx, 408, 429: kept and retried with backoff. A trip step never gives
+  /// up; anything else is dropped after `maxServerAttempts`.
   retryWithBackoff,
 
   /// 409: someone else changed it first. Dropped; the screen must refetch.
@@ -69,7 +69,8 @@ final class ActionSynced extends QueueEvent {
   final Object? response;
 }
 
-/// It can never succeed (validation, forbidden, gone, too many server errors).
+/// It can never succeed (validation, forbidden, gone), or a status change met
+/// too many server errors.
 /// Tell the user: [failure] carries the server's localised message.
 final class ActionDropped extends QueueEvent {
   const ActionDropped(super.action, this.failure);
@@ -96,7 +97,8 @@ typedef TimerFactory = Timer Function(Duration delay, void Function() callback);
 /// - Retries use exponential backoff ([backoffFor]); going back online
 ///   retries at once.
 /// - Drops on 4xx except 408/429 (emits [ActionDropped]); 409 emits
-///   [ActionConflicted].
+///   [ActionConflicted]. A trip step is never dropped because the server is
+///   down or busy: a delivery the driver made must reach it in the end.
 /// - Survives restarts (JSON in [KeyValueStore]).
 class ActionQueue {
   ActionQueue({
@@ -126,8 +128,8 @@ class ActionQueue {
   /// Backoff cap.
   final Duration maxDelay;
 
-  /// Sends that reached the server and failed with 5xx/408/429 before the
-  /// action is dropped.
+  /// Failed sends after which a 5xx/408/429 drops an action that is not a trip
+  /// step (going online or offline: later it would no longer be meant).
   final int maxServerAttempts;
 
   final ValueNotifier<List<PendingAction>> _pending = ValueNotifier<List<PendingAction>>(const []);
@@ -299,7 +301,9 @@ class ActionQueue {
   Future<bool> _onFailure(PendingAction action, AppFailure failure) async {
     final handling = classifyActionFailure(failure);
     final exhausted =
-        handling == FailureHandling.retryWithBackoff && action.attempts + 1 >= maxServerAttempts;
+        handling == FailureHandling.retryWithBackoff &&
+        !action.isTripStep &&
+        action.attempts + 1 >= maxServerAttempts;
 
     if (handling == FailureHandling.conflict) {
       await _remove(action.id);

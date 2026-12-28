@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import '../data/data_providers.dart';
+import '../location/location_providers.dart';
 import '../offline/action_queue.dart';
 import '../offline/offline_providers.dart';
 import '../offline/pending_action.dart';
@@ -15,6 +16,9 @@ import '../realtime/driver_event.dart';
 import '../realtime/driver_feed.dart';
 import '../shared/failure_text.dart';
 import '../trip/toast.dart';
+import '../trip/trip_controller.dart';
+import '../trip/trip_notices.dart';
+import 'alerts_bar.dart';
 import 'app_routes.dart';
 import 'app_update_bar.dart';
 import 'connection_status.dart';
@@ -24,7 +28,9 @@ import 'connection_status.dart';
 ///
 /// It also keeps the driver feed alive, refreshes the profile when the app
 /// returns to the front, the socket reconnects or a queued status change
-/// syncs, and surfaces offline actions the server refused.
+/// syncs, and surfaces offline actions the server refused. Back in front it
+/// reads the trip again and restarts location sharing that had failed, and it
+/// tells the driver about a trip that came, changed or went without them.
 class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key, required this.location, required this.child});
 
@@ -51,7 +57,24 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _refreshProfile();
+    if (state != AppLifecycleState.resumed) return;
+    _refreshProfile();
+    unawaited(ref.read(tripControllerProvider.notifier).refresh());
+    unawaited(ref.read(locationUploaderProvider).restartIfFailed());
+    // The push already rang for what happened meanwhile.
+    final trip = ref.read(tripControllerProvider);
+    if (trip.notice case final notice?) {
+      tellTripNotice(context, ref, notice, sound: false, toast: notice == TripNotice.assigned);
+    }
+    _tellWithdrawn(trip.withdrawnReason);
+  }
+
+  /// The trip went away while another screen than the trip's own was open.
+  void _tellWithdrawn(String? reason) {
+    if (reason == null || ref.read(tripControllerProvider).withdrawnReason != reason) return;
+    ref.read(tripControllerProvider.notifier).dismiss();
+    unawaited(AppHaptics.error());
+    showToast(ScaffoldMessenger.maybeOf(context), tripWithdrawnKey(reason).tr());
   }
 
   void _refreshProfile() => unawaited(ref.read(driverProfileProvider.notifier).refresh());
@@ -62,14 +85,23 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
     // Keeps the realtime subscription open while the shell is on screen.
     ref.watch(driverFeedProvider);
 
-    ref.listen<AsyncValue<bool>>(feedConnectionsProvider, (_, next) {
-      if (next case AsyncData(value: true)) _refreshProfile();
+    ref.listen<AsyncValue<int>>(feedConnectionsProvider, (_, next) {
+      if (next case AsyncData(:final value) when value > 0) _refreshProfile();
     });
     ref.listen<AsyncValue<DriverEvent>>(driverEventsProvider, (_, next) {
       if (next case AsyncData(value: TripWithdrawn() || TripUpdated())) _refreshProfile();
     });
     ref.listen<AsyncValue<QueueEvent>>(actionQueueEventsProvider, (_, next) {
       if (next case AsyncData(:final value)) _onQueueEvent(value);
+    });
+    ref.listen<TripNotice?>(tripControllerProvider.select((state) => state.notice), (_, notice) {
+      if (notice != null && isAppInFront()) tellTripNotice(context, ref, notice);
+    });
+    ref.listen<String?>(tripControllerProvider.select((state) => state.withdrawnReason), (
+      _,
+      reason,
+    ) {
+      if (isAppInFront()) _tellWithdrawn(reason);
     });
     // The server set the driver offline while the app showed online.
     ref.listen<bool>(
@@ -95,6 +127,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
           bottom: false,
           child: Column(
             children: [
+              const AlertsBar(),
               const AppUpdateBar(),
               Expanded(child: widget.child),
             ],

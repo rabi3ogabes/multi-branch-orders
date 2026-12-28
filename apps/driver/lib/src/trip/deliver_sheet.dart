@@ -240,7 +240,7 @@ class _DeliverSheetState extends ConsumerState<DeliverSheet> {
                     textAlign: TextAlign.center,
                     textDirection: kLtr,
                     maxLength: 4,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    inputFormatters: [const LatinDigitsFormatter(), FilteringTextInputFormatter.digitsOnly],
                     onSubmitted: (_) => _confirm(),
                     style: theme.textTheme.displaySmall?.copyWith(
                       letterSpacing: 16,

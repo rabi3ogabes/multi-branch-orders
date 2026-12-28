@@ -2259,6 +2259,7 @@ components:
         id: { type: integer }
         trip_id: { type: integer }
         expires_at: { type: string, format: date-time }
+        expires_in_s: { type: number, example: 27.4, description: Seconds left when the answer was sent; count down from receiving it }
         timeout_s: { type: integer, example: 30 }
         earnings: { type: integer }
         currency: { type: string }
@@ -2276,7 +2277,7 @@ components:
               sequence: { type: integer }
               lat: { type: number }
               lng: { type: number }
-              area: { type: [string, 'null'] }
+              area: { type: [string, 'null'], description: The zone; the address is on the trip once accepted }
     DriverTrip:
       type: object
       properties:
@@ -2309,10 +2310,12 @@ components:
               address:
                 type: object
                 properties:
-                  line: { type: [string, 'null'] }
+                  line: { type: [string, 'null'], description: 'The street, by number or by name' }
                   area: { type: [string, 'null'] }
+                  zone: { type: [string, 'null'], example: '66' }
                   building: { type: [string, 'null'] }
                   floor: { type: [string, 'null'] }
+                  apartment: { type: [string, 'null'] }
                   notes: { type: [string, 'null'] }
                   lat: { type: number }
                   lng: { type: number }

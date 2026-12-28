@@ -12,6 +12,7 @@ import '../data/key_value_store.dart';
 import '../data/models.dart';
 import '../location/location_providers.dart';
 import '../offline/offline_providers.dart';
+import 'alerts_permission.dart';
 import 'push_registrar.dart';
 import 'session_state.dart';
 
@@ -174,6 +175,8 @@ class SessionController extends Notifier<SessionState> {
     await registrar.start(
       (token) => auth.registerDevice(fcmToken: token, platform: platform, appVersion: version),
     );
+    // Android has asked the driver by now: from here a "no" is shown.
+    if (ref.mounted) unawaited(ref.read(alertsBlockedProvider.notifier).start());
   }
 
   Future<void> _onSessionExpired() async {

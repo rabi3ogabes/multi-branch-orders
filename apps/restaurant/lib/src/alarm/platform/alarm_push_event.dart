@@ -5,10 +5,16 @@ enum AlarmPushType {
   /// `order.new`: an order waits for acceptance. Ring.
   newOrder('order.new'),
 
+  /// `order.auto_accepted`: the branch accepts by itself and this order is
+  /// already in the kitchen. Wake the tablet with one chime; never the
+  /// looping alarm.
+  autoAccepted('order.auto_accepted'),
+
   /// `order.escalated`: still not accepted (level 1/2). Ring again.
   escalated('order.escalated'),
 
-  /// `order.cancelled`: stop ringing for this order.
+  /// `order.cancelled`: stop ringing for this order (cancelled, moved to
+  /// another branch, or answered on another device).
   cancelled('order.cancelled'),
 
   /// `order.customer_arrived`: a drive-thru car is at the window. Wake the
@@ -29,7 +35,8 @@ enum AlarmPushType {
   bool get rings => this == AlarmPushType.newOrder || this == AlarmPushType.escalated;
 
   /// A drive-thru car the kitchen acts on (at the window, or set off for a
-  /// held order): wakes the tablet with one chime.
+  /// held order): wakes the tablet with one chime. An order accepted
+  /// automatically chimes once too, but from the board (`AutoAcceptAlerts`).
   bool get chimes => this == AlarmPushType.customerArrived || this == AlarmPushType.startNow;
 
   static AlarmPushType? parse(Object? value) {
@@ -85,6 +92,10 @@ int arrivalNotificationId(String orderCode) => alarmNotificationId('$orderCode#a
 /// The notification id of a held drive-thru order's "start now", apart
 /// from its alarm and its arrival.
 int startNowNotificationId(String orderCode) => alarmNotificationId('$orderCode#start');
+
+/// The notification id of an order the branch accepted automatically, apart
+/// from its arrival and its "start now".
+int autoAcceptedNotificationId(String orderCode) => alarmNotificationId('$orderCode#auto');
 
 /// A stable notification id for an order code (same in every isolate and
 /// every app run, unlike `String.hashCode`). FNV-1a, 31 bits.

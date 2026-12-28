@@ -93,6 +93,31 @@ void main() {
     await harness.dispose();
   });
 
+  for (final (serviceOn, page) in [(false, 'location'), (true, 'app')]) {
+    testWidgets('a location problem opens the $page settings', (tester) async {
+      tester.view
+        ..physicalSize = const Size(1080, 2340)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final harness = FeatureHarness(
+        profile: makeProfile(status: 'available'),
+        locationError: 'no location',
+      );
+      harness.gate.serviceEnabled = serviceOn;
+
+      await tester.pumpWidget(_app(harness));
+      await tester.pump();
+      await tester.pump();
+      await tester.tap(find.text('driver.online.open_settings'));
+      await tester.pump();
+
+      expect(harness.gate.opened, [page]);
+
+      await tester.pumpWidget(const SizedBox());
+      await harness.dispose();
+    });
+  }
+
   testWidgets('a new offer opens full screen', (tester) async {
     final harness = FeatureHarness(profile: makeProfile(status: 'available'));
     harness.api.currentOfferResult = makeOffer(

@@ -14,7 +14,7 @@ class SetLocaleFromHeader
 {
     public function handle(Request $request, Closure $next): Response
     {
-        app()->setLocale($this->resolve($request));
+        app()->setLocale(self::localeFor($request));
 
         $response = $next($request);
         $response->headers->set('Content-Language', app()->getLocale());
@@ -27,7 +27,7 @@ class SetLocaleFromHeader
      * otherwise the app default. Always set explicitly, so a long-running
      * worker never carries one request's language into the next.
      */
-    private function resolve(Request $request): string
+    public static function localeFor(Request $request): string
     {
         /** @var list<string> $supported */
         $supported = config('platform.locales', ['en']);

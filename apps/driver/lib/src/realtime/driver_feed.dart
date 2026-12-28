@@ -46,12 +46,13 @@ class DriverFeed {
   final int userId;
 
   final StreamController<DriverEvent> _events = StreamController<DriverEvent>.broadcast();
-  final StreamController<bool> _connections = StreamController<bool>.broadcast();
+  final StreamController<int> _connections = StreamController<int>.broadcast();
+
   /// Recent offer ids, oldest first (a set literal keeps insertion order).
   final Set<int> _seenOffers = <int>{};
   StreamSubscription<RealtimeEvent>? _socketSub;
   StreamSubscription<Map<String, Object?>>? _pushSub;
-  bool _hasConnected = false;
+  int _reconnects = -1;
   bool _started = false;
   bool _disposed = false;
 
@@ -60,9 +61,10 @@ class DriverFeed {
   /// Typed events: [OfferNew], [OfferWithdrawn], [TripUpdated], [TripWithdrawn].
   Stream<DriverEvent> get events => _events.stream;
 
-  /// Emits after every socket (re)connection: false for the first one, true
-  /// for reconnects (events may have been missed: refetch).
-  Stream<bool> get connections => _connections.stream;
+  /// Emits after every socket (re)connection how many times it came back: 0
+  /// for the first one, then 1, 2… (events may have been missed: refetch). A
+  /// count, because a provider drops a value equal to the last one.
+  Stream<int> get connections => _connections.stream;
 
   /// Subscribes and opens the socket. Called by [driverFeedProvider].
   void start() {
@@ -118,8 +120,7 @@ class DriverFeed {
 
   void _onState() {
     if (_client.state.value != RealtimeState.connected || _connections.isClosed) return;
-    _connections.add(_hasConnected);
-    _hasConnected = true;
+    _connections.add(++_reconnects);
   }
 
   void _emit(DriverEvent event) {
@@ -171,10 +172,10 @@ final driverEventsProvider = StreamProvider<DriverEvent>((ref) {
   return feed?.events ?? const Stream<DriverEvent>.empty();
 });
 
-/// Socket (re)connections: `true` for a reconnect. Refetch on it.
-final feedConnectionsProvider = StreamProvider<bool>((ref) {
+/// Socket (re)connections: above 0 for a reconnect. Refetch on it.
+final feedConnectionsProvider = StreamProvider<int>((ref) {
   final feed = ref.watch(driverFeedProvider);
-  return feed?.connections ?? const Stream<bool>.empty();
+  return feed?.connections ?? const Stream<int>.empty();
 });
 
 /// Socket state for the connection banner.

@@ -132,7 +132,7 @@ class CustomerOrder {
       branchLng: optDouble(branchLocation['lng']),
       destLat: optDouble(destination['lat']),
       destLng: optDouble(destination['lng']),
-      deliveryAddress: optText(delivery?['address']),
+      deliveryAddress: OrderAddress.parse(delivery?['address']),
       items: [for (final item in jsonList(json['items'])) OrderItemLine.fromJson(item)],
       timeline: [for (final entry in jsonList(json['timeline'])) TimelineEntry.fromJson(entry)],
       driver: driver == null ? null : DriverInfo.fromJson(driver),
@@ -197,7 +197,7 @@ class CustomerOrder {
   final double? branchLng;
   final double? destLat;
   final double? destLng;
-  final String? deliveryAddress;
+  final OrderAddress? deliveryAddress;
   final String? notes;
   final DateTime? deliveredAt;
 
@@ -400,4 +400,53 @@ class UnavailableItem {
 
   /// `sold_out`, `removed` or `option_removed`.
   final String reason;
+}
+
+/// Where a delivery order goes, as it was when the order was placed.
+@immutable
+class OrderAddress {
+  const OrderAddress({
+    this.label,
+    this.zone,
+    this.street,
+    this.building,
+    this.floor,
+    this.apartment,
+    this.directions,
+  });
+
+  /// The server sends the address's fields; one written as a line of text
+  /// is its label. Null when nothing is known.
+  static OrderAddress? parse(Object? value) {
+    if (value is String) {
+      final label = optText(value);
+      return label == null ? null : OrderAddress(label: label);
+    }
+    final json = jsonObjectOrNull(value);
+    if (json == null) return null;
+    final address = OrderAddress(
+      label: optText(json['label']),
+      zone: optText(json['zone']),
+      street: optText(json['street']),
+      building: optText(json['building']),
+      floor: optText(json['floor']),
+      apartment: optText(json['apartment']),
+      directions: optText(json['directions']),
+    );
+    return address._isEmpty ? null : address;
+  }
+
+  final String? label;
+  final String? zone;
+  final String? street;
+  final String? building;
+  final String? floor;
+  final String? apartment;
+  final String? directions;
+
+  /// Whether it carries any of the blue plate's three numbers.
+  bool get hasPlate => zone != null || street != null || building != null;
+
+  bool get _isEmpty =>
+      label == null && !hasPlate && floor == null && apartment == null && directions == null;
 }

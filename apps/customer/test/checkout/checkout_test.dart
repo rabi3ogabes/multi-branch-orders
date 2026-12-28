@@ -125,6 +125,23 @@ void main() {
       expect(pickup, isEmpty);
     });
 
+    test('a quote for the chosen address outranks the page the customer browsed', () {
+      // The store page is at a pin nobody delivers to; the order goes to a
+      // saved address the server has just priced.
+      final store = Storefront.fromJson({
+        ...storefrontJson(),
+        'delivery': {'available': false, 'eta_min': null, 'delivery_fee': 0, 'min_order': 0},
+      });
+      expect(
+        checkoutIssues(cart: _cart(), signedIn: true, hasDeliveryPoint: true, store: store),
+        contains(CheckoutIssue.deliveryUnavailable),
+      );
+      expect(
+        checkoutIssues(cart: _cart(), signedIn: true, hasDeliveryPoint: true, store: store, quote: _quote),
+        isEmpty,
+      );
+    });
+
     test('a line missing its required group blocks the order', () {
       final cart = _cart(optionIds: const []);
       expect(invalidCartLines(cart.lines, storefront().menu), hasLength(1));
@@ -237,6 +254,39 @@ void main() {
       expect(api.lastPlace?[#idempotencyKey], hasLength(32));
       expect(api.lastPlace?[#lat], 24.72);
       expect(container.read(cartControllerProvider).isEmpty, isTrue);
+    });
+
+    test('nothing is placed while the price is being worked out again', () async {
+      final container = await ready();
+      final sub = container.listen(checkoutControllerProvider, (_, _) {});
+      addTearDown(sub.close);
+      final controller = container.read(checkoutControllerProvider.notifier);
+      await Future<void>.delayed(quoteDebounce + const Duration(milliseconds: 50));
+
+      controller.setCoupon('SAVE10');
+      expect(await controller.place(), isNull);
+      expect(api.calls, isNot(contains('placeOrder')));
+
+      await Future<void>.delayed(quoteDebounce + const Duration(milliseconds: 50));
+      expect(await controller.place(), isNotNull);
+    });
+
+    test('a card is offered only while the server takes one', () async {
+      final container = await ready();
+      final sub = container.listen(checkoutControllerProvider, (_, _) {});
+      addTearDown(sub.close);
+      final controller = container.read(checkoutControllerProvider.notifier);
+      expect(container.read(checkoutControllerProvider).cardAccepted, isFalse);
+      await Future<void>.delayed(quoteDebounce + const Duration(milliseconds: 50));
+      expect(container.read(checkoutControllerProvider).cardAccepted, isTrue);
+      controller.setPayment(PaymentMethod.card);
+
+      api.quoteResult = Quote.fromJson(quoteJson(paymentMethods: const ['cash']));
+      controller.refreshQuote();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      expect(container.read(checkoutControllerProvider).cardAccepted, isFalse);
+      expect(container.read(checkoutControllerProvider).payment, PaymentMethod.cash);
     });
 
     test('guests are stopped before the API is called', () async {
@@ -360,6 +410,59 @@ void main() {
       expect(container.read(cartControllerProvider).addressId, 8);
       expect(find.text('820'), findsOneWidget);
       expect(find.text('رقم المبنى'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a pin away from the saved addresses stays the address, and only cash is shown without a card gateway',
+        (tester) async {
+      final api = FakeCustomerApi()
+        ..quoteResult = Quote.fromJson(quoteJson(paymentMethods: const ['cash']))
+        ..addressesResult = const [Address(id: 7, label: 'Work', lat: 25.32, lng: 51.44, isDefault: true)];
+      final container = featureContainer(api: api, session: signedInSession());
+      await tester.runAsync(() async {
+        await container.read(cartControllerProvider.notifier).ready;
+        await placeCustomer(container);
+        final store = storefront();
+        final burger = store.menu.productById(10)!;
+        await container.read(cartControllerProvider.notifier).add(burger, 2, [burger.optionById(4)!], null, store: store);
+        // An address they have deleted since.
+        container.read(cartControllerProvider.notifier).setAddressId(99);
+      });
+      await pumpFeature(tester, container, const CheckoutScreen(), width: 390);
+      await settle(tester);
+      await tester.pump(quoteDebounce);
+      await settle(tester);
+
+      expect(container.read(cartControllerProvider).addressId, isNull);
+      expect(find.byKey(CheckoutKeys.payment(PaymentMethod.cash)), findsOneWidget);
+      expect(find.byKey(CheckoutKeys.payment(PaymentMethod.card)), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('pickup names the branch the order goes to', (tester) async {
+      final api = FakeCustomerApi()
+        ..quoteResult = Quote.fromJson({
+          ...quoteJson(),
+          'branch': {'id': 9, 'name': 'Lusail', 'status': 'open'},
+          'prep_minutes': 17,
+        });
+      final container = featureContainer(api: api, session: signedInSession());
+      await tester.runAsync(() async {
+        await container.read(cartControllerProvider.notifier).ready;
+        await placeCustomer(container);
+        final store = storefront();
+        final burger = store.menu.productById(10)!;
+        final cart = container.read(cartControllerProvider.notifier);
+        await cart.add(burger, 2, [burger.optionById(4)!], null, store: store);
+        cart.setType(OrderType.pickup);
+      });
+      await pumpFeature(tester, container, const CheckoutScreen(), width: 390);
+      await settle(tester);
+      await tester.pump(quoteDebounce);
+      await settle(tester);
+
+      expect(find.text('Lusail'), findsOneWidget);
+      expect(find.text('Olaya'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 

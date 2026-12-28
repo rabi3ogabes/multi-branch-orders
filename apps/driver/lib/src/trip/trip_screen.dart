@@ -12,6 +12,7 @@ import '../shared/failure_text.dart';
 import '../shared/formatters.dart';
 import '../shared/ltr.dart';
 import '../shell/app_routes.dart';
+import 'address_text.dart';
 import 'arrival.dart';
 import 'context_action.dart';
 import 'deliver_sheet.dart';
@@ -21,6 +22,7 @@ import 'pickup_sheet.dart';
 import 'stops_list.dart';
 import 'toast.dart';
 import 'trip_controller.dart';
+import 'trip_notices.dart';
 
 /// Keys for widget tests.
 abstract final class TripKeys {
@@ -145,11 +147,14 @@ class _TripScreenState extends ConsumerState<TripScreen> {
       reason,
     ) {
       if (reason == null || previous == reason) return;
-      const known = {'driver_offline', 'driver_stalled', 'cancelled', 'manual'};
-      final key = known.contains(reason) ? reason : 'manual';
-      notifierFor(context)('driver.trip.withdrawn.$key'.tr());
+      notifierFor(context)(tripWithdrawnKey(reason).tr());
       _controller.dismiss();
       _goHome();
+    });
+    ref.listen<TripNotice?>(tripControllerProvider.select((state) => state.notice), (_, notice) {
+      if (notice == null || !isAppInFront()) return;
+      // Ready food turns this screen's swipe on: no message over it.
+      tellTripNotice(context, ref, notice, toast: notice != TripNotice.foodReady);
     });
 
     final state = ref.watch(tripControllerProvider);
@@ -449,18 +454,16 @@ class _CustomerTarget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final address = stop.address;
-    final details = [
-      if (address.building != null) 'driver.trip.building'.tr(args: [address.building!]),
-      if (address.floor != null) 'driver.trip.floor'.tr(args: [address.floor!]),
-      if (address.carPlate != null) 'driver.trip.car_plate'.tr(args: [address.carPlate!]),
-    ].join(' · ');
+    final place = addressPlace(address);
+    final door = addressDoor(address);
     return _TargetCard(
       eyebrow: 'driver.trip.stop_of'.tr(args: ['${stop.sequence}']),
       title: stop.customerName ?? address.area ?? stop.orderCode,
       lines: [
-        ?address.line,
         if (address.area != null && stop.customerName != null) address.area!,
-        if (details.isNotEmpty) details,
+        if (place.isNotEmpty) place,
+        if (door.isNotEmpty) door,
+        if (address.carPlate != null) 'driver.trip.car_plate'.tr(args: [address.carPlate!]),
       ],
       notes: [?address.notes, ?stop.notes],
       phone: stop.customerPhone,

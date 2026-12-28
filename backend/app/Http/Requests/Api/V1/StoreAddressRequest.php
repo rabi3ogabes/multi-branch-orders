@@ -2,13 +2,23 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Http\Requests\Api\V1\Concerns\TidiesPhone;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreAddressRequest extends FormRequest
 {
+    use TidiesPhone;
+
     public function authorize(): bool
     {
         return (bool) $this->user()?->tokenCan('app:customer');
+    }
+
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('phone')) {
+            $this->merge(['phone' => self::tidyPhone($this->input('phone'))]);
+        }
     }
 
     /**
@@ -26,7 +36,7 @@ class StoreAddressRequest extends FormRequest
             'floor' => ['sometimes', 'nullable', 'string', 'max:20'],
             'apartment' => ['sometimes', 'nullable', 'string', 'max:20'],
             'directions' => ['sometimes', 'nullable', 'string', 'max:500'],
-            'phone' => ['sometimes', 'nullable', 'string', 'max:20', 'regex:/^\+?[0-9 ]{6,20}$/'],
+            'phone' => ['sometimes', 'nullable', 'string', 'max:20', self::PHONE_RULE],
             'car_plate' => ['sometimes', 'nullable', 'string', 'max:15'],
             'is_default' => ['sometimes', 'boolean'],
         ];

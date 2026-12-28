@@ -100,6 +100,10 @@
       "other": "Other reason"
     },
     "cancel_reasons": {
+      "not_accepted": "Not accepted in time",
+      "changed_mind": "Customer changed their mind",
+      "wrong_address": "Wrong address",
+      "refused": "Refused at the door",
       "out_of_stock": "Item out of stock",
       "too_busy": "Kitchen too busy",
       "closed": "Branch closed",
@@ -135,6 +139,13 @@
       "empty_message": "Your account isn't assigned to a branch. Ask your manager to add you, then try again."
     },
     "board": {
+      "address": {
+        "zone": "Zone {}",
+        "street": "Street {}",
+        "building": "Building {}",
+        "floor": "Floor {}",
+        "apartment": "Apartment {}"
+      },
       "empty_title": "No open orders",
       "empty_message": "New orders appear here the moment they arrive.",
       "columns": {
@@ -339,6 +350,9 @@
       "sign_out_pending": "{} changes haven't synced yet and will be lost. New orders will also stop ringing on this device."
     },
     "alarm": {
+      "blocked_title": "Notifications are blocked",
+      "blocked_message": "New orders won't ring while the app is closed. Allow notifications for this app.",
+      "blocked_action": "Open settings",
       "title": "New order",
       "channel_name": "New orders",
       "channel_description": "Rings until a new order is accepted or rejected",
@@ -354,6 +368,9 @@
       "semantics": "New order {}. Accept or reject."
     },
     "push": {
+      "anomaly": "Something unusual at your branch",
+      "channel_name": "Manager alerts",
+      "channel_description": "Orders and branches that need a manager",
       "open": "Open",
       "other_branch": "This alert is for {}. Switch to that branch to see the order.",
       "another_branch": "another branch",
@@ -365,6 +382,8 @@
       "summary": "Your daily summary is ready"
     },
     "accept": {
+      "auto_one": "New order #{} · accepted automatically",
+      "auto_many": "{} new orders · accepted automatically",
       "title": "Accept #{}",
       "accept": "Accept",
       "reject": "Reject",
@@ -627,6 +646,10 @@
       "profile_failed": "We couldn't load your profile.",
       "location_problem": "Location is off or blocked. Dispatch can't see you."
     },
+    "alerts": {
+      "blocked_title": "Notifications are blocked: offers won't ring",
+      "blocked_message": "With the app closed or the screen off you would miss new offers and trips."
+    },
     "online": {
       "on_title": "You're online",
       "off_title": "You're offline",
@@ -680,8 +703,11 @@
       "delivered": "Order {} delivered",
       "go_to_branch": "Pick up at",
       "stop_of": "Drop-off {}",
+      "zone": "Zone {}",
+      "street": "Street {}",
       "building": "Building {}",
       "floor": "Floor {}",
+      "apartment": "Apartment {}",
       "car_plate": "Car {}",
       "navigate": "Navigate",
       "waze": "Waze",
@@ -714,7 +740,11 @@
         "manual": "Dispatch reassigned this trip."
       },
       "you_are_here": "You're here",
-      "distance_away": "{} away"
+      "distance_away": "{} away",
+      "notice": {
+        "assigned": "New trip. Open it to see where to pick up.",
+        "food_ready": "The food is ready. You can pick it up."
+      }
     },
     "stop_status": {
       "preparing": "Preparing",

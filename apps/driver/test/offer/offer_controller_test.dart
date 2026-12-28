@@ -77,6 +77,44 @@ void main() {
       expect(harness.profiles.refreshes, greaterThanOrEqualTo(1));
     });
 
+    test('the trip of an offer the driver accepted is no news to them', () async {
+      final now = DateTime.utc(2026, 12, 18, 10);
+      final harness = FeatureHarness(clock: () => now);
+      addTearDown(harness.dispose);
+      final container = harness.container;
+      container
+        ..listen(offerControllerProvider, (_, _) {})
+        ..listen(tripControllerProvider, (_, _) {});
+      await harness.settle();
+      final controller = container.read(offerControllerProvider.notifier)
+        ..present(makeOffer(expiresAt: now.add(const Duration(seconds: 30))));
+
+      // The live feed can be quicker than the answer to the tap.
+      final accepting = controller.accept();
+      harness.events.add(TripUpdated(makeTrip()));
+      await accepting;
+      harness.events.add(TripUpdated(makeTrip()));
+      await harness.settle();
+
+      expect(container.read(tripControllerProvider).trip?.id, 55);
+      expect(container.read(tripControllerProvider).notice, isNull);
+    });
+
+    test('signing out closes the offer', () async {
+      final now = DateTime.utc(2026, 12, 18, 10);
+      final harness = FeatureHarness(clock: () => now);
+      addTearDown(harness.dispose);
+      harness.container.listen(offerControllerProvider, (_, _) {});
+      await harness.settle();
+      harness.container
+          .read(offerControllerProvider.notifier)
+          .present(makeOffer(expiresAt: now.add(const Duration(seconds: 30))));
+
+      await harness.signIn(null);
+
+      expect(harness.container.read(offerControllerProvider).isShowing, isFalse);
+    });
+
     test('an offer taken by someone else closes as taken', () async {
       final now = DateTime.utc(2026, 12, 18, 10);
       final harness = FeatureHarness(clock: () => now);

@@ -33,7 +33,7 @@ Map<String, Object?> _trip({String status = 'assigned', String nextAction = 'arr
       'status': 'ready',
       'ready': true,
       'customer': {'name': 'Omar', 'phone': '+966500000002'},
-      'address': {'line': 'Olaya St', 'area': 'Al Olaya', 'lat': 24.69, 'lng': 46.68},
+      'address': {'line': '840', 'zone': '66', 'apartment': '12', 'lat': 24.69, 'lng': 46.68},
       'payment_method': 'card',
       'total': 3000,
       'cash_to_collect': 0,
@@ -171,6 +171,20 @@ void main() {
     });
   });
 
+  test('an offer lasts as long as the server says, whatever this phone\'s clock shows', () {
+    Offer offer(Map<String, Object?> json) =>
+        Offer.fromJson({'id': 901, 'trip_id': 55, 'timeout_s': 30, 'branch': _branch(), ...json});
+
+    // By this phone's clock the offer ended long ago.
+    final counted = offer({'expires_at': '2020-01-01T00:00:00Z', 'expires_in_s': 27.4});
+    expect(counted.remaining().inSeconds, inInclusiveRange(20, 27));
+    expect(offer({'expires_in_s': 0}).isExpired(), isTrue);
+
+    // An older server sends only the moment.
+    expect(offer({'expires_at': '2020-01-01T00:00:00Z'}).isExpired(), isTrue);
+    expect(offer({}).remaining().inSeconds, inInclusiveRange(20, 30));
+  });
+
   group('Trip (D5, D7–D12)', () {
     test('parses the contract example, sorting stops by sequence', () {
       final trip = Trip.fromJson(_trip());
@@ -194,6 +208,9 @@ void main() {
       expect(first.isCash, isTrue);
       expect(first.ready, isFalse);
       expect(first.itemsCount, 3);
+      expect(first.address.zone, isNull);
+      expect(trip.stops.last.address.zone, '66');
+      expect(trip.stops.last.address.apartment, '12');
       expect(trip.currentStop?.orderCode, 'BH7K2Q');
     });
 

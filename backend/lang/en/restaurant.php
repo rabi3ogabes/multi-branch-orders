@@ -3,6 +3,7 @@
 return [
     'push' => [
         'new_title' => 'New order #:code',
+        'auto_accepted_title' => 'New order #:code · accepted automatically',
         'escalated_title' => 'Order #:code is still waiting',
         'cancelled_title' => 'Order #:code was cancelled',
         'arrived_title' => 'Car at the window · #:code',

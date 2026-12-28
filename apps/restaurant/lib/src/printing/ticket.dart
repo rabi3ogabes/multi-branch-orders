@@ -549,6 +549,7 @@ String? _address(Object? value) {
   if (value is! Map<Object?, Object?>) return null;
   final a = value.cast<String, Object?>();
   final parts = [
+    _string(a['zone']),
     _string(a['street']),
     _string(a['building']),
     _string(a['floor']),

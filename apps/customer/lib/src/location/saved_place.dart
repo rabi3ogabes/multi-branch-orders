@@ -51,25 +51,32 @@ PickedLocation? savedPlaceFor(PickedLocation? current, List<Address> saved) {
       return fresh == current ? null : fresh;
     }
   }
-  Address? nearest;
-  var nearestMetres = double.infinity;
-  for (final address in saved) {
-    final metres = metresBetween(current.lat, current.lng, address.lat, address.lng);
-    if (metres < nearestMetres) {
-      nearest = address;
-      nearestMetres = metres;
-    }
-  }
-  if (nearest == null || nearestMetres > sameSpotMetres) return null;
+  final nearest = _savedAt(current, saved);
+  if (nearest == null) return null;
   final adopted = placeOf(nearest);
   return adopted == current ? null : adopted;
 }
 
-/// The saved address checkout picks once the customer's addresses arrive
-/// (signing in with their number on the checkout page): the one [current]
-/// already names or sits on, else the default, else the first. Null with
-/// nothing saved.
-Address? checkoutAddressFor(PickedLocation? current, List<Address> saved) {
+/// The closest of [saved] that [point] sits on, or null.
+Address? _savedAt(PickedLocation point, List<Address> saved) {
+  Address? nearest;
+  var nearestMetres = sameSpotMetres;
+  for (final address in saved) {
+    final metres = metresBetween(point.lat, point.lng, address.lat, address.lng);
+    if (metres <= nearestMetres) {
+      nearest = address;
+      nearestMetres = metres;
+    }
+  }
+  return nearest;
+}
+
+/// The saved address checkout picks once the customer's addresses arrive:
+/// the one [current] already names or sits on. A point somewhere else is
+/// where they asked to deliver, so it stays (null), except when they just
+/// [signedInHere], on the checkout page with their number: then, as with no
+/// point at all, it is their default address, else the first.
+Address? checkoutAddressFor(PickedLocation? current, List<Address> saved, {bool signedInHere = false}) {
   if (saved.isEmpty) return null;
   final id = current?.addressId;
   if (id != null) {
@@ -78,11 +85,8 @@ Address? checkoutAddressFor(PickedLocation? current, List<Address> saved) {
     }
   }
   if (current != null) {
-    for (final address in saved) {
-      if (metresBetween(current.lat, current.lng, address.lat, address.lng) <= sameSpotMetres) {
-        return address;
-      }
-    }
+    final here = _savedAt(current, saved);
+    if (here != null || !signedInHere) return here;
   }
   return saved.firstWhere((address) => address.isDefault, orElse: () => saved.first);
 }
@@ -160,7 +164,7 @@ class _SavedPlaceGuardState extends ConsumerState<SavedPlaceGuard> {
       );
       if (!mounted) return;
       if (useHere ?? false) {
-        await ref.read(locationControllerProvider.notifier).set(PickedLocation(lat: here.lat, lng: here.lng));
+        await ref.read(locationControllerProvider.notifier).choose(PickedLocation(lat: here.lat, lng: here.lng));
       }
       return;
     }
@@ -169,6 +173,8 @@ class _SavedPlaceGuardState extends ConsumerState<SavedPlaceGuard> {
       SnackBar(
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 4),
+        // With a button it would stay until someone taps it.
+        persist: false,
         content: Text('customer.location.confirm_saved'.tr(args: [place.label])),
         action: SnackBarAction(
           label: 'customer.location.change_short'.tr(),

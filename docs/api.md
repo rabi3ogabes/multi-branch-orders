@@ -30,7 +30,7 @@ The HTTP API behind the three apps of the multi-brand ordering platform: the **c
 | Base URL | `{APP_URL}/api/v1`. A breaking change ships as `/api/v2` beside v1. The only routes outside it are `POST /api/broadcasting/auth` ([§12](#12-live-updates)) and `/webhooks/whatsapp` ([§11](#11-webhooks)). |
 | Format | JSON in, JSON out. Send `Accept: application/json`. Anything under `/api/*` renders errors as JSON regardless. The one multipart request is the photo proof on `POST /driver/orders/{code}/deliver`. |
 | Envelope | Payloads sit under `data`. Lists may add `meta` (and `links` when paginated). `204` responses have no body. |
-| Language | Send `Accept-Language: ar` or `en` (`ar-SA` counts as `ar`). Names, labels, validation and error messages come back in that language; the `Content-Language` response header confirms which one. Unsupported or missing means the fallback locale (`en` by default). |
+| Language | Send `Accept-Language: ar` or `en` (`ar-SA` counts as `ar`). Names, labels, validation and error messages come back in that language, the framework’s own refusals (`401`, `403`, `404`, `429`, `500`, `503`) included; the `Content-Language` response header confirms which one. Unsupported or missing means the fallback locale (`en` by default). |
 | Money | Integer **minor units** (halalas for SAR): `2900` is SAR 29.00. The currency is `SAR` unless `PLATFORM_CURRENCY` says otherwise; most money blocks carry a `currency` field. |
 | Times | UTC ISO-8601 with a `Z` suffix (`2026-12-17T09:30:00Z`). Two fields use an offset instead (`+00:00`): `time` on `/health` and `available_at` on a route-unavailable error. Calendar dates (`date`, `from`, `to`) are `YYYY-MM-DD` in the **branch's** timezone; driver earnings days and weeks use the **company's** timezone. |
 | IDs | Numeric `id`s. Orders are addressed by their 6-character `code` (`K7Q4MZ`). Brands are addressed by `slug` in public URLs. |
@@ -102,15 +102,15 @@ There is no numeric error-code field. Errors are identified by **HTTP status plu
 
 | Status | When | Key to read |
 |---|---|---|
-| `401` | Missing, unknown or revoked token. `{"message": "Unauthenticated."}` | |
+| `401` | Missing, unknown or revoked token. `{"message": "Please sign in to continue."}` | |
 | `403` | Wrong app for the token; a policy denies the action (`"This action is unauthorized."`); `close_today` by branch staff; driver deactivated or without a profile; bad webhook signature. | `message` |
 | `404` | Unknown id or code; inactive brand or branch; an order or branch outside the caller's tenant (restaurant staff only see their own branches, so another branch answers `404`, not `403`); another driver's trip or order; tracking link with a wrong token. | |
 | `409` | Order cancel after the branch accepted; `Idempotency-Key` reused with a different body; already rated; status transition not allowed; driver flow conflicts. | `message`, `from`/`to`, or `errors.offer`/`errors.status`/`errors.rating` |
 | `410` | WhatsApp ordering link expired or already used. | `message` |
 | `422` | Validation and business rules (see table below); route unavailable. | `errors.*`, `reason` |
-| `429` | Rate limit (`{"message": "Too Many Attempts."}` with `Retry-After`, `X-RateLimit-Limit`, `X-RateLimit-Remaining`); delivery-code lockout (`errors.otp`). | |
+| `429` | Rate limit (`message` says how long to wait, in the app’s language; with `Retry-After`, `X-RateLimit-Limit`, `X-RateLimit-Remaining`); delivery-code lockout (`errors.otp`). | |
 | `503` | `/health` with a failing dependency. | `checks` |
-| `500` | Unhandled error. In production the body is `{"message": "Server Error"}`. | |
+| `500` | Unhandled error. In production the body is `{"message": "…"}`, a short apology in the app’s language. | |
 
 ### Business-rule keys (422 unless noted)
 
@@ -139,7 +139,7 @@ There is no numeric error-code field. Errors are identified by **HTTP status plu
 | `errors.photo` | Driver deliver | Photo proof without a photo. |
 | `errors.location` | Driver arrived / deliver (`422`) | Too far from the restaurant or the customer to mark arrived (with `distance_m`, `radius_m`), or no position at all (location off). |
 
-`reason` values on a route-unavailable `422`: `outside_zone`, `branch_inactive`, `paused`, `closed`, `overloaded`, `items` (the sold-out names are in `items`), `min_order`. `available_at` is set for `paused` and `closed` when a reopening time is known.
+`reason` values on a route-unavailable `422`: `outside_zone`, `branch_inactive`, `paused`, `closed`, `overloaded`, `items` (the names are in `items`: sold out here, or, as `message` then says, kept to other order types), `min_order`. `available_at` is set for `paused` and `closed` when a reopening time is known.
 
 ## 4. Rate limits
 
@@ -565,13 +565,14 @@ Route, price and time a cart. Call on every cart change and before checkout. Wor
     "money": { "currency": "SAR", "subtotal": 6600, "delivery_fee": 900, "discount": 800, "total": 6700 },
     "coupon": { "code": "WELCOME10", "type": "percent" },
     "free_delivery": null,
+    "payment_methods": ["cash", "card"],
     "loyalty": { "enabled": true, "balance": 340, "point_value": 5, "max_points": 120, "applied_points": 0, "discount": 0 },
     "prep_minutes": 14, "eta_minutes": 32, "eta_at": "2026-12-17T10:02:00Z"
   }
 }
 ```
 
-`free_delivery` is `"coupon"`, `"perk"` (loyalty tier) or `null`. `money.total` already includes the coupon and points discount. Guests get `loyalty.balance` and `applied_points` of 0.
+`free_delivery` is `"coupon"`, `"perk"` (loyalty tier) or `null`. `money.total` already includes the coupon and points discount. Guests get `loyalty.balance` and `applied_points` of 0. `payment_methods` is what checkout may offer: `card` is listed only once a card gateway is set up, and an order paid any other way is refused.
 
 Errors: `422` validation (`errors.items…`, `errors.coupon_code`, `errors.points`, `errors.address_id`, `errors.branch_id`) or route unavailable (`reason`); `429`.
 
@@ -976,6 +977,8 @@ Lifecycle: `placed → pending_acceptance → accepted → preparing → ready �
 
 `200` `{ "data": Order (restaurant view) }`. Errors: `403`, `404`, `409` `{message, from, to}`, `422`.
 
+Sending the same change again (the reply got lost) returns `200` with the order as it is, without a second event or push, when the same staff member made it. If a colleague made it first, it is a `409`.
+
 ### `GET /branches/{id}/drivers`
 
 Online drivers of the company the branch can hand an order to, best pick first: assignable before busy, live before silent, nearest first.
@@ -1025,7 +1028,7 @@ Busy, pause, close for today, or open, from the tablet. `close_today` needs `bra
 
 ### `GET /branches/{id}/stock`
 
-The stock screen: the branch menu with availability. Products HQ switched off for the branch are left out.
+The stock screen: the branch menu with availability. Only the menu the branch serves is listed: the brand’s shared one, or its own. Products HQ switched off for the branch are left out.
 
 | Auth | Throttle |
 |---|---|
@@ -1168,7 +1171,7 @@ D3: batched location points. Send every `next_interval_s` seconds, including poi
 
 ### `GET /driver/offers/current`
 
-D4: the pending, unexpired offer, or `{"data": null}`. Stops show the area only until accepted.
+D4: the pending, unexpired offer, or `{"data": null}`. Stops show the zone only (as `area`) until accepted. `expires_in_s`: seconds left when the answer was sent; count down from receiving it, so a wrong phone clock doesn't matter. It is also in the `offer.new` event and, as a string, in the `driver.offer` push.
 
 | Auth | Throttle |
 |---|---|
@@ -1178,11 +1181,11 @@ D4: the pending, unexpired offer, or `{"data": null}`. Stops show the area only 
 
 ```json
 { "data": {
-  "id": 1201, "trip_id": 812, "expires_at": "2026-12-17T09:31:00Z", "timeout_s": 30,
+  "id": 1201, "trip_id": 812, "expires_at": "2026-12-17T09:31:00Z", "expires_in_s": 27.4, "timeout_s": 30,
   "earnings": 1400, "currency": "SAR", "eta_to_branch_min": 4, "pickup_to_drop_km": 3.2, "total_km": 4.9,
   "orders_count": 2, "cash_to_collect": 6700,
   "branch": { "id": 3, "name": "Olaya", "brand": "Burger House", "brand_color": "#B5121B", "lat": 24.69, "lng": 46.68, "address": "…" },
-  "stops": [ { "sequence": 1, "lat": 24.71, "lng": 46.67, "area": "Al Olaya" } ]
+  "stops": [ { "sequence": 1, "lat": 24.71, "lng": 46.67, "area": "66" } ]
 } }
 ```
 
@@ -1209,7 +1212,7 @@ D5: accept. Assigns the trip and moves its orders to `driver_assigned`. Acceptin
   "stops": [ {
     "sequence": 1, "order_code": "K7Q4MZ", "status": "driver_at_branch", "ready": true,
     "customer": { "name": "Sara", "phone": "+9665…" },
-    "address": { "line": "…", "area": "…", "building": "12", "floor": "2", "notes": "…", "lat": 24.71, "lng": 46.67 },
+    "address": { "line": "…", "area": "…", "zone": "66", "building": "12", "floor": "2", "apartment": "5", "notes": "…", "car_plate": null, "lat": 24.71, "lng": 46.67 },
     "payment_method": "cash", "requires_code": true, "total": 6700, "cash_to_collect": 6700, "items_count": 3, "notes": null,
     "arrived_at": null, "delivered_at": null
   } ]
@@ -1444,7 +1447,7 @@ Reverb (Pusher protocol). Private channels are authorised at **`POST /api/broadc
 | `private-dispatch.{companyId}` | `hq_admin` staff of the company | `dispatch.alert` |
 | `track.{token}` (public) | anyone holding the tracking link | `tracking.updated`, `tracking.driver` |
 
-`tracking.updated` carries `{status, status_label, is_final, eta, driver}` as in `GET /track/{code}`. Event payload classes live in `backend/app/Domain/*/Events/`; `docs/openapi.yaml` (info section) describes each payload.
+`tracking.updated` carries `{status, status_label, is_final, eta, driver}` as in `GET /track/{code}`, in the customer’s own language. Event payload classes live in `backend/app/Domain/*/Events/`; `docs/openapi.yaml` (info section) describes each payload.
 
 ---
 

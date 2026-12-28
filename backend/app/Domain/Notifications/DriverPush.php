@@ -2,6 +2,8 @@
 
 namespace App\Domain\Notifications;
 
+use App\Domain\Dispatch\Enums\WithdrawReason;
+use App\Domain\Dispatch\Events\TripUpdated;
 use App\Domain\Identity\Enums\ClientApp;
 use App\Domain\Identity\Models\Device;
 use App\Domain\Notifications\Push\PushMessage;
@@ -53,17 +55,30 @@ final class DriverPush
      */
     public function message(string $type, array $data, array $replace, string $locale): PushMessage
     {
-        $key = match ($type) {
-            self::OFFER => 'offer',
-            self::TRIP_WITHDRAWN => 'trip_withdrawn',
-            default => 'trip_updated',
-        };
+        $key = 'driver.push.'.self::textKey($type, $data['reason'] ?? null);
+        $count = (int) ($replace['count'] ?? 1);
 
         return new PushMessage([
             'type' => $type,
             ...$data,
-            'title' => __('driver.push.'.$key.'_title', $replace, $locale),
-            'body' => __('driver.push.'.$key.'_body', $replace, $locale),
+            'title' => __($key.'_title', $replace, $locale),
+            'body' => trans_choice($key.'_body', $count, $replace, $locale),
         ]);
+    }
+
+    /** The words for what happened: a new trip is not "your trip changed". */
+    private static function textKey(string $type, ?string $reason): string
+    {
+        return match ($type) {
+            self::OFFER => 'offer',
+            self::TRIP_WITHDRAWN => $reason === WithdrawReason::Cancelled->value ? 'trip_cancelled' : 'trip_withdrawn',
+            default => match ($reason) {
+                TripUpdated::ASSIGNED => 'trip_assigned',
+                TripUpdated::ORDER_ADDED => 'trip_order_added',
+                TripUpdated::ORDER_REMOVED => 'trip_order_removed',
+                TripUpdated::ORDER_READY => 'trip_order_ready',
+                default => 'trip_updated',
+            },
+        };
     }
 }

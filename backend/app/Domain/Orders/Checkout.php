@@ -96,11 +96,11 @@ final class Checkout
         if ($type === OrderType::Delivery) {
             if (isset($input['address_id'])) {
                 if ($customer === null) {
-                    throw ValidationException::withMessages(['address_id' => __('validation.exists', ['attribute' => 'address'])]);
+                    throw ValidationException::withMessages(['address_id' => __('validation.exists', ['attribute' => __('validation.attributes.address_id')])]);
                 }
                 $address = Address::query()->where('customer_id', $customer->id)->find((int) $input['address_id']);
                 if ($address === null) {
-                    throw ValidationException::withMessages(['address_id' => __('validation.exists', ['attribute' => 'address'])]);
+                    throw ValidationException::withMessages(['address_id' => __('validation.exists', ['attribute' => __('validation.attributes.address_id')])]);
                 }
                 [$lat, $lng] = [$address->lat, $address->lng];
             } else {
@@ -113,7 +113,7 @@ final class Checkout
         } else {
             $branch = Branch::withoutGlobalScopes()->where('brand_id', $brandId)->find((int) $input['branch_id']);
             if ($branch === null) {
-                throw ValidationException::withMessages(['branch_id' => __('validation.exists', ['attribute' => 'branch'])]);
+                throw ValidationException::withMessages(['branch_id' => __('validation.exists', ['attribute' => __('validation.attributes.branch_id')])]);
             }
             if ($type === OrderType::DriveThru && ! $branch->drive_thru) {
                 throw ValidationException::withMessages(['branch_id' => __('orders.drive_thru.unavailable')]);
@@ -196,8 +196,10 @@ final class Checkout
                 if ($saveCar && $car !== null) {
                     $this->keepCar($customer, $car);
                 }
+                $typed = [];
                 if ($address === null && $lat !== null && $lng !== null && (bool) ($input['save_address'] ?? false)) {
                     $address = $this->keepAddress($customer, $lat, $lng, (array) ($input['address'] ?? []));
+                    $typed = array_filter(self::addressDetails((array) ($input['address'] ?? [])), fn (?string $value) => $value !== null);
                 }
 
                 $order = Order::query()->create([
@@ -225,7 +227,7 @@ final class Checkout
                     'payment_status' => PaymentStatus::Pending,
                     'delivery_lat' => $lat,
                     'delivery_lng' => $lng,
-                    'delivery_address' => $address?->snapshot() ?? (isset($input['address']) ? (array) $input['address'] : null),
+                    'delivery_address' => $address !== null ? [...$address->snapshot(), ...$typed] : (isset($input['address']) ? (array) $input['address'] : null),
                     'distance_km' => $quote->distanceKm,
                     'delivery_otp' => $quote->type === OrderType::Delivery ? str_pad((string) random_int(0, 9999), 4, '0', STR_PAD_LEFT) : null,
                     'predicted_prep_min' => $quote->prepMinutes,
@@ -442,7 +444,9 @@ final class Checkout
 
     /**
      * A pin typed at checkout, kept in the customer's addresses: once per
-     * spot (about 10 m), the first one their default.
+     * spot (about 10 m), the first one their default. On a spot they already
+     * saved, what they typed now fills its empty fields; the order itself
+     * goes out with everything typed (a tower has many doors).
      *
      * @param  array<array-key, mixed>  $details
      */
@@ -450,27 +454,47 @@ final class Checkout
     {
         $existing = $customer->addresses()->get()
             ->first(fn (Address $a) => round($a->lat, 4) === round($lat, 4) && round($a->lng, 4) === round($lng, 4));
+        $typed = self::addressDetails($details);
         if ($existing !== null) {
+            $existing->update(array_filter($typed, fn (?string $value, string $key) => $value !== null && blank($existing->getAttribute($key)), ARRAY_FILTER_USE_BOTH));
+
             return $existing;
         }
 
-        $text = fn (string $key, int $max): ?string => is_string($details[$key] ?? null) && trim($details[$key]) !== ''
-            ? mb_substr(trim($details[$key]), 0, $max)
-            : null;
-
         return $customer->addresses()->create([
-            'label' => $text('label', 40) ?? __('orders.saved_address_label'),
+            ...$typed,
+            'label' => self::addressText($details, 'label', 40) ?? __('orders.saved_address_label'),
             'lat' => $lat,
             'lng' => $lng,
-            'zone' => $text('zone', 10),
-            'street' => $text('street', 255),
-            'building' => $text('building', 60),
-            'floor' => $text('floor', 20),
-            'apartment' => $text('apartment', 20),
-            'directions' => $text('directions', 500),
-            'phone' => $text('phone', 20),
-            'car_plate' => $text('car_plate', 15),
             'is_default' => ! $customer->addresses()->exists(),
         ]);
+    }
+
+    /**
+     * The door details typed at checkout, trimmed to what an address holds.
+     *
+     * @param  array<array-key, mixed>  $details
+     * @return array<string, string|null>
+     */
+    private static function addressDetails(array $details): array
+    {
+        return [
+            'zone' => self::addressText($details, 'zone', 10),
+            'street' => self::addressText($details, 'street', 255),
+            'building' => self::addressText($details, 'building', 60),
+            'floor' => self::addressText($details, 'floor', 20),
+            'apartment' => self::addressText($details, 'apartment', 20),
+            'directions' => self::addressText($details, 'directions', 500),
+            'phone' => self::addressText($details, 'phone', 20),
+            'car_plate' => self::addressText($details, 'car_plate', 15),
+        ];
+    }
+
+    /** @param  array<array-key, mixed>  $details */
+    private static function addressText(array $details, string $key, int $max): ?string
+    {
+        $value = $details[$key] ?? null;
+
+        return is_string($value) && trim($value) !== '' ? mb_substr(trim($value), 0, $max) : null;
     }
 }

@@ -275,7 +275,7 @@ class _OtpFormState extends ConsumerState<OtpForm> {
     textInputAction: TextInputAction.done,
     textDirection: kLtr,
     autofillHints: const [AutofillHints.telephoneNumber],
-    inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]'))],
+    inputFormatters: [const LatinDigitsFormatter(), FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]'))],
     onSubmitted: (_) => unawaited(_sendCode()),
     decoration: InputDecoration(
       labelText: 'customer.auth.phone_label'.tr(),
@@ -295,7 +295,7 @@ class _OtpFormState extends ConsumerState<OtpForm> {
     textAlign: TextAlign.center,
     maxLength: OtpForm.codeLength,
     autofillHints: const [AutofillHints.oneTimeCode],
-    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+    inputFormatters: [const LatinDigitsFormatter(), FilteringTextInputFormatter.digitsOnly],
     style: Theme.of(context).textTheme.headlineSmall?.copyWith(
       letterSpacing: 10,
       fontWeight: FontWeight.w800,

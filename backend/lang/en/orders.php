@@ -29,6 +29,14 @@ return [
         'closed_today' => 'Closed now.',
         'paused' => 'Not taking orders right now. Back at :time.',
         'items' => 'Not available right now: :items.',
+        // A dish HQ keeps to some order types ("Fries is for delivery and pickup only.").
+        'order_types' => ':item is for :types only.',
+        'type_and' => ' and ',
+        'for_type' => [
+            'delivery' => 'delivery',
+            'pickup' => 'pickup',
+            'drive_thru' => 'drive-thru',
+        ],
         'overloaded' => 'Very busy right now. Please try again in a few minutes.',
         'branch_inactive' => 'This branch isn’t taking orders.',
         'min_order' => 'The minimum for delivery is :amount.',

@@ -111,6 +111,26 @@ it('offers a dish only for the order types it is set for', function () {
     expect($this->kit->fries->refresh()->channels)->toBeNull();
 });
 
+it('says which order types a dish is for when the cart asks for another', function () {
+    $this->kit->fries->update(['channels' => ['pickup'], 'name_ar' => 'بطاطا']);
+    $quote = fn (string $locale) => $this->postJson('/api/v1/orders/quote', $this->kit->delivery(), ['Accept-Language' => $locale])
+        ->assertUnprocessable()->assertJsonPath('reason', 'items');
+
+    $quote('en')->assertJsonPath('message', 'Fries is for pickup only.')->assertJsonPath('items', ['Fries']);
+    $quote('ar')->assertJsonPath('message', '«بطاطا» للاستلام من الفرع فقط.');
+
+    $this->kit->fries->update(['channels' => ['drive_thru', 'pickup']]);
+    $quote('en')->assertJsonPath('message', 'Fries is for pickup and drive-thru only.');
+    $quote('ar')->assertJsonPath('message', '«بطاطا» للاستلام من الفرع وللطلب من السيارة فقط.');
+
+    // A dish that is only sold out keeps the usual words.
+    $this->kit->fries->update(['channels' => null]);
+    foreach ([$this->kit->north, $this->kit->south] as $branch) {
+        BranchProduct::query()->create(['branch_id' => $branch->id, 'product_id' => $this->kit->fries->id, 'sold_out' => true]);
+    }
+    $quote('en')->assertJsonPath('message', 'Not available right now: Fries.');
+});
+
 it('lets a branch manager run their own menu freely but only suggest shared changes', function () {
     app(BranchMenus::class)->separate($this->kit->north);
     $own = Product::withoutGlobalScopes()->where('branch_id', $this->kit->north->id)->first();

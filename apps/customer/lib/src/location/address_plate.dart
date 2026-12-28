@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:ui_kit/ui_kit.dart';
 
 /// The blue of Qatar's building address plates.
 const Color qatarPlateBlue = Color(0xFF15519E);
@@ -137,6 +138,7 @@ class _AddressPlateFormState extends State<AddressPlateForm> {
     textAlign: TextAlign.center,
     cursorColor: Colors.white,
     inputFormatters: [
+      const LatinDigitsFormatter(),
       FilteringTextInputFormatter.digitsOnly,
       LengthLimitingTextInputFormatter(field.maxDigits),
     ],

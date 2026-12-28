@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:core/core.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _FakeSocket implements RealtimeSocket {
@@ -53,14 +54,20 @@ void main() {
     late ReverbClient client;
     final authorised = <String>[];
 
+    /// Thrown in order by the next authorisations; empty = signed.
+    final authErrors = <Object>[];
+
     setUp(() {
       socket = _FakeSocket();
       authorised.clear();
+      authErrors.clear();
       client = ReverbClient(
         uri: Uri.parse('ws://localhost:8080/app/key'),
         connector: (_) => socket,
+        authRetryDelay: const Duration(milliseconds: 10),
         authorizer: (socketId, channel) async {
           authorised.add('$socketId|$channel');
+          if (authErrors.isNotEmpty) throw authErrors.removeAt(0);
           return (auth: 'key:signature', channelData: null);
         },
       );
@@ -107,6 +114,49 @@ void main() {
       expect(authorised, ['1.2|private-branch.4']);
       final frame = socket.sent.single;
       expect((frame['data']! as Map<String, Object?>)['auth'], 'key:signature');
+    });
+
+    test('a failed authorisation is tried again on the same connection', () async {
+      authErrors.addAll([StateError('no signal'), StateError('still none')]);
+      final errors = <Object>[];
+      client.connect();
+      final sub = client.subscribe('private-branch.4').listen((_) {}, onError: errors.add);
+      establish();
+      await _flush();
+      await _flush();
+      expect(socket.sent, isEmpty);
+
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+
+      expect(authorised, hasLength(3));
+      expect(errors, hasLength(2));
+      expect((socket.sent.single['data']! as Map<String, Object?>)['channel'], 'private-branch.4');
+      await sub.cancel();
+    });
+
+    test('a channel left meanwhile, or refused, is not asked for again', () async {
+      final request = RequestOptions();
+      authErrors.addAll([
+        StateError('no signal'),
+        DioException(
+          requestOptions: request,
+          response: Response<Object?>(requestOptions: request, statusCode: 403),
+        ),
+      ]);
+      client.connect();
+      final left = client.subscribe('private-branch.4').listen((_) {}, onError: (_) {});
+      final refused = client.subscribe('private-branch.5').listen((_) {}, onError: (_) {});
+      establish();
+      await _flush();
+      await _flush();
+      await client.unsubscribe('private-branch.4');
+
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+
+      expect(authorised, ['1.2|private-branch.4', '1.2|private-branch.5']);
+      expect(socket.sent.where((frame) => frame['event'] == 'pusher:subscribe'), isEmpty);
+      await left.cancel();
+      await refused.cancel();
     });
 
     test('keeps a channel while another subscriber still holds it', () async {

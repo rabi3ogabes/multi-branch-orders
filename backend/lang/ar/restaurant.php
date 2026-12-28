@@ -6,6 +6,7 @@ return [
         'start_title' => 'ابدأ تحضير #:code · السيارة في الطريق',
         'start_scheduled_title' => 'ابدأ تحضير #:code · الاستلام :time',
         'new_title' => 'طلب جديد #:code',
+        'auto_accepted_title' => 'طلب جديد #:code · قُبل تلقائيًا',
         'escalated_title' => 'الطلب #:code ما زال بانتظار القبول',
         'cancelled_title' => 'أُلغي الطلب #:code',
         'body' => '{1} صنف واحد · :total|{2} صنفان · :total|[3,10] :count أصناف · :total|[11,*] :count صنفًا · :total',

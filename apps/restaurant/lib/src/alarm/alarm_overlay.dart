@@ -74,10 +74,16 @@ class _AlarmScope extends InheritedWidget {
   bool updateShouldNotify(_AlarmScope oldWidget) => false;
 }
 
-/// The full-screen new-order card: the newest ringing order large, huge
+/// The full-screen new-order card: the oldest ringing order large, huge
 /// Accept (prep prefilled) and Reject, mute, and the other waiting orders.
+///
+/// Each order has its own accept: a slow reply for one never holds up the
+/// next. A card takes taps only once it has been on screen for [settleTime],
+/// so a second tap on the last order never answers the next one.
 class AlarmTakeover extends ConsumerStatefulWidget {
   const AlarmTakeover({super.key, required this.alarm});
+
+  static const Duration settleTime = Duration(milliseconds: 500);
 
   final AlarmSnapshot alarm;
 
@@ -94,7 +100,12 @@ class _AlarmTakeoverState extends ConsumerState<AlarmTakeover>
 
   String? _prepFor;
   int _prep = kDefaultPrepMinutes;
-  bool _accepting = false;
+
+  /// Orders whose accept is on its way, by code.
+  final Set<String> _accepting = {};
+
+  /// Runs while the card has just changed: taps don't count yet.
+  Timer? _settling;
 
   @override
   void didChangeDependencies() {
@@ -110,15 +121,30 @@ class _AlarmTakeoverState extends ConsumerState<AlarmTakeover>
 
   @override
   void dispose() {
+    _settling?.cancel();
     _pulse.dispose();
     super.dispose();
   }
 
+  bool get _settled => !(_settling?.isActive ?? false);
+
+  void _show(Order order) {
+    _prepFor = order.code;
+    _prep = initialPrepMinutes(order);
+    _settling?.cancel();
+    _settling = Timer(AlarmTakeover.settleTime, () {});
+  }
+
   Future<void> _accept(Order order) async {
+    if (!_settled) return;
     final notify = notifierFor(context);
-    setState(() => _accepting = true);
+    setState(() => _accepting.add(order.code));
     await ref.read(orderActionsProvider).accept(order, _prep, notify: notify);
-    if (mounted) setState(() => _accepting = false);
+    if (mounted) setState(() => _accepting.remove(order.code));
+  }
+
+  void _reject(Order order) {
+    if (_settled) unawaited(startReject(context, ref, order));
   }
 
   @override
@@ -126,10 +152,8 @@ class _AlarmTakeoverState extends ConsumerState<AlarmTakeover>
     final alarm = widget.alarm;
     final order = alarm.featured;
     if (order == null) return const SizedBox.shrink();
-    if (_prepFor != order.code) {
-      _prepFor = order.code;
-      _prep = initialPrepMinutes(order);
-    }
+    if (_prepFor != order.code) _show(order);
+    final accepting = _accepting.contains(order.code);
 
     final theme = Theme.of(context);
     final tokens = AppTokens.of(context);
@@ -253,9 +277,7 @@ class _AlarmTakeoverState extends ConsumerState<AlarmTakeover>
                     icon: Icons.close_rounded,
                     tone: KitchenButtonTone.dangerOutline,
                     height: 80,
-                    onPressed: _accepting
-                        ? null
-                        : () => unawaited(startReject(context, ref, order)),
+                    onPressed: accepting ? null : () => _reject(order),
                   ),
                 ),
                 const SizedBox(width: AppSpace.md),
@@ -266,7 +288,7 @@ class _AlarmTakeoverState extends ConsumerState<AlarmTakeover>
                     icon: Icons.check_rounded,
                     tone: KitchenButtonTone.success,
                     height: 80,
-                    isLoading: _accepting,
+                    isLoading: accepting,
                     onPressed: () => unawaited(_accept(order)),
                   ),
                 ),

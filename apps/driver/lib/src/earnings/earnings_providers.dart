@@ -6,6 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/data_providers.dart';
 import '../data/models.dart';
+import '../session/session_controller.dart';
+
+/// Ties a provider to the signed-in driver, so the next one on this phone
+/// never sees the last one's money.
+void _forDriver(Ref ref) => ref.watch(currentUserProvider.select((user) => user?.id));
 
 /// The today/week choice on the earnings screen.
 class EarningsPeriodController extends Notifier<EarningsPeriod> {
@@ -21,12 +26,18 @@ final earningsPeriodProvider = NotifierProvider<EarningsPeriodController, Earnin
 
 /// D13 for one period. Invalidate it to refresh (pull to refresh, trip done).
 final earningsProvider = FutureProvider.family<Earnings, EarningsPeriod>(
-  (ref, period) => ref.watch(driverApiProvider).earnings(period),
+  (ref, period) {
+    _forDriver(ref);
+    return ref.watch(driverApiProvider).earnings(period);
+  },
 );
 
 /// D15: cash in hand and the latest ledger rows.
 final cashSummaryProvider = FutureProvider<CashSummary>(
-  (ref) => ref.watch(driverApiProvider).cash(),
+  (ref) {
+    _forDriver(ref);
+    return ref.watch(driverApiProvider).cash();
+  },
 );
 
 /// D14 shift history, loaded a page (20 shifts) at a time.
@@ -76,6 +87,7 @@ class ShiftHistoryController extends Notifier<ShiftHistoryState> {
 
   @override
   ShiftHistoryState build() {
+    _forDriver(ref);
     _busy = false;
     unawaited(Future.microtask(loadMore));
     return const ShiftHistoryState(isLoading: true);

@@ -8,7 +8,7 @@ import 'package:vibration/vibration.dart';
 
 /// The attention grabber while an offer is on screen: a looping chime and a
 /// repeating vibration pattern. Both stop the moment the driver answers or
-/// the offer closes.
+/// the offer closes. [chime] plays it once, for other news about a trip.
 abstract interface class OfferAlert {
   bool get isActive;
 
@@ -17,6 +17,10 @@ abstract interface class OfferAlert {
 
   /// Stops both at once. Safe to call when idle.
   Future<void> stop();
+
+  /// One chime and one buzz: a trip was given to the driver, or the food is
+  /// ready. Silent while an offer already rings.
+  Future<void> chime();
 
   Future<void> dispose();
 }
@@ -34,6 +38,7 @@ class DeviceOfferAlert implements OfferAlert {
   static const List<int> pattern = [0, 600, 180, 220, 180, 220, 900];
 
   AudioPlayer? _player;
+  AudioPlayer? _chimePlayer;
   Timer? _hapticLoop;
   bool _active = false;
 
@@ -49,20 +54,47 @@ class DeviceOfferAlert implements OfferAlert {
 
   Future<void> _startSound() async {
     try {
-      final player = _player ??= AudioPlayer(playerId: 'driver_offer_alert');
-      await player.setAudioContext(
-        AudioContext(
-          android: const AudioContextAndroid(
-            usageType: AndroidUsageType.alarm,
-            audioFocus: AndroidAudioFocus.gainTransient,
-            stayAwake: true,
-          ),
-        ),
+      await _play(
+        _player ??= AudioPlayer(playerId: 'driver_offer_alert'),
+        ReleaseMode.loop,
       );
-      await player.setReleaseMode(ReleaseMode.loop);
-      await player.play(AssetSource(asset), volume: 1);
     } on Object catch (error) {
       debugPrint('OfferAlert sound failed: $error');
+    }
+  }
+
+  Future<void> _play(AudioPlayer player, ReleaseMode mode) async {
+    await player.setAudioContext(
+      AudioContext(
+        android: const AudioContextAndroid(
+          usageType: AndroidUsageType.alarm,
+          audioFocus: AndroidAudioFocus.gainTransient,
+          stayAwake: true,
+        ),
+      ),
+    );
+    await player.setReleaseMode(mode);
+    await player.play(AssetSource(asset), volume: 1);
+  }
+
+  @override
+  Future<void> chime() async {
+    if (_active) return;
+    try {
+      // Its own player: an offer that arrives now starts and stops apart.
+      await _play(
+        _chimePlayer ??= AudioPlayer(playerId: 'driver_trip_chime'),
+        ReleaseMode.stop,
+      );
+    } on Object catch (error) {
+      debugPrint('OfferAlert chime failed: $error');
+    }
+    // An offer started ringing meanwhile: its vibration must go on.
+    if (_active) return;
+    try {
+      await Vibration.vibrate(pattern: pattern);
+    } on Object {
+      unawaited(HapticFeedback.heavyImpact());
     }
   }
 
@@ -100,9 +132,12 @@ class DeviceOfferAlert implements OfferAlert {
   @override
   Future<void> dispose() async {
     await stop();
-    final player = _player;
+    final players = [_player, _chimePlayer];
     _player = null;
-    await player?.dispose();
+    _chimePlayer = null;
+    for (final player in players) {
+      await player?.dispose();
+    }
   }
 }
 
@@ -110,6 +145,7 @@ class DeviceOfferAlert implements OfferAlert {
 class SilentOfferAlert implements OfferAlert {
   int starts = 0;
   int stops = 0;
+  int chimes = 0;
   bool _active = false;
 
   @override
@@ -126,6 +162,11 @@ class SilentOfferAlert implements OfferAlert {
   Future<void> stop() async {
     if (_active) stops++;
     _active = false;
+  }
+
+  @override
+  Future<void> chime() async {
+    chimes++;
   }
 
   @override

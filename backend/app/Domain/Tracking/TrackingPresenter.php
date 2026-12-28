@@ -3,10 +3,12 @@
 namespace App\Domain\Tracking;
 
 use App\Domain\Dispatch\DeliveryCode;
+use App\Domain\Notifications\Support\Locales;
 use App\Domain\Orders\Enums\OrderType;
 use App\Domain\Orders\Models\Order;
 use App\Domain\Orders\Models\OrderEvent;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Traits\Localizable;
 
 /**
  * The public tracking page (/t/{code}?k={token}): what anyone holding the
@@ -15,6 +17,8 @@ use Carbon\CarbonImmutable;
  */
 final class TrackingPresenter
 {
+    use Localizable;
+
     /**
      * @return array<string, mixed>
      */
@@ -81,19 +85,20 @@ final class TrackingPresenter
     }
 
     /**
-     * The `tracking.updated` broadcast.
+     * The `tracking.updated` broadcast, in the customer's language: a queue
+     * worker sends it, and has none of its own.
      *
      * @return array{status: string, status_label: string, is_final: bool, eta: array{promised_at: string|null, minutes_left: int|null}, driver: array<string, mixed>|null}
      */
     public function update(Order $order, ?CarbonImmutable $now = null): array
     {
-        return [
+        return $this->withLocale(Locales::resolve($order->customer->user->locale), fn (): array => [
             'status' => $order->status->value,
             'status_label' => $order->statusLabel(),
             'is_final' => $order->status->isFinal(),
             'eta' => self::eta($order, $now),
             'driver' => DriverCard::for($order, withRating: false),
-        ];
+        ]);
     }
 
     /**
