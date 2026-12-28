@@ -5,12 +5,13 @@ name: Live site check
 # the person who last edited the schedule below (their GitHub notification
 # settings decide). It fails again on every run until the site is back.
 #
-# GitHub starts scheduled runs when it has room, often some minutes late, and
-# pauses them after 60 days without a commit to the repository.
+# Not an alarm to rely on: GitHub starts scheduled runs when it has room, hours
+# apart on this account (3 to 8 in December 2026), and pauses them after 60 days
+# without a commit. The real alarm is the outside uptime service in
+# docs/pilot-plan.md.
 on:
   schedule:
-    # Off the round minutes, when GitHub's queue is longest. Written out in
-    # full: the short form "3-59/10" was never started in its first 3 hours.
+    # Off the round minutes, when GitHub's queue is longest.
     - cron: "3,13,23,33,43,53 * * * *"
   workflow_dispatch:
     inputs:
