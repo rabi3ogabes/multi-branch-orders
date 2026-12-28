@@ -19,6 +19,14 @@
     "server_down": "Can't reach the server",
     "checking": "Checking connection…"
   },
+  "update": {
+    "title": "New version {}",
+    "message": "Update when things are quiet.",
+    "action": "Update",
+    "later": "Later",
+    "opened": "When the download finishes, open it and press Install.",
+    "failed": "The download didn't open. Try again, or ask your manager for the app."
+  },
   "errors": {
     "network": "No internet connection. Check your network and try again.",
     "timeout": "The server is taking too long. Please try again.",

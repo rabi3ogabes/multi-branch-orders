@@ -16,6 +16,7 @@ import '../realtime/driver_feed.dart';
 import '../shared/failure_text.dart';
 import '../trip/toast.dart';
 import 'app_routes.dart';
+import 'app_update_bar.dart';
 import 'connection_status.dart';
 
 /// The signed-in frame around Home, Earnings and Settings: bottom
@@ -90,7 +91,15 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
         status: status,
         offlineMessage: 'connection.offline'.tr(),
         connectingMessage: 'connection.connecting'.tr(),
-        child: SafeArea(bottom: false, child: widget.child),
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              const AppUpdateBar(),
+              Expanded(child: widget.child),
+            ],
+          ),
+        ),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: index,

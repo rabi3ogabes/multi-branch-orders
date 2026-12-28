@@ -85,6 +85,7 @@ flutter build ipa       --release --dart-define-from-file=../../env/prod.json --
 | Restaurant, driver | **None.** No `flutter_launcher_icons` in any `pubspec.yaml`, no icon source image in `assets/`, and `android/app/src/main/res/mipmap-*` is not committed, so `melos run platforms` fills in the default Flutter logo. iOS `AppIcon.appiconset` likewise. |
 | Customer | Branded PWA icons are committed (`apps/customer/web/icons/Icon-192/512.png`, maskable variants, `favicon.png`). No native icons. |
 | Notification icons | Done: all three apps use the one-colour Sufra mark `res/drawable/ic_stat_sufra.xml` in maroon (`NotificationLook` in `packages/core`). The release build removes files only named from Dart, so the icon and the alarm sounds are listed in `res/raw/keep.xml`, and `tool/apk_resources.py` checks every built APK. |
+| In-app update bar | The restaurant and driver apps offer newer versions from the GitHub releases (`GET /app-release`). The stores forbid that: once an app is in a store, set its `*_APP_DOWNLOAD_URL` to the store page, or empty to switch the bar off. |
 
 Fix: add a 1024 x 1024 source (no transparency for iOS) and an adaptive foreground per app under
 `apps/<app>/assets/icon/`, add `flutter_launcher_icons` (dev dependency + `flutter_launcher_icons:`

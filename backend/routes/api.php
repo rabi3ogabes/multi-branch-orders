@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AddressController;
+use App\Http\Controllers\Api\V1\AppReleaseController;
 use App\Http\Controllers\Api\V1\AppThemeController;
 use App\Http\Controllers\Api\V1\Auth\OtpController;
 use App\Http\Controllers\Api\V1\Auth\SessionController;
@@ -74,6 +75,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::get('app-theme', AppThemeController::class)->name('app-theme');
     Route::get('map-tiles', MapTilesController::class)->middleware('throttle:60,1')->name('map-tiles');
     Route::get('push-config', PushConfigController::class)->middleware('throttle:60,1')->name('push-config');
+    Route::get('app-release', AppReleaseController::class)->middleware('throttle:60,1')->name('app-release');
     Route::get('brands/{brand:slug}', [BrandController::class, 'show'])->name('brands.show');
     Route::get('branches/{branch}', [BranchController::class, 'show'])->name('branches.show');
     Route::get('branches/{branch}/menu', MenuController::class)->name('branches.menu');

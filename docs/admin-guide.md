@@ -62,6 +62,13 @@ were last seen. Branches that need something come first:
 The panel cannot see a phone's own notification settings or volume: after setting one up, place a
 test order. The version it asks for is `RESTAURANT_APP_MIN_VERSION` (`config/platform.php`).
 
+**Telling phones to update:** the restaurant and driver apps are installed by hand. When a phone runs
+an older version than `RESTAURANT_APP_MIN_VERSION` or `DRIVER_APP_MIN_VERSION`, the app shows a bar
+at the top, **New version … · Update**, which downloads that release. Phones look every 6 hours and
+when the app starts; **Later** puts the bar away for 12 hours, and it never covers a ringing order.
+Raise the version only once its GitHub release is out. Apps from before the bar existed (1.0.95 and
+older) can't show it: install those once by hand with **Set up a phone**.
+
 ---
 
 ## 2. Control tower (Analytics)
