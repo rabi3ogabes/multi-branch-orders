@@ -122,10 +122,11 @@ return [
     // counts as outdated on the dashboard's "Branch phones" panel. Raise it when
     // a release matters to every phone, once that release is out. Before
     // 1.0.99 an order the branch accepts automatically makes no sound, and a
-    // trip given to a driver by hand makes none on a locked phone; apps before
+    // trip given to a driver by hand makes none on a locked phone; before
+    // 1.0.100 the waiting time on the ringing order stands still; apps before
     // 1.0.96 don't offer updates by themselves.
     'restaurant_app' => [
-        'min_version' => env('RESTAURANT_APP_MIN_VERSION', '1.0.99'),
+        'min_version' => env('RESTAURANT_APP_MIN_VERSION', '1.0.100'),
         'download_url' => env('RESTAURANT_APP_DOWNLOAD_URL', 'https://github.com/rabi3ogabes/multi-branch-orders/releases/download/v{version}/sufra-restaurant-{version}.apk'),
     ],
     'driver_app' => [
